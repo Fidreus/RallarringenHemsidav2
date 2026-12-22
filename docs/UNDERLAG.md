@@ -32,7 +32,7 @@ Mått för typ A: huskroppen är cirka 10,5 × 12 m och garaget cirka 3,5 × 10,
 
 Byggår: 2003 för nr 16 och 2004 för nr 14 enligt mäklarsidor. Sökträffar anger 2003 för nr 12 och 2004 för nr 8.
 
-Avvikelser mot bilderna: **nr 68 är vit i dag**, inte röd. Nr 20 och 22 har fått solceller, och nr 20 pool, efter översiktsfotot.
+Avvikelser mot bilderna: **nr 68 är svart i dag**, inte röd, och **nr 10 och 12 är vita**. Nr 20 och 22 har fått solceller, och nr 20 pool, efter översiktsfotot.
 
 ## Källor
 

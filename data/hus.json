@@ -14,8 +14,8 @@
     { "nr": 6,  "typ": "C", "fasad": "ljus beige",    "hex": "#D8CDB4", "solceller": true, "sakerhet": "lag" },
     { "nr": 7,  "typ": "A", "fasad": "vit",           "hex": "#EEEEEA", "sakerhet": "foto" },
     { "nr": 8,  "typ": "A", "fasad": "ljusgrå",       "hex": "#CFD0CC", "sakerhet": "lag" },
-    { "nr": 10, "typ": "A", "fasad": "ljusgrå",       "hex": "#C6CBCB", "sakerhet": "foto" },
-    { "nr": 12, "typ": "B", "fasad": "ljusgrå",       "hex": "#D3D4D0", "sakerhet": "foto" },
+    { "nr": 10, "typ": "A", "fasad": "vit",           "hex": "#EFEFEB", "detaljer": "Vit enligt boende (dec 2026). Ser ljusgrå ut på översiktsfotot.", "sakerhet": "bekraftad" },
+    { "nr": 12, "typ": "B", "fasad": "vit",           "hex": "#EFEFEB", "detaljer": "Vit enligt boende (dec 2026). Ser ljusgrå ut på översiktsfotot.", "sakerhet": "bekraftad" },
     { "nr": 14, "typ": "A", "fasad": "blekgul",       "hex": "#E2DAAE", "sakerhet": "foto" },
     { "nr": 16, "typ": "A", "fasad": "blågrå, mörk",  "hex": "#6B7580", "sakerhet": "foto" },
     { "nr": 18, "typ": "A", "fasad": "grågrön",       "hex": "#9DAF9F", "sakerhet": "foto" },
@@ -43,7 +43,7 @@
     { "nr": 62, "typ": "A", "fasad": "röd",           "hex": "#8E2323", "sakerhet": "foto" },
     { "nr": 64, "typ": "A", "fasad": "skiffergrå",    "hex": "#454C52", "detaljer": "Orange trädetaljer (stolpe, fönsteröverstycken), mörka vindskivor med snickarglädje i nocken", "sakerhet": "bekraftad" },
     { "nr": 66, "typ": "A", "fasad": "greige",        "hex": "#B5AC9B", "parkering": "garage", "detaljer": "Vita foder, knutar och vindskivor, svart entréstolpe, ljus ytterdörr med solfjädersfönster, vit garageport, två takfönster mot gatan, låg blockstensmur, klotformad buske", "sakerhet": "bekraftad" },
-    { "nr": 68, "typ": "A", "fasad": "vit",           "hex": "#EFEFEB", "parkering": "carport", "detaljer": "Omålad från röd till vit enligt boende (dec 2026). Fotona visar den gamla röda färgen.", "sakerhet": "bekraftad" },
+    { "nr": 68, "typ": "A", "fasad": "svart",         "hex": "#232426", "parkering": "carport", "detaljer": "Omålad från röd till svart enligt boende (dec 2026). Fotona visar den gamla röda färgen.", "sakerhet": "bekraftad" },
     { "nr": 70, "typ": "A", "fasad": "ljusgrå",       "hex": "#D2D1CB", "sakerhet": "lag" }
   ]
 }
