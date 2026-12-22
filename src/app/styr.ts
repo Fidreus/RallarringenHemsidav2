@@ -68,6 +68,14 @@ export async function starta(el: HTMLElement) {
   }
 }
 
+/** Siffror till rutan "Om sidan", så att det går att berätta hur sidan flyter på en viss dator. */
+export function matvarden() {
+  if (!varld || las().fas !== 'klar') return null
+  if (las().byter) return { byter: true as const }
+  const { width, height } = varld.duk
+  return { takt: Math.round(varld.takt), kvalitet: varld.kvalitet, bredd: width, hojd: height }
+}
+
 export function stoppa() {
   omgang++
   varld?.kasta()

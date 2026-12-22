@@ -1,6 +1,19 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { matvarden } from './styr'
 
 const lank = (href: string, text: string) => <a href={href} target="_blank" rel="noreferrer">{text}</a>
+
+const NIVA = { lag: 'låg', mellan: 'mellan', hog: 'hög' }
+
+function Flyt() {
+  const [m, satt] = useState(matvarden)
+  useEffect(() => {
+    const t = setInterval(() => satt(matvarden()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  if (!m || m.byter) return <p className="flyt">{m ? 'Bilden byggs om till en annan kvalitet just nu.' : 'Bilden laddas.'}</p>
+  return <p className="flyt">Just nu {m.takt} bilder per sekund i {NIVA[m.kvalitet]} kvalitet, {m.bredd} × {m.hojd} bildpunkter.</p>
+}
 
 export function Om({ stang }: { stang(): void }) {
   const ruta = useRef<HTMLDialogElement>(null)
@@ -23,6 +36,9 @@ export function Om({ stang }: { stang(): void }) {
           <div><dt>Pekskärm</dt><dd>Dra med ett finger för att vrida. Använd två fingrar för att zooma och flytta.</dd></div>
           <div><dt>Tangentbord</dt><dd>Piltangenterna vrider och höjer. Plus och minus ändrar avståndet.</dd></div>
         </dl>
+
+        <h3>Så flyter bilden</h3>
+        <Flyt />
 
         <h3>Källor</h3>
         <dl>

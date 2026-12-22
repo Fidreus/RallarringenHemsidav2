@@ -100,6 +100,7 @@ export class Varld {
   #borta = false
   #kastad = false
   #forra = 0
+  #snitt = 0 // ms per bild, utjämnat
   #tid = 0
   #tathet = 1
   #matning: { bort: number; tider: number[] } | null = null
@@ -267,6 +268,7 @@ export class Varld {
     if (this.#gar || this.#kastad) return
     this.#gar = true
     this.#forra = performance.now()
+    this.#snitt = 0
     this.#mat(12)
     if (!document.hidden) this.#r.setAnimationLoop(this.#bild)
   }
@@ -286,6 +288,7 @@ export class Varld {
   #bild = () => {
     const nu = performance.now(), ms = nu - this.#forra
     this.#forra = nu
+    this.#snitt += (Math.min(ms, 1000) - this.#snitt) * (this.#snitt ? 0.05 : 1)
     this.steg(Math.min(0.25, ms / 1000))
     this.#bedom(ms)
   }
@@ -313,6 +316,8 @@ export class Varld {
   }
 
   set tid(s: number) { this.#tid = s }
+  /** Bilder per sekund just nu. */
+  get takt() { return this.#snitt ? 1000 / this.#snitt : 0 }
 
   get info() {
     const i = this.#r.info

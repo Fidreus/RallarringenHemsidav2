@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  base: './', // går att lägga i vilken mapp som helst
   plugins: [react()],
   // Ingen automatisk omladning: flera personer/verktyg fotograferar sidan samtidigt som filer ändras.
   server: { port: 5173, strictPort: true, hmr: false },

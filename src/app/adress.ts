@@ -38,5 +38,5 @@ export function skrivAdress(v: { lage: Lage; vy: VyId | null; kvalitet: Kvalitet
   satt('vy', v.vy, 'gatan')
   satt('kvalitet', v.kvalitet, 'auto')
   const s = n.toString()
-  history.replaceState(null, '', `${location.pathname}${s ? `?${s}` : ''}${location.hash}`)
+  try { history.replaceState(null, '', `${location.pathname}${s ? `?${s}` : ''}${location.hash}`) } catch { /* inbäddad sida som inte får ändra adressen */ }
 }
