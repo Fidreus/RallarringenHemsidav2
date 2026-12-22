@@ -1,37 +1,42 @@
-// Enkel startversion. Byts ut av ljusmodulen, men signaturerna ska vara kvar.
-import { AgXToneMapping, DirectionalLight, EquirectangularReflectionMapping, Group, PCFShadowMap, type Camera, type Scene, type Texture, type WebGPURenderer } from 'three/webgpu'
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
+import { DirectionalLight, Group, type Camera, type Scene, type WebGPURenderer } from 'three/webgpu'
 import { sattMiljo } from '../miljo'
-import { solriktning, tillVarld } from '../plats'
-import type { Bildkedja, Del, Lage, Sammanhang } from '../typer'
+import type { Del, Lage, Sammanhang } from '../typer'
+import { skapaHimmel } from './himmel'
+import { skapaSkuggor } from './skuggor'
+import { sattBildton } from './ton'
 
-export function skapaLjus(ctx: Sammanhang, scen: Scene, r: WebGPURenderer): Del {
-  r.shadowMap.enabled = true
-  r.shadowMap.type = PCFShadowMap
-  r.toneMapping = AgXToneMapping
-  const grupp = new Group(), sol = new DirectionalLight(0xfff1dc, 4)
-  const mitt = tillVarld(4, 0, 3)
-  sol.castShadow = true
-  sol.shadow.mapSize.set(2048, 2048)
-  Object.assign(sol.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 120 })
-  sol.shadow.bias = -0.0004
-  sol.shadow.normalBias = 0.03
-  sol.target.position.copy(mitt)
+export { skapaBild } from './bildkedja'
+export { SOL } from './himmel'
+
+export interface Ljus extends Del {
+  /** Ritar om den stora, stillastående skuggkartan. Anropa när hus eller annat fast lagts till efter start. */
+  ritaOmSkuggor(): void
+}
+
+const LJUS = {
+  dag: { farg: 0xfff0dc, styrka: 5.4, solvidd: 0.0058 },
+  jul: { farg: 0xffb48a, styrka: 0.1, solvidd: 0.09 } //  skenet efter solen: svagt och mycket mjukt
+} as const
+
+export function skapaLjus(ctx: Sammanhang, scen: Scene, r: WebGPURenderer): Ljus {
+  sattBildton(r)
+  const grupp = new Group(), sol = new DirectionalLight()
   grupp.add(sol, sol.target)
-  const l = new HDRLoader(), himmel: Partial<Record<Lage, Texture>> = {}
+  const skuggor = skapaSkuggor(sol, r, ctx.kvalitet), himmel = skapaHimmel(scen, r, ctx.lage)
   const satt = (lage: Lage) => {
-    const id = lage === 'dag' ? 'kloofendal_48d_partly_cloudy_puresky' : 'qwantani_dusk_2_puresky'
-    himmel[lage] ??= l.load(`${import.meta.env.BASE_URL}tillgangar/himlar/${id}.hdr`, (t) => { t.mapping = EquirectangularReflectionMapping })
-    scen.background = scen.environment = himmel[lage]!
-    scen.environmentIntensity = scen.backgroundIntensity = lage === 'dag' ? 0.8 : 0.5
-    sol.position.copy(mitt).addScaledVector(lage === 'dag' ? solriktning(115, 40) : solriktning(222, 8), 60)
-    sol.intensity = lage === 'dag' ? 4 : 0.15
+    const l = LJUS[lage]
+    sol.color.setHex(l.farg)
+    sol.intensity = l.styrka
+    sol.position.copy(himmel.solRiktning).multiplyScalar(100)
+    skuggor.riktning(himmel.solRiktning, l.solvidd)
     sattMiljo(lage === 'dag' ? { sno: 0, natt: 0 } : { sno: 1, natt: 1 })
   }
   satt(ctx.lage)
-  return { grupp, sattLage: satt, kasta() { sol.dispose(); Object.values(himmel).forEach((t) => t?.dispose()) } }
-}
-
-export function skapaBild(r: WebGPURenderer, scen: Scene, kamera: Camera, _ctx: Sammanhang): Bildkedja {
-  return { rendera: () => r.render(scen, kamera), sattLage() {}, kasta() {} }
+  return {
+    grupp,
+    sattLage(lage) { himmel.sattLage(lage); satt(lage) },
+    uppdatera(_dt, _tid, kamera: Camera) { skuggor.uppdatera(kamera) },
+    ritaOmSkuggor: () => skuggor.ritaOm(),
+    kasta() { skuggor.kasta(); himmel.kasta(); sol.dispose() }
+  }
 }

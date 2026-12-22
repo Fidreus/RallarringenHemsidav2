@@ -1,5 +1,6 @@
 // Hämtar fria (CC0) texturer, himlar och modeller från Poly Haven enligt tillgangar/*.json.
 // Kör: node scripts/hamta-tillgangar.mjs [modul ...]
+// En textur kan också anges som ["1k", "diff", "nor"] när bara vissa av kartorna diff, nor och arm behövs.
 // Format: { "texturer": { "<poly haven-id>": "1k" }, "himlar": { "<id>": "2k" }, "modeller": { "<id>": "1k" } }
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -22,11 +23,11 @@ const filer = async (id) => (await fetch(`https://api.polyhaven.com/files/${id}`
 
 for (const f of readdirSync(join(rot, 'tillgangar')).filter((f) => f.endsWith('.json') && (!bara.length || bara.includes(f.replace('.json', ''))))) {
   const m = JSON.parse(readFileSync(join(rot, 'tillgangar', f), 'utf8'))
-  for (const [id, res] of Object.entries(m.texturer ?? {})) {
-    const a = await filer(id), mapp = join(ut, 'texturer', id)
-    await hamta(a.Diffuse[res].jpg.url, join(mapp, 'diff.jpg'))
-    await hamta(a.nor_gl[res].jpg.url, join(mapp, 'nor.jpg'))
-    await hamta(a.arm[res].jpg.url, join(mapp, 'arm.jpg'))
+  for (const [id, val] of Object.entries(m.texturer ?? {})) {
+    const [res, ...kartor] = [val].flat(), a = await filer(id), mapp = join(ut, 'texturer', id)
+    for (const [namn, kalla] of [['diff', 'Diffuse'], ['nor', 'nor_gl'], ['arm', 'arm']]) {
+      if (!kartor.length || kartor.includes(namn)) await hamta(a[kalla][res].jpg.url, join(mapp, `${namn}.jpg`))
+    }
   }
   for (const [id, res] of Object.entries(m.himlar ?? {})) await hamta((await filer(id)).hdri[res].hdr.url, join(ut, 'himlar', `${id}.hdr`))
   for (const [id, res] of Object.entries(m.modeller ?? {})) {

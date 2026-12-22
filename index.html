@@ -1,13 +1,24 @@
 <!doctype html>
-<html lang="sv">
+<html lang="sv" data-lage="dag">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#1c2a3a" />
+    <meta name="description" content="Rallarringen 66 i Växjö i 3D, på dagen och i juletid." />
+    <meta name="theme-color" content="#d2ccc0" />
     <title>Rallarringen</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23d2ccc0'/%3E%3Cpath d='M3 17 16 6l13 11' fill='none' stroke='%2397321f' stroke-width='4'/%3E%3Cpath d='M9 28V17h14v11' fill='none' stroke='%231b2632' stroke-width='3'/%3E%3C/svg%3E" />
+    <style>
+      html { background: #d2ccc0; color: #1b2632; }
+      html[data-lage='jul'] { background: #131f31; color: #f4e9d2; }
+      noscript { display: block; padding: 24px; font: 16px/1.5 system-ui, sans-serif; }
+    </style>
+    <script>
+      if (/[?&]lage=jul\b/.test(location.search)) document.documentElement.dataset.lage = 'jul'
+    </script>
   </head>
   <body>
     <div id="app"></div>
+    <noscript>Sidan visar Rallarringen i 3D och behöver JavaScript.</noscript>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>
 </html>

@@ -1,1 +1,8 @@
-{ "himlar": { "kloofendal_48d_partly_cloudy_puresky": "1k", "qwantani_dusk_2_puresky": "1k" } }
+{
+  "himlar": {},
+  "källor för src/varld/ljus/bered_himlar.py (Poly Haven, CC0)": {
+    "kloofendal_48d_partly_cloudy_puresky": "4k",
+    "qwantani_dusk_2_puresky": "2k",
+    "belfast_sunset_puresky": "2k"
+  }
+}

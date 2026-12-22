@@ -1,0 +1,7 @@
+{
+  "texturer": {
+    "fine_grained_wood": ["1k", "diff", "nor"],
+    "granular_concrete": ["1k", "diff", "nor"],
+    "snow_02": ["1k", "nor"]
+  }
+}

@@ -1,0 +1,109 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Lage } from '../varld/typer'
+import { adress, type Kvalitetsval } from './adress'
+import { useLager, type Fas } from './lager'
+import { Om } from './Om'
+import { Ritning } from './Ritning'
+import { forsokIgen, starta, stoppa, valjKvalitet, valjLage, valjVy } from './styr'
+import { vyerFor } from './titta/vyer'
+
+const NIVAER: [Kvalitetsval, string][] = [['auto', 'Automatisk'], ['lag', 'Låg'], ['mellan', 'Mellan'], ['hog', 'Hög']]
+const FEL: Partial<Record<Fas, { text: string; knapp?: string }>> = {
+  saknas: { text: 'Webbläsaren kan inte visa 3D-bilden. Den behöver WebGL 2. Prova en nyare webbläsare, eller slå på hårdvaruacceleration i inställningarna.' },
+  forlorad: { text: 'Datorns grafik stannade och bilden försvann. Det går oftast bra att starta den igen.', knapp: 'Visa bilden igen' },
+  fel: { text: 'Bilden gick inte att visa. Kontrollera att du har internet och försök igen.', knapp: 'Försök igen' }
+}
+
+/** I helskärm göms raden tills användaren rör sig. */
+function useHelskarm() {
+  const [pa, sattPa] = useState(false), [framme, sattFramme] = useState(true)
+  useEffect(() => {
+    const andra = () => sattPa(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', andra)
+    return () => document.removeEventListener('fullscreenchange', andra)
+  }, [])
+  useEffect(() => {
+    if (!pa) return sattFramme(true)
+    let t = 0
+    const visa = () => { sattFramme(true); clearTimeout(t); t = window.setTimeout(() => sattFramme(false), 2600) }
+    visa()
+    const h = ['pointermove', 'pointerdown', 'keydown'] as const
+    h.forEach((n) => window.addEventListener(n, visa))
+    return () => { clearTimeout(t); h.forEach((n) => window.removeEventListener(n, visa)) }
+  }, [pa])
+  const vaxla = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})
+  return { pa, framme, vaxla }
+}
+
+export function App() {
+  const bild = useRef<HTMLDivElement>(null)
+  const { fas, andel, vad, lage, vy, kvalitet, byter } = useLager()
+  const [om, sattOm] = useState(false)
+  const skarm = useHelskarm()
+
+  useEffect(() => {
+    starta(bild.current!).catch((e) => {
+      const f = (window as never as { __foto?: { klar: boolean; fel?: string } }).__foto
+      if (f) { f.fel = String(e?.stack ?? e); f.klar = true }
+    })
+    return stoppa
+  }, [])
+  useEffect(() => {
+    document.documentElement.dataset.lage = lage
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', lage === 'jul' ? '#101a2a' : '#d2ccc0')
+  }, [lage])
+
+  const fel = FEL[fas]
+  const vyer = vyerFor(lage)
+  return (
+    <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || undefined}>
+      <main className="bild">
+        <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={`Rallarringen 66 ${lage === 'jul' ? 'i juletid' : 'på dagen'}. Vrid med piltangenterna, zooma med plus och minus.`} />
+        <div className="vantan" data-klar={fas === 'klar' || undefined} aria-hidden={fas === 'klar'}>
+          <div className="vantan-inne">
+            <Ritning andel={fel ? 1 : andel} />
+            {fel ? (
+              <div className="fel" role="alert">
+                <p>{fel.text}</p>
+                {fel.knapp && <button type="button" className="knapp" onClick={forsokIgen}>{fel.knapp}</button>}
+              </div>
+            ) : (
+              <p className="forlopp" role="progressbar" aria-label="Laddar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(andel * 100)} aria-valuetext={`${vad}, ${Math.round(andel * 100)} procent`}>
+                <span>{vad}</span><span>{Math.round(andel * 100)} %</span>
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="byter" data-pa={(byter && fas === 'klar') || undefined} />
+      </main>
+
+      <header className="rad">
+        <h1>Rallarringen</h1>
+        <fieldset className="vaxel" role="radiogroup" aria-label="Dag eller jul">
+          {(['dag', 'jul'] as Lage[]).map((l) => (
+            <label key={l}>
+              <input type="radio" name="lage" value={l} checked={lage === l} onChange={() => void valjLage(l)} />
+              <span>{l === 'dag' ? 'Dag' : 'Jul'}</span>
+            </label>
+          ))}
+        </fieldset>
+        <nav className="vyer" aria-label="Vyer">
+          {vyer.map((v) => (
+            <button key={v.id} type="button" aria-pressed={vy === v.id} disabled={fas !== 'klar'} onClick={() => valjVy(v.id)}>{v.namn}</button>
+          ))}
+        </nav>
+        <div className="verktyg">
+          <label className="kvalitet">
+            <span>Bildkvalitet</span>
+            <select value={kvalitet} disabled={fas !== 'klar'} onChange={(e) => void valjKvalitet(e.target.value as Kvalitetsval)}>
+              {NIVAER.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+            </select>
+          </label>
+          {document.fullscreenEnabled && <button type="button" onClick={skarm.vaxla}>{skarm.pa ? 'Avsluta helskärm' : 'Helskärm'}</button>}
+          <button type="button" onClick={() => sattOm(true)}>Om sidan</button>
+        </div>
+      </header>
+      {om && <Om stang={() => sattOm(false)} />}
+    </div>
+  )
+}

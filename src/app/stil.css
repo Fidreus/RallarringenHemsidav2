@@ -1,0 +1,174 @@
+/* Ramen runt bilden är husets fasad: gråbeige lockpanel med vita foder. I juletid är den nattblå med fönsterljus. */
+:root {
+  --panel: #d2ccc0;
+  --skugga: rgb(60 50 34 / 0.09);
+  --dager: rgb(255 255 255 / 0.22);
+  --foder: #fbfaf6;
+  --text: #1b2632;
+  --text2: #48525c;
+  --markor: #97321f;
+  --yta: #f2efe8;
+  --glas: #b9c7d0;
+  --kant: 14px;
+  --ton: 1.4s ease-in-out;
+  color-scheme: light;
+  font-family: 'Familjen Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  font-size: 16px;
+}
+:root[data-lage='jul'] {
+  --panel: #131f31;
+  --skugga: rgb(0 0 0 / 0.2);
+  --dager: rgb(150 180 225 / 0.05);
+  --foder: #8b97a8;
+  --text: #f4e9d2;
+  --text2: #b9bcc0;
+  --markor: #ffc163;
+  --yta: #1a2940;
+  --glas: #ffc163;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--panel); color: var(--text); }
+button, select, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--markor); outline-offset: 4px; }
+
+.ram {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: max(var(--kant), env(safe-area-inset-top)) max(var(--kant), env(safe-area-inset-right)) env(safe-area-inset-bottom) max(var(--kant), env(safe-area-inset-left));
+  background-color: var(--panel);
+  background-image: repeating-linear-gradient(90deg, var(--dager) 0 1px, transparent 1px 7px, var(--skugga) 7px 8px, transparent 8px 38px);
+  transition: background-color var(--ton), color var(--ton);
+}
+.bild {
+  position: relative;
+  overflow: hidden;
+  background: var(--yta);
+  outline: 4px solid var(--foder);
+  box-shadow: 0 6px 5px 3px rgb(0 0 0 / 0.16);
+  transition: outline-color var(--ton), background-color var(--ton);
+}
+.duk { position: absolute; inset: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.duk:active { cursor: grabbing; }
+.duk:focus-visible { outline: none; }
+.duk:focus-visible::after { content: ''; position: absolute; inset: 3px; border: 2px solid var(--markor); box-shadow: 0 0 0 1px var(--panel); pointer-events: none; }
+
+/* Raden under bilden ---------------------------------------------------------- */
+.rad {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: center;
+  column-gap: 28px;
+  min-height: 66px;
+  padding: 6px 4px 2px;
+}
+h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; }
+.rad button, .rad select, .vaxel span { min-height: 44px; }
+.rad button:disabled, .rad select:disabled { opacity: 0.55; cursor: default; }
+
+.vaxel { display: flex; border: 0; padding: 0; min-width: 0; }
+.vaxel label { position: relative; display: flex; align-items: center; cursor: pointer; }
+.vaxel input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.vaxel span {
+  display: grid; place-items: center; min-width: 58px; min-height: 34px; padding: 0 14px 1px;
+  border: 1.5px solid var(--text); font-weight: 600; transition: background-color 0.25s, color 0.25s;
+}
+.vaxel label:last-child span { border-left: 0; }
+.vaxel input:checked + span { background: var(--text); color: var(--panel); }
+.vaxel input:focus-visible + span { outline: 2px solid var(--markor); outline-offset: 3px; }
+
+.vyer { display: flex; justify-content: center; gap: 26px; }
+.vyer button { position: relative; white-space: nowrap; font-size: 17px; }
+.vyer button::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 8px; height: 2px; background: var(--markor);
+  transform: scaleX(0); transform-origin: left; transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.vyer button[aria-pressed='true']::after { transform: none; }
+
+.verktyg { display: flex; align-items: center; gap: 22px; font-size: 15px; color: var(--text2); }
+.kvalitet { display: flex; align-items: center; gap: 6px; }
+.kvalitet select { appearance: none; border: 0; border-radius: 0; background: none; padding: 0 16px 0 0; color: var(--text); cursor: pointer; field-sizing: content;
+  background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 5px top 53% / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 50%) right 0 top 53% / 5px 5px no-repeat; }
+.kvalitet option { background: var(--yta); color: var(--text); }
+@media (hover: hover) {
+  .vyer button:not(:disabled):hover, .verktyg button:hover { color: var(--markor); }
+}
+
+/* Väntan ---------------------------------------------------------------------- */
+.vantan { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; background: var(--yta); transition: opacity 1.1s ease-in-out, visibility 0s 1.1s, background-color var(--ton); }
+.vantan[data-klar] { opacity: 0; visibility: hidden; pointer-events: none; }
+.vantan:not([data-klar]) { transition: background-color var(--ton); }
+.vantan-inne { width: min(640px, 100%); }
+.ritning { display: block; width: 100%; height: auto; overflow: visible; }
+.ritning path { fill: none; stroke: var(--text); stroke-width: 0.05; stroke-dasharray: 1; stroke-dashoffset: calc(1 - clamp(0, (var(--p) - var(--f)) / 0.06, 1)); transition: stroke-dashoffset 0.5s ease-out; }
+.ritning .fin { stroke-width: 0.026; opacity: 0.6; }
+.ritning .ljus { stroke: none; fill: var(--glas); opacity: clamp(0, (var(--p) - 0.8) * 5, 1); transition: opacity 0.6s; }
+.forlopp { display: flex; justify-content: space-between; padding-top: 14px; font-size: 16px; font-variant-numeric: tabular-nums; }
+.fel { display: grid; justify-items: start; gap: 18px; padding-top: 20px; max-width: 52ch; line-height: 1.5; }
+.knapp { min-height: 44px; padding: 0 20px 1px; border: 1.5px solid var(--text); font-weight: 600; }
+.knapp:hover { background: var(--text); color: var(--panel); }
+
+/* Tunn linje i bildens nederkant medan ett byte förbereds. Syns bara om det dröjer. */
+.byter { position: absolute; left: 0; bottom: 0; height: 3px; width: 30%; background: var(--markor); opacity: 0; pointer-events: none; }
+.byter[data-pa] { animation: glid 1.6s 0.7s ease-in-out infinite alternate; }
+@keyframes glid { from { opacity: 1; transform: none; } to { opacity: 1; transform: translateX(233%); } }
+
+/* Om sidan -------------------------------------------------------------------- */
+.om { margin: auto; width: min(560px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); padding: 0; border: 4px solid var(--foder); background: var(--yta); color: var(--text); overflow: auto; }
+.om::backdrop { background: rgb(12 18 28 / 0.5); }
+.om-inne { padding: 28px 30px 30px; line-height: 1.5; }
+.om h2 { font-size: 25px; font-weight: 600; letter-spacing: -0.015em; }
+.om h3 { font-size: 17px; font-weight: 600; margin: 24px 0 6px; }
+.om dl div { display: grid; grid-template-columns: 9.5em 1fr; gap: 12px; padding: 7px 0; border-top: 1px solid color-mix(in srgb, var(--text) 18%, transparent); }
+.om dt { color: var(--text2); }
+.om dd { margin: 0; }
+.om a { color: inherit; text-decoration-color: var(--markor); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+.om-topp { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px; }
+.om .knapp { min-height: 38px; padding: 0 16px 1px; }
+
+/* Smalare skärmar ------------------------------------------------------------- */
+@media (max-width: 1080px) {
+  .rad { grid-template-columns: auto 1fr auto; row-gap: 0; padding-top: 12px; }
+  .vaxel { justify-self: start; }
+  .vyer { grid-row: 2; grid-column: 1 / -1; justify-content: flex-start; }
+}
+@media (max-width: 720px) {
+  :root { --kant: 9px; }
+  .rad { grid-template-columns: 1fr auto; padding: 12px 3px 4px; }
+  h1 { font-size: 25px; }
+  .vaxel { justify-self: end; }
+  .vyer { justify-content: space-between; gap: 0 9px; flex-wrap: wrap; padding-top: 4px; }
+  .vyer button { font-size: min(16px, 4.27vw); }
+  .verktyg { grid-column: 1 / -1; justify-content: space-between; gap: 14px; }
+  .om-inne { padding: 22px 20px 24px; }
+  .om dl div { grid-template-columns: 1fr; gap: 0; }
+}
+/* Telefon på tvären: låt bilden få höjden. */
+@media (max-height: 480px) and (min-width: 600px) {
+  :root { --kant: 8px; }
+  .rad { grid-template-columns: auto 1fr auto; column-gap: 18px; min-height: 46px; padding: 2px; }
+  .vyer { grid-row: auto; grid-column: auto; gap: 16px; padding: 0; justify-content: center; }
+  .vyer button, .verktyg { font-size: 14px; }
+  h1, .kvalitet span { display: none; }
+  .verktyg { grid-column: auto; gap: 14px; }
+}
+
+.ram[data-helskarm] { padding: 0; grid-template-rows: 1fr; }
+.ram[data-helskarm] .bild { outline-width: 0; box-shadow: none; }
+/* I helskärm ligger raden över bilden och behöver egen botten. En aning genomskinlig: Chromium klipper annars duken fel under en helt tät yta. */
+.ram[data-helskarm] .rad { background: color-mix(in srgb, var(--panel) 97%, transparent); position: absolute; inset: auto 0 0; padding-inline: 20px; padding-bottom: max(6px, env(safe-area-inset-bottom)); transform: translateY(101%); transition: transform 0.35s ease; }
+.ram[data-helskarm][data-framme] .rad, .ram[data-helskarm] .rad:hover, .ram[data-helskarm] .rad:has(:focus-visible) { transform: none; }
+
+.ram[data-ui='nej'] { padding: 0; grid-template-rows: 1fr; }
+.ram[data-ui='nej'] .rad { display: none; }
+.ram[data-ui='nej'] .bild { outline-width: 0; box-shadow: none; }
+.ram[data-foto] * { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::after { animation-duration: 0s; }
+  .vyer button::after, .ram[data-helskarm] .rad, .ritning path { transition: none; }
+  .byter[data-pa] { animation: none; opacity: 1; width: 100%; }
+}
