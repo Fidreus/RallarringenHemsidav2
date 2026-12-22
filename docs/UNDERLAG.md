@@ -39,7 +39,7 @@ Avvikelser mot bilderna: **nr 68 är svart i dag**, inte röd, och **nr 10 och 1
 | Källa | Ger | Får användas i sajten? |
 |---|---|---|
 | OpenStreetMap | Husgrunder, entréer, garage, vägar | Ja, med texten "© OpenStreetMaps bidragsgivare" (ODbL) |
-| Era drönar- och kvällsbilder | Färger, fasader, material, stämning | Ja, om fotografen är med på det. Inga bilder ligger i repot, eftersom de visar registreringsskyltar och en person |
+| Era drönar- och kvällsbilder | Färger, fasader, material, stämning | Som referens, i [referens/](referens/). Personen på drönarbilden är pixlad. Bilarna tillhör nr 66, som har godkänt det. Lägg inte ut bilderna på sajten utan att fråga |
 | Lantmäteriet, ortofoto 16 cm från 1 juli 2025 | Tomter, häckar, uppfarter, träd | Nedladdningsprodukten: CC BY 4.0. Hittills bara använt som referens |
 | Lantmäteriet, markhöjdmodell (mars 2026) | Exakt marknivå, vallar och slänter | CC BY 4.0, kräver konto |
 | Lantmäteriet, Laserdata Skog (mars 2026) | Takhöjder och trädhöjder | CC BY 4.0 med extra villkor för personuppgifter, kräver konto |
@@ -68,7 +68,7 @@ Vid midvinter står solen som högst knappt 10° över horisonten i Växjö och 
 
 ## Integritet
 
-Sajten bör inte visa namn, registreringsskyltar eller igenkännbara personer, och bilar bör vara generiska. Stäm gärna av med grannarna innan den blir offentlig.
+Sajten bör inte visa namn, registreringsskyltar eller igenkännbara personer, och bilar bör sakna skyltar. Undantag i modell: på uppfarten till nr 66 står en röd Tesla Model 3 Performance och en vit Tesla Model Y i nya utförandet (bilarna på fotona är gamla). Stäm gärna av med grannarna innan den blir offentlig.
 
 ## Saknas
 
