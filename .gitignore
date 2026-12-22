@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.foto/
+*.local
+*.blend1
+__pycache__/

@@ -42,7 +42,7 @@
     { "nr": 60, "typ": "A", "fasad": "ljusgrå",       "hex": "#DADBD7", "sakerhet": "foto" },
     { "nr": 62, "typ": "A", "fasad": "röd",           "hex": "#8E2323", "sakerhet": "foto" },
     { "nr": 64, "typ": "A", "fasad": "skiffergrå",    "hex": "#454C52", "detaljer": "Orange trädetaljer (stolpe, fönsteröverstycken), mörka vindskivor med snickarglädje i nocken", "sakerhet": "bekraftad" },
-    { "nr": 66, "typ": "A", "fasad": "greige",        "hex": "#B5AC9B", "parkering": "garage", "bilar": [{ "modell": "Tesla Model 3 Performance", "farg": "röd" }, { "modell": "Tesla Model Y, nya utförandet", "farg": "vit" }], "detaljer": "Vita foder, knutar och vindskivor, svart entréstolpe, ljus ytterdörr med solfjädersfönster, vit garageport, två takfönster mot gatan, låg blockstensmur, klotformad buske", "sakerhet": "bekraftad" },
+    { "nr": 66, "typ": "A", "fasad": "greige",        "hex": "#B5AC9B", "parkering": "garage", "bilar": [{ "modell": "Tesla Model 3 Performance", "farg": "röd" }, { "modell": "Tesla Model Y Juniper", "farg": "vit" }], "detaljer": "Vita foder, knutar och vindskivor, svart entréstolpe, ljus ytterdörr med solfjädersfönster, vit garageport, två takfönster mot gatan, låg blockstensmur, klotformad buske", "sakerhet": "bekraftad" },
     { "nr": 68, "typ": "A", "fasad": "svart",         "hex": "#232426", "parkering": "carport", "detaljer": "Omålad från röd till svart enligt boende (dec 2026). Fotona visar den gamla röda färgen.", "sakerhet": "bekraftad" },
     { "nr": 70, "typ": "A", "fasad": "ljusgrå",       "hex": "#D2D1CB", "sakerhet": "lag" }
   ]

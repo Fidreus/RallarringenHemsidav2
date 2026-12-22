@@ -53,8 +53,8 @@ Filer att hämta hos Lantmäteriet (dl1.lantmateriet.se):
 
 ## Teknik (förslag)
 
-- **Vite, TypeScript, Three.js och React Three Fiber.** Världen blir en egen modul som alla lägen delar: promenadvy, bilspel, jul och framtida spel.
-- **WebGPU med WebGL 2 som reserv.** Three.js 0.188 har inbyggt stöd för de effekter som ger realism: indirekt ljus (SSGI), kontaktskuggor (GTAO), reflektioner (SSR), kantutjämning (TRAA), glöd, ljusstrålar och kaskadskuggor.
+- **Vite, TypeScript och Three.js, med React för knappar och menyer.** Världen är en egen modul utan React (`src/varld`) som alla lägen delar: promenadvy, bilspel, jul och framtida spel.
+- **WebGL 2 som standard, WebGPU som val (`?webgpu` i adressen).** Koden är gemensam. WebGPU går inte att köra i byggmiljön och är därför otestat tills någon provar i en vanlig webbläsare. Three.js 0.188 har inbyggt stöd för de effekter som ger realism: indirekt ljus (SSGI), kontaktskuggor (GTAO), reflektioner (SSR), kantutjämning (TRAA), glöd, ljusstrålar och kaskadskuggor.
 - **Rapier** för fysik och bilkörning.
 - **Hus genereras i kod** ur `hus.json` och `karta.json`. En färgändring är då en rad i en fil.
 - **Kvalitetsnivåer** för mobil, vanlig dator och speldator.
@@ -68,7 +68,7 @@ Vid midvinter står solen som högst knappt 10° över horisonten i Växjö och 
 
 ## Integritet
 
-Sajten bör inte visa namn, registreringsskyltar eller igenkännbara personer, och bilar bör sakna skyltar. Undantag i modell: på uppfarten till nr 66 står en röd Tesla Model 3 Performance och en vit Tesla Model Y i nya utförandet (bilarna på fotona är gamla). Stäm gärna av med grannarna innan den blir offentlig.
+Sajten bör inte visa namn, registreringsskyltar eller igenkännbara personer, och bilar bör sakna skyltar. Undantag i modell: på uppfarten till nr 66 står en röd Tesla Model 3 Performance och en vit Tesla Model Y Juniper (bilarna på fotona är gamla). Stäm gärna av med grannarna innan den blir offentlig.
 
 ## Saknas
 

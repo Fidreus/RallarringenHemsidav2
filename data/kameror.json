@@ -1,0 +1,41 @@
+{
+ "_om": "Kameror i världskoordinater. ref-* är uträknade ur referensfotona i docs/referens och ska ge samma vinkel som fotot.",
+ "ref-dronare": {
+  "pos": [
+   -34.047,
+   16.846,
+   40.317
+  ],
+  "kvat": [
+   -0.26239,
+   0.46826,
+   0.14755,
+   0.83073
+  ],
+  "fov": 38.67,
+  "bild": [
+   2000,
+   1125
+  ],
+  "foto": "docs/referens/66-dronare.jpg"
+ },
+ "ref-kvall": {
+  "pos": [
+   -39.189,
+   1.565,
+   23.366
+  ],
+  "kvat": [
+   0.01186,
+   0.81835,
+   -0.01397,
+   0.57443
+  ],
+  "fov": 59.18,
+  "bild": [
+   2000,
+   1500
+  ],
+  "foto": "docs/referens/66-kvall.jpg"
+ }
+}
