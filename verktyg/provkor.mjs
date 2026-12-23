@@ -200,7 +200,8 @@ try {
     return avstand(a, await kamera(m)) < 0.01 && (await m.locator('.vyer [aria-pressed=true]').textContent()) === 'Entrén'
   })
   await steg('mobil: inget sticker ut i sidled och knapparna är minst 44 px höga', async () => m.evaluate(() => {
-    const ute = [...document.querySelectorAll('.rad *')].filter((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1 })
+    const ute = [...document.querySelectorAll('.rad *')].filter((e) => { if (e.closest('.vyer') && !e.matches('.vyer')) return false // går att dra i sidled
+       const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1 })
     const laga = [...document.querySelectorAll('.rad button')].filter((e) => e.getBoundingClientRect().height < 43.5)
     return !ute.length && !laga.length
   }))

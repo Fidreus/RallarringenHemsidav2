@@ -134,6 +134,10 @@ export function valjHus(hus: number) {
   titta?.gaTill(null, hus)
 }
 
+/** Spelets filer hämtas redan när pekaren närmar sig knappen, så att klicket räknas som ett tryck när ljudet startar. */
+export const hamtaRutor = () => import('../spel/gokart/ui/Spelrutor')
+export const hamtaSpel = () => { hamtaRutor().catch(() => {}); import('../spel/gokart').catch(() => {}) }
+
 /** Gokartspelet laddas först när någon vill köra. Rutorna (Spelrutor) visas av sidan så länge spelet är öppet. */
 export function oppnaSpel() {
   const v = varld, nr = omgang

@@ -6,10 +6,10 @@ import { Gatukarta } from './Gatukarta'
 import { useLager, type Fas } from './lager'
 import { Om } from './Om'
 import { Ritning } from './Ritning'
-import { forsokIgen, oppnaSpel, starta, stoppa, valjHus, valjKvalitet, valjLage, valjVy } from './styr'
+import { forsokIgen, hamtaRutor, hamtaSpel, oppnaSpel, starta, stoppa, valjHus, valjKvalitet, valjLage, valjVy } from './styr'
 import { vyerFor } from './titta/vyer'
 
-const Spelrutor = lazy(() => import('../spel/gokart/ui/Spelrutor').then((m) => ({ default: m.Spelrutor })))
+const Spelrutor = lazy(() => hamtaRutor().then((m) => ({ default: m.Spelrutor })))
 const smal = () => matchMedia('(max-width: 720px)').matches
 
 const NIVAER: [Kvalitetsval, string][] = [['lag', 'Låg'], ['mellan', 'Mellan'], ['hog', 'Hög']]
@@ -60,13 +60,14 @@ export function App() {
   }, [lage])
 
   useEffect(() => { if (spelar) sattKarta(false) }, [spelar])
+  useEffect(() => { document.querySelector('.vyer [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [vy, spelar])
 
   const fel = FEL[fas]
   const vyer = vyerFor(lage), procent = Math.round(andel * 100)
   return (
     <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || undefined} data-spel={spelar ? (skede === 'meny' ? 'meny' : 'kor') : undefined}>
       <main className="bild">
-        <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={`${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${lage === 'jul' ? 'i juletid' : 'på dagen'}. Vrid med piltangenterna, zooma med plus och minus.`} />
+        <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spelar ? 'Gokartspelet Rallarrallyt' : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${lage === 'jul' ? 'i juletid' : 'på dagen'}. Vrid med piltangenterna, zooma med plus och minus.`} />
         {spelar && <Suspense><Spelrutor /></Suspense>}
         {karta && fas === 'klar' && <Gatukarta valt={hus} valj={(nr) => { valjHus(nr); if (smal()) sattKarta(false) }} stang={() => sattKarta(false)} />}
         <div className="vantan" data-klar={fas === 'klar' || undefined} aria-hidden={fas === 'klar'}>
@@ -84,8 +85,8 @@ export function App() {
             )}
           </div>
         </div>
-        {bygger && fas === 'klar' && <p className="bygger" aria-hidden="true"><span>Anpassar bilden till din dator</span><span>{procent} %</span></p>}
-        <div className="byter" data-pa={((byter || bygger) && fas === 'klar') || undefined} />
+        {bygger && !spelar && fas === 'klar' && <p className="bygger" aria-hidden="true"><span>Anpassar bilden till din dator</span><span>{procent} %</span></p>}
+        <div className="byter" data-pa={((byter || bygger) && !spelar && fas === 'klar') || undefined} />
         <p className="dold" role="status">{besked}</p>
       </main>
 
@@ -106,7 +107,7 @@ export function App() {
         </nav>}
         {!spelar && <div className="gor">
           <button type="button" className="knapp" disabled={fas !== 'klar'} aria-expanded={karta} onClick={() => sattKarta(!karta)}>{hus ? `Hus nr ${hus}` : 'Hitta ditt hus'}</button>
-          <button type="button" className="knapp kor" disabled={fas !== 'klar'} onClick={oppnaSpel}>Kör gokart</button>
+          <button type="button" className="knapp kor" disabled={fas !== 'klar'} onPointerEnter={hamtaSpel} onFocus={hamtaSpel} onClick={oppnaSpel}>Kör gokart</button>
         </div>}
         {!spelar && <div className="verktyg">
           <label className="kvalitet">

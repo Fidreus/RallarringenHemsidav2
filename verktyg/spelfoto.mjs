@@ -73,7 +73,7 @@ const V = `({
   fick: (l, k, h) => h.some((e) => e.typ === 'fick' && e.kart === 0), traff: (l, k) => k.snurr > 0.4 && k.snurr < 0.75, krock: (l, k, h) => h.some((e) => e.typ === 'krock' && e.kart === 0 && e.styrka > 0.3),
   innan: (l, k) => k.s > 273 && k.s < 278 && l.tid > 6, harnal: (l, k) => k.s > 291 && k.s < 297 && l.tid > 6, slalom: (l, k) => k.s > 186 && k.s < 190, norr: (l, k) => k.s > 100 && k.s < 104, ost: (l, k) => k.s > 160 && k.s < 164, vast: (l, k) => k.s > 40 && k.s < 44, ramp: (l, k) => k.s > 243 && k.s < 247,
   fika: (l, k) => l.karts.some((o) => o.fika > 0.5 && Math.hypot(o.x - k.x, o.z - k.z) < 9 && o !== k) || k.fika > 1, boll: (l, k) => l.foremal.some((f) => f.slag === 'boll' && Math.hypot(f.x - k.x, f.z - k.z) < 7), klippare: (l, k) => l.foremal.some((f) => f.slag === 'klippare' && Math.hypot(f.x - k.x, f.z - k.z) < 7 && (f.x - k.x) * -Math.sin(k.rikt) + (f.z - k.z) * -Math.cos(k.rikt) > 2), pol: (l, k) => l.foremal.some((f) => f.slag === 'pol' && Math.hypot(f.x - k.x, f.z - k.z) < 7 && (f.x - k.x) * -Math.sin(k.rikt) + (f.z - k.z) * -Math.cos(k.rikt) > 3),
-  paus: (l) => l.tid > 10, spoke: (l, k) => l.spokeLage && l.tid > 30 && Math.hypot(l.spokeLage.x - k.x, l.spokeLage.z - k.z) > 2, bulle: (l, k) => l.bana.gomda.some(([x, z], i) => !l.hittade?.[i] && Math.hypot(x - k.x, z - k.z) < 8 && (x - k.x) * -Math.sin(k.rikt) + (z - k.z) * -Math.cos(k.rikt) > 4),
+  paus: (l) => l.tid > 10, spoke: (l, k) => l.spokeLage && l.tid > 28 && Math.hypot(l.spokeLage.x - k.x, l.spokeLage.z - k.z) > 2, bulle: (l, k) => l.bana.gomda.some(([x, z], i) => !l.hittade?.[i] && Math.hypot(x - k.x, z - k.z) < 8 && (x - k.x) * -Math.sin(k.rikt) + (z - k.z) * -Math.cos(k.rikt) > 4),
   vastpa: (l, k) => k.vast > 2, losdel: (l, k, h) => h.some((e) => e.typ === 'krock' && e.kart === 0 && e.mot === 'losdel'), bakat: (l) => l.tid > 6, narkamp: (l, k) => l.tid > 5 && l.karts.filter((o) => o !== k && Math.hypot(o.x - k.x - Math.sin(k.rikt) * -5, o.z - k.z - Math.cos(k.rikt) * -5) < 3.5).length > 1,
   varv: (l, k, h) => h.some((e) => e.typ === 'varv' && e.kart === 0), sista: (l, k, h) => h.some((e) => e.typ === 'sistaVarvet' && e.kart === 0), mal: (l, k) => k.mal !== null && l.tid - k.mal > 0.9, runda: (l, k) => k.mal !== null && l.tid - k.mal > 3
 })`
@@ -124,7 +124,7 @@ try {
       if (!n) break
       const i = await s.evaluate(({ n, bilder }) => {
         const S = window.S, l = S.g.lopp, k = l.karts[0], t = performance.now()
-        if (n === 'bakat') { S.g.bakat = true; for (let i = 0; i < 5; i++) S.g.uppdatera(1 / 60) }
+        if (/bakat|spoke/.test(n)) { S.g.bakat = true; for (let i = 0; i < 5; i++) S.g.uppdatera(1 / 60) }
         for (let i = 0; i < bilder; i++) S.v.steg(1 / 60)
         S.g.bakat = null
         const i = S.v.info, r = (x) => Math.round(x * 10) / 10
@@ -194,14 +194,18 @@ async function provkor(s) {
     const l = S.g.lopp, k = l.karts[0], n = [], kam = S.v.kamera.position
     let fx = 0, fz = 0, kx = 0, kz = 0
     const nod = S.v.scen.getObjectByName(`gokart ${k.forare}`).parent
+    let ms = 0, bilder = 0
     while (l.tid < 20) {
+      const t = performance.now()
       S.g.uppdatera(1 / hz)
+      if (l.tid > 0) { ms += performance.now() - t; bilder++ }
       const p = nod.position, d = Math.hypot(p.x - fx, p.z - fz) * hz, c = Math.hypot(kam.x - kx, kam.z - kz) * hz
+      // Utan ryck och snurr: farten på bilden mot farten i reglerna
       if (l.tid > 2 && !k.snurr && !k.luft) n.push([d - Math.hypot(k.vx, k.vz), c])
       fx = p.x; fz = p.z; kx = kam.x; kz = kam.z
     }
     const kast = n.map(([d]) => Math.abs(d)).sort((a, b) => a - b), ryck = n.slice(1).map((x, j) => Math.abs(x[1] - n[j][1])).sort((a, b) => a - b), q = (a, p) => Math.round(a[Math.floor(a.length * p)] * 100) / 100
-    return { hz, x: k.x, z: k.z, tid: l.tid, avvik: [q(kast, 0.5), q(kast, 0.95)], ryck: [q(ryck, 0.5), q(ryck, 0.95)] }
+    return { hz, ms: Math.round((ms / bilder) * 100) / 100, x: k.x, z: k.z, tid: l.tid, avvik: [q(kast, 0.5), q(kast, 0.95)], ryck: [q(ryck, 0.5), q(ryck, 0.95)] }
   }, hz)
   const k = []
   for (const hz of [30, 60, 144]) { k.push(await korning(hz)); console.log('      ', JSON.stringify(k.at(-1))); await i('S.v.start(); S.spel.tillMenyn(); S.vanta(() => S.g.bakom)') }

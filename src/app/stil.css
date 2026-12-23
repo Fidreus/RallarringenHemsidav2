@@ -172,8 +172,9 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
   .vaxel { justify-self: end; }
   .gor { grid-row: 2; grid-column: 1 / -1; padding-top: 12px; }
   .gor .knapp { flex: 1; padding-inline: 10px; }
-  .vyer { grid-row: 3; gap: 0 18px; flex-wrap: wrap; padding-top: 4px; }
-  .vyer button { font-size: min(16px, 4.27vw); }
+  /* En rad som går att dra i sidled. Den tonar ut där det finns mer. */
+  .vyer { grid-row: 3; gap: 20px; padding: 4px 28px 0 0; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); }
+  .vyer button { font-size: 16px; }
   .verktyg { grid-row: 4; justify-content: space-between; gap: 14px; }
   .om-inne { padding: 22px 20px 24px; }
   .om dl div { grid-template-columns: 1fr; gap: 0; }
