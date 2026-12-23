@@ -9,16 +9,16 @@ https://rallarringen.se visar gatan i 3D, och topplistan i gokartspelet är geme
 ```
 besökare
    |  https
-Cloudflare        orange moln. Sparar de tunga filerna närmare besökaren
-   |  https, rakt till routern hemma
-Traefik           finns redan på Unraid. Släpper bara in Cloudflare och det egna nätet
-   |  http, på Traefiks dockernät
-rallarringen      den här containern. Visar sidan och svarar på /api/topplista
+routern           skickar port 80 och 443 vidare till Traefik
+   |
+Traefik           172.17.5.100, finns redan på Unraid. Har certifikatet
+   |  http, på DMZ-nätet
+rallarringen      172.17.5.41, den här containern. Visar sidan och svarar på /api/topplista
    |
 /mnt/user/appdata/rallarringen     topplistan, en liten fil per lista
 ```
 
-Allt som hör till sidan ligger i en container. Ingen databas, ingen öppen port på Unraid, och inget sparas om besökarna mer än raderna på topplistan.
+Allt som hör till sidan ligger i en container. Ingen databas, ingen öppen port på Unraids egen adress, och inget sparas om besökarna mer än raderna på topplistan.
 
 Klart är det när allt det här stämmer:
 
@@ -26,6 +26,47 @@ Klart är det när allt det här stämmer:
 2. En tid som körs på en telefon syns på topplistan i en annan telefon eller dator.
 3. `docker compose ps` säger `healthy`.
 4. Ägaren har fått rapporten som står sist i det här dokumentet.
+
+## Så är det uppsatt
+
+Sidan har varit igång så här sedan 23 december 2026. Är den redan driftsatt räcker det här avsnittet och Uppdatera. Stegen 1 till 10 är för den som sätter upp den från början.
+
+| Vad | Värde |
+|---|---|
+| Unraid | Colossus, 172.17.1.5 |
+| Containern | `rallarringen`, 172.17.5.41, port 8080 |
+| Nätet | `br0.100`: DMZ på VLAN 100, 172.17.5.0/24, macvlan. Containern har en egen adress där |
+| Traefik | 172.17.5.100, version 3. En vanlig container, inte en del av någon compose |
+| Hur Traefik hittar sidan | Etiketterna i `docker-compose.yml`. De andra sidorna står i `/mnt/user/appdata/traefik/dynamic/routes.yml`, och där finns inget om den här |
+| Certifikat | Let's Encrypt genom certresolvern `letsencrypt` (`httpChallenge`), ett för båda namnen. Traefik förnyar det själv |
+| DNS | Azure DNS. `rallarringen.se` är en A-post med adressen hemma, `www` en CNAME till `home.idreus.se` |
+| Cloudflare | Används inte. Vill ägaren ha det senare: se Om Cloudflare ska stå framför |
+| Koden | `/mnt/user/appdata/rallarringen-kod`, grenen `claude/charming-davinci-wr3j7v`. `main` innehåller bara en README |
+
+`docker-compose.dmz.yml` ger containern dess adress. Raden `COMPOSE_FILE` i `.env` gör att den alltid är med, så kommandona skrivs som vanligt. Det här står i `.env`:
+
+```ini
+COMPOSE_FILE=docker-compose.yml:docker-compose.dmz.yml
+DOMAN=rallarringen.se
+TRAEFIK_NAT=br0.100
+DMZ_ADRESS=172.17.5.41
+TRAEFIK_ENTRYPOINT=https,httpsalt
+TRAEFIK_CERTRESOLVER=letsencrypt
+TRAEFIK_ETIKETTER=true
+EGET_NAT=172.17.0.0/16
+LITA_PA_PROXY=traefik
+SLAPP_IN=0.0.0.0/0,::/0
+DATAMAPP=/mnt/user/appdata/rallarringen
+PUID=99
+PGID=100
+TZ=Europe/Stockholm
+```
+
+Tre saker att komma ihåg:
+
+- **Adressen hemma** står inskriven i A-posten för `rallarringen.se`. Byts den ut slutar sidan att fungera utan www, och certifikatet går inte att förnya, tills posten är ändrad. `www` följer med av sig själv.
+- **Port 80** måste vara öppen från routern till Traefik. Let's Encrypt frågar där när certifikatet förnyas.
+- **Containern når inte sidans egen adress på internet**, för trafiken kommer inte tillbaka in i DMZ. Prov av https://rallarringen.se körs därför med `docker run --network host`, som i steg 10.
 
 ## Det här behöver agenten
 
@@ -56,7 +97,7 @@ Agenten får göra det här själv:
 
 Agenten frågar ägaren först, varje gång:
 
-- Allt i Cloudflare och på GitHub. Ägaren gör det själv, efter listorna här.
+- Allt i DNS, på GitHub och i Cloudflare. Ägaren gör det själv, efter listorna här.
 - Allt i Traefiks egna inställningar och filer, och att starta om Traefik.
 - Routern, brandväggen och Unraids inställningar.
 - Att ta bort eller skriva över något i `/mnt/user/appdata`, också en rad på topplistan och en säkerhetskopia som läses tillbaka.
@@ -120,12 +161,12 @@ Visa den öppna delen, som ska till GitHub:
 cat /root/.ssh/rallarringen.pub
 ```
 
-**Ägaren gör:** öppna projektet på GitHub, Settings, Deploy keys, Add deploy key. Klistra in raden, kalla den Unraid och låt rutan Allow write access vara tom. Tala om för agenten vad kontot som äger projektet heter, och vilken gren som är den färdiga. Här nedan står de som `KONTO` och `main`.
+**Ägaren gör:** öppna projektet på GitHub, Settings, Deploy keys, Add deploy key. Klistra in raden, kalla den Unraid och låt rutan Allow write access vara tom. Tala om för agenten vad kontot som äger projektet heter, och vilken gren som är den färdiga. Här nedan står de som `KONTO` och `GREN`. I december 2026 var kontot `Fidreus` och grenen `claude/charming-davinci-wr3j7v`, för `main` innehöll bara en README.
 
 Hämta:
 
 ```
-git clone -b main -c core.sshCommand="ssh -i /root/.ssh/rallarringen -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" git@github.com:KONTO/RallarringenHemsidav2.git /mnt/user/appdata/rallarringen-kod
+git clone -b GREN -c core.sshCommand="ssh -i /root/.ssh/rallarringen -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" git@github.com:KONTO/RallarringenHemsidav2.git /mnt/user/appdata/rallarringen-kod
 ```
 
 Kolla att allt kom med:
@@ -139,9 +180,9 @@ ls /mnt/user/appdata/rallarringen-kod/docker-compose.yml /mnt/user/appdata/ralla
 | `Permission denied (publickey)` | Nyckeln är inte inlagd på GitHub än, eller i fel projekt. |
 | `Repository not found` | Fel konto eller namn i adressen, eller en nyckel som hör till ett annat projekt. |
 | `already exists and is not an empty directory` | Koden är redan hämtad. Kör `git -C /mnt/user/appdata/rallarringen-kod pull --ff-only`. |
-| `Remote branch main not found`, eller `ls` hittar inga filer | Fel gren. Fråga ägaren vilken som är den färdiga. |
+| `Remote branch ... not found`, eller `ls` hittar inga filer | Fel gren. Fråga ägaren vilken som är den färdiga. |
 
-Andra sätt: en token av sorten fine-grained som bara har Contents: Read-only för det här projektet. Den skriver ägaren själv in som lösenord när `git clone https://github.com/KONTO/RallarringenHemsidav2.git` frågar, aldrig i själva adressen eftersom den då sparas i klartext. Eller en färdigbyggd bild från GitHubs eget bildförråd, så att Unraid slipper bygga. Det är inte uppsatt.
+Andra sätt: en git-kopia från en dator som redan har koden, se Uppdatera. Så gjordes det första gången. Eller en token av sorten fine-grained som bara har Contents: Read-only för det här projektet. Den skriver ägaren själv in som lösenord när `git clone https://github.com/KONTO/RallarringenHemsidav2.git` frågar, aldrig i själva adressen eftersom den då sparas i klartext. Eller en färdigbyggd bild från GitHubs eget bildförråd, så att Unraid slipper bygga. Det är inte uppsatt.
 
 ## Steg 3. Inställningarna
 
@@ -179,7 +220,25 @@ Ta sedan reda på hur Traefik är inställd. Kommandona läser bara. Svaren skri
 docker inspect -f '{{range $n, $v := .NetworkSettings.Networks}}{{println $n}}{{end}}' traefik
 ```
 
-Ett namn: ta det. Flera: ta det som de andra sidorna bakom Traefik använder, se nästa kommando. Heter det `host`, `br0` eller `bridge` stannar agenten och frågar, för då når Traefik containrar på ett annat sätt. Ett `bridge` går inte att använda här: ägaren behöver skapa ett eget nät och lägga Traefik på det.
+Ett namn: ta det. Flera: ta det som de andra sidorna bakom Traefik använder, se nästa kommando. Är det ett macvlan eller ipvlan med egna adresser, som `br0.100`, behöver containern en egen ledig adress där. Heter det `host` eller `bridge` stannar agenten och frågar, för då når Traefik containrar på ett annat sätt. Ett `bridge` går inte att använda här: ägaren behöver skapa ett eget nät och lägga Traefik på det.
+
+**Vilken adress?** Bara för ett nät med egna adresser. Så här ser man nätet och vilka som är tagna, också av containrar som är stoppade:
+
+```
+docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}' br0.100
+```
+
+```
+docker ps -aq | xargs -r docker inspect -f '{{$n := .Name}}{{range $k, $v := .NetworkSettings.Networks}}{{if $v.IPAMConfig}}{{$n}} {{$k}} {{$v.IPAMConfig.IPv4Address}}{{println}}{{end}}{{end}}' | grep br0.100
+```
+
+Välj en ledig och kolla att inget annat på nätet svarar på den heller. Fråga ägaren om routern delar ut adresser där:
+
+```
+docker exec traefik ping -c 2 -W 1 172.17.5.41
+```
+
+`100% packet loss` betyder att ingen svarar. Skriv adressen i `DMZ_ADRESS`, och lägg till `COMPOSE_FILE=docker-compose.yml:docker-compose.dmz.yml` i `.env`. För ett vanligt dockernät hoppas båda raderna över.
 
 **Hur gör de andra sidorna?** Det här visar vad som redan fungerar hos ägaren:
 
@@ -187,7 +246,7 @@ Ett namn: ta det. Flera: ta det som de andra sidorna bakom Traefik använder, se
 docker ps -q | xargs -r docker inspect -f '{{$n := .Name}}{{range $k, $v := .Config.Labels}}{{$n}} {{$k}}={{$v}}{{println}}{{end}}' | grep -E 'traefik\.(docker\.network|http\.routers\.[^.]+\.(entrypoints|tls\.certresolver))='
 ```
 
-Kommer det rader styrs Traefik av etiketter. Skriv samma entrypoint i `TRAEFIK_ENTRYPOINT`. Skriv upp vad certresolvern heter, om det finns någon, men skriv inte in den i `.env` än. Kommer inget styrs Traefik troligen av filer.
+Kommer det rader styrs Traefik av etiketter. Skriv samma entrypoint i `TRAEFIK_ENTRYPOINT`. Skriv upp vad certresolvern heter, om det finns någon, men skriv inte in den i `.env` än. Flera entrypoints skrivs med komma emellan. Kommer inget styrs de andra sidorna av filer. Etiketter fungerar ändå om `docker:` står under `providers`, se tabellen längre ner.
 
 **Vad heter entrypoints, och hur hämtas certifikaten?** Det kan stå på tre ställen. Som startargument:
 
@@ -220,16 +279,20 @@ docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' traefik | grep -oE
 | `docker:` under `providers`, eller `--providers.docker` | Styrs av etiketter | `TRAEFIK_ETIKETTER=true` |
 | Bara `file:` under `providers` | Styrs av filer. Se steg 7, den andra vägen | `TRAEFIK_ETIKETTER=false` |
 
-**Vilket certifikat?** Det avgörs nu, för Traefik börjar hämta så fort containern startar i steg 7. Cloudflare ska stå framför, och DNS ändras allra sist. Därför går bara en sorts certresolver att använda:
+**Vilket certifikat?** Traefik börjar hämta så fort containern startar med ett namn i `TRAEFIK_CERTRESOLVER`:
 
-| Så är det hos ägaren | Skrivs i `.env` |
+| Certresolver | När den går att använda |
 |---|---|
-| En certresolver med `dnsChallenge` och `cloudflare`, och rallarringen.se ligger redan i Cloudflare | `TRAEFIK_CERTRESOLVER` och dess namn. Fråga ägaren om dess token också får ändra i den här domänen, se steg 9 |
-| Likadant, men domänen ligger inte i Cloudflare än | `TRAEFIK_CERTRESOLVER=` (tomt). Namnet skrivs in i steg 9, när domänen har kommit dit |
-| En certresolver med `httpChallenge`, `tlsChallenge` eller en annan leverantör än Cloudflare | Tomt. `httpChallenge` kan inte ge något certifikat innan DNS pekar hit, och `tlsChallenge` kommer aldrig fram genom det orange molnet |
-| Ingen certresolver | Tomt |
+| `httpChallenge` | När båda namnen pekar hem och port 80 är öppen. Lämna `TRAEFIK_CERTRESOLVER` tomt nu och skriv in namnet i steg 9 |
+| `dnsChallenge` | Innan DNS ändras, men bara om dess konto får ändra i just den här domänen. Hos ägaren är `azure` låst till zonen `idreus.se` och går inte att använda |
+| Ingen | Fråga ägaren |
 
-Är den tom behöver ägaren välja ett av de två sätten i steg 9: ett Cloudflare Origin CA, eller en ny certresolver med `dnsChallenge`. Fråga nu, så är det klart till dess. Steg 4 till 8 går att göra under tiden.
+**Vem släpps in?** Går trafiken rakt på Traefik ska `.env` ha de här två raderna. Utan den första får alla utanför hemmet 403, för `docker-compose.yml` släpper annars bara in Cloudflare. Utan den andra räknas alla besökare som en och samma, och spärren mot för många tider stoppar alla på en gång:
+
+```ini
+SLAPP_IN=0.0.0.0/0,::/0
+LITA_PA_PROXY=traefik
+```
 
 **Vilken version?** Ska vara 3. Etiketterna är skrivna för den versionen. Är den äldre: stanna och fråga ägaren.
 
@@ -237,10 +300,14 @@ docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' traefik | grep -oE
 docker exec traefik traefik version
 ```
 
-**Vilken port tar emot https på Unraid?** Skriv upp siffran till höger om `443/tcp`, den behövs i steg 8.
+**Vilken port tar emot https på Unraid?** Skriv upp siffran till höger om `443/tcp`, den behövs i steg 8. Inget svar betyder att Traefik har en egen adress på nätet. Den kommer fram så här, och används då med port 443 i steg 8:
 
 ```
 docker port traefik
+```
+
+```
+docker inspect -f '{{range $n, $v := .NetworkSettings.Networks}}{{$n}} {{$v.IPAddress}}{{println}}{{end}}' traefik
 ```
 
 **Vilket är nätet hemma?** Skriv det i `EGET_NAT`. Svarar kommandot till exempel `192.168.1.10/24` är Unraids adress 192.168.1.10 och nätet `192.168.1.0/24`.
@@ -249,18 +316,18 @@ docker port traefik
 ip -4 -br addr show br0
 ```
 
-Finns inte `br0` heter kortet `bond0` eller `eth0`. Lägg aldrig in 172.16.0.0/12 här: anrop utifrån kan se ut att komma från Dockers egna adresser, och då är listan inget värd.
+Finns inte `br0` heter kortet `bond0` eller `eth0`. Nätet spelar bara roll när `SLAPP_IN` stänger ute andra. Lägg då aldrig in Dockers egna adresser: anrop utifrån kan se ut att komma därifrån.
 
 Det här kan bara ägaren svara på:
 
 | Fråga | Om svaret saknas |
 |---|---|
 | Vad heter GitHub-kontot, och vilken gren är den färdiga? | Stanna i steg 2. |
-| Ligger rallarringen.se i Cloudflare? | Steg 1 till 8 går att göra ändå. Lämna `TRAEFIK_CERTRESOLVER` tomt. |
-| I december 2026 låg det redan en annan sida på rallarringen.se och www.rallarringen.se, med en karta över samma gata. Är det ok att den försvinner? Finns det en kopia av den och en lista över de gamla DNS-posterna? | Stanna före steg 9. |
+| Var sköts DNS för rallarringen.se? | Steg 1 till 8 går att göra ändå. Lämna `TRAEFIK_CERTRESOLVER` tomt. |
+| Ligger det redan en annan sida på adressen, och är det ok att den försvinner? | Stanna före steg 9. |
 | Hur pekar de andra adresserna hem: med fast ip eller med ett namn som uppdateras av sig självt? | Behövs i steg 9. |
 | Vilket certifikat ska Traefik visa, om det inte redan är klart här ovanför? | Stanna före steg 9. |
-| Går port 443 från routern till Traefik redan? | Fungerar andra sidor hemifrån så är svaret ja. |
+| Går port 80 och 443 från routern till Traefik redan? | Fungerar andra sidor hemifrån så är svaret ja. |
 | Vart ska säkerhetskopiorna? | `/mnt/user/appdata/rallarringen-kopior`. |
 | Är det ok att visa sidan för alla nu? | Stanna före steg 9. |
 
@@ -300,7 +367,13 @@ Ska visa två rader med samma id, `senaste` och en kort kod.
 
 ## Steg 5. Prova på det egna nätet
 
-Startar containern med en tillfällig port och utan Traefik. Sidan syns bara hemma.
+Startar containern utan att Traefik får veta det. Sidan syns bara hemma. Med en egen adress (`DMZ_ADRESS`):
+
+```
+TRAEFIK_ETIKETTER=false docker compose up -d --wait
+```
+
+Utan egen adress, med en tillfällig port på Unraid:
 
 ```
 docker compose -f docker-compose.yml -f docker-compose.lokal.yml up -d --wait
@@ -314,7 +387,7 @@ docker compose exec -T sida node server/koll.mjs http://127.0.0.1:8080 </dev/nul
 
 Varje rad ska börja med OK eller INFO, och sist ska det stå `Allt är OK.` En rad med FEL säger själv vad som är fel.
 
-Öppna `http://192.168.1.10:8088` i en webbläsare hemma, med Unraids adress. Be gärna ägaren köra ett varv i gokartspelet. Tiden ska stå under rubriken för hela gatan i Topplista, och här:
+Öppna `http://172.17.5.41:8080` i en webbläsare hemma, eller `http://172.17.1.5:8088` om den startades med den tillfälliga porten. Be gärna ägaren köra ett varv i gokartspelet. Tiden ska stå under rubriken för hela gatan i Topplista, och här:
 
 ```
 docker compose exec -T sida node server/topp.mjs </dev/null
@@ -323,11 +396,12 @@ docker compose exec -T sida node server/topp.mjs </dev/null
 | Det man ser | Gör så här |
 |---|---|
 | `bind source path does not exist` | Mappen i steg 3 finns inte, eller `DATAMAPP` pekar fel. |
+| `Address already in use` | Adressen i `DMZ_ADRESS` är tagen. Välj en annan, se steg 3. |
 | `port is already allocated` | Något annat använder porten. Sätt `LOKAL_PORT` i `.env` till en annan. |
 | `FEL   Datamappen går att skriva i` | Kör `chown` i steg 3. Containern behöver inte startas om. |
 | Containern startar om hela tiden | Läs `docker compose logs --tail 50`. |
 
-Stäng provet. Topplistan ligger kvar i sin mapp:
+Med egen adress får containern stå kvar till steg 7. Startades den med den tillfälliga porten stängs provet. Topplistan ligger kvar i sin mapp:
 
 ```
 docker compose -f docker-compose.yml -f docker-compose.lokal.yml down
@@ -351,7 +425,7 @@ Ingen adress i svaren (`NXDOMAIN` eller `No answer`): gå vidare. Kommer det en 
 curl -s https://api.ipify.org
 ```
 
-Är de olika visar namnet en annan sida i dag. Den syns som vanligt tills DNS ändras i steg 9, så det går bra att gå vidare. Skriv upp adresserna som kom fram, så att det går att byta tillbaka, och se till att ägaren har svarat på frågan om den gamla sidan i steg 3. Är de lika, eller är det en av Cloudflares adresser (listan i steg 7), blir sidan synlig för alla i nästa steg. Då frågar agenten ägaren om det är ok.
+Är de olika visar namnet en annan sida i dag. Den syns som vanligt tills DNS ändras i steg 9, så det går bra att gå vidare. Skriv upp adresserna som kom fram, så att det går att byta tillbaka, och se till att ägaren har svarat på frågan om den gamla sidan i steg 3. Är de lika blir sidan synlig för alla i nästa steg. Då frågar agenten ägaren om det är ok.
 
 ## Steg 7. Koppla till Traefik
 
@@ -374,11 +448,11 @@ Inget svar är bra. Rader med `GET` är vanliga besök, och adresserna i dem är
 | `network ... declared as external, but could not be found` | `TRAEFIK_NAT` är fel. Se steg 3. |
 | `EntryPoint doesn't exist` | `TRAEFIK_ENTRYPOINT` är fel. |
 | `Router uses a nonexistent certificate resolver` | `TRAEFIK_CERTRESOLVER` är fel, eller ska vara tomt. |
-| `Unable to obtain ACME certificate` | Fel sorts certresolver, eller så får dess token inte ändra i domänen. Töm `TRAEFIK_CERTRESOLVER`, starta om med kommandot ovan och se om certifikat i steg 3. Försök inte om och om igen, Let's Encrypt spärrar den som misslyckas ofta. |
+| `Unable to obtain ACME certificate` | Namnen pekar inte hem än, port 80 är stängd, eller så får certresolvern inte ändra i domänen. Töm `TRAEFIK_CERTRESOLVER`, starta om med kommandot ovan och se om certifikat i steg 3 och 9. Försök inte om och om igen, Let's Encrypt spärrar den som misslyckas ofta. |
 
 Efter en ändring i `.env` räcker det med `docker compose up -d --wait` en gång till.
 
-**Med filer** (`TRAEFIK_ETIKETTER=false`). Starta containern med samma kommando. Lägg sedan det här i en egen fil i mappen som Traefik läser, till exempel `rallarringen.yml`. Det är en ändring hos Traefik, så ägaren säger ja först. Byt `websecure` mot det som gäller, och `192.168.1.0/24` mot nätet hemma. Blev det en certresolver i steg 3 byts `tls: {}` mot `tls: { certResolver: namnet }`.
+**Med filer** (`TRAEFIK_ETIKETTER=false`). Behövs inte hos ägaren i dag, där etiketterna används. Starta containern med samma kommando. Lägg sedan det här i en egen fil i mappen som Traefik läser, till exempel `rallarringen.yml`. Det är en ändring hos Traefik, så ägaren säger ja först. Byt `websecure` mot det som gäller, och `192.168.1.0/24` mot nätet hemma. Blev det en certresolver i steg 3 byts `tls: {}` mot `tls: { certResolver: namnet }`. Adresslistan är till för när Cloudflare står framför. Går trafiken rakt på Traefik stryks raden `middlewares: [rallarringen-slapp-in]` och hela stycket `middlewares:`.
 
 ```yaml
 http:
@@ -427,113 +501,86 @@ Traefik läser in filen av sig självt inom några sekunder. Namnet `rallarringe
 
 **Varför både rallarringen.se och www visar sidan.** Ingen av dem får skicka vidare till den andra. Den gamla sidan skickade besökarna från rallarringen.se till www, och webbläsare minns sådant länge. Går den nya åt andra hållet skickas grannarna fram och tillbaka och får bara ett fel.
 
-**Varför adresslistan behövs.** Servern stoppar den som skickar fler än tio tider i minuten. Vem det är står i `CF-Connecting-IP`, som Cloudflare fyller i. Den som når Traefik utan att gå genom Cloudflare kan hitta på vad som helst där. Listan gör att bara Cloudflare och nätet hemma kommer fram. Ägaren kan göra samma sak i brandväggen i stället. Listan ändras sällan. Så här ser man den som gäller nu:
-
-```
-curl -s https://www.cloudflare.com/ips-v4 https://www.cloudflare.com/ips-v6
-```
-
-Skiljer den sig skrivs den nya i `SLAPP_IN` i `.env`, med kommatecken emellan. Cloudflares adresser delas av alla deras kunder, så skyddet är inte helt tätt. Det värsta som kan hända är att någon slipper förbi spärren mot för många tider. Vill ägaren stänga också det heter det Authenticated Origin Pulls hos Cloudflare.
-
 ## Steg 8. Prova genom Traefik, innan DNS ändras
 
-Fråga Traefik direkt och låtsas att adressen redan pekar hit. Använd Unraids adress, inte 127.0.0.1. Har Traefik en annan port än 443 på Unraid (steg 3) byts båda 443 mot den, och adressen skrivs `https://rallarringen.se:8443/`.
+Fråga Traefik direkt och låtsas att adressen redan pekar hit. Adressen är Traefiks egen, eller Unraids om Traefik delar ut sina portar där (steg 3), aldrig 127.0.0.1. Har Traefik en annan port än 443 byts båda 443 mot den, och adressen skrivs `https://rallarringen.se:8443/`.
 
 ```
-curl -skI --resolve rallarringen.se:443:192.168.1.10 https://rallarringen.se/
+curl -skI --resolve rallarringen.se:443:172.17.5.100 https://rallarringen.se/
 ```
 
-Första raden ska vara `HTTP/2 200`, och längre ner ska `content-security-policy` finnas. Kör sedan hela provet samma väg. Med en annan port skrivs `--via 192.168.1.10:8443`:
+Första raden ska vara `HTTP/2 200`, och längre ner ska `content-security-policy` finnas. Kör sedan hela provet samma väg. Med en annan port skrivs `--via 172.17.5.100:8443`:
 
 ```
-docker run --rm --network host rallarringen:senaste node server/koll.mjs https://rallarringen.se --via 192.168.1.10 --osakert
+docker run --rm --network host rallarringen:senaste node server/koll.mjs https://rallarringen.se --via 172.17.5.100 --osakert
 ```
 
-`--osakert` betyder att certifikatet inte kontrolleras. Det gör Cloudflare sedan.
+`--osakert` betyder att certifikatet inte kontrolleras. Det finns inte än, det kommer i steg 9.
 
 | Det man ser | Trolig orsak |
 |---|---|
 | `404` | Traefik känner inte till sidan. Är containern `healthy`? Är entrypoint rätt? Har Traefik en regel (constraints) för vilka containrar den tar med? |
-| `403` och `Forbidden` | Anropet kommer från en adress utanför `EGET_NAT`. Använd Unraids adress i kommandot, eller prova från en annan dator hemma. |
+| `403` och `Forbidden` | Adresslistan släpper inte in den som frågar. Kolla `SLAPP_IN` i steg 3. |
 | `502` eller `504` | Traefik når inte containern. De är på olika dockernät. |
-| Inget svar | Fel port, eller så har Traefik en egen adress på nätet (br0). Unraid når den då inte själv: prova från en annan dator. |
+| Inget svar | Fel adress eller port. Har Traefik en egen adress på samma nät som Unraid själv når Unraid den inte: prova från en annan dator. Hos ägaren ligger den på ett eget VLAN, och då går det bra. |
 | En helt annan sida | Porten hör till Unraids egen webbsida, inte till Traefik. |
 
-## Steg 9. Cloudflare
+## Steg 9. DNS och certifikat
 
-**Agenten frågar först. Ägaren gör ändringarna.** Det mesta gäller bara domänen rallarringen.se och påverkar inte ägarens andra domäner. Ordningen är viktig: certifikatet först, DNS sist.
+**Agenten frågar först. Ägaren ändrar i DNS.** Då försvinner den sida som låg på adressen förut. Skriv upp de gamla värdena: läggs de tillbaka kommer den fram igen.
 
-**Domänen måste ligga i Cloudflare.** Gör den inte det lägger ägaren till den där. Cloudflare hittar de flesta gamla DNS-poster själv. Jämför med listan hos domänbolaget, särskilt posterna för e-post (MX och TXT), och låt de gamla posterna för sidan stå kvar så länge, med grått moln. Byt sedan namnservrar hos domänbolaget till de två som Cloudflare visar. Det kan ta upp till ett dygn, och den gamla sidan syns under tiden.
+| Typ | Namn | Innehåll |
+|---|---|---|
+| A | `rallarringen.se` | Ip-adressen hemma |
+| CNAME | `www` | `home.idreus.se`, eller det namn som ägarens andra adresser pekar på |
 
-**Certifikatet hos Traefik.** SSL-läget Full (strict) kräver att Traefik visar ett giltigt certifikat för rallarringen.se och www.rallarringen.se. Det ska vara klart innan DNS ändras. Vilket det blir avgjordes i steg 3:
+Finns det AAAA-poster för något av namnen ska de bort. Rör inte posterna för e-post (MX och TXT). Före 23 december 2026 var `rallarringen.se` en A-post med 62.182.218.70 och `www` en CNAME till `rallarringen.pages.dev`.
 
-- *Let's Encrypt med DNS-utmaning.* En certresolver med `dnsChallenge` och `provider: cloudflare`. Den behöver inte att DNS pekar hit, men domänen måste ligga i Cloudflare. Dess token (`CF_DNS_API_TOKEN` hos Traefik) ska få Zone Read och DNS Edit i den här domänen också. Skriv sedan namnet i `TRAEFIK_CERTRESOLVER` i `.env`, om det inte redan står där, och kör `docker compose up -d --wait`. Styrs Traefik av filer står det i filen i steg 7 i stället. Certifikatet är klart på någon minut.
-- *Cloudflare Origin CA.* Ägaren skapar det i Cloudflare under SSL/TLS, Origin Server, Create Certificate, för `rallarringen.se` och `*.rallarringen.se`. De två filerna läggs hos Traefik och pekas ut i en av Traefiks filer. I `.env` ska det stå `TRAEFIK_CERTRESOLVER=` utan något efter. Bara Cloudflare litar på certifikatet, så den som går rakt på Traefik får en varning. Det ska vara så. Cloudflare säger inte till när det går ut, så skriv upp datumet.
-
-```yaml
-tls:
-  certificates:
-    - certFile: /certs/rallarringen.pem
-      keyFile: /certs/rallarringen.key
-```
-
-Se vilket certifikat Traefik visar nu:
+Vänta tills namnservrarna för domänen svarar rätt. Se först vilka de är, och fråga sedan en av dem om båda namnen:
 
 ```
-echo | openssl s_client -connect 192.168.1.10:443 -servername rallarringen.se 2>/dev/null | openssl x509 -noout -subject -issuer -enddate
+docker run --rm rallarringen:senaste nslookup -type=ns rallarringen.se 1.1.1.1
 ```
 
-Utfärdaren ska vara Let's Encrypt eller Cloudflare. Står det `TRAEFIK DEFAULT CERT` är certifikatet inte klart, och Cloudflare kommer att visa fel 526. Gå inte vidare till DNS innan det är rätt.
-
-**Inställningarna, i den här ordningen:**
-
-| Var i Cloudflare | Vad |
-|---|---|
-| SSL/TLS, Overview | Läget Full (strict). |
-| SSL/TLS, Edge Certificates | Always Use HTTPS på. |
-| Caching, Configuration | Browser Cache TTL på Respect Existing Headers. Standard är fyra timmar, och då får webbläsarna gamla filer efter en uppdatering. |
-| Caching, Cache Rules | Regeln här nedanför. |
-| Rules, Redirect Rules och Page Rules | Ingen regel får skicka rallarringen.se till www eller tvärtom. Finns det en ska den bort. |
-| Rules, Configuration Rule för `rallarringen.se` och `www.rallarringen.se` | Rocket Loader av, Email Obfuscation av, Disable RUM (Web Analytics) och Disable Zaraz på. |
-| Security, Settings, Bot traffic | Bot Fight Mode av. Det kan stoppa tider som skickas in, går inte att undanta en adress från och skjuter in ett eget skript. Servern har sin egen spärr. |
-| DNS, Records | Posterna här nedanför. |
-
-**Cacheregeln.** Cloudflare sparar inte `.glb` av sig självt, och modellerna är tunga för en uppkoppling hemma. Skapa en regel som heter Rallarringen filer, välj Edit expression och klistra in:
-
 ```
-http.host in {"rallarringen.se" "www.rallarringen.se"} and (starts_with(http.request.uri.path, "/assets/") or starts_with(http.request.uri.path, "/tillgangar/"))
+docker run --rm rallarringen:senaste nslookup rallarringen.se ns1-01.azure-dns.com
 ```
 
-Välj Eligible for cache. Under Edge TTL: Use cache-control header if present. Låt resten vara. Servern säger själv hur länge varje fil gäller: `/assets/` ett år, för filerna byter namn när de ändras, och `/tillgangar/` en timme. Startsidan och `/api/` säger servern nej till, och de ska aldrig vara med i en regel. Finns redan en regel som sparar allt på domänen måste den bort.
+```
+docker run --rm rallarringen:senaste nslookup www.rallarringen.se ns1-01.azure-dns.com
+```
 
-**Varför skript ska vara av.** Sidan talar om för webbläsaren att bara dess egna skript får köras (Content-Security-Policy). Det som Cloudflare skjuter in stoppas. Rocket Loader skriver dessutom om sidans egna skript, och då kan den bli helt tom.
+Det första ska svara med adressen hemma, det andra med `canonical name` och namnet i tabellen. Andra kan minnas de gamla svaren i upp till en timme. **Starta inte certifikatet innan båda är rätt.** Ett certifikat gäller båda namnen, så det räcker att ett är fel för att det ska misslyckas, och Let's Encrypt spärrar den som misslyckas ofta.
 
-**DNS-posterna:**
+Skriv certresolverns namn i `.env`, hos ägaren `TRAEFIK_CERTRESOLVER=letsencrypt`, och starta om:
 
-| Typ | Namn | Innehåll | Proxy |
-|---|---|---|---|
-| A | `rallarringen.se` | Ip-adressen hemma | Orange moln |
-| CNAME | `www` | `rallarringen.se` | Orange moln |
+```
+docker compose up -d --wait
+```
 
-Finns det redan A-, AAAA- eller CNAME-poster för `rallarringen.se` eller `www` ska de bytas ut mot de här. Då försvinner den gamla sidan för besökarna, så ägaren ska ha sagt ja till det. Skriv upp de gamla värdena först: läggs de tillbaka kommer den gamla sidan fram igen. Rör inte posterna för e-post (MX och TXT).
+Certifikatet är klart inom någon minut. Till dess får besökarna en varning. Se vilket Traefik visar nu:
 
-Uppdateras ip-adressen hemma genom ett eget namn (DDNS) blir den första posten i stället en CNAME till det namnet. Det går bra på huvudadressen hos Cloudflare. Båda posterna måste ha orange moln: med grått moln går besökarna rakt på Traefik och får 403.
+```
+echo | openssl s_client -connect 172.17.5.100:443 -servername rallarringen.se 2>/dev/null | openssl x509 -noout -subject -issuer -enddate
+```
+
+Utfärdaren ska vara Let's Encrypt. Står det `TRAEFIK DEFAULT CERT` är det inte klart. Kommer det inte: läs Traefiks logg med kommandot i steg 7. Traefik provar igen när containern skapas om:
+
+```
+docker compose up -d --force-recreate --wait
+```
 
 ## Steg 10. Prova utifrån
 
-Hela provet, genom Cloudflare:
-
-```
-docker compose exec -T sida node server/koll.mjs https://rallarringen.se </dev/null
-```
-
-Ska sluta med `Allt är OK.` Provet kollar startsidan, skripten, en modell, säkerhetshuvudena, vad som sparas hos Cloudflare, att topplistan svarar och aldrig sparas på vägen, www och http. Det skickar ett tomt meddelande till topplistan för att se att det kommer fram. Servern nekar det, så ingen tid läggs in.
-
-Får provet inget svar alls fast sidan fungerar på en telefon har Traefiks dockernät ingen väg ut på internet. Kör det då så här:
+Hela provet, på samma väg som besökarna och med certifikatet kontrollerat:
 
 ```
 docker run --rm --network host rallarringen:senaste node server/koll.mjs https://rallarringen.se
 ```
+
+Ska sluta med `Allt är OK.` Provet kollar startsidan, skripten, en modell, säkerhetshuvudena, att topplistan svarar och aldrig sparas på vägen, www och http. Det skickar ett tomt meddelande till topplistan för att se att det kommer fram. Servern nekar det, så ingen tid läggs in.
+
+Kommandot körs utanför DMZ med flit. Inifrån containern, med `docker compose exec`, kommer det inget svar alls, fast sidan fungerar.
 
 Öppna sedan https://rallarringen.se på en telefon utan wifi och kör ett varv. Tiden ska synas på topplistan på en annan enhet.
 
@@ -563,10 +610,38 @@ docker image ls rallarringen
 
 `senaste` ska ha samma id som en rad med en kort kod. Annars körs `docker tag` i steg 4 nu, innan ny kod hämtas.
 
-3. Hämta den nya koden:
+3. Hämta den nya koden. Finns nyckeln från steg 2 på Unraid:
 
 ```
 git pull --ff-only
+```
+
+Koden kopierades hit utan nyckel i december 2026. Är det fortfarande så säger git `Permission denied (publickey)`. Då finns det två sätt. Det ena är att skapa nyckeln som i steg 2, låta ägaren lägga in den på GitHub och tala om för git att den ska användas:
+
+```
+git config core.sshCommand "ssh -i /root/.ssh/rallarringen -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+```
+
+Det andra är en git-kopia från en dator som har koden. Kör de här två där, i projektets mapp:
+
+```
+git bundle create /tmp/rallarringen.bundle claude/charming-davinci-wr3j7v
+```
+
+```
+scp /tmp/rallarringen.bundle root@172.17.1.5:/tmp/
+```
+
+Och sedan den här på Unraid:
+
+```
+git pull --ff-only /tmp/rallarringen.bundle claude/charming-davinci-wr3j7v
+```
+
+Första gången kan git säga att `docker-compose.dmz.yml` skulle skrivas över. Den lades dit för hand innan den fanns i projektet. Flytta undan den och hämta igen:
+
+```
+mv docker-compose.dmz.yml /tmp/docker-compose.dmz.yml.gammal
 ```
 
 Säger git nej har någon ändrat i filerna här. Visa ägaren `git status --short` och fråga.
@@ -600,10 +675,8 @@ Vänta in det kommandot. Utan `--wait` hinner provet före Traefik och svarar FE
 8. Prova:
 
 ```
-docker compose exec -T sida node server/koll.mjs https://rallarringen.se </dev/null
+docker run --rm --network host rallarringen:senaste node server/koll.mjs https://rallarringen.se
 ```
-
-Säger provet att Cloudflare visar en gammal modell går det över inom en timme. Vill ägaren inte vänta: Caching, Configuration, Purge Everything i Cloudflare.
 
 ## Gå tillbaka till förra versionen
 
@@ -743,21 +816,105 @@ Har någon fyllt listorna med hundratals påhittade tider går det fortare att �
 | Loggen säger `Dagens kopia av listorna gick inte att spara` | Samma sak. Själva listorna sparas ändå, så länge det går | `df -h /mnt/user/appdata` och `ls -ln /mnt/user/appdata/rallarringen` |
 | Loggen säger `var trasig och ligger nu i` | En fil gick sönder. De rader som gick att läsa är kvar | `ls -l /mnt/user/appdata/rallarringen` och sedan Återställa, om något saknas |
 | Traefik svarar 404 | Containern är inte `healthy`, eller fel entrypoint eller nät | `docker compose ps` och steg 7 |
-| 403 med texten `Forbidden` för alla | Traefik ser en annan adress än Cloudflares. Är Traefiks accesslogg på står den först på varje rad | Se nedan |
-| Cloudflare 521 eller 522 | Ingen svarar hemma: port 443 i routern, brandväggen, eller en ny ip-adress | Fråga ägaren. `curl -s https://api.ipify.org` visar adressen hemma |
-| Cloudflare 525 eller 526 | Traefik har inget giltigt certifikat för adressen | `openssl` i steg 9 |
-| Webbläsaren säger att det blev för många omdirigeringar | SSL-läget är Flexible, eller så skickar en regel rallarringen.se till www eller tvärtom | Full (strict) och Redirect Rules i steg 9 |
+| 403 med texten `Forbidden` för alla | Adresslistan stänger ute dem | `SLAPP_IN=0.0.0.0/0,::/0` ska stå i `.env`, se steg 3 |
+| Ingen utanför hemmet når sidan, men den fungerar på 172.17.5.41 | Ny ip-adress hemma, eller port 443 i routern | `curl -s https://api.ipify.org` visar adressen hemma. Stämmer den inte med A-posten ändrar ägaren posten |
+| Webbläsaren varnar för certifikatet | Det gick inte att förnya: port 80 är stängd, eller så pekar ett av namnen fel | `openssl` och loggen i steg 9 |
+| Provet får inget svar alls på https://rallarringen.se, men sidan fungerar | Det kördes inifrån containern | Kör det med `docker run --network host`, se steg 10 |
 | En granne ser fortfarande den gamla sidan | Webbläsaren minns den | Ladda om med Ctrl och F5, eller rensa det som är sparat för sidan |
-| Sidan är tom, konsolen nämner Content Security Policy | Cloudflare skjuter in skript | Rocket Loader med mera i steg 9 |
-| Provet säger att startsidan har ändrats, men sidan fungerar | Cloudflares Bot Fight Mode lägger in ett eget skript, som stoppas. Ofarligt | Låt vara, eller stäng av det |
-| Provet säger att modellen inte sparas hos Cloudflare | Cacheregeln saknas eller gäller inte | Steg 9 |
-| Topplistan säger "på den här enheten" | Spelet når inte servern | `docker compose exec -T sida node server/koll.mjs https://rallarringen.se </dev/null` |
-| Listan syns, men nya tider kommer inte fram | Cloudflares botskydd stoppar det som skickas | Se nedan |
-| Många får inte in sina tider på samma gång | Alla räknas som samma besökare. `LITA_PA_PROXY` är fel, eller så är Remove visitor IP headers på i Cloudflare | `docker compose exec -T sida printenv LITA_PA_PROXY </dev/null` ska svara `cloudflare` |
+| Topplistan säger "på den här enheten" | Spelet når inte servern | Provet i steg 10 |
+| Många får inte in sina tider på samma gång | Alla räknas som samma besökare. `LITA_PA_PROXY` är fel | `docker compose exec -T sida printenv LITA_PA_PROXY </dev/null` ska svara `traefik` |
 | Ingen ny tid kommer in, och listorna har fått väldigt många nya rader i dag | Någon skickar påhittade tider, och taket för dagen är nått. Det räknas om från noll när containern startar om | Se Ta bort en rad. Taken heter `PER_MINUT` och `PER_DYGN` i `.env` |
 | `dubious ownership` från git | Mappen har bytt ägare | `git config --global --add safe.directory /mnt/user/appdata/rallarringen-kod` |
 
-**När Traefik svarar 403 till alla.** Jämför adressen i Traefiks accesslogg med listan i steg 7:
+## Om Cloudflare ska stå framför
+
+Används inte i dag. Cloudflare kan spara de tunga filerna närmare besökarna och döljer adressen hemma. Väljer ägaren det senare gäller det här kapitlet i stället för DNS-delen i steg 9.
+
+Två rader ändras i `.env`, samtidigt som DNS byter till orange moln. `SLAPP_IN` tas bort, så att listan i `docker-compose.yml` gäller, och servern läser besökarens adress från Cloudflare:
+
+```ini
+LITA_PA_PROXY=cloudflare
+```
+
+**Agenten frågar först. Ägaren gör ändringarna.** Det mesta gäller bara domänen rallarringen.se och påverkar inte ägarens andra domäner. Ordningen är viktig: certifikatet först, DNS sist.
+
+**Domänen måste ligga i Cloudflare.** Gör den inte det lägger ägaren till den där. Cloudflare hittar de flesta gamla DNS-poster själv. Jämför med listan hos domänbolaget, särskilt posterna för e-post (MX och TXT), och låt de gamla posterna för sidan stå kvar så länge, med grått moln. Byt sedan namnservrar hos domänbolaget till de två som Cloudflare visar. Det kan ta upp till ett dygn, och den gamla sidan syns under tiden.
+
+**Certifikatet hos Traefik.** SSL-läget Full (strict) kräver att Traefik visar ett giltigt certifikat för rallarringen.se och www.rallarringen.se. Det ska vara klart innan DNS ändras. Det som finns i dag duger så länge det förnyas. `httpChallenge` kan sluta fungera bakom det orange molnet, så räkna med att byta till ett av de här:
+
+- *Let's Encrypt med DNS-utmaning.* En certresolver med `dnsChallenge` och `provider: cloudflare`. Den behöver inte att DNS pekar hit, men domänen måste ligga i Cloudflare. Dess token (`CF_DNS_API_TOKEN` hos Traefik) ska få Zone Read och DNS Edit i den här domänen också. Skriv sedan namnet i `TRAEFIK_CERTRESOLVER` i `.env`, om det inte redan står där, och kör `docker compose up -d --wait`. Styrs Traefik av filer står det i filen i steg 7 i stället. Certifikatet är klart på någon minut.
+- *Cloudflare Origin CA.* Ägaren skapar det i Cloudflare under SSL/TLS, Origin Server, Create Certificate, för `rallarringen.se` och `*.rallarringen.se`. De två filerna läggs hos Traefik och pekas ut i en av Traefiks filer. I `.env` ska det stå `TRAEFIK_CERTRESOLVER=` utan något efter. Bara Cloudflare litar på certifikatet, så den som går rakt på Traefik får en varning. Det ska vara så. Cloudflare säger inte till när det går ut, så skriv upp datumet.
+
+```yaml
+tls:
+  certificates:
+    - certFile: /certs/rallarringen.pem
+      keyFile: /certs/rallarringen.key
+```
+
+Se vilket certifikat Traefik visar nu:
+
+```
+echo | openssl s_client -connect 172.17.5.100:443 -servername rallarringen.se 2>/dev/null | openssl x509 -noout -subject -issuer -enddate
+```
+
+Utfärdaren ska vara Let's Encrypt eller Cloudflare. Står det `TRAEFIK DEFAULT CERT` är certifikatet inte klart, och Cloudflare kommer att visa fel 526. Gå inte vidare till DNS innan det är rätt.
+
+**Inställningarna, i den här ordningen:**
+
+| Var i Cloudflare | Vad |
+|---|---|
+| SSL/TLS, Overview | Läget Full (strict). |
+| SSL/TLS, Edge Certificates | Always Use HTTPS på. |
+| Caching, Configuration | Browser Cache TTL på Respect Existing Headers. Standard är fyra timmar, och då får webbläsarna gamla filer efter en uppdatering. |
+| Caching, Cache Rules | Regeln här nedanför. |
+| Rules, Redirect Rules och Page Rules | Ingen regel får skicka rallarringen.se till www eller tvärtom. Finns det en ska den bort. |
+| Rules, Configuration Rule för `rallarringen.se` och `www.rallarringen.se` | Rocket Loader av, Email Obfuscation av, Disable RUM (Web Analytics) och Disable Zaraz på. |
+| Security, Settings, Bot traffic | Bot Fight Mode av. Det kan stoppa tider som skickas in, går inte att undanta en adress från och skjuter in ett eget skript. Servern har sin egen spärr. |
+| DNS, Records | Posterna här nedanför. |
+
+**Cacheregeln.** Cloudflare sparar inte `.glb` av sig självt, och modellerna är tunga för en uppkoppling hemma. Skapa en regel som heter Rallarringen filer, välj Edit expression och klistra in:
+
+```
+http.host in {"rallarringen.se" "www.rallarringen.se"} and (starts_with(http.request.uri.path, "/assets/") or starts_with(http.request.uri.path, "/tillgangar/"))
+```
+
+Välj Eligible for cache. Under Edge TTL: Use cache-control header if present. Låt resten vara. Servern säger själv hur länge varje fil gäller: `/assets/` ett år, för filerna byter namn när de ändras, och `/tillgangar/` en timme. Startsidan och `/api/` säger servern nej till, och de ska aldrig vara med i en regel. Finns redan en regel som sparar allt på domänen måste den bort.
+
+**Varför skript ska vara av.** Sidan talar om för webbläsaren att bara dess egna skript får köras (Content-Security-Policy). Det som Cloudflare skjuter in stoppas. Rocket Loader skriver dessutom om sidans egna skript, och då kan den bli helt tom.
+
+**DNS-posterna:**
+
+| Typ | Namn | Innehåll | Proxy |
+|---|---|---|---|
+| A | `rallarringen.se` | Ip-adressen hemma | Orange moln |
+| CNAME | `www` | `rallarringen.se` | Orange moln |
+
+Finns det redan A-, AAAA- eller CNAME-poster för `rallarringen.se` eller `www` ska de bytas ut mot de här. Då försvinner den gamla sidan för besökarna, så ägaren ska ha sagt ja till det. Skriv upp de gamla värdena först: läggs de tillbaka kommer den gamla sidan fram igen. Rör inte posterna för e-post (MX och TXT).
+
+Uppdateras ip-adressen hemma genom ett eget namn (DDNS) blir den första posten i stället en CNAME till det namnet. Det går bra på huvudadressen hos Cloudflare. Båda posterna måste ha orange moln: med grått moln går besökarna rakt på Traefik och får 403.
+
+**Varför adresslistan behövs.** Servern stoppar den som skickar fler än tio tider i minuten. Vem det är står i `CF-Connecting-IP`, som Cloudflare fyller i. Den som når Traefik utan att gå genom Cloudflare kan hitta på vad som helst där. Listan i `docker-compose.yml` gör att bara Cloudflare och nätet hemma kommer fram. Ägaren kan göra samma sak i brandväggen i stället. Listan ändras sällan. Så här ser man den som gäller nu:
+
+```
+curl -s https://www.cloudflare.com/ips-v4 https://www.cloudflare.com/ips-v6
+```
+
+Skiljer den sig skrivs den nya i `SLAPP_IN` i `.env`, med kommatecken emellan. Cloudflares adresser delas av alla deras kunder, så skyddet är inte helt tätt. Det värsta som kan hända är att någon slipper förbi spärren mot för många tider. Vill ägaren stänga också det heter det Authenticated Origin Pulls hos Cloudflare.
+
+**Felsökning med Cloudflare framför.** Efter en uppdatering kan provet säga att Cloudflare visar en gammal modell. Det går över inom en timme, eller direkt med Caching, Configuration, Purge Everything.
+
+| Det man ser | Trolig orsak | Kommando eller åtgärd |
+|---|---|---|
+| Cloudflare 521 eller 522 | Ingen svarar hemma: port 443 i routern, brandväggen, eller en ny ip-adress | Fråga ägaren. `curl -s https://api.ipify.org` visar adressen hemma |
+| Cloudflare 525 eller 526 | Traefik har inget giltigt certifikat för adressen | `openssl` ovan |
+| Webbläsaren säger att det blev för många omdirigeringar | SSL-läget är Flexible, eller så skickar en regel rallarringen.se till www eller tvärtom | Full (strict) och Redirect Rules ovan |
+| Sidan är tom, konsolen nämner Content Security Policy | Cloudflare skjuter in skript | Rocket Loader med mera ovan |
+| Provet säger att startsidan har ändrats, men sidan fungerar | Cloudflares Bot Fight Mode lägger in ett eget skript, som stoppas. Ofarligt | Låt vara, eller stäng av det |
+| Provet säger att modellen inte sparas hos Cloudflare | Cacheregeln saknas eller gäller inte | Cacheregeln ovan |
+| Listan syns, men nya tider kommer inte fram | Cloudflares botskydd stoppar det som skickas | Se nedan |
+
+**När Traefik svarar 403 till alla.** Jämför adressen i Traefiks accesslogg med listan ovan:
 
 ```
 docker logs --since 5m traefik 2>&1 | grep rallarringen
@@ -782,11 +939,11 @@ När allt är klart, eller när det tar stopp, skriver agenten kort:
 1. Vad som är gjort, och vad som inte är gjort.
 2. Vilken version som är igång (den korta koden) och när den startades.
 3. De sista raderna från provet i steg 10, och varje rad som inte är OK.
-4. Vad som ändrats utanför den egna mappen: nyckeln i `/root/.ssh`, en fil hos Traefik, inställningar i Cloudflare.
+4. Vad som ändrats utanför den egna mappen: nyckeln i `/root/.ssh`, en fil hos Traefik, DNS.
 5. Värdena i `.env` som skiljer sig från `.env.example`.
 6. Var topplistan och säkerhetskopiorna ligger, och hur man tar bort en rad.
 7. De gamla DNS-posterna, om de byttes ut.
-8. Det ägaren behöver komma ihåg, till exempel när certifikatet går ut om det är ett Origin CA.
+8. Det ägaren behöver komma ihåg, till exempel att A-posten måste ändras om adressen hemma byts ut.
 
 Inga hemligheter, inga ip-adresser till besökare.
 

@@ -1,0 +1,11 @@
+# Ger containern en egen fast adress på samma nät som Traefik, till exempel ett DMZ på ett eget VLAN (macvlan eller ipvlan).
+# Används ihop med den vanliga filen. Med de här raderna i .env räcker det sedan med docker compose up -d --wait:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.dmz.yml
+#   TRAEFIK_NAT=br0.100
+#   DMZ_ADRESS=172.17.5.41
+# Sidan svarar på http://DMZ_ADRESS:8080. Hela uppställningen står i docs/DRIFT.md under Så är det uppsatt.
+services:
+  sida:
+    networks:
+      traefik:
+        ipv4_address: ${DMZ_ADRESS:?Skriv containerns adress i .env}
