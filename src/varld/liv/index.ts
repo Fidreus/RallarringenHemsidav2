@@ -7,6 +7,7 @@ import { Group, MathUtils, Vector3, type Camera, type Object3D } from 'three/web
 import { fordonsmatt } from '../bilar/matt'
 import { KORANDE, type Grannbil } from '../bilar/platser'
 import { hojd } from '../gata/hojd'
+import { former, tillRam } from '../gata/husB/form'
 import { lasSnodjup, snodjup } from '../../spel/gokart/bild/snodjup'
 import type { Kvalitet, Lage, Sammanhang } from '../typer'
 import { uNatt } from '../miljo'
@@ -26,6 +27,14 @@ const NISSE: Record<Kvalitet, number> = { lag: 90, mellan: 120, hog: 140 }
 const BESOK: Record<Kvalitet, number> = { lag: 2, mellan: 3, hog: 4 }
 
 const mark = (x: number, z: number, sno = 9) => hojd(x, z) + Math.min(sno, snodjup(x, z))
+/** Betonggolven i de indragna entréerna ligger en bit över marken (samma mått som i husB/bygg.ts). Den som ligger på trappan ska ligga på dem. */
+const golven = () => (golv_ ??= former().flatMap((f) => f.fack.filter((k) => k.slag === 'entre').map(({ r }) => ({ ram: f.ram, x0: r.x0 - 0.12, x1: r.x1 + 0.12, z0: r.z0, z1: r.z1 + 0.14, y: f.hus.niva + 0.045 }))))
+let golv_: { ram: Parameters<typeof tillRam>[0]; x0: number; x1: number; z0: number; z1: number; y: number }[] | null = null
+const under = (x: number, z: number) => {
+  let y = mark(x, z)
+  for (const g of golven()) if (Math.abs(x - g.ram.o[0]) < 20 && Math.abs(z - g.ram.o[1]) < 20) { const [X, Z] = tillRam(g.ram, [x, z]); if (X > g.x0 && X < g.x1 && Z > g.z0 && Z < g.z1) y = Math.max(y, g.y) }
+  return y
+}
 /** Sexton ton trycker ihop snön: båda hjulen på axeln står ungefär lika djupt, också när det ena går i plogvallen. */
 const pressad = (x: number, z: number, dx: number, dz: number) => Math.min(snodjup(x + dx, z - dz), snodjup(x - dx, z + dz)) + 0.03
 const ned = (namn: string) => (e: unknown) => { console.error(`Livet på gatan: ${namn} gick inte att bygga`, e); return null }
@@ -46,7 +55,7 @@ class Gangare {
     }
     if (g.parent !== varld) varld.add(g)
     if (!v.syns) { g.visible = false; this.y = NaN; return }
-    const y = v.y ?? mark(v.x, v.z)
+    const y = v.y ?? under(v.x, v.z)
     this.y = Number.isNaN(this.y) || Math.abs(y - this.y) > 1.5 ? y : this.y + (y - this.y) * (1 - Math.exp(-dt * (v.y === null ? 14 : 22)))
     g.position.set(v.x, this.y, v.z); g.rotation.set(0, v.yaw, 0)
     this.avstand = Math.hypot(k.x - v.x, k.y - this.y, k.z - v.z)
@@ -286,7 +295,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
       if (nisse) { pa(P.nisse, nisse, mark(nisse.x, nisse.z) + 0.38 + upp[1]); P.nisse.x += Math.sin(nisse.yaw) * upp[0]; P.nisse.z += Math.cos(nisse.yaw) * upp[0] }
     }
     if (tomte && jul()) tomte.uppdatera(dt, tid, k, regi.foljs === 'tomte')
-    const yta = (v: Varelse) => v.y ?? mark(v.x, v.z)
+    const yta = (v: Varelse) => v.y ?? under(v.x, v.z)
     pa(P.sigge, regi.sigge, yta(regi.sigge) + 0.2); pa(P.katt12, regi.katt12, yta(regi.katt12) + 0.18); pa(P.vegas, regi.vegas, yta(regi.vegas) + 0.2); pa(P.skottare, regi.skottare, yta(regi.skottare) + 0.95)
     // Under kaffepausen följer man honom som kör hjullastaren, inte den tomma hytten
     {

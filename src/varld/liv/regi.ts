@@ -215,7 +215,7 @@ export class Regi {
     const { sigge, katt12, vegas, skottare } = this
     // Sigge sitter mitt på vägen snett framför 14, Vegas vid uppfarten på 66
     sigge.stall(-24.9, 17.2, -2.4); sigge.syns = true; sigge.ror.hallning = 'sitt'; this.satt(sigge, this.#sigge(true), 0)
-    const t = this.#vid12(0.1, 1.2); katt12.stall(t.x, t.z, UTE12); katt12.syns = true; katt12.ror.hallning = 'ligg'; this.satt(katt12, this.#katt12(), 0)
+    const t = this.#vid12(0.1, 0.75); katt12.stall(t.x, t.z, UTE12); katt12.syns = true; katt12.ror.hallning = 'ligg'; this.satt(katt12, this.#katt12(), 0)
     const [vx, vz] = HEM66; vegas.stall(vx, vz, UTE66); vegas.syns = true; vegas.ror.hallning = 'sitt'; this.satt(vegas, this.#vegas(), 0)
     if (this.lage === 'jul') { const p = this.#vid7(-4.6, 1.3); skottare.stall(p.x, p.z, husut(7)); skottare.syns = true; this.satt(skottare, this.#skottaren(), 0) }
     this.#delaIn()
@@ -437,7 +437,7 @@ export class Regi {
   *#katt12(): Manus {
     const v = this.katt12, r = v.slump, ute = UTE12
     // Trappan, uppfarten framför bilen, gräset framför den vita muren, gången längs carporten och tomten bakom den
-    const trappa = this.#vid12(0.1, 1.2), uppfart = this.#vid12(-7.4, 5), mur = this.#vid12(7, 1.3), gard = this.#vid12(-8.75, -8), bak = this.#vid12(-7, -15)
+    const trappa = this.#vid12(0.1, 0.75), uppfart = this.#vid12(-7.4, 5), mur = this.#vid12(7, 1.3), gard = this.#vid12(-8.75, -8), bak = this.#vid12(-7, -15)
     for (let forst = true; ; forst = false) {
       const vad = forst ? 0 : r()
       if (vad < 0.34) {
