@@ -138,7 +138,7 @@ function kon(antal: number): Kloss {
 /** Högt prydnadsgräs: korten sträcks med måtten. */
 function gras(antal: number): Kloss {
   const r = slump(693), k = new Kortnat(r)
-  for (let i = 0; i < antal; i++) { const v = r() * 6.2832, d: V3 = [Math.cos(v), 0, Math.sin(v)], l = r() ** 0.8 * 0.55; k.lagg({ a: [d[0] * 0.16 * r(), -0.01, d[2] * 0.16 * r()], y: norm(plus(UPP, d, l)), z: norm(plus(plus(d, UPP, -l), sfar(r), 0.3)), n: norm(plus(d, UPP, 1.6)), s: spann(r, 0.85, 1.25), bas: 0, ao: 0.55 + 0.45 * l, vind: 0.9 }) }
+  for (let i = 0; i < antal; i++) { const v = r() * 6.2832, d: V3 = [Math.cos(v), 0, Math.sin(v)], l = r() ** 0.8 * 0.55; k.lagg({ a: [d[0] * 0.16 * r(), -0.01, d[2] * 0.16 * r()], y: norm(plus(UPP, d, l)), z: norm(plus(plus(d, UPP, -l), sfar(r), 0.3)), n: norm(plus(d, UPP, 4)), s: spann(r, 0.85, 1.25), bas: 0, ao: 0.55 + 0.45 * l, vind: 0.9 }) }
   return k.bygg()
 }
 /** Låg perenn eller marktäckare. */

@@ -47,7 +47,7 @@ function material(l: Lager) {
   // Samma glesning som på processorn, men varje tuva krymper mjukt i stället för att slås av
   const an = d.sub(l.full).div(l.slut - l.full).clamp(0, 1).oneMinus().pow(1.6), sk = smoothstep(0, 0.12, an.sub(rang)).mul(hg)
   const spret = mix(1, 2.4, uVinter) as N, mitt = kring((positionGeometry as N).mul(vec3(spret, 1, spret))), h = mix(sk.mul(0.2), sk.mul(k.y.sub(0.62).mul(0.62)), uVinter)
-  const pos = gP.xyz.add(vec3(mitt.x, mitt.y.mul(h), mitt.z)).add(kring(vec3(s.x, 0, s.z)).mul(k.y.mul(l.bredd).mul(d.mul(l.bredare).add(1))).mul(smoothstep(0, 0.02, sk)))
+  const pos = gP.xyz.add(vec3(mitt.x, mitt.y.mul(h), mitt.z)).add(kring(vec3(s.x, 0, s.z)).mul(k.y.mul(l.bredd).mul(d.mul(l.bredare).add(1)).mul(hg.max(1))).mul(smoothstep(0, 0.02, sk)))
   m.positionNode = pos.add(vind(pos.mul(vec3(1.4, 0, 1.4)), t.mul(t).mul(hg).mul(0.35)).mul(vec3(1, 0, 1)))
   const lut = varying(kring(vec3(s.x.mul(0.45), 1, s.z.mul(0.45))).add(vec3(mitt.x, 0, mitt.z).mul(2.5))) as N
   m.normalNode = (cameraViewMatrix as N).mul(vec4(lut.normalize(), 0)).xyz.normalize()
@@ -86,8 +86,8 @@ export function skapaGras(kvalitet: Kvalitet) {
       const g = helt ? 1 : gronska(x, z)
       if (g < 0.12 + s * 0.75) continue
       // Bruset räknas i husramen, som markens matta, så att torra fläckar hamnar på samma ställen
-      const stort = brusCpu(1, Xr, Zr, 23), l0 = brusCpu(0, Xr, Zr, 3.7), s0 = brusCpu(0, Xr, Zr, 23), t0 = Math.min(1, Math.max(0, (stort * 0.55 + l0 * 0.5 - 0.45) / 0.4)), torrt = t0 * t0 * (3 - 2 * t0) * (tomt ? 0.3 : 0.5), ljus = (s0 * 0.35 + 0.82) * (0.74 + r() * 0.46), vilt = ovardat(x, z)
-      const h = tomt ? 0.036 + 0.014 * r() + 0.012 * l0 : 0.045 + 0.035 * brusCpu(2, Xr, Zr, 9) + 0.025 * r() * r() + 0.012 * l0 + vilt * (0.05 + 0.2 * r() * (0.5 + l0))
+      const stort = brusCpu(1, Xr, Zr, 23), l0 = brusCpu(0, Xr, Zr, 3.7), s0 = brusCpu(0, Xr, Zr, 23), t0 = Math.min(1, Math.max(0, (stort * 0.55 + l0 * 0.5 - 0.45) / 0.4)), torrt = t0 * t0 * (3 - 2 * t0) * (tomt ? 0.3 : 0.5), vilt = ovardat(x, z), ljus = (s0 * 0.35 + 0.82) * (0.74 - vilt * 0.24 + r() * (0.46 + vilt * 0.6))
+      const h = (tomt ? 0.036 + 0.014 * r() + 0.012 * l0 : 0.045 + 0.035 * brusCpu(2, Xr, Zr, 9) + 0.025 * r() * r() + 0.012 * l0) + (vilt && vilt * (0.05 + 0.2 * r() * (0.5 + l0)))
       for (let c = 0; c < 3; c++) { const a = [0.062, 0.115, 0.022][c], b = [0.105, 0.16, 0.036][c], e = a + (b - a) * l0; F.push(Math.min(255, Math.round((e + ([0.28, 0.25, 0.105][c] - e) * Math.max(torrt, vilt * 0.8)) * ljus * [0.6, 0.72, 0.5][c] * 510))) }
       // På vallen är marken för krokig för att räknas ur rutans hörn
       F.push(Math.round(Math.min(1, (h * (1 + (1 - g) * 1.1 * v)) / HOGST) * 255)); P.push(x, vilt > 0 ? hojd(x, z) - 0.02 : (h00 * (1 - u) + h10 * u) * (1 - w) + (h01 * (1 - u) + h11 * u) * w - 0.004, z, 0)

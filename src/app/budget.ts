@@ -2,12 +2,12 @@
 import type { Kvalitet, Lage } from '../varld/typer'
 
 /** Provbiten, och sedan resten av gatan (samma id som i varld/gata/index.ts). */
-const DELAR = ['hus', 'grannar', 'bilar', 'jul', 'mark', 'oppningar', 'vaxter', 'gatumark', 'husA', 'husB', 'gatuvaxter', 'gatuprylar', 'gatujul'] as const
+const DELAR = ['hus', 'grannar', 'bilar', 'jul', 'mark', 'oppningar', 'vaxter', 'gatumark', 'husA', 'husB', 'gatuvaxter', 'gatuprylar', 'gatujul', 'grannbilar'] as const
 /** Strax över det största som uppmätts på gokartbanans varv i alla riktningar, framför varje hus och uppifrån. */
 const TAK: Record<Kvalitet, Record<Lage, number[]>> = {
-  hog: { dag: [89, 60, 65, 0, 145, 46, 355, 285, 520, 165, 640, 96, 0], jul: [83, 87, 72, 173, 153, 48, 285, 285, 560, 185, 570, 124, 206] },
-  mellan: { dag: [67, 60, 65, 0, 107, 34, 230, 104, 200, 150, 390, 56, 0], jul: [48, 87, 72, 155, 118, 36, 192, 104, 215, 170, 370, 68, 135] },
-  lag: { dag: [37, 39, 65, 0, 78, 20, 120, 78, 200, 67, 130, 40, 0], jul: [35, 56, 72, 95, 78, 20, 117, 78, 215, 73, 130, 50, 53] }
+  hog: { dag: [89, 60, 65, 0, 145, 46, 355, 285, 520, 165, 640, 96, 0, 60], jul: [83, 87, 72, 173, 153, 48, 285, 285, 560, 185, 570, 124, 206, 65] },
+  mellan: { dag: [67, 60, 65, 0, 107, 34, 230, 110, 200, 150, 390, 56, 0, 60], jul: [48, 87, 72, 155, 118, 36, 192, 110, 215, 170, 370, 68, 135, 65] },
+  lag: { dag: [37, 39, 65, 0, 78, 20, 120, 78, 200, 67, 130, 40, 0, 60], jul: [35, 56, 72, 95, 78, 20, 117, 78, 215, 73, 130, 50, 53, 65] }
 }
 const SKUGGA: Record<Kvalitet, number> = { hog: 800, mellan: 540, lag: 330 } // per karta. Störst uppifrån, nere på gatan omkring 200 i lag
 /** Hela bilden: trianglar i tusental och ritanrop, från vilken plats som helst på gatan. */
