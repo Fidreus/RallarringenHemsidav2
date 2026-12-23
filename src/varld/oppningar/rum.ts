@@ -7,7 +7,7 @@ import { fonstermatt } from './karm'
 
 export type RumNamn = 'kok' | 'hall' | 'kontor' | 'sov' | 'vardagsrum'
 interface Lampa { p: Vector3; farg: Color; styrka: number; r: number; ner?: number }
-interface RumsDef { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; vagg: Color; golv: Color; fyllnad: number; inred(s: Samling, r: () => number, lampor: Lampa[]): void }
+interface RumsDef { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; vagg: Color; golv: Color; fyllnad: number; inred(s: Samling, r: () => number, lampor: Lampa[], fonster: Oppning[]): void }
 type P3 = [number, number, number]
 
 const rgb = (r: number, g: number, b: number) => new Color(r, g, b)
@@ -307,10 +307,10 @@ function kontor(s: Samling, r: () => number, lampor: Lampa[]) {
   )
 }
 
-function sov(s: Samling, r: () => number, lampor: Lampa[]) {
-  for (const z of [-4.4, -6.0]) for (const e of [-1, 1]) {
+function sov(s: Samling, r: () => number, lampor: Lampa[], fonster: Oppning[]) {
+  for (const { mitt: z, b } of fonster) for (const e of [-1, 1]) {
     s.ram(new Matrix4().makeTranslation(W - V - 0.07, 0, z).multiply(new Matrix4().makeRotationY(Math.PI / 2)))
-    gardin(s, e < 0 ? -0.55 : 0.27, e < 0 ? -0.27 : 0.55, 2.78, 4.82, 0, rgb(0.6, 0.58, 0.54), r, 4)
+    gardin(s, e < 0 ? -b / 2 - 0.15 : b / 2 - 0.13, e < 0 ? 0.13 - b / 2 : b / 2 + 0.15, 2.78, 4.82, 0, rgb(0.6, 0.58, 0.54), r, 4)
   }
   s.ram()
   s.med({ farg: rgb(0.6, 0.6, 0.62), grov: 0.9 }).lada(7.4, 2.75, -6.2, 9.3, 3.3, -4.6, { fas: 0.03, nat: 0.3, block: true })
@@ -318,10 +318,12 @@ function sov(s: Samling, r: () => number, lampor: Lampa[]) {
   lampor.push({ p: new Vector3(9.35, 3.7, -5.2), farg: VARM, styrka: 0.3, r: 0.1 })
 }
 
-function vardagsrum(s: Samling, r: () => number, lampor: Lampa[]) {
-  s.ram(new Matrix4().makeTranslation(8.2, 0, -MATT.djup + V + 0.08).multiply(new Matrix4().makeRotationY(Math.PI)))
-  gardin(s, -0.95, -0.55, 0.14, 2.38, 0, rgb(0.55, 0.52, 0.46), r, 5)
-  gardin(s, 0.55, 0.95, 0.14, 2.38, 0, rgb(0.55, 0.52, 0.46), r, 5)
+function vardagsrum(s: Samling, r: () => number, lampor: Lampa[], fonster: Oppning[]) {
+  // Gardinen hänger på båda sidor om fönstret, men inte in över altandörren bredvid
+  const w = fonster.find((o) => o.slag === 'fonster')!, m = w.b / 2, granne = fonster.length > 1
+  s.ram(new Matrix4().makeTranslation(w.mitt, 0, -MATT.djup + V + 0.08).multiply(new Matrix4().makeRotationY(Math.PI)))
+  gardin(s, -m - 0.25, 0.15 - m, 0.14, 2.38, 0, rgb(0.55, 0.52, 0.46), r, 5)
+  gardin(s, m - 0.15, m + (granne ? 0.08 : 0.25), 0.14, 2.38, 0, rgb(0.55, 0.52, 0.46), r, 5)
   s.ram()
   s.med({ farg: rgb(0.12, 0.13, 0.15), grov: 0.95 }).lada(6.8, 0.12, -7.2, 9.0, 0.55, -6.3, { fas: 0.03, nat: 0.3, block: true }).lada(6.8, 0.55, -6.5, 9.0, 0.95, -6.25, { fas: 0.03, nat: 0.3 })
   s.med({ farg: rgb(1, 0.85, 0.62), extra: 1.8 }); svarv(s, 9.35, 1.5, -6.7, [[0.2, 0], [0.12, 0.28]])
@@ -353,7 +355,7 @@ const VAGG_I_RUM: Partial<Record<Vagg, 'z+' | 'z-' | 'x+' | 'x-'>> = { fram: 'z+
 export function byggRum(s: Samling, namn: RumNamn, oppningar: Oppning[], ljus: number, niva: Grad, fonsterdelar: () => void, skugga?: Samling) {
   grad = niva
   const fin = niva > 1
-  const d = RUM[namn], r = slump(namn.length * 71 + 5), start = s.antal, lampor: Lampa[] = [], nat = [0.8, 1.1, 0.42, namn === 'kok' || namn === 'kontor' ? 0.22 : 0.35][niva]
+  const d = RUM[namn], r = slump(namn.length * 71 + 5), start = s.antal, lampor: Lampa[] = [], nat = [0.8, 1.1, 0.42, namn === 'kok' ? 0.22 : namn === 'kontor' ? 0.32 : namn === 'hall' ? 0.35 : 0.6][niva]
   s.block = []
   const hal = (sida: string): [number, number, number, number][] => oppningar.filter((o) => VAGG_I_RUM[o.vagg] === sida).map((o) => [o.mitt - o.b / 2, o.mitt + o.b / 2, o.y, o.y + o.h])
   s.ram().med({ farg: d.vagg, grov: 0.9 })
@@ -373,7 +375,7 @@ export function byggRum(s: Samling, namn: RumNamn, oppningar: Oppning[], ljus: n
     s.ruta([x1, d.y0, d.z1], [x1, d.y0, d.z0], [x, d.y0, d.z0], [x, d.y0, d.z1], Math.max(1, Math.round((d.z1 - d.z0) / nat)), 1)
   }
   s.med({ farg: VIT, grov: 0.5 }).lada(d.x0, d.y0, d.z0, d.x1, d.y0 + 0.08, d.z0 + 0.015, { utan: 'z-' }).lada(d.x0, d.y0, d.z0, d.x0 + 0.015, d.y0 + 0.08, d.z1, { utan: 'x-' }).lada(d.x1 - 0.015, d.y0, d.z0, d.x1, d.y0 + 0.08, d.z1, { utan: 'x+' })
-  d.inred(s, r, lampor)
+  d.inred(s, r, lampor, oppningar)
   if (skugga) {
     vaggar(skugga.ram(), 99)
     vaggMedHal(skugga, d.x0, d.x1, d.z0, d.z1, [], (a, b) => [a, d.y1, b], 99)

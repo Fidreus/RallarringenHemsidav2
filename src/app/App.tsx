@@ -68,7 +68,7 @@ export function App() {
     <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || undefined} data-spel={spelar ? (skede === 'meny' ? 'meny' : 'kor') : undefined}>
       <main className="bild">
         <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spelar ? 'Gokartspelet Rallarrallyt' : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${lage === 'jul' ? 'i juletid' : 'på dagen'}. Vrid med piltangenterna, zooma med plus och minus.`} />
-        {spelar && <Suspense><Spelrutor /></Suspense>}
+        {spelar && fas === 'klar' && <Suspense><Spelrutor /></Suspense>}
         {karta && fas === 'klar' && <Gatukarta valt={hus} valj={(nr) => { valjHus(nr); if (smal()) sattKarta(false) }} stang={() => sattKarta(false)} />}
         <div className="vantan" data-klar={fas === 'klar' || undefined} aria-hidden={fas === 'klar'}>
           <div className="vantan-inne">

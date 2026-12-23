@@ -10,7 +10,7 @@
  */
 import { create } from 'zustand'
 import type { Lage } from '../../varld/typer'
-import { FORARE, type ForarId, type Handelse, type Lopp, type Loppval, type Spellage, type Spoke, type Svarighet } from './typer'
+import { FORARE, type ForarId, type Handelse, type Lopp, type Loppval, type SakId, type Spellage, type Spoke, type Svarighet } from './typer'
 
 export type Skede = 'meny' | 'laddar' | 'kor' | 'paus' | 'resultat'
 /** Det spelaren senast tog i. Styr vilka knappar som visas. */
@@ -43,9 +43,15 @@ export interface Resultat {
   /** Det som gällde före loppet, att jämföra med. */
   forra: number | null
   rekord: boolean
+  /** Det som stämplas på resultatet. Första gången finns inget att slå, då blir det ingen stämpel. */
+  stampel: string | null
+  /** Nästa steg om det gick för lätt eller för tungt: en extra knapp som startar med de valen. */
+  prova: Prova | null
   hittade: number
   gomda: number
 }
+
+export interface Prova { text: string; val: Pick<Val, 'svarighet' | 'hjalpratt'> }
 
 export type Forlopp = (andel: number, vad: string) => void
 
@@ -80,6 +86,12 @@ export interface Spellager {
   rekord: Record<Lage, Arsrekord>
   /** Så många gånger knapparna visats i början av ett lopp. */
   sett: number
+  /** Så många gånger varje sak förklarats. */
+  saksett: Partial<Record<SakId, number>>
+  /** Varför det blev paus, om det inte var spelaren som tryckte. */
+  pausorsak: string | null
+  /** Bilden är borta (datorns grafik startade om): rutorna göms så att sidans eget besked syns. */
+  borta: boolean
 }
 
 // --- Minnet i webbläsaren. Sidan kan ligga i en ram utan lagring, då glöms allt när den stängs. ---------
@@ -109,31 +121,34 @@ function lasRekord(r: Partial<Arsrekord> | undefined): Arsrekord {
 
 const grov = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 
-function fran(): Pick<Spellager, 'val' | 'rekord' | 'sett'> {
-  const m = (lasMinne(NYCKEL) ?? {}) as { val?: Partial<Val>; rekord?: Partial<Record<Lage, Arsrekord>>; sett?: number }
+function fran(): Pick<Spellager, 'val' | 'rekord' | 'sett' | 'saksett'> {
+  const m = (lasMinne(NYCKEL) ?? {}) as { val?: Partial<Val>; rekord?: Partial<Record<Lage, Arsrekord>>; sett?: number; saksett?: Partial<Record<SakId, number>> }
   return {
     val: {
       lage: ettAv(m.val?.lage, LAGEN, 'lopp'),
       forare: ettAv(m.val?.forare, FORAR_ID, 'rav'),
-      svarighet: ettAv(m.val?.svarighet, SVARIGHETER, 'lagom'),
+      svarighet: ettAv(m.val?.svarighet, SVARIGHETER, 'lugn'), // den som kör första gången ska kunna vinna
       hjalpratt: m.val?.hjalpratt === true,
       ljud: m.val?.ljud !== false
     },
     rekord: { dag: lasRekord(m.rekord?.dag), jul: lasRekord(m.rekord?.jul) },
-    sett: arTal(m.sett) ? m.sett : 0
+    sett: arTal(m.sett) ? m.sett : 0,
+    saksett: m.saksett && typeof m.saksett === 'object' ? m.saksett : {}
   }
 }
 
 export const useSpel = create<Spellager>(() => ({
-  oppet: false, skede: 'meny', arstid: 'dag', enhet: grov() ? 'pek' : 'tangentbord', laddar: { andel: 0, vad: '' }, fel: null, resultat: null, ...fran()
+  oppet: false, skede: 'meny', arstid: 'dag', enhet: grov() ? 'pek' : 'tangentbord', laddar: { andel: 0, vad: '' }, fel: null, resultat: null, pausorsak: null, borta: false, ...fran()
 }))
 export const lasSpel = useSpel.getState
 const satt = useSpel.setState
-const spara = () => { const { val, rekord, sett } = lasSpel(); skrivMinne(NYCKEL, { val, rekord, sett }) }
+const spara = () => { const { val, rekord, sett, saksett } = lasSpel(); skrivMinne(NYCKEL, { val, rekord, sett, saksett }) }
 
+/** Senaste spöket per årstid, så att det kör bredvid även när webbläsaren inte får spara. */
+const spoken: Partial<Record<Lage, Spoke>> = {}
 export function lasSpoke(arstid: Lage): Spoke | null {
-  const s = lasMinne(spoknyckel(arstid)) as Spoke | null
-  return s && arTal(s.tid) && Array.isArray(s.data) && s.data.length >= 8 && s.data.length % 4 === 0 && FORAR_ID.includes(s.forare) ? { ...s, arstid } : null
+  const s = spoken[arstid] ?? (lasMinne(spoknyckel(arstid)) as Spoke | null)
+  return s && arTal(s.tid) && Array.isArray(s.data) && s.data.length >= 8 && s.data.length % 4 === 0 && s.data.every(Number.isFinite) && FORAR_ID.includes(s.forare) ? { ...s, arstid } : null
 }
 
 // --- Motorn -------------------------------------------------------------------------------------------
@@ -154,7 +169,7 @@ export function kopplaMotor(m: Motor) {
     if (motor !== m) return
     motor = null
     omgang++
-    satt({ oppet: false, skede: 'meny', resultat: null, fel: null })
+    satt({ oppet: false, skede: 'meny', resultat: null, fel: null, pausorsak: null })
   }
 }
 
@@ -168,13 +183,13 @@ export function loppval(): Loppval {
   const { val, arstid } = lasSpel()
   return {
     lage: val.lage, forare: val.forare, svarighet: val.svarighet, hjalpratt: val.hjalpratt, varv: 3, arstid,
-    fro: (Math.random() * 2 ** 32) >>> 0, spoke: val.lage === 'tid' ? lasSpoke(arstid) : null
+    fro: (Math.random() * 2 ** 32) >>> 0, spoke: val.lage === 'tid' ? lasSpoke(arstid) : null, rekord: val.lage === 'tid' ? lasSpel().rekord[arstid].varv?.tid ?? null : null
   }
 }
 
 function kor(igen: boolean) {
   const nr = ++omgang
-  satt({ skede: 'laddar', laddar: { andel: 0, vad: 'Ställer fram konerna' }, fel: null, resultat: null })
+  satt({ skede: 'laddar', laddar: { andel: 0, vad: 'Ställer fram konerna' }, fel: null, resultat: null, pausorsak: null })
   const gor = async () => {
     const m = motor!, val = loppval(), forlopp: Forlopp = (andel, vad) => { if (nr === omgang) satt({ laddar: { andel, vad } }) }
     varvtider = []
@@ -183,7 +198,8 @@ function kor(igen: boolean) {
       await (igen && m.korIgen ? m.korIgen(val, forlopp) : m.starta(val, forlopp))
       if (nr !== omgang) return
       satt({ skede: 'kor' })
-      if (typeof document !== 'undefined' && document.hidden) spel.paus()
+      // Den som gått till ett annat fönster medan det laddade ska inte komma tillbaka till ett lopp som redan gått
+      if (typeof document !== 'undefined' && (document.hidden || !document.hasFocus())) spel.paus()
     } catch (e) {
       console.error(e)
       if (nr === omgang) satt({ skede: 'meny', fel: 'Loppet gick inte att starta. Försök igen.' })
@@ -196,31 +212,38 @@ function kor(igen: boolean) {
 /** Det som knapparna gör. Allt går bra att anropa när som helst, det som inte passar skedet händer inte. */
 export const spel = {
   /** Från sidans egen knapp: visar startmenyn. */
-  oppna(arstid: Lage) { satt({ oppet: true, skede: 'meny', arstid, resultat: null, fel: null }) },
+  oppna(arstid: Lage) {
+    // Den som trycker på Tillbaka och sedan Kör gokart direkt möter en motor som är på väg bort: den får inte starta något eller stänga rutan
+    if (!lasSpel().oppet) motor = null
+    satt({ oppet: true, skede: 'meny', arstid, resultat: null, fel: null, pausorsak: null, borta: false })
+  },
   starta() { if (lasSpel().skede === 'meny') kor(false) },
   korIgen() { if (/paus|resultat/.test(lasSpel().skede)) kor(true) },
-  paus() {
+  /** Med `orsak` står det i rutan varför, när det inte var spelaren själv som tryckte. */
+  paus(orsak?: string) {
     if (lasSpel().skede !== 'kor') return
-    satt({ skede: 'paus' })
+    satt({ skede: 'paus', pausorsak: typeof orsak === 'string' ? orsak : null })
     motor?.paus()
   },
+  /** Byter förklaringen i en paus som redan visas. */
+  pausorsak(orsak: string | null) { if (lasSpel().skede === 'paus') satt({ pausorsak: orsak }) },
   fortsatt() {
     if (lasSpel().skede !== 'paus') return
-    satt({ skede: 'kor' })
+    satt({ skede: 'kor', pausorsak: null })
     motor?.fortsatt()
   },
   tillMenyn() {
     const { skede } = lasSpel()
     if (skede === 'meny') return
     omgang++
-    satt({ skede: 'meny', resultat: null })
+    satt({ skede: 'meny', resultat: null, pausorsak: null })
     if (motor?.tillMenyn) motor.tillMenyn()
     else motor?.paus()
   },
   avsluta() {
     omgang++
     vantar = null
-    satt({ oppet: false, skede: 'meny', resultat: null, fel: null })
+    satt({ oppet: false, skede: 'meny', resultat: null, fel: null, pausorsak: null })
     motor?.avsluta()
   },
   sattLjud(pa: boolean) {
@@ -230,7 +253,12 @@ export const spel = {
   },
   hoppaOver() { if (lasSpel().skede === 'kor') motor?.hoppaOver?.() },
   /** Knapparna har visats i början av ett lopp. */
-  sett() { satt((s) => ({ sett: s.sett + 1 })); spara() }
+  sett() { satt((s) => ({ sett: s.sett + 1 })); spara() },
+  /** En sak har förklarats. De två första gångerna räcker. */
+  saksett(sak: SakId) { satt((s) => ({ saksett: { ...s.saksett, [sak]: (s.saksett[sak] ?? 0) + 1 } })); spara() },
+  /** Knappen i resultatet som föreslår något lättare eller svårare. */
+  prova(p: Prova) { if (lasSpel().skede === 'resultat') { andraVal(p.val); kor(true) } },
+  borta(borta: boolean) { satt({ borta }) }
 }
 
 // --- Mätarna och resultatet ---------------------------------------------------------------------------
@@ -265,7 +293,7 @@ function sparaVarv(lopp: Lopp, tid: number, forare: ForarId) {
   if (forut && forut.tid <= tid) return
   sattRekord(arstid, { varv: { tid, forare } })
   const s = lopp.nyttSpoke()
-  if (s) skrivMinne(spoknyckel(arstid), { ...s, data: s.data.map((v) => Math.round(v * 100) / 100) })
+  if (s) skrivMinne(spoknyckel(arstid), (spoken[arstid] = { ...s, data: s.data.map((v) => Math.round(v * 100) / 100) }))
 }
 
 function sparaBullar(lopp: Lopp) {
@@ -275,12 +303,22 @@ function sparaBullar(lopp: Lopp) {
   return n
 }
 
+/** En ska vara lagom. Den som kommer sist får något lättare att prova, och den som vinner något svårare. */
+function foresla({ lage, svarighet: s, hjalpratt }: Loppval, plats: number, tid: number | null): Prova | null {
+  if (lage !== 'lopp') return null
+  if (tid === null || plats >= 5) return s === 'vild' ? { text: 'Prova lagom', val: { svarighet: 'lagom', hjalpratt } } : !hjalpratt ? { text: 'Prova lugn med hjälpratt', val: { svarighet: 'lugn', hjalpratt: true } } : s === 'lagom' ? { text: 'Prova lugn', val: { svarighet: 'lugn', hjalpratt } } : null
+  if (plats > 1 || s === 'vild') return null
+  if (hjalpratt) return { text: 'Prova utan hjälpratt', val: { svarighet: s, hjalpratt: false } }
+  return s === 'lugn' ? { text: 'Prova lagom', val: { svarighet: 'lagom', hjalpratt } } : { text: 'Prova vild', val: { svarighet: 'vild', hjalpratt } }
+}
+
 /** Räknar ihop loppet, sparar rekord och visar resultatet. */
 export function visaResultat(lopp: Lopp) {
   if (lasSpel().skede !== 'kor') return
   const { lage, arstid, svarighet } = lopp.val, jag = jagI(lopp), gammalt = lasSpel().rekord[arstid]
   const hittade = lage === 'fri' ? sparaBullar(lopp) : 0
   let forra: number | null = null, rekord = false
+  const klar = jag.mal ?? lopp.tid
   if (lage === 'tid') {
     forra = forraVarv
     rekord = jag.bastaVarv !== null && (forra === null || jag.bastaVarv < forra)
@@ -291,15 +329,17 @@ export function visaResultat(lopp: Lopp) {
     if (rekord || jag.plats < f!.plats) sattRekord(arstid, { lopp: { ...gammalt.lopp, [svarighet]: { plats: Math.min(jag.plats, f?.plats ?? 9), tid: Math.min(jag.mal, f?.tid ?? Infinity), forare: rekord ? jag.forare : f!.forare } } })
   } else if (lage === 'fri') {
     forra = gammalt.bullartid
-    rekord = hittade === lopp.hittade.length && (forra === null || lopp.tid < forra)
-    if (rekord) sattRekord(arstid, { bullartid: lopp.tid })
+    rekord = hittade === lopp.hittade.length && (forra === null || klar < forra)
+    if (rekord) sattRekord(arstid, { bullartid: klar })
   }
   satt({
     skede: 'resultat',
     resultat: {
-      lage, arstid, svarighet, forare: jag.forare, plats: jag.plats, tid: jag.mal ?? (lage === 'lopp' ? null : lopp.tid),
+      lage, arstid, svarighet, forare: jag.forare, plats: jag.plats, tid: lage === 'lopp' ? jag.mal : klar,
       rader: lopp.ordning.map((id, i) => { const k = lopp.karts[id]; return { forare: k.forare, jag: k === jag, plats: i + 1, tid: k.mal, bastaVarv: k.bastaVarv } }),
-      varvtider: [...varvtider], bastaVarv: jag.bastaVarv, forra, rekord, hittade, gomda: lopp.hittade.length
+      varvtider: [...varvtider], bastaVarv: jag.bastaVarv, forra, rekord, hittade, gomda: lopp.hittade.length,
+      stampel: !rekord || forra === null ? null : lage === 'lopp' && jag.plats > 3 ? 'Din bästa tid hittills' : 'Nytt rekord',
+      prova: foresla(lopp.val, jag.plats, jag.mal)
     }
   })
 }

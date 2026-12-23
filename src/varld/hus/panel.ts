@@ -1,10 +1,11 @@
 // Lockpanel: bräda för bräda med läkt över skarvarna, hål för öppningar, knutbrädor, sockel och pärlspont.
-import { bas, dela, mjuk, rektangel, ton, utanfor, type Nat, type V3, type V4 } from './geo'
+import { bas, dela, linje, mjuk, rektangel, ton, utanfor, type Nat, type V3, type V4 } from './geo'
 
 export const LAKT = { delning: 0.15, bredd: 0.045, tjock: 0.022 }
 const NER = 0.14 // panelens underkant över mark
 
-export interface Hal { x0: number; x1: number; y0: number; y1: number }
+/** `poly` = konvex månghörning moturs, för snedskurna fönster. Rutan runt den anges ändå. */
+export interface Hal { x0: number; x1: number; y0: number; y1: number; poly?: [number, number][] }
 export interface Panel {
   /** Vänster nederhörn sett utifrån, i marknivå. */
   o: V3
@@ -45,7 +46,7 @@ export function byggPanel(tra: Nat, betong: Nat, w: Panel, rnd: () => number) {
     const x = (p[0] - w.o[0]) * w.ex[0] + (p[2] - w.o[2]) * w.ex[2]
     return [p[1] / 8, Math.max(0, topp(Math.min(B, Math.max(0, x))) + y0 - p[1]) / 8, ao, b > a ? (x - a) / (b - a) : 0.5]
   }
-  const omr = hal.map((h) => rektangel(h.x0, h.x1, h.y0, h.y1).map((l) => (q: number[]) => l[0] * q[0] + l[1] * q[1] + l[2]))
+  const omr = hal.map((h) => (h.poly?.map((p, i, a) => linje(p, a[(i + 1) % a.length])) ?? rektangel(h.x0, h.x1, h.y0, h.y1)).map((l) => (q: number[]) => l[0] * q[0] + l[1] * q[1] + l[2]))
   // Brädor. Skarvarna ligger mitt under läkten.
   for (let i = 0; i < antal; i++) {
     const a = i ? k0 + i * del : 0, b = i < antal - 1 ? k0 + (i + 1) * del : B, f = ton(w.fasad, 1 + (rnd() - 0.5) * spann), uv0: [number, number] = [rnd() * 3, rnd() * 3], dz = (rnd() - 0.5) * 0.002
@@ -58,11 +59,16 @@ export function byggPanel(tra: Nat, betong: Nat, w: Panel, rnd: () => number) {
   let bak: number[][][] = [[[0, ner], [B, ner], ...w.topp.slice().reverse().map(([x, y]) => [x, y])]]
   for (const o of omr) bak = bak.flatMap((q) => utanfor(q, o))
   for (const q of bak) tra.yta(q.map(([x, y]) => P(x, y, -0.03)), [-w.ez[0], 0, -w.ez[2]], w.ex, Y, [0.3, 0.28, 0.25], [0.5, 0.5, 0.3, 0.5])
+  /** Hålets underkant och överkant mellan a och b. */
+  const spannY = (h: Hal, a: number, b: number): [number, number] => { const q = h.poly && dela(dela(h.poly as number[][], (e) => e[0] - a)[0], (e) => b - e[0])[0]; return !q ? [h.y0, h.y1] : q.length ? [Math.min(...q.map((e) => e[1])), Math.max(...q.map((e) => e[1]))] : [99, -99] }
   // Läkt
   for (let i = k0 ? 1 : 0; i <= antal - (k1 ? 1 : 0); i++) {
     const x = Math.min(B - LAKT.bredd / 2, Math.max(LAKT.bredd / 2, k0 + i * del)) + (rnd() - 0.5) * 0.004, a = x - LAKT.bredd / 2, b = x + LAKT.bredd / 2, lf = ton(w.fasad, 1.02 + (rnd() - 0.5) * spann)
     let bitar: [number, number][] = [[ner - 0.006 - rnd() * 0.004, 99]]
-    for (const h of hal) if (b > h.x0 - fo && a < h.x1 + fo) bitar = bitar.flatMap(([u, v]) => [[u, Math.min(v, h.y0 - fo)], [Math.max(u, h.y1 + fo), v]].filter(([s, t]) => t - s > 0.01) as [number, number][])
+    for (const h of hal) if (b > h.x0 - fo && a < h.x1 + fo) {
+      const [h0, h1] = spannY(h, h.poly ? a - fo : a, h.poly ? b + fo : b)
+      if (h1 > h0) bitar = bitar.flatMap(([u, v]) => [[u, Math.min(v, h0 - fo)], [Math.max(u, h1 + fo), v]].filter(([s, t]) => t - s > 0.01) as [number, number][])
+    }
     for (const [u, v] of bitar) {
       const ta = Math.min(v, topp(a)), tb = Math.min(v, topp(b)), z = LAKT.tjock, f = w.enkel ? 0 : 0.004, uv0: [number, number] = [rnd() * 3, rnd() * 3]
       if (Math.min(ta, tb) - u < 0.01) continue
@@ -87,7 +93,7 @@ export function byggPanel(tra: Nat, betong: Nat, w: Panel, rnd: () => number) {
   if (k1) kn(B - k1, B + KNUT.tjock)
   // Sockel, indragen, med smygande droppkant
   if (w.sockel !== false) {
-    let bitar: number[][][] = [[[-0.0, -0.12], [B, -0.12], [B, ner + 0.02], [0, ner + 0.02]]]
+    let bitar: number[][][] = [[[0, -0.3], [B, -0.3], [B, ner + 0.02], [0, ner + 0.02]]]
     for (const o of omr) bitar = bitar.flatMap((q) => utanfor(q, o))
     for (const q of bitar) betong.yta(q.map(([x, y]) => P(x, y, -0.022)), w.ez, w.ex, Y, w.sockelfarg, (p) => [0, 0, 0.45 + 0.4 * mjuk(0.16, 0, p[1]), 0.5])
     let kant: number[][][] = [[[0, 0], [B, 0], [B, 1], [0, 1]]]

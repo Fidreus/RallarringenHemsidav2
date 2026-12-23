@@ -3,6 +3,8 @@ import {
   BufferAttribute, BufferGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Object3D, PlaneGeometry, Quaternion, Sphere, Vector3
 } from 'three/webgpu'
 import { attribute, cameraPosition, cameraViewMatrix, color, cross, float, mix as mix0, mx_noise_float, normalize, normalWorldGeometry, positionGeometry, positionWorld, smoothstep, step, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { hojd as markniva } from '../gata/hojd'
+import { nivaVarld } from '../mark/hojd'
 import { SNOFARG, uSno } from '../miljo'
 import { slump } from '../slump'
 import { textur } from '../texturer'
@@ -18,14 +20,11 @@ interface Trad { sort: Sort; x: number; z: number; s: number; v: number }
 
 /** Träd i full detalj: björkarna i den gröna triangeln (lästa ur översiktsfotot) och de närmaste trädgårdsträden. */
 export const NARA: Trad[] = [
-  { sort: 'bjork1', x: -30.2, z: 9.6, s: 1, v: 0.4 },
-  { sort: 'bjork1', x: -32.1, z: 5.0, s: 0.96, v: 2.9 },
-  { sort: 'bjork2', x: -32.4, z: -1.8, s: 0.82, v: 1.1 },
-  { sort: 'bjork2', x: -25.7, z: 0.3, s: 0.56, v: 4.0 },
-  { sort: 'bjork2', x: -32.4, z: -19.2, s: 1.02, v: 5.2 },
-  { sort: 'rund', x: -17.9, z: -3.1, s: 0.42, v: 0.7 },
-  { sort: 'rund', x: -89.2, z: 22.7, s: 0.46, v: 2.0 },
-  { sort: 'rund', x: -92.9, z: 25.2, s: 0.4, v: 4.4 }
+  { sort: 'rund', x: -87.5, z: 22.9, s: 0.46, v: 2.0 },
+  { sort: 'rund', x: -92.6, z: 25.6, s: 0.36, v: 4.4 },
+  { sort: 'rund', x: -89.4, z: 5.2, s: 0.6, v: 0.7 },
+  { sort: 'rund', x: -79.9, z: 47.2, s: 0.47, v: 5.1 },
+  { sort: 'rund', x: -66.5, z: 50.5, s: 0.46, v: 3.1 }
 ]
 
 function vedmaterial(bjork: boolean) {
@@ -58,9 +57,9 @@ async function hamta(url: string, forsok = 2): Promise<ArrayBuffer> {
 }
 
 export async function skapaTrad(kvalitet: Kvalitet) {
-  const grupp = new Group(), buf = await hamta(`${import.meta.env.BASE_URL}tillgangar/vaxter/trad.bin`), lag = kvalitet === 'lag', trad = lag ? NARA.slice(0, 6) : NARA
+  const grupp = new Group(), buf = await hamta(`${import.meta.env.BASE_URL}tillgangar/vaxter/trad.bin`), lag = kvalitet === 'lag', trad = NARA
   const o = new Object3D(), q = new Quaternion(), q0 = new Quaternion(), p = new Vector3(), a = new Vector3(), b = new Vector3(), c = new Vector3(), r = slump(3030)
-  const matris = (t: Trad) => { o.position.set(t.x, 0, t.z); o.rotation.set(0, t.v, 0); o.scale.setScalar(t.s); o.updateMatrix(); return new Matrix4().copy(o.matrix) }
+  const matris = (t: Trad) => { o.position.set(t.x, nivaVarld(t.x, t.z), t.z); o.rotation.set(0, t.v, 0); o.scale.setScalar(t.s); o.updateMatrix(); return new Matrix4().copy(o.matrix) }
   const kort = new Kortsats(PLAN, bladMaterial({ ro: 0.8, genom: 0.6, sno: [0.1, 0.62], vinterton: [0.95, 0.95, 0.95], nara: 18, finblad: 1, kvalitet }))
   const ved = { b: vedmaterial(true), r: vedmaterial(false) }
   for (const sort of ['bjork1', 'bjork2', 'rund'] as Sort[]) {
@@ -95,7 +94,7 @@ export async function skapaTrad(kvalitet: Kvalitet) {
       }
     }
   }
-  grupp.add(kort.bygg(true, 24))
+  grupp.add(kort.bygg(true, 40))
   return grupp
 }
 
@@ -107,7 +106,7 @@ export function skapaSkog(kvalitet: Kvalitet) {
   const val: Record<string, [K[], K[]]> = { g: [['gran1', 'gran2', 'gran3'], ['gran1', 'gran2', 'gran3']], t: [['tall1', 'tall2', 'tall3'], ['tall1', 'tall2', 'tall3']], b: [['bjork1s1', 'bjork1s2', 'bjork2s1'], ['bjork1v1', 'bjork1v2', 'bjork2v1']], r: [['runds1', 'runds2'], ['rundv1', 'rundv2']] }
   lista.forEach(([sort, x, z, h], i) => {
     const [so, vi] = val[sort as string], k = Math.floor(r() * so.length), s = KORT[so[k]], v = KORT[vi[k]], sp = r() < 0.5 ? -1 : 1, H = Number(h)
-    P.set([Number(x), -0.15, Number(z), H], i * 4)
+    P.set([Number(x), markniva(Number(x), Number(z)) - 0.15, Number(z), H], i * 4)
     C.set([s.x, 1 - s.y - s.h, s.b, s.h], i * 4); V.set([v.x, 1 - v.y - v.h, v.b, v.h], i * 4)
     const l = 0.72 + r() * 0.5, gul = r() ** 4 * (sort === 'b' || sort === 'r' ? 1 : 0.1); F.set([l * (1 + gul * 0.7), l * (1 + gul * 0.25), l * (1 - gul * 0.2), sp * (0.9 + r() * 0.25)], i * 4)
   })

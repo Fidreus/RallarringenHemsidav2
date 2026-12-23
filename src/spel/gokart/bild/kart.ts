@@ -241,7 +241,7 @@ class Figur {
   private rnd: () => number
   // mjukade värden
   private rull = 0; private styr = 0; private lutZ = 0; private lutX = 0; private gir = 0; private ax = 0; private ay = 0; private blick = 0; private blinka = 2; private tid = 0; private sneglar = 0; private nastaSnegel = 3
-  private forrikt = 0; private forfart = 0; private forvy = 0; private forsta = true; private hojd = 0; private glad = 0; private spinn = 0; private jul = false; private fikat = 0; private kast = 0; private haj = 0
+  private forrikt = 0; private forfart = 0; private forvy = 0; private forsta = true; private hojd = 0; private glad = 0; private spinn = 0; private jul = false; private fikat = 0; private kast = 0; private haj = 0; private svans = 1
 
   constructor(readonly forare: ForarId, modell: Modell, material: Material, djup: Material | null, fro: number) {
     const f = FORARE[forare], nat = (n: string) => { const x = modell.nat.get(n); if (!x) throw new Error(`Gokartmodellen saknar ${n}`); return x }
@@ -370,7 +370,10 @@ class Figur {
     b.ora_h.rotation.set(vind * 0.24 + or * 0.5 + flax, 0, -or * 0.35); b.ora_v.rotation.set(vind * 0.24 + or * 0.5 - flax, 0, or * 0.35)
     const sy = fjader(fj, F.svansY, klamp(-this.gir * 0.10 - sid * 0.010, -0.5, 0.5) + sin(t * 1.9) * 0.05 * (1 - full * 0.6) + (this.glad ? sin(t * 8) * 0.22 : 0), 70, 7, dt), sx = fjader(fj, F.svansX, klamp(-this.ax * 0.007 - this.ay * 0.006, -0.22, 0.26) + vind * 0.08, 80, 8, dt)
     const ty = fjader(fj, F.toppY, sy * 1.5, 95, 6, dt), tx = fjader(fj, F.toppX, sx * 1.4 + sin(t * 5.1) * 0.03 * full, 95, 6, dt)
-    b.svans1.rotation.set(sx * 0.35, sy * 0.25, -sy * 0.5); b.svans2.rotation.set(sx * 0.6, 0, -ty * 0.45); b.svans3.rotation.set(tx * 0.8, 0, -(ty * 1.6 - sy) * 0.5)
+    // Ekorrens svans skymmer vägen för den som kör den. Medan man kör hålls den låg och lite åt sidan
+    const lag = (this.svans = mot(this.svans, this.forare === 'ekorre' && k.manniska && k.mal === null ? 0.6 : 1, 2, dt))
+    b.svans1.scale.setScalar(lag)
+    b.svans1.rotation.set(sx * 0.35, sy * 0.25, -sy * 0.5 - (1 - lag) * 0.6); b.svans2.rotation.set(sx * 0.6, 0, -ty * 0.45); b.svans3.rotation.set(tx * 0.8, 0, -(ty * 1.6 - sy) * 0.5)
     if (jul) { const lx = fjader(fj, F.luvaX, vind * 0.35 - klamp(this.ax * 0.02, -0.4, 0.4) - klamp(this.ay * 0.02, -0.4, 0.4), 60, 5, dt), lz = fjader(fj, F.luvaZ, klamp(sid * 0.028, -0.6, 0.6), 60, 5, dt); b.luva2.rotation.set(lx, 0, lz); b.luva1.rotation.set(lx * 0.10, 0, lz * 0.08) }
     const ax = fjader(fj, F.sprotX, vind * 0.20 - klamp(this.ax * 0.012, -0.25, 0.25), 120, 3.2, dt), az = fjader(fj, F.sprotZ, klamp(sid * 0.012, -0.25, 0.25) + sin(t * 7) * 0.012 * (0.3 + full), 120, 3.2, dt)
     b.antenn1.rotation.set(ax * 0.6, 0, az * 0.6); b.antenn2.rotation.set(ax * 0.9, sin(t * 17) * 0.25 * full, az * 0.9)

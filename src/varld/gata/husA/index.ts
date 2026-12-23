@@ -12,7 +12,7 @@ import { byggHus, type Huslager } from './bygg'
 import { formerna } from './form'
 
 /** Grannar på rad ritas ihop. En ruta på 50 m med ett ensamt hus delar grupp med nästa, så att ritanropen räcker. */
-const GRUPPER = [[1, 7], [3, 24, 42], [8, 10, 70], [14, 16], [18, 20, 22], [26, 28], [30, 34], [38, 40], [50, 52], [54, 56, 58], [60, 62]]
+const GRUPPER = [[1, 7], [3, 24, 42], [8, 10, 70], [14, 16], [18, 20, 22], [26, 28, 30, 34], [38, 40], [50, 52], [54, 56, 58], [60, 62]]
 type Lagernamn = keyof Lager
 interface Byggt { h: HusA; l: Huslager }
 /** Så nära, i meter, måste kameran vara ett av gruppens hus för att lockläkten ska ritas som geometri. */
@@ -99,12 +99,13 @@ export async function skapaHusA(ctx: Sammanhang): Promise<Del> {
     lagg(hus, 'vagg', mat.vagg, namn, true) // takets skugga kastas av undertaket, som ligger bland väggarna
     await paus()
     lagg(hus, 'tak', mat.tak, namn)
-    lagg(hus, 'glas', mat.glas, namn)
-    lagg(hus, 'sno', snomat, namn)
     await paus()
-    // Bara lamporna behövs längre fram, släpp resten
-    for (const q of hus) { const { lampa, sken } = q.l; alla.push({ h: q.h, l: { lampa, sken } as Huslager }) }
+    // Glas, snö och lampor är så få trianglar att de ritas i ett anrop för hela sidan. Släpp resten
+    for (const q of hus) { const { glas, sno, lampa, sken } = q.l; alla.push({ h: q.h, l: { glas, sno, lampa, sken } as Huslager }) }
   }
+  lagg(alla, 'glas', mat.glas, 'alla')
+  lagg(alla, 'sno', snomat, 'alla')
+  await paus()
   lagg(alla, 'lampa', mat.lampa, 'alla', false, 6)
   lagg(alla, 'sken', mat.sken, 'alla', false, 5)
 

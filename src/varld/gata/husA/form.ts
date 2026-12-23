@@ -171,6 +171,7 @@ function oppningar(h: HusA, f: Form, e: Eget): Op[] {
     if (o.vagg === 'fram' && o.slag !== 'dorr' && o.b < 0.6) { const d = ut.find((x) => x.vagg === 'fram' && x.slag === 'dorr')!; o.p[0] = Math.max(o.p[0], d.p[0] + d.b / 2 + 0.09 + o.b / 2) }
     if (nr === 8 && o.vagg.startsWith('utbygg')) o.fylld = 0.42
     if (nr === 10 && ((o.vagg === 'gavel-fri' && o.p[1] > 3) || o.vagg === 'utbygg-fram')) o.kassett = true
+    if (nr === 60 && o.vagg === 'gavel-fri' && o.b === 0.75) o.sprojs = [2, 2] // korsspröjs som i de övre (foto 2)
     if (nr === 58 && o.slag === 'fonster' && !o.form && (o.vagg.startsWith('utbygg') || o.vagg === 'gavel-fri')) { o.sprojs = [1, 2]; o.smyg ??= h.farger.bleck; o.bleck ??= h.farger.bleck }
   }
   // Två öppningar tätt intill varandra delar på fodret

@@ -14,7 +14,7 @@ const css = (f: number) => `#${f.toString(16).padStart(6, '0')}`
 const KB = 2048, KH = 1024
 const PLATS = {
   skylt: [0, 0, 2048, 288], pil: [8, 304, 336, 240], polka: [360, 304, 240, 240], etikett: [616, 304, 336, 224], ramp: [968, 304, 480, 480],
-  kartongA: [1464, 304, 288, 224], kartongB: [1768, 304, 272, 224], julpapper: [8, 560, 256, 256], klister: [1464, 544, 224, 160], schack: [280, 560, 320, 80]
+  genvag: [616, 560, 336, 240], kartongA: [1464, 304, 288, 224], kartongB: [1768, 304, 272, 224], julpapper: [8, 560, 256, 256], klister: [1464, 544, 224, 160], schack: [280, 560, 320, 80]
 } as const
 export type Bildnamn = keyof typeof PLATS
 /** Rutan i uv. Två bildpunkter in, så att grannen inte läcker på håll. */
@@ -54,6 +54,20 @@ function rita(k: CanvasRenderingContext2D) {
     trayta(b, h, 0, 0.06)
     k.strokeStyle = css(FARG.rod); k.lineWidth = 10; k.strokeRect(14, 14, b - 28, h - 28)
     for (let q = 0; q < 3; q++) { const x = 56 + q * 78, v = 60; poly(css(q === 1 ? FARG.gul : FARG.rod), [[x, 44], [x + 40, 44], [x + 40 + v, h / 2], [x + 40, h - 44], [x, h - 44], [x + v, h / 2]]) }
+  })
+  // Vid rampen över triangeln: en bulle, och en pil som hoppar över halmen
+  i('genvag', (b, h) => {
+    fyll(css(FARG.gradd), 0, 0, b, h)
+    trayta(b, h, 0, 0.06)
+    k.strokeStyle = css(FARG.rod); k.lineWidth = 10; k.strokeRect(14, 14, b - 28, h - 28)
+    k.lineCap = 'round'; k.lineJoin = 'round'
+    const cx = 92, cy = 128
+    k.fillStyle = '#b86f2c'; k.beginPath(); k.arc(cx, cy, 53, 0, 7); k.fill()
+    k.strokeStyle = '#f0c27a'; k.lineWidth = 11; k.beginPath(); for (let a = 0; a < 15.5; a += 0.2) k.lineTo(cx + Math.cos(a) * (3 + a * 2.6), cy + Math.sin(a) * (3 + a * 2.6)); k.stroke()
+    fyll(css(FARG.gul), 216, 162, 62, 40)
+    k.strokeStyle = 'rgba(42,32,26,0.55)'; k.lineWidth = 4; for (const x of [236, 258]) { k.beginPath(); k.moveTo(x, 163); k.lineTo(x, 201); k.stroke() }
+    k.strokeStyle = css(FARG.rod); k.lineWidth = 20; k.lineCap = 'butt'; k.beginPath(); k.moveTo(170, 200); k.quadraticCurveTo(178, 92, 262, 84); k.stroke()
+    poly(css(FARG.rod), [[250, 44], [310, 86], [248, 126]])
   })
   i('polka', (b, h) => { fyll(css(FARG.gradd), 0, 0, b, h); for (const y of [-h, 0, h]) poly('#b3261b', [[0, y + h * 0.5], [b, y - h * 0.5], [b, y], [0, y + h]]) })
   i('etikett', (b, h) => {

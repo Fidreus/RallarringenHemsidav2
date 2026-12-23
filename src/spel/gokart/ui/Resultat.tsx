@@ -3,14 +3,12 @@ import { FORARE } from '../typer'
 import { Pall } from './Affisch'
 import { Gomd, Portratt } from './Bilder'
 import { useMenystyrning } from './fokus'
-import { GOMDA, ORDNING, PLATSORD, SVAR, skillnad, tidtext } from './text'
-
-const TAL = ['Ingen', 'En', 'Två', 'Tre', 'Fyra', 'Fem', 'Sex', 'Sju', 'Åtta', 'Nio', 'Tio']
+import { GOMDA, ORDNING, PLATSORD, SVAR, antal, skillnad, tidtext } from './text'
 
 function rubrik(r: Data) {
   if (r.lage === 'lopp') return r.tid === null ? 'Loppet är slut' : PLATSORD[r.plats]
   if (r.lage === 'tid') return tidtext(r.bastaVarv)
-  return r.hittade === r.gomda ? 'Du hittade alla' : `${TAL[r.hittade] ?? r.hittade} av ${(TAL[r.gomda] ?? String(r.gomda)).toLowerCase()}`
+  return r.hittade === r.gomda ? 'Du hittade alla' : `${antal(r.hittade)} av ${antal(r.gomda).toLowerCase()}`
 }
 
 function omRekordet({ bastaVarv, forra, rekord }: Data) {
@@ -26,8 +24,11 @@ export function Resultat() {
   return r && <Blad r={r} />
 }
 
+/** Så länge tar arket inte emot tryck (ms). Den som sladdar över mållinjen har tummen på mellanslag, och ska hinna se hur det gick. */
+const VILA = 1200
+
 function Blad({ r }: { r: Data }) {
-  const ref = useMenystyrning<HTMLElement>(spel.tillMenyn), [a, b, c] = r.rader, lopp = r.lage === 'lopp'
+  const ref = useMenystyrning<HTMLElement>(spel.tillMenyn, false, VILA), [a, b, c] = r.rader, lopp = r.lage === 'lopp', { prova } = r
   const basta = r.varvtider.length ? Math.min(...r.varvtider) : null, forst = a?.tid ?? null
   return (
     <section ref={ref} className="rr-ark rr-resultat" aria-labelledby="rr-resultat">
@@ -35,7 +36,7 @@ function Blad({ r }: { r: Data }) {
       <div className="rr-val">
         <div className="rr-rubrikrad">
           <h2 id="rr-resultat" className="rr-rubrik">{rubrik(r)}</h2>
-          {r.rekord && <p className="rr-stampel">Nytt rekord</p>}
+          {r.stampel && <p className="rr-stampel">{r.stampel}</p>}
         </div>
         {lopp && (
           <table className="rr-tabell">
@@ -65,10 +66,11 @@ function Blad({ r }: { r: Data }) {
             <p className="rr-bullrad" aria-hidden="true">{Array.from({ length: r.gomda }, (_, i) => <span key={i} data-ja={i < r.hittade || undefined}><Gomd arstid={r.arstid} /></span>)}</p>
           </>
         )}
-        {lopp && r.varvtider.length > 0 && <p className="rr-rad">Dina varv: {r.varvtider.map(tidtext).join(', ')}.{r.rekord && r.forra !== null ? ` Rekordet var ${tidtext(r.forra)}.` : !r.rekord && r.forra !== null ? ` Ditt rekord är ${tidtext(r.forra)}.` : ''}</p>}
+        {lopp && r.varvtider.length > 0 && <p className="rr-rad">Dina varv: {r.varvtider.map(tidtext).join(', ')}.{r.rekord && r.forra !== null ? ` Din förra bästa tid var ${tidtext(r.forra)}.` : !r.rekord && r.forra !== null ? ` Din bästa tid är ${tidtext(r.forra)}.` : ''}</p>}
       </div>
       <div className="rr-knapprad">
         <button type="button" className="rr-stor" data-forst onClick={spel.korIgen}>Kör igen</button>
+        {prova && <button type="button" className="rr-prova" onClick={() => spel.prova(prova)}>{prova.text}</button>}
         <button type="button" className="rr-liten" onClick={spel.tillMenyn}>Byt förare eller läge</button>
         <button type="button" className="rr-liten" onClick={spel.avsluta}>Tillbaka till gatan</button>
       </div>

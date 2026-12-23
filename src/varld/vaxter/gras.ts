@@ -6,7 +6,8 @@ import { attribute, cameraPosition, cameraViewMatrix, color, cos, float, floor, 
 import { brusCpu } from '../mark/brus'
 import { flackar } from '../mark/flackar'
 import { gronska } from '../mark/gronska'
-import { markhojd } from '../mark/hojd'
+import { NARA } from '../mark/former'
+import { markhojd, niva } from '../mark/hojd'
 import { SNOFARG, uSno } from '../miljo'
 import { tillHus66, tillVarld } from '../plats'
 import { slump } from '../slump'
@@ -79,12 +80,14 @@ export function skapaGras(kvalitet: Kvalitet) {
   })
   const fyll = (l: Lager, i: number, j: number, nr: number): Ruta | null => {
     const x0 = i * RUTA, z0 = j * RUTA; let summa = 0
+    // Utanför det detaljerade området växer gräset i gata/vaxter
+    if (x0 < NARA.x0 - RUTA || x0 > NARA.x1 || z0 < NARA.z0 || z0 >= NARA.z1) return null
     for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) summa += gronska(x0 + (a * RUTA) / 4, z0 + (b * RUTA) / 4)
     if (summa < 0.01) return null
     const helt = summa > 24.99, r = slump((i + 700) * 4001 + (j + 700) * 7 + nr), m = Math.round(l.tathet * RUTA * RUTA), P: number[] = [], F: number[] = []
     for (let q = 0; q < m; q++) {
       const x = x0 + r() * RUTA, z = z0 + r() * RUTA, g = helt ? 1 : gronska(x, z), slumpad = r(), v = r()
-      if (g < 0.12 + slumpad * 0.75 || STENBUMLINGAR.some((s) => Math.hypot(x - s.x, z - s.z) < s.r * 0.92)) continue
+      if (x < NARA.x0 || x > NARA.x1 || g < 0.12 + slumpad * 0.75 || STENBUMLINGAR.some((s) => Math.hypot(x - s.x, z - s.z) < s.r * 0.92)) continue
       const tomt = z < 7 && z > -40 && x > -4 && x < 13.6, vilt = z > 13, stort = brusCpu(1, x, z, 23), l0 = brusCpu(0, x, z, 3.7), s0 = brusCpu(0, x, z, 23)
       const [ft, ff, fj] = tomt ? flackar(x, z) : [0, 0, 0]
       if (fj > 0.25 && r() < fj * 0.8) continue
@@ -92,7 +95,7 @@ export function skapaGras(kvalitet: Kvalitet) {
       const h = vilt ? 0.05 + 0.05 * brusCpu(2, x, z, 9) + 0.035 * r() * r() : tomt ? 0.036 + 0.014 * r() + 0.012 * l0 : 0.045 + 0.02 * r() + 0.02 * l0
       // Samma färgrecept som mattan (mark/ytor.ts), något mättat eftersom strån skuggar varandra
       const f = [0, 1, 2].map((c) => { const a = [0.062, 0.115, 0.022][c], b = [0.105, 0.16, 0.036][c], e = a + (b - a) * l0; return (e + ([0.28, 0.25, 0.105][c] - e) * tt) * ljus * [0.6, 0.72, 0.5][c] * (1 - ff * [0.5, 0.3, 0.45][c]) * (vilt ? [0.85, 0.8, 0.76][c] : 1) })
-      P.push(x, markhojd(x, z) - 0.004, z, 0); F.push(...f.map((c) => Math.min(255, Math.round(c * 2 * 255))), Math.round(Math.min(1, (h * (1 + kant * 1.1 * v)) / 0.2) * 255))
+      P.push(x, niva(x, z) + markhojd(x, z) - 0.004, z, 0); F.push(...f.map((c) => Math.min(255, Math.round(c * 2 * 255))), Math.round(Math.min(1, (h * (1 + kant * 1.1 * v)) / 0.2) * 255))
     }
     const n = P.length / 4
     // Rang 0..1 i slumpordning: de första tuvorna finns kvar längst bort
@@ -108,7 +111,7 @@ export function skapaGras(kvalitet: Kvalitet) {
     if (!kvar && nuV === vinter && ex === fx && ey === fy && kp.distanceTo(fp) < 0.3 && kr.dot(fr) > 0.9985) return
     fp.copy(kp); fr.copy(kr); vinter = nuV; kvar = false; fx = ex; fy = ey
     frustum.setFromProjectionMatrix(M.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse))
-    const h = tillHus66(kp)
+    const h = tillHus66(kp); h.y -= niva(h.x, h.z)
     let nya = 0
     for (const L of lagen) {
       const { l, max, P, F, g, rutor } = L, R = Math.sqrt(Math.max(0, l.slut * l.slut - h.y * h.y))
@@ -117,7 +120,7 @@ export function skapaGras(kvalitet: Kvalitet) {
       if (R > 0) for (let i = Math.floor((h.x - R) / RUTA); i <= Math.floor((h.x + R) / RUTA); i++) for (let j = Math.floor((h.z - R) / RUTA); j <= Math.floor((h.z + R) / RUTA); j++) {
         const cx = (i + 0.5) * RUTA, cz = (j + 0.5) * RUTA, d = Math.hypot(Math.max(0, Math.abs(cx - h.x) - RUTA / 2), h.y, Math.max(0, Math.abs(cz - h.z) - RUTA / 2))
         if (d > l.slut) continue
-        klot.center.copy(tillVarld(cx, 0, cz))
+        klot.center.copy(tillVarld(cx, niva(cx, cz), cz))
         if (frustum.intersectsSphere(klot)) lista.push([d, i, j])
       }
       lista.sort((a, b) => a[0] - b[0])

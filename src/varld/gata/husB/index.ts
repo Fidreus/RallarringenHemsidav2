@@ -35,10 +35,10 @@ export async function skapaHusB(ctx: Sammanhang): Promise<Del> {
   }
   const klar = (l: Lager, namn: string, nara: boolean) => {
     if (l.vagg.trianglar) lagg(l.vagg.geometri(), mat.vagg, `vagg-${namn}`, nara) // undertaket kastar takets skugga
-    if (l.tak.trianglar) lagg(l.tak.geometri(), mat.tak, `tak-${namn}`, false)
-    if (l.glas.trianglar) lagg(l.glas.geometri(null, true), mat.glas, `glas-${namn}`, false)
-    if (l.sno.trianglar) snonat.push(lagg(l.sno.geometri(null, true), sno, `sno-${namn}`, false))
-    ljus.lampa.fogaTill(l.lampa); ljus.sken.fogaTill(l.sken)
+    if (l.tak.trianglar > 600) lagg(l.tak.geometri(), mat.tak, `tak-${namn}`, false)
+    else ljus.tak.fogaTill(l.tak)
+    // Små tak, glas, snö och lampor är så få trianglar att de ritas i ett anrop för hela sidan
+    for (const k of ['glas', 'sno', 'lampa', 'sken'] as const) ljus[k].fogaTill(l[k])
   }
 
   const F = former(), bodar = bodlista(), mitt = GRUPPER.map(([, n]) => { const p = F.filter((f) => n.includes(f.hus.nr)).map((f) => f.ram.o); return [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length] })
@@ -53,6 +53,9 @@ export async function skapaHusB(ctx: Sammanhang): Promise<Del> {
   const bak = bakhus([80, 130, 150][grad]), hall = (b: Bakhus) => (b.h.plats.o[1] < -62 ? 'norrut' : b.h.plats.o[0] > 0 ? 'osterut' : 'vasterut')
   for (const h of ['norrut', 'osterut', 'vasterut']) { const l = new Lager(); for (const [i, b] of bak.filter((b) => hall(b) === h).entries()) { byggBakhus(l, b); if (i % 16 === 15) await paus() } klar(l, h, false); await paus() }
 
+  if (ljus.tak.trianglar) lagg(ljus.tak.geometri(), mat.tak, 'tak-sma', false)
+  if (ljus.glas.trianglar) lagg(ljus.glas.geometri(null, true), mat.glas, 'glas', false)
+  if (ljus.sno.trianglar) snonat.push(lagg(ljus.sno.geometri(null, true), sno, 'sno', false))
   if (ljus.lampa.trianglar) lysnat.push(lagg(ljus.lampa.geometri(null, true), mat.lampa, 'lampor', false, 6))
   if (ljus.sken.trianglar) lysnat.push(lagg(ljus.sken.geometri(), mat.sken, 'sken', false, 5))
 

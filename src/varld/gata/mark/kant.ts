@@ -4,6 +4,7 @@ import { medSno, uSno } from '../../miljo'
 import { T, brus, lut, markTextur, type Nod } from '../../mark/brus'
 import type { Kvalitet } from '../../typer'
 import { F, klamp, mjuk, type Karta } from './former'
+import { medLyktsken } from './lyktsken'
 import { hojdRam } from './nat'
 
 const BRED = 0.12, NER = 0.05
@@ -45,7 +46,7 @@ export function skapaKantsten(k: Karta, kval: Kvalitet): Mesh {
   medSno(m)
   // Under snön: stenen sjunker undan, så att den inte sticker upp där täcket tunnas ut mot den färdiga ytan
   m.positionNode = T.positionGeometry.sub(T.vec3(0, T.smoothstep(0.35, 1, uSno).mul(0.075), 0))
-  const o = new Mesh(geo, m)
+  const o = new Mesh(geo, medLyktsken(m))
   o.receiveShadow = true
   return o
 }

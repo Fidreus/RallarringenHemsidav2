@@ -348,6 +348,24 @@ function detaljer(g: Bygge, f: Form, hemma: boolean) {
     for (let i = 0; i < 12; i++) { const a = pk[i], b = pk[i + 1], u = (q: V3): V3 => [q[0], p[1] + (q[1] - p[1]) * 0.98, p[2] - Math.cos(Math.asin(Math.max(-1, Math.min(1, (q[1] - p[1]) / 0.3)))) * 0.14]; l.vagg.yta([a, b, u(b), u(a)], X, Z, Y, SVART, D) }
   }
   if (nr === 20) g.plat((n) => parabol(n, [B, 2.6, -1.7], X, farg('#c9cac8')))
+  // Vita parabolantenner på gavlarna mot söder (foto 1 och 2)
+  if (nr === 60) g.plat((n) => parabol(n, [B, 3.3, -9.1], X, farg('#dcddda')))
+  if (nr === 62) g.plat((n) => parabol(n, [0, 4.55, -7], NX, farg('#dcddda')))
+  if (nr === 60) { // randig fönstermarkis på gaveln: den ena utfälld, den andra inrullad (foto 3)
+    const vit = farg('#e9e9e4'), gra = farg('#8d968f'), topp = 4.86, ut = 0.52, ned = 4.42
+    for (const [z, fram] of [[-6.15, 1], [-4.35, 0]]) {
+      const b = 0.66
+      g.block([B + 0.04, B + 0.13, topp - 0.03, topp + 0.06, z - b, z + b], vit, 0.95, 0.5, '')
+      if (!fram) continue
+      for (let i = 0; i < 11; i++) {
+        const z0 = z - b + 0.03 + ((2 * b - 0.06) * i) / 11, z1 = z - b + 0.03 + ((2 * b - 0.06) * (i + 1)) / 11, k = i % 2 ? gra : vit, n = enhet([topp - ned, ut, 0]), d: V4 = [0, 0.55, 0.95, 0.85]
+        const A = (q: number): V3 => [B + 0.12, topp, q], E = (q: number): V3 => [B + 0.12 + ut, ned, q], V = (q: number): V3 => [B + 0.12 + ut, ned - 0.13, q]
+        l.vagg.yta([A(z0), A(z1), E(z1), E(z0)], n, Z, Y, k, d); l.vagg.yta([A(z0), A(z1), E(z1), E(z0)].map((p) => plus(p, n, -0.006)), neg(n), Z, Y, ton(k, 0.8), [0, 0.55, 0.6, 0.85])
+        l.vagg.yta([E(z0), E(z1), V(z1), V(z0)], X, Z, Y, k, d); l.vagg.yta([E(z0), E(z1), V(z1), V(z0)].map((p) => plus(p, X, -0.006)), NX, Z, Y, ton(k, 0.8), [0, 0.55, 0.7, 0.85])
+      }
+      for (const q of [z - b + 0.05, z + b - 0.05]) l.vagg.ror([[B + 0.03, 4.3, q], [B + 0.12 + ut, ned, q]], 0.012, 5, vit, D)
+    }
+  }
 }
 
 /** Husnummer som platta siffror strax utanför panelen. Speglade hus får dem omvända, så att de läses rätt i världen. */

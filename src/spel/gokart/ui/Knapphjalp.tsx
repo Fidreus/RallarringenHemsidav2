@@ -24,7 +24,7 @@ export function Knapphjalp({ klar }: { klar(): void }) {
           </div>
         ))}
       </dl>
-      <p className="rr-tips"><b>Rivstart.</b> {enhet === 'pek' ? 'Håll in gasknappen' : 'Gasa'} strax före Kör. Den som är för tidig får hjulspinn.</p>
+      <p className="rr-tips"><b>Rivstart.</b> {enhet === 'pek' ? 'Håll in gasknappen' : 'Gasa'} när ettan visas. På vild får den som är för tidig hjulspinn.</p>
       <p className="rr-tips"><b>Vindsug.</b> Ligg tätt bakom någon en stund så går det fortare.</p>
       <div className="rr-knapprad"><button type="button" className="rr-stor" data-forst onClick={klar}>Jag är med</button></div>
     </div>

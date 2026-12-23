@@ -6,12 +6,14 @@ import { lasSpel, spel } from '../lager'
 import { pekratt } from '../styrning'
 import { FORARE, TOPPFART, type Handelse, type Kart, type Lopp, type SakId } from '../typer'
 import { Minikarta } from './minikarta'
-import { GOMDA, ORDNING, PLATSORD, SAK, antalSaker, tidtext, trafftext } from './text'
+import { GOMDA, ORDNING, PLATSORD, SAK, SAKOM, antal, antalSaker, tidtext, trafftext } from './text'
 
 const SIFFRA = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
 const TAL = Array.from({ length: 200 }, (_, i) => String(i))
 /** Meter per sekund till det mätaren visar. Den ljuger uppåt: full fart är 75 och turbo över 90. */
 const FARTSKALA = 75 / TOPPFART, FULL = 95
+const GASANU = 1.15 // sekunder före start: nu ger gasen rivstart
+const LETAT = 45 //    sekunder utan att hitta något innan kartan börjar hjälpa till
 const SAKER: SakId[] = ['bulle', 'boll', 'pol', 'klippare', 'bullar', 'vast', 'fika']
 
 /** 83.4 → "1:23,4". Skrivs om tio gånger i sekunden. */
@@ -49,7 +51,11 @@ export class Matverk {
   #ratt = { x: NaN, y: NaN, vilaX: 0, vilaY: 0, vrid: 0 }
   #skamt = new Set<string>()
   // Det som visas nu
-  #v = { plats: 0, varv: -1, basta: -2, fart: -1, andel: -1, turbo: false, sak: '' as string, antal: -1, hittade: -1, doft: -1, felhall: false, snabb: -1, start: -1, nere: false }
+  #v = { plats: 0, varv: -1, basta: -2, fart: -1, andel: -1, turbo: false, sak: '' as string, antal: -1, hittade: -1, doft: -1, felhall: false, snabb: -1, start: -1, nere: false, dar: '' }
+  #letat = 0
+  #ringad = -1
+  #hall = ''
+  #forstaVarvet = false
 
   constructor(private rot: HTMLElement) {
     for (const el of rot.querySelectorAll<HTMLElement>('[data-m]')) this.#d[el.dataset.m!] = el
@@ -80,7 +86,7 @@ export class Matverk {
       const b = jag.bastaVarv ?? -1
       if (b !== v.basta) d.basta.textContent = (v.basta = b) < 0 ? '–' : tidtext(b)
       this.#klocka?.visa(lage === 'tid' ? jag.varvtid : jag.mal ?? lopp.tid)
-    } else this.#leta(lopp)
+    } else this.#leta(lopp, dt)
 
     const fart = Math.min(TAL.length - 1, Math.round(Math.abs(jag.fart) * FARTSKALA))
     if (fart !== v.fart) d.fart.textContent = TAL[(v.fart = fart)]
@@ -102,7 +108,11 @@ export class Matverk {
     this.#karta?.stall(lopp)
     this.#skamt.clear()
     this.#v.plats = 0
-    this.#v.hittade = this.#v.varv = -1
+    this.#v.hittade = this.#v.varv = this.#v.doft = -1
+    this.#letat = 0
+    this.#ringad = -1
+    this.#forstaVarvet = lopp.val.lage === 'tid' && !lopp.val.spoke && !lopp.val.rekord
+    this.#karta?.sok(-1)
     this.#ropKvar = this.#felTid = 0
     this.#d.rop.removeAttribute('data-pa')
     for (const r of this.#rader) { r.kvar = 0; r.el.removeAttribute('data-pa') }
@@ -124,6 +134,7 @@ export class Matverk {
   /** En rad till vänster om vem som gjorde vad. Mina egna får alltid plats. */
   #rad(text: string, min: boolean) {
     const r = this.#rader
+    if (this.#jag.mal !== null) return // efter mål är det bara den egna placeringen som räknas
     let plats = r.findIndex((x) => x.kvar <= 0)
     if (plats < 0) {
       if (!min) return
@@ -143,7 +154,7 @@ export class Matverk {
     const jag = this.#jag, { arstid, varv, lage } = lopp.val, min = 'kart' in h && h.kart === jag.id
     switch (h.typ) {
       case 'rakna':
-        if (h.n) this.#rop('tal', SIFFRA[h.n], '', 1.1)
+        if (h.n) this.#rop('tal', SIFFRA[h.n], h.n === 1 && lasSpel().sett < 4 ? 'Gasa nu' : '', 1.1)
         else this.#rop('kor', 'Kör!', '', 0.9)
         break
       case 'rivstart': if (min) this.#rad(h.lyckad ? 'Rivstart' : 'För tidigt, hjulen spinner', true); break
@@ -161,12 +172,14 @@ export class Matverk {
       case 'varv':
         if (!min) break
         this.#sag(`Varv ${h.varv}, ${tidtext(h.tid)}`)
-        if (h.varv < varv || lage === 'tid') this.#rop('ord', tidtext(h.tid), h.rekord ? 'Nytt rekord' : h.varv > 1 && h.tid === jag.bastaVarv ? 'Ditt bästa varv' : `Varv ${h.varv}`, 1.7)
+        if (h.varv < varv || lage === 'tid') this.#rop('ord', tidtext(h.tid), h.rekord && !this.#forstaVarvet ? 'Nytt rekord' : h.varv > 1 && h.tid === jag.bastaVarv ? 'Ditt bästa varv' : `Varv ${h.varv}`, 1.7)
+        this.#forstaVarvet = false
         break
       case 'sistaVarvet': if (min) { this.#sag('Sista varvet'); this.#rop('remsa', 'Sista varvet', '', 2) } break
       case 'mal':
         if (!min) { if (h.plats <= 3 && jag.mal === null) this.#rad(`${FORARE[lopp.karts[h.kart].forare].namn} i mål som ${ORDNING[h.plats]}`, false); break }
         this.#sag(lage === 'lopp' ? `${PLATSORD[h.plats]}, ${tidtext(h.tid)}` : `I mål, ${tidtext(h.tid)}`)
+        for (const r of this.#rader) { r.kvar = 0; r.el.removeAttribute('data-pa') }
         this.#rop('remsa', 'I mål', lage === 'lopp' ? PLATSORD[h.plats] : tidtext(h.tid), 6)
         break
       case 'hittade':
@@ -196,7 +209,10 @@ export class Matverk {
       this.#skivor.get(v.sak.replace('?', ''))?.removeAttribute('data-pa')
       if (sak) this.#skivor.get(sak)?.setAttribute('data-pa', '')
       d.sak.dataset.har = lottar ? 'lott' : sak ? 'ja' : 'nej'
-      d.saknamn.textContent = sak && !lottar ? SAK[sak as SakId][lasSpel().arstid] : ''
+      const { arstid, saksett } = lasSpel(), ny = !!sak && !lottar && (saksett[sak as SakId] ?? 0) < 2
+      d.saknamn.textContent = sak && !lottar ? SAK[sak as SakId][arstid] : ''
+      d.sakom.textContent = ny ? SAKOM[sak as SakId] : ''
+      if (ny) spel.saksett(sak as SakId)
       v.sak = nyckel
       v.antal = -1
     }
@@ -228,24 +244,37 @@ export class Matverk {
     }
   }
 
-  #leta(lopp: Lopp) {
+  #leta(lopp: Lopp, dt: number) {
     const v = this.#v, d = this.#d, jag = this.#jag
-    let n = 0, nara = Infinity
+    let n = 0, nara = Infinity, vilken = -1
     for (let i = 0; i < lopp.hittade.length; i++) {
       if (lopp.hittade[i]) { n++; continue }
       const g = lopp.bana.gomda[i]
-      nara = Math.min(nara, (g[0] - jag.x) ** 2 + (g[1] - jag.z) ** 2)
+      const a = (g[0] - jag.x) ** 2 + (g[1] - jag.z) ** 2
+      if (a < nara) { nara = a; vilken = i }
     }
     if (n !== v.hittade) {
       v.hittade = n
+      this.#letat = 0
+      this.#ringad = -1
+      this.#karta?.sok(-1)
       d.antal.textContent = TAL[n]
       for (let i = 0; i < d.bullar.children.length; i++) d.bullar.children[i].toggleAttribute('data-ja', i < n)
     }
     const doft = n === lopp.hittade.length ? 3 : nara < 81 ? 2 : nara < 400 ? 1 : 0
-    if (doft !== v.doft) {
+    // Den som letat länge får en ring på kartan runt den närmaste, och veta åt vilket håll den ligger
+    if (doft < 3 && lopp.fas === 'kor') this.#letat += dt
+    if (this.#letat > LETAT && vilken !== this.#ringad) {
+      this.#ringad = vilken
+      this.#karta?.sok(vilken)
+      this.#hall = this.#karta?.hall(lopp.bana.gomda[vilken][0], lopp.bana.gomda[vilken][1]) ?? ''
+    }
+    const hjalp = doft === 0 && this.#letat > LETAT ? this.#hall : ''
+    if (doft !== v.doft || hjalp !== v.dar) {
       v.doft = doft
-      const kaka = lopp.val.arstid === 'jul' ? 'pepparkaka' : 'kanel'
-      d.doft.textContent = ['Kör runt och leta', `Det doftar ${kaka}`, 'Alldeles i närheten', 'Alla är hittade'][doft]
+      v.dar = hjalp
+      const kaka = lopp.val.arstid === 'jul' ? 'pepparkaka' : 'kanel', kvar = lopp.hittade.length - n
+      d.doft.textContent = hjalp ? `${antal(kvar)} kvar. ${kvar > 1 ? 'En' : 'Den'} ligger ${hjalp} på kartan` : ['Kör runt och leta', `Det doftar ${kaka}`, 'Alldeles i närheten', 'Alla är hittade'][doft]
       d.doft.dataset.doft = TAL[doft]
     }
   }
@@ -253,8 +282,13 @@ export class Matverk {
   /** Ratten under tummen. */
   #pek(lopp: Lopp) {
     const el = this.#d.ratt, r = this.#ratt, v = this.#v
-    const start = lopp.tid < 0 && lopp.fas !== 'kor' ? 1 : 0
-    if (start !== v.start) { v.start = start; if (this.#d.sladdord) this.#d.sladdord.textContent = start ? 'Gasa' : 'Sladda' }
+    // Strax före start ger gasen rivstart. Innan dess är det ingen idé att trycka, så då säger ingenting att man ska
+    const start = lopp.fas === 'nedrakning' && lopp.tid > -GASANU ? 1 : 0
+    if (start !== v.start) {
+      v.start = start
+      if (this.#d.sladdord) this.#d.sladdord.textContent = start ? 'Gasa' : 'Sladda'
+      this.rot.toggleAttribute('data-gasanu', !!start)
+    }
     if (!el?.isConnected) return
     if (Number.isNaN(r.x)) {
       el.style.transform = 'none'

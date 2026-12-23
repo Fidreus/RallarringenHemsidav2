@@ -6,9 +6,10 @@
  */
 import { BasicShadowMap, DirectionalLight, Matrix4, Object3D, PCFShadowMap, ShadowNode, Vector2, Vector3, type Camera, type DepthTexture, type Node, type UniformNode, type WebGPURenderer } from 'three/webgpu'
 import { float, Fn, If, int, interleavedGradientNoise, lightShadowMatrix, Loop, max, mix, normalWorldGeometry, positionWorld, property, renderGroup, screenCoordinate, smoothstep, step, texture, uniform, vec2, vec4, vogelDiskSample } from 'three/tsl'
+import { hojd, HUSA, HUSB, iVarlden, type HusA, type P2 } from '../gata/data'
 import { MATT } from '../hus/matt'
 import { rorelse, SKUGGLAGER } from '../miljo'
-import { tillHus66, tillVarld } from '../plats'
+import { tillVarld } from '../plats'
 import type { Kvalitet } from '../typer'
 
 type F = Node<'float'>
@@ -21,22 +22,35 @@ const delad = <T>(v: T) => uniform(v as never).setGroup(renderGroup)
 export const uSkuggbrus = delad(0) as unknown as UniformNode<'float', number>
 
 const PLAN = {
-  hog: { nara: { sidor: [26, 40, 60], karta: 2048 }, fjarr: { sida: 160, karta: 4096 } },
-  mellan: { nara: { sidor: [30, 46, 66], karta: 2048 }, fjarr: { sida: 140, karta: 2048 } },
-  lag: { nara: null, fjarr: { sida: 76, karta: 2048 } }
+  hog: { nara: { sidor: [26, 40, 60], karta: 2048 }, fjarr: { sidor: [170, 240, 340], karta: 4096 } },
+  mellan: { nara: { sidor: [30, 46, 66], karta: 2048 }, fjarr: { sidor: [140, 210, 320], karta: 2048 } },
+  lag: { nara: null, fjarr: { sidor: [96, 170, 300], karta: 2048 } }
 } as const
 const VIND = 3 // den nära kartan ritas om minst var tredje bild, så att lövens skuggor rör sig
 const STEG = 1 // meter som den nära rutan flyttas i taget
 
-/** Husen som skymmer det bakom: rutan behöver inte nå längre än dit man ser. Lådor i husramen: x0, x1, z0, z1. */
-const U = MATT.utbygg.djup, L68 = [-22, -7.5, -15, 0], KROPPAR = [[-MATT.garage.bredd, MATT.bredd, -MATT.djup, 0], [0, MATT.utbygg.bredd, 0, U], [28 - MATT.bredd, 28 + MATT.garage.bredd, -MATT.djup, 0], [28 - MATT.utbygg.bredd, 28, 0, U], L68]
-/** Meter till närmaste husvägg längs blicken r. */
-function tillVagg(p: Vector3, r: Vector3) {
-  let narmast = Infinity
-  for (const [x0, x1, z0, z1] of KROPPAR) {
-    const ax = (x0 - p.x) / r.x, bx = (x1 - p.x) / r.x, az = (z0 - p.z) / r.z, bz = (z1 - p.z) / r.z
-    const in_ = Math.max(Math.min(ax, bx), Math.min(az, bz)), ut = Math.min(Math.max(ax, bx), Math.max(az, bz))
-    if (in_ > 0 && in_ < ut) narmast = Math.min(narmast, in_)
+/** Husens väggar i världen, [x, z, x, z]. De skymmer det bakom: den skarpa rutan behöver inte nå längre än dit man ser. */
+const VAGGAR: { x: number; z: number; r: number; linjer: [number, number, number, number][] }[] = []
+{
+  const lagg = (p: P2[]) => {
+    const x = p.reduce((s, q) => s + q[0], 0) / p.length, z = p.reduce((s, q) => s + q[1], 0) / p.length
+    VAGGAR.push({ x, z, r: Math.max(...p.map((q) => Math.hypot(q[0] - x, q[1] - z))), linjer: p.map((q, i) => [...q, ...p[(i + 1) % p.length]]) })
+  }
+  const lada = (h: HusA, x0: number, x1: number, z0: number, z1: number) => lagg([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([X, Z]) => iVarlden(h.plats, X, Z)))
+  for (const h of HUSA) { lada(h, 0, MATT.bredd, -MATT.djup, 0); lada(h, 0, MATT.utbygg.bredd, 0, MATT.utbygg.djup); if (h.garage?.X0) lada(h, h.garage.X0, 0, h.garage.Z0 ?? -10, h.garage.Z1 ?? 0) }
+  for (const h of HUSB) for (const d of h.delar) if (d.anvandning === 'bostad' || d.anvandning === 'garage') lagg(d.poly)
+}
+/** Meter till närmaste husvägg längs blicken r, `langst` om ingen är så nära. */
+function tillVagg(p: Vector3, r: Vector3, langst: number) {
+  let narmast = langst
+  for (const v of VAGGAR) {
+    if (Math.hypot(v.x - p.x, v.z - p.z) - v.r > narmast) continue
+    for (const [ax, az, bx, bz] of v.linjer) {
+      const ex = bx - ax, ez = bz - az, n = r.x * ez - r.z * ex
+      if (Math.abs(n) < 1e-9) continue
+      const t = ((ax - p.x) * ez - (az - p.z) * ex) / n, u = ((ax - p.x) * r.z - (az - p.z) * r.x) / n
+      if (t > 0 && t < narmast && u >= 0 && u <= 1) narmast = t
+    }
   }
   return narmast
 }
@@ -198,19 +212,28 @@ export function skapaSkuggor(sol: DirectionalLight, r: WebGPURenderer, kvalitet:
   })() as never
 
   const ljusVarld = new Matrix4(), varldLjus = new Matrix4(), solR = new Vector3(0, 1, 0), noll = new Vector3()
-  const fram = new Vector3(), plats = new Vector3(), mitt = new Vector3(), _v2 = new Vector2(), GRANSER = [11, 24]
-  let bild = 0, sidval = 0, omNara = true, omFjarr = true, genast = true, tvinga = false, vantat = 0
+  const fram = new Vector3(), plats = new Vector3(), mitt = new Vector3(), stor = new Vector3(), _v2 = new Vector2(), GRANSER = [11, 24], HOJDER = [16, 45]
+  let bild = 0, sidval = 0, omNara = true, omFjarr = true, genast = true, tvinga = false, vantat = 0, over = 0, hogt = 0 // over = kamerans höjd över marken
 
   /** Mittpunkt och storlek för den nära rutan: så liten som möjligt runt det kameran tittar på. */
   const valjNara = (sidor: readonly number[]) => {
     _v2.set(fram.x, fram.z)
-    const platt = _v2.length() || 1e-3, tillMark = fram.y < -0.02 ? (plats.y - 0.5) / -fram.y : 1e3
-    const p66 = tillHus66(plats), r66 = tillHus66(plats.clone().add(fram)).sub(p66), vagg = plats.y < 9 ? tillVagg(p66, r66) : Infinity
+    const platt = _v2.length() || 1e-3, tillMark = fram.y < -0.02 ? Math.max(0, over - 0.5) / -fram.y : 1e3
+    const vagg = over < 9 ? tillVagg(plats, fram, 60) : Infinity
     const avst = Math.min(Math.max(Math.min(tillMark, vagg), 5), 48), val = avst < GRANSER[0] ? 0 : avst < GRANSER[1] ? 1 : 2
     // Lite tröghet, så att storleken inte hoppar fram och tillbaka på gränsen.
     if (val > sidval ? avst > GRANSER[val - 1] * 1.08 : avst < (GRANSER[val] ?? 1e9) * 0.92) sidval = val
     const sida = sidor[sidval], langs = Math.min(tillMark * platt, vagg * platt, sida * 0.4)
-    mitt.set(plats.x + (fram.x / platt) * langs, 0, plats.z + (fram.z / platt) * langs)
+    mitt.set(plats.x + (fram.x / platt) * langs, 0, plats.z + (fram.z / platt) * langs); mitt.y = hojd(mitt.x, mitt.z)
+    return sida
+  }
+  /** Den stora rutan ligger framför kameran, där husen man ser står. Från luften följer den punkten man tittar på och blir större. */
+  const valjFjarr = (sidor: readonly number[]) => {
+    const platt = Math.hypot(fram.x, fram.z) || 1e-3, tillMark = fram.y < -0.02 ? Math.max(0, over) / -fram.y : 1e3
+    while (hogt < 2 && over > HOJDER[hogt]) hogt++
+    while (hogt > 0 && over < HOJDER[hogt - 1] * 0.85) hogt--
+    const sida = sidor[hogt], langs = Math.min(tillMark * platt, sida * (over > 12 ? 0.55 : 0.3))
+    stor.set(plats.x + (fram.x / platt) * langs, 0, plats.z + (fram.z / platt) * langs); stor.y = hojd(stor.x, stor.z)
     return sida
   }
   return {
@@ -231,17 +254,18 @@ export function skapaSkuggor(sol: DirectionalLight, r: WebGPURenderer, kvalitet:
       kamera.updateMatrixWorld()
       plats.setFromMatrixPosition(kamera.matrixWorld)
       fram.set(0, 0, -1).transformDirection(kamera.matrixWorld)
-      const sida = plan.nara ? valjNara(plan.nara.sidor) : 0, stor = plats.clone().setY(0)
-      const naraFel = !!nara && (omNara || nara.fel(mitt, sida, ljusVarld, varldLjus)), fjarrFel = omFjarr || fjarr.fel(stor, plan.fjarr.sida, ljusVarld, varldLjus)
+      over = plats.y - hojd(plats.x, plats.z)
+      const sida = plan.nara ? valjNara(plan.nara.sidor) : 0, storSida = valjFjarr(plan.fjarr.sidor)
+      const naraFel = !!nara && (omNara || nara.fel(mitt, sida, ljusVarld, varldLjus)), fjarrFel = omFjarr || fjarr.fel(stor, storSida, ljusVarld, varldLjus)
       if (genast) {
         nara?.rita(mitt, sida, solR, ljusVarld, varldLjus)
-        fjarr.rita(stor, plan.fjarr.sida, solR, ljusVarld, varldLjus)
+        fjarr.rita(stor, storSida, solR, ljusVarld, varldLjus)
         genast = tvinga = omNara = omFjarr = false
         return
       }
       // Bara en karta per bild. Den stora får vänta, men inte hur länge som helst.
       if (fjarrFel && (!naraFel || vantat >= 3)) {
-        fjarr.rita(stor, plan.fjarr.sida, solR, ljusVarld, varldLjus)
+        fjarr.rita(stor, storSida, solR, ljusVarld, varldLjus)
         omFjarr = false
         vantat = 0
       } else if (nara && (naraFel || rorelse.skuggor || bild % VIND === 0)) {

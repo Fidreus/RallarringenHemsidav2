@@ -161,6 +161,31 @@ function bagprofil(s: Samling, cx: number, cy: number, p: [number, number][], se
   }
 }
 
+/** Enkel vit altandörr med glas upptill och slät fyllning nertill. Utan `luft` är den tät, som garagets bakdörr. */
+export function altandorr(d: Delar, op: Oppning, f: Farger, r: Slump) {
+  const s = d.ute, { b, h } = op, F = -0.05, x0 = -b / 2 + 0.035, x1 = b / 2 - 0.035, y0 = 0.03, y1 = h - 0.035, st = 0.115, G0 = 0.98, G1 = y1 - 0.13, gx0 = x0 + st, gx1 = x1 - st, vit = () => s.med({ farg: f.karm, grov: 0.45, adring: 0.6 })
+  vit().karm(-b / 2, 0, b / 2, h, [[0, 0.02], [0.026, 0.02], [0.026, F - 0.012]])
+  s.med({ farg: MORK, grov: 0.9 }).karm(-b / 2, 0, b / 2, h, [[0.026, F - 0.012], [0.04, F - 0.012]])
+  s.med({ farg: STAL, grov: 0.45, metall: 0.8 }).lada(-b / 2, -op.y - 0.02, -0.12, b / 2, 0.022, 0.035, { fas: 0.004, utan: 'z-y-' })
+  const bla = (a0: number, b0: number, a1: number, b1: number) => vit().ruta([a0, b0, F], [a1, b0, F], [a1, b1, F], [a0, b1, F])
+  const spegel = (b0: number, b1: number) => s.karm(gx0, b0, gx1, b1, [[0, F], [0.012, F - 0.012], [0.05, F - 0.012], [0.07, F - 0.004]])
+  bla(x0, y0, gx0, y1); bla(gx1, y0, x1, y1); bla(gx0, y0, gx1, 0.17); bla(gx0, G1, gx1, y1)
+  const fyll = (b0: number, b1: number) => { spegel(b0, b1); vit().ruta([gx0 + 0.07, b0 + 0.07, F - 0.004], [gx1 - 0.07, b0 + 0.07, F - 0.004], [gx1 - 0.07, b1 - 0.07, F - 0.004], [gx0 + 0.07, b1 - 0.07, F - 0.004]) }
+  bla(gx0, G0 - 0.14, gx1, G0)
+  fyll(0.17, G0 - 0.14)
+  if (op.luft) {
+    const z = F - 0.02, t = (r() - 0.5) * 0.002
+    vit().karm(gx0, G0, gx1, G1, [[0, F], [0.014, z]])
+    s.med({ farg: MORK, grov: 0.7 }).karm(gx0 + 0.014, G0 + 0.014, gx1 - 0.014, G1 - 0.014, [[0, z], [0.0025, z]])
+    d.glas.ruta([gx0 + 0.014, G0 + 0.014, z - t], [gx1 - 0.014, G0 + 0.014, z + t], [gx1 - 0.014, G1 - 0.014, z + t], [gx0 + 0.014, G1 - 0.014, z - t])
+    d.inne.med({ farg: f.karm, grov: 0.5 }).karm(gx0, G0, gx1, G1, [[0.014, z - 0.002], [0, F - 0.05]])
+    for (const [a0, b0, a1, b1] of [[-b / 2, 0, b / 2, G0], [-b / 2, G1, b / 2, h], [-b / 2, G0, gx0, G1], [gx1, G0, b / 2, G1]]) d.inne.ruta([a1, b0, F - 0.05], [a0, b0, F - 0.05], [a0, b1, F - 0.05], [a1, b1, F - 0.05])
+  } else fyll(G0, G1)
+  // Trycke och lås på den sida som öppnas
+  s.med({ farg: STAL, grov: 0.3, metall: 1 }).lada(x0 + 0.035, 0.86, F, x0 + 0.075, 1.1, F + 0.008, { fas: 0.002, utan: 'z-' })
+  s.geom(cyl(0.009, 0.05, 8), lage(x0 + 0.055, 1.03, F + 0.03, 'z')).geom(cyl(0.009, 0.12, 8), lage(x0 + 0.105, 1.03, F + 0.052, 'x'))
+}
+
 /** Ytterdörr med solfjädersfönster och två fyllningar, efter kvällsfotot. */
 export function dorr(d: Delar, op: Oppning, f: Farger, o: { fin: boolean }, r: Slump) {
   const s = d.ute, { b, h } = op, F = -0.05, seg = o.fin ? 28 : 14

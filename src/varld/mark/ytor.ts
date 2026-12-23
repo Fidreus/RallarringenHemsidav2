@@ -1,14 +1,12 @@
-// Asfalt, gräsmark, grus och den enklare marken längre bort. Allt i husramen.
-import { BufferAttribute, BufferGeometry, CanvasTexture, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, NoColorSpace } from 'three/webgpu'
-import { uSno } from '../miljo'
+// Asfalt, gräsmark och grus närmast nr 66. Allt i husramen. Resten av gatan ligger i gata/mark.
+import { BufferAttribute, BufferGeometry, CanvasTexture, ClampToEdgeWrapping, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, NoColorSpace } from 'three/webgpu'
 import { slump } from '../slump'
-import { textur } from '../texturer'
 import type { Kvalitet } from '../typer'
-import { T, brus, lut, markTextur, upp, type Nod } from './brus'
+import { T, brus, lut, markTextur, type Nod } from './brus'
 import { FLACK, flacktextur } from './flackar'
-import { HUSKROPPAR, INFARTER, NARA, STEN64, STEN66, STEN68, VAGAR, klamp, sdGras, sdGrus, sdHus, sdJord, sdSten, sdVag } from './former'
+import { NARA, klamp, sdGras, sdGrus, sdHus, sdJord, sdSten, sdVag } from './former'
 import { markhojd } from './hojd'
-import { snoPaMark, snofarg, type Snokarta } from './sno'
+import { snoPaMark, type Snokarta } from './sno'
 
 /** Rutnät i husramen. `med` avgör vilka rutor som tas med, `egna` ger en extra attributrad per hörn. */
 function rutmark(x0: number, x1: number, z0: number, z1: number, s: number, med: (x: number, z: number) => boolean, y: (x: number, z: number) => number, egna?: { namn: string; n: number; f: (x: number, z: number) => number[] }) {
@@ -211,65 +209,4 @@ export function grus(sno: Snokarta) {
   m.aoNode = t.h.mul(0.8).add(0.4).min(1)
   snoPaMark(m, sno, p, t.l.mul(1.1), 0.6, 0.6)
   return yta(g, m)
-}
-
-// --- Området runt om, enklare ---
-const R = 240, MX = 5, MZ = 5
-function omradeskarta(kval: Kvalitet) {
-  const S = kval === 'lag' ? 1024 : 2048, c = document.createElement('canvas'), sk = S / (2 * R)
-  c.width = c.height = S
-  const k = c.getContext('2d')!, X = (x: number) => (x - MX + R) * sk, Z = (z: number) => (z - MZ + R) * sk
-  k.fillStyle = '#000'; k.fillRect(0, 0, S, S)
-  k.lineJoin = k.lineCap = 'round'
-  const poly = (p: readonly (readonly [number, number])[]) => { k.beginPath(); p.forEach(([x, z], i) => (i ? k.lineTo(X(x), Z(z)) : k.moveTo(X(x), Z(z)))); k.closePath(); k.fill() }
-  // blå = grus utmed hus, grön = stenlagt, röd = asfalt
-  k.strokeStyle = k.fillStyle = '#00f'
-  for (const h of HUSKROPPAR) { poly(h.p); k.lineWidth = 0.9 * sk; k.stroke() }
-  k.fillStyle = '#0f0'
-  for (const i of INFARTER) poly([[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => [i.cx + i.ux * i.l * a + i.uz * i.b * b, i.cz + i.uz * i.l * a - i.ux * i.b * b] as const))
-  ;[STEN64, STEN66, STEN68].forEach(poly)
-  // Hjulspåren (syns bara i snö) är de smala banden med lite lägre rött
-  for (const [farg, b] of [['#f00', 0], ['#cc0000', 0.98], ['#f00', 0.38]] as const) for (const v of VAGAR) { k.strokeStyle = farg; k.lineWidth = (b || v.w) * 2 * sk; k.beginPath(); v.linje.forEach(([x, z], i) => (i ? k.lineTo(X(x), Z(z)) : k.moveTo(X(x), Z(z)))); k.stroke() }
-  const t = new CanvasTexture(c)
-  t.colorSpace = NoColorSpace
-  t.flipY = false
-  t.wrapS = t.wrapT = ClampToEdgeWrapping
-  t.magFilter = LinearFilter
-  t.minFilter = LinearMipmapLinearFilter
-  t.anisotropy = 8
-  egnaTexturer.push(t)
-  return t
-}
-export function omrade(kval: Kvalitet) {
-  // Fyra remsor runt det detaljerade området och ett skyddsnät en bit under det
-  const F = 520, { x0, x1, z0, z1 } = NARA, rekt = [[-F, F, -F, z0, 0], [-F, F, z1, F, 0], [-F, x0, z0, z1, 0], [x1, F, z0, z1, 0], [x0, x1, z0, z1, -0.07]], pos: number[] = [], idx: number[] = []
-  for (const [a, b, c, d, y] of rekt) { const n = pos.length / 3; pos.push(a, y, c, b, y, c, a, y, d, b, y, d); idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3) }
-  const g = new BufferGeometry()
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
-  g.setAttribute('normal', new BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
-  g.setIndex(idx)
-  const m = new MeshStandardNodeMaterial({ metalness: 0 }), p = P(), b = brus(p, 2.9).toVar(), k = T.texture(omradeskarta(kval), p.sub(T.vec2(MX - R, MZ - R)).div(2 * R)).toVar(), y = grasfarg(p, markTextur('gras') as never, true)
-  const skarp = (v: Nod) => T.smoothstep(0.36, 0.64, v.add(b.z.sub(0.5).mul(0.22)))
-  const vag = skarp(k.x).toVar(), sten = skarp(k.y).mul(vag.oneMinus()).toVar(), gr = skarp(k.z)
-  // Långt bort övergår gräsmattorna i ängsmark och skogsbryn
-  const avst = p.sub(T.vec2(MX, MZ)).length(), stort = brus(p, 61)
-  let f: Nod = T.mix(y.f, y.f.mul(T.vec3(1.25, 1.05, 0.95)), T.smoothstep(0.35, 0.7, stort.x))
-  f = T.mix(f, T.vec3(0.05, 0.062, 0.028), T.smoothstep(150, 300, avst).mul(0.8))
-  const fa = T.texture(markTextur('asfalt').f, p.div(2.1)).rgb
-  f = T.mix(f, T.vec3(0.24, 0.21, 0.19).mul(fa.mul(1.4).add(0.3)), gr)
-  // Marksten på håll: rader med varierande grå ton
-  const rad = T.floor(p.y.div(0.14)), ruta = T.floor(p.x.div(0.2).add(T.hash(rad.add(4000)).mul(7))), ton = T.hash(ruta.add(5000).mul(3.7).add(rad.add(4000).mul(91.3)))
-  const d = T.fwidth(p.x).add(T.fwidth(p.y)), fog = T.max(T.smoothstep(0.42, 0.49, T.fract(p.y.div(0.14)).sub(0.5).abs()), T.smoothstep(0.45, 0.49, T.fract(p.x.div(0.2).add(T.hash(rad.add(4000)).mul(7))).sub(0.5).abs())).mul(T.smoothstep(0.12, 0.02, d))
-  f = T.mix(f, T.vec3(0.3, 0.285, 0.255).mul(T.mix(1, ton.mul(0.5).add(0.7), T.smoothstep(0.35, 0.05, d))).mul(fa.mul(0.7).add(0.65)).mul(fog.mul(0.5).oneMinus()), sten)
-  f = T.mix(f, T.vec3(...ASFALT).mul(fa.mul(1.5).add(0.25)).mul(b.x.mul(0.25).add(0.86)).mul(stort.y.mul(0.25).add(0.86)), vag)
-  // Snö: orörd på gräs, uppkörd på vägar
-  const n = T.smoothstep(0.02, 0.5, uSno.add(b.w.sub(0.5).mul(0.2)).add(b.z.sub(0.5).mul(0.2)))
-  const s2 = brus(p, 7.7), hjul = T.smoothstep(0.98, 0.84, k.x).mul(T.smoothstep(0.62, 0.78, k.x)).toVar(), bar = T.smoothstep(0.4, 0.62, s2.y.mul(0.6).add(b.y.mul(0.5))).mul(hjul.mul(vag).add(sten.mul(0.45)).add(vag.mul(0.07)).min(1))
-  m.colorNode = T.mix(f.mul(T.mix(1, 0.6, uSno)), snofarg(vag.mul(0.5).mul(b.x.add(0.4)).add(hjul.mul(0.25)).min(1), b), n.mul(bar.mul(0.8).oneMinus()))
-  m.roughnessNode = T.mix(T.float(0.95), T.float(0.6), bar.mul(uSno))
-  const sn = T.texture(textur('mark/sno_n.jpg'), p.div(0.9))
-  m.normalNode = upp(b.zw.sub(0.5).mul(0.12).add(s2.xy.sub(0.5).mul(0.2)).add(lut(sn, T.mix(0.05, 0.3, uSno))))
-  const o = yta(g, m)
-  o.frustumCulled = false
-  return o
 }

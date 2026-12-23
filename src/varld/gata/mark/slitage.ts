@@ -9,6 +9,7 @@ import { slump } from '../../slump'
 import type { Kvalitet } from '../../typer'
 import { GEMENSAMT, HUSA, iVarlden, type P2 } from '../data'
 import { F, GATLINJER, avstRekt, dorrgangar, klamp, mjuk, tillRam, type Karta } from './former'
+import { medLyktsken } from './lyktsken'
 import type { Kartnoder } from './material'
 import type { Marknat } from './nat'
 import { snolager } from './sno'
@@ -224,7 +225,7 @@ export async function skapaSlitage(k: Karta, nat: Marknat, noder: Kartnoder, kva
   m.positionNode = T.positionGeometry.add(T.vec3(0, ga.x.mul(uSno), 0))
   const lv = T.vec2(l.x.mul(rik.x).sub(l.y.mul(rik.y)), l.x.mul(rik.y).add(l.y.mul(rik.x))), lutn = T.normalGeometry.xz.div(T.normalGeometry.y).add(ga.yz.mul(uSno)).add(lv)
   m.normalNode = T.transformNormalToView(T.normalize(T.vec3(lutn.x, 1, lutn.y)))
-  const o = new Mesh(geo, m)
+  const o = new Mesh(geo, medLyktsken(m))
   o.receiveShadow = true
   o.renderOrder = 1
   return { o, texturer: [tF, tL], antal: lista.length }

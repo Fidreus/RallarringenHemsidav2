@@ -24,7 +24,9 @@ function Laddar() {
 }
 
 export function Spelrutor() {
-  const skede = useSpel((s) => s.skede), arstid = useSpel((s) => s.arstid), enhet = useSpel((s) => s.enhet)
+  const skede = useSpel((s) => s.skede), arstid = useSpel((s) => s.arstid), enhet = useSpel((s) => s.enhet), borta = useSpel((s) => s.borta)
+  // Har datorns grafik startat om säger sidan själv vad man gör
+  if (borta) return null
   return (
     <div className="rr" data-skede={skede} data-arstid={arstid} data-enhet={enhet}>
       {(skede === 'kor' || skede === 'paus') && <Matare />}

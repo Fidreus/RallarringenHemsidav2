@@ -1,13 +1,13 @@
 // Snön runt nr 66: en tjocklekskarta räknas ut en gång och används både av snötäcket (geometri) och av marken under.
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, RGFormat } from 'three/webgpu'
-import { MATT } from '../hus/matt'
+import { BAK, MATT } from '../hus/matt'
 import { SNOFARG, uSno } from '../miljo'
 import { slump } from '../slump'
 import { BILAR, HACK, HUS68, KLOTBUSKE, STENBUMLINGAR } from '../tomt'
 import type { Kvalitet } from '../typer'
 import { textur } from '../texturer'
 import { T, brus, brusCpu, lut, upp, type Nod } from './brus'
-import { HUSKROPPAR, NARA, STEN68, klamp, mjuk, sdHus, sdMur, sdPoly, sdRekt, sdSten, sdVag, type Pt } from './former'
+import { BAK66, HUSKROPPAR, NARA, STEN68, klamp, mjuk, sdHus, sdMur, sdPoly, sdRekt, sdSten, sdVag, type Pt } from './former'
 import { markhojd } from './hojd'
 
 // Kartan är tätare mitt på: styckvis linjär väg från meter till uv.
@@ -28,11 +28,13 @@ export const sdSkottat = (x: number, z: number) => Math.min(
   sdRekt(x, z, { x0: -6.1, x1: -0.2, z0: -0.2, z1: 7.6 }, 0.3),
   kapsel(x, z, [-0.4, 3.85], [5, 3.85], 0.55), kapsel(x, z, [5.02, 8], [5.02, 1.4], 0.66), sdRekt(x, z, { x0: 4.2, x1: 6.1, z0: 0, z1: 2.4 }, 0.3),
   sdRekt(x, z, { x0: 15, x1: 18, z0: -1, z1: 7.6 }, 0.3), sdRekt(x, z, { x0: 28, x1: 31.7, z0: -0.4, z1: 7.6 }, 0.3), kapsel(x, z, [21.7, 8], [21.7, 1.3], 0.6), kapsel(x, z, [21.7, 1.6], [17, 3], 0.55),
-  Math.max(sdPoly(x, z, STEN68) + 0.35, -(x + 24))
+  Math.max(sdPoly(x, z, STEN68) + 0.35, -(x + 24)),
+  Math.max(sdPoly(x, z, BAK66) + 0.06, z + 10.45) // uteplatsen bak, som i gata/mark på andra sidan Z = -14
 )
 const tak66 = (x: number, z: number) => Math.min(
-  sdRekt(x, z, { x0: -MATT.gavelUtsprang, x1: MATT.bredd + MATT.gavelUtsprang, z0: -11.2, z1: MATT.takfotUtsprang }),
+  sdRekt(x, z, { x0: -MATT.gavelUtsprangSyd, x1: MATT.bredd + MATT.gavelUtsprang, z0: -11.2, z1: MATT.takfotUtsprang }),
   sdRekt(x, z, { x0: -0.77, x1: 7.09, z0: 0, z1: 3.21 }), sdRekt(x, z, { x0: -4.1, x1: 0, z0: -10.6, z1: 0.4 }),
+  sdRekt(x, z, { x0: -0.77, x1: 7.09, z0: BAK.kant, z1: -10 }), sdRekt(x, z, { x0: -4.6, x1: -2.05, z0: -14.15, z1: -10.7 }),
   x < -3 ? sdPoly(x, z, HUS68.carport as unknown as Pt[]) : 9)
 
 const BILRUTA = [BILAR.model3, BILAR.modelY].map((c) => ({ x0: c.x - 0.95, x1: c.x + 0.95, z0: c.z - 2.35, z1: c.z + 2.35 }))

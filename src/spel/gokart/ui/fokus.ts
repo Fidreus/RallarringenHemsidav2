@@ -29,24 +29,42 @@ function flytta(ram: HTMLElement, at: Riktning) {
     const v = fram + sida * 3 + Math.abs(vagrat ? b.y - a.y : b.x - a.x) * 0.25
     if (v < minst) { minst = v; bast = e }
   }
-  if (!bast) return
+  if (!bast) return rulla(ram, at)
   bast.focus()
   bast.scrollIntoView({ block: 'nearest' })
   if (bast instanceof HTMLInputElement && bast.type === 'radio' && !bast.checked) bast.click()
 }
 
-/** Ge ramen `ref`. `[data-forst]` får fokus från början och trycks av Start. `tillbaka` = Esc och B. `fang` håller tabben inom ramen. */
-export function useMenystyrning<T extends HTMLElement>(tillbaka?: () => void, fang = false): RefObject<T | null> {
+/** Rullar rutan när det inte finns någon knapp åt det hållet, så att allt går att läsa utan mus. */
+function rulla(ram: HTMLElement, at: Riktning) {
+  const ark = ram.closest<HTMLElement>('.rr-ark') ?? ram
+  if (at === 'u' || at === 'n') ark.scrollBy({ top: (at === 'n' ? 0.4 : -0.4) * ark.clientHeight, behavior: 'smooth' })
+}
+
+/**
+ * Ge ramen `ref`. `[data-forst]` får fokus från början och trycks av Start. `tillbaka` = Esc och B. `fang` håller tabben inom ramen.
+ * `vila` = så länge rutan inte tar emot tryck (ms): den som just kört har fingrarna på knapparna. Det som hålls inne när rutan
+ * öppnas räknas aldrig förrän det släppts.
+ */
+export function useMenystyrning<T extends HTMLElement>(tillbaka?: () => void, fang = false, vila = 0): RefObject<T | null> {
   const ref = useRef<T>(null), bak = useRef(tillbaka)
   bak.current = tillbaka
   useEffect(() => {
     const ram = ref.current!, forr = document.activeElement as HTMLElement | null
     ram.querySelector<HTMLElement>('[data-forst]')?.focus({ preventScroll: true })
+    const oppnad = performance.now(), vilar = () => performance.now() - oppnad < vila
+    // Mellanslag trycker på knappen när det släpps, Enter när det trycks ner och en gång till för varje upprepning
+    let mitt = false
+    const tryck = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      if (e.type === 'keyup') { if (!mitt) e.preventDefault(); mitt = false } else if (e.repeat || vilar()) e.preventDefault(); else mitt = true
+    }
+    const klick = (e: MouseEvent) => { if (vilar() && ram.contains(e.target as Node)) { e.preventDefault(); e.stopPropagation() } }
     const tangent = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key === 'Escape' && bak.current) {
         e.preventDefault()
-        if (!e.repeat) bak.current()
+        if (!e.repeat && !vilar()) bak.current()
         return
       }
       const at = PIL[e.key]
@@ -62,6 +80,9 @@ export function useMenystyrning<T extends HTMLElement>(tillbaka?: () => void, fa
       }
     }
     const pek = (e: PointerEvent) => { if (e.pointerType === 'touch') anmalEnhet('pek') }
+    window.addEventListener('keydown', tryck, true)
+    window.addEventListener('keyup', tryck, true)
+    window.addEventListener('click', klick, true)
     window.addEventListener('keydown', tangent)
     window.addEventListener('pointerdown', pek)
 
@@ -80,6 +101,7 @@ export function useMenystyrning<T extends HTMLElement>(tillbaka?: () => void, fa
       }
       forra = at
       const a1 = k(0), b1 = k(1), s1 = k(KONTROLL.paus), forst = () => ram.querySelector<HTMLElement>('[data-forst]')
+      if (vilar()) { a = b = start = true; return }
       if (a1 && !a) {
         anmalEnhet('handkontroll')
         const e = document.activeElement as HTMLElement | null
@@ -94,11 +116,14 @@ export function useMenystyrning<T extends HTMLElement>(tillbaka?: () => void, fa
     id = requestAnimationFrame(las)
     return () => {
       cancelAnimationFrame(id)
+      window.removeEventListener('keydown', tryck, true)
+      window.removeEventListener('keyup', tryck, true)
+      window.removeEventListener('click', klick, true)
       window.removeEventListener('keydown', tangent)
       window.removeEventListener('pointerdown', pek)
       if (forr?.isConnected && forr !== document.body) forr.focus({ preventScroll: true })
     }
-  }, [fang])
+  }, [fang, vila])
   return ref
 }
 

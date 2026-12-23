@@ -10,7 +10,7 @@ import { slump } from '../../../varld/slump'
 import type { Lage, Sammanhang } from '../../../varld/typer'
 import type { Bana, Bilddel, Foremal, Handelse, Lopp, Ramp } from '../typer'
 import { STOLPHOJD, bygga, granris, lampor, type Bagmatt } from './bage'
-import { Form, SLAG, SOPAD, flytt, markskugga, v3, type Yta } from './sakform'
+import { Form, SLAG, SOPAD, flytt, markskugga, v3, type Ruta, type Yta } from './sakform'
 import { BAL, guldbulle, halmbal, klippare, paketDag, paketJul, pepparkaka, snoboll, vattenballong, type Niva } from './sakmodeller'
 import { FARG, RUTA, foljRorelse, halmmaterial, halmtextur, sakmaterial, lanaBildkarta, speglad, tvasidig } from './sakyta'
 
@@ -187,9 +187,18 @@ function kurvor(bana: Bana) {
   return ut
 }
 
+/** En skylt på två stolpar. `rikt` = dit den vänder sig. */
+function skylt(f: Form, bana: Bana, x: number, z: number, rikt: number, ruta: Ruta) {
+  const stolpe: Yta = { farg: 0x8d6a44, grov: 0.85, slag: SLAG.tra }
+  f.bas = flytt(x, bana.hojd(x, z), z, -0.05, rikt)
+  for (const q of [-0.36, 0.36]) f.lada(0.055, 1.7, 0.055, flytt(q, 0.83, -0.05), stolpe, 0.006, markskugga(0, 0.4, 0.4))
+  f.lada(1.27, 0.91, 0.024, flytt(0, 1.33, 0), { farg: 0xb08a58, grov: 0.8, slag: SLAG.tra }, 0.006)
+  f.bild(1.255, 0.895, ruta, flytt(0, 1.33, 0.0165), { farg: 0xffffff, grov: 0.45, glod: 0.3 })
+}
+
 /** Pilskyltar längs ytterkanten, bakom halmen där den finns. */
 function pilskyltar(f: Form, bana: Bana, n: Niva) {
-  const halm = bana.vaggar.filter((v) => v.slag === 'halm'), stolpe: Yta = { farg: 0x8d6a44, grov: 0.85, slag: SLAG.tra }, pkt = bana.punkter
+  const halm = bana.vaggar.filter((v) => v.slag === 'halm'), pkt = bana.punkter
   const tillHalm = (x: number, z: number) => { let m = 9; for (const { a, b } of halm) { const ex = b[0] - a[0], ez = b[1] - a[1], t = min(1, max(0, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); m = min(m, hypot(x - a[0] - ex * t, z - a[1] - ez * t)) } return m }
   for (const k of kurvor(bana)) {
     const l = k.till - k.fran, antal = max(2, min(5, Math.round(l / 5) + 1))
@@ -202,11 +211,8 @@ function pilskyltar(f: Form, bana: Bana, n: Niva) {
         if (fritt(bana, p.x, p.z) < 0.6) continue
         // Vänd mot den som kommer
         const fr = bana.punkt(s - 13), rikt = Math.atan2(fr.x - p.x, fr.z - p.z)
-        f.bas = flytt(p.x, bana.hojd(p.x, p.z), p.z, -0.05, rikt)
         f.enkel = true
-        for (const x of [-0.36, 0.36]) f.lada(0.055, 1.7, 0.055, flytt(x, 0.83, -0.05), stolpe, 0.006, markskugga(0, 0.4, 0.4))
-        f.lada(1.27, 0.91, 0.024, flytt(0, 1.33, 0), { farg: 0xb08a58, grov: 0.8, slag: SLAG.tra }, 0.006)
-        f.bild(1.255, 0.895, k.sida < 0 ? RUTA.pil : speglad(RUTA.pil), flytt(0, 1.33, 0.0165), { farg: 0xffffff, grov: 0.45, glod: 0.3 })
+        skylt(f, bana, p.x, p.z, rikt, k.sida < 0 ? RUTA.pil : speglad(RUTA.pil))
         f.enkel = !n
         break
       }
@@ -370,6 +376,9 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
   const gBage = bf.klar().applyMatrix4(bagram)
   pilskyltar(fast, bana, n)
   for (const r of bana.ramper) ramp(fast, r, bana, n)
+  // Skylten vid den stora rampen vänder sig mot den som kommer på vägen, i tid för att hinna svänga
+  for (const s of bana.stolpar) if (s.slag === 'skylt') { const v = bana.punkt(bana.narmast(s.x, s.z).s - 17); skylt(fast, bana, s.x, s.z, Math.atan2(v.x - s.x, v.z - s.z), RUTA.genvag) }
+  fast.bas = new Matrix4()
   const band = snitsel(fast, bana, n)
   const gFast = fast.antal ? fast.klar() : null
   stad.push(gBage)
@@ -457,6 +466,8 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
     klocka += dt
     const steg = lopp.tid - tidForra
     tidForra = lopp.tid
+    // Ett nytt lopp börjar om på samma nummer: då ska de gamla sakerna vara glömda
+    if (steg < -0.5) { spar.clear(); polAlder.clear() }
     const L = uLampor.value as Vector4
     for (const h of handelser) {
       if (h.typ === 'rakna') { if (h.n) L.set(1, h.n < 3 ? 1 : 0, h.n < 2 ? 1 : 0, 0); else { L.set(1, 1, 1, 1); gront = 3 } }

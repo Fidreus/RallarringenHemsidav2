@@ -1,6 +1,6 @@
 // Kör gokartspelet i den riktiga sidan utan bild, i fasta steg, och tar bilder i valda ögonblick. Datorn kör spelarens kart, så samma frö ger samma bilder.
 // node verktyg/spelfoto.mjs <mapp> "kvalitet=lag&lage=dag" 640x360 [val] <ögonblick>[:<bilder>] ...
-//   val: fro=5 forare=rav spel=lopp|tid|fri svar=lugn|lagom|vild max=120 (sekunder) kol=3 (karta.png) rutor=0 (utan mätare)
+//   val: fro=5 forare=rav spel=lopp|tid|fri svar=lugn|lagom|vild max=120 (sekunder) kol=3 (karta.png) rutor=0 (utan mätare) pek=1 (som en telefon, med pekskärm)
 //   ögonblick: se V nedan, eller t12.5 (sekunder efter startskottet). De tas i den ordning de händer. meny, paus och resultat visar rutorna.
 //   bilder = hur många som ritas innan fotot tas: 2 räcker på lag och mellan, hög behöver ungefär 8 för sin utjämning
 // Alla bilder läggs också ihop på en karta, <mapp>/karta.png.
@@ -15,7 +15,7 @@ const arg = process.argv.slice(2), prov = arg[0] === '--prov'
 if (prov) arg.splice(0, 1, '.foto/spel/prov-ut')
 const [mapp, grund = 'kvalitet=lag', matt = prov ? '480x270' : '640x360', ...rest] = arg
 if (!prov && !rest.length) { console.error('node verktyg/spelfoto.mjs mapp "kvalitet=lag&lage=dag" 640x360 [fro=5 ...] start sladd mal ...'); process.exit(2) }
-const val = { fro: 5, forare: 'rav', spel: 'lopp', svar: 'vild', max: 120, kol: 3, rutor: 1 }
+const val = { fro: 5, forare: 'rav', spel: 'lopp', svar: 'vild', max: 120, kol: 3, rutor: 1, pek: 0 }
 const lista = rest.filter((r) => { const m = /^(\w+)=(.*)$/.exec(r); if (m) val[m[1]] = isNaN(m[2]) ? m[2] : Number(m[2]); return !m }).map((r) => { const [namn, n] = r.split(':'); return { namn, bilder: Number(n ?? (/kvalitet=(lag|mellan)/.test(grund) ? 2 : 8)) } })
 const [b, h] = matt.split('x').map(Number), lasmapp = new URL('../.foto/', import.meta.url).pathname
 mkdirSync(lasmapp, { recursive: true })
@@ -42,7 +42,8 @@ async function ladda(val) {
     S.spel.oppna(v.lage)
     S.g = new Gokart({ lamna: () => v.sattUpplevelse(null), ...o })
     v.sattUpplevelse(S.g)
-    await new Promise((r) => setTimeout(r, 50))
+    // Sidan hämtar rutorna själv, men den stund det tar är olika. Två uppsättningar rutor ovanpå varandra ger konstiga bilder
+    for (let i = 0; i < 200 && !document.querySelector('.rr'); i++) await new Promise((r) => setTimeout(r, 50))
     if (!document.querySelector('.rr') && val.rutor) {
       const [main, app] = [await text('/src/app/main.tsx'), await text('/src/app/App.tsx')], hitta = (t, n) => new RegExp(`"([^"]*/${n}\\.js[^"]*)"`).exec(t)[1]
       const [{ default: dom }, { default: React }, { Spelrutor }] = await Promise.all([till(hitta(main, 'react-dom_client')), till(hitta(app, 'react')), till('/src/spel/gokart/ui/Spelrutor.tsx')])
@@ -81,7 +82,7 @@ const V = `({
 let kod = 0
 const lasare = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] })
 try {
-  const s = await lasare.newPage({ viewport: { width: b, height: h }, locale: 'sv-SE' }), t0 = Date.now(), klocka = () => ((Date.now() - t0) / 1000).toFixed(1)
+  const s = await lasare.newPage({ viewport: { width: b, height: h }, locale: 'sv-SE', hasTouch: !!val.pek, isMobile: !!val.pek }), t0 = Date.now(), klocka = () => ((Date.now() - t0) / 1000).toFixed(1)
   s.setDefaultTimeout(Number(process.env.FOTO_TID ?? 240) * 1000)
   s.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 700)) })
   s.on('pageerror', (e) => console.log('[pageerror]', String(e.stack ?? e).slice(0, 900)))
@@ -96,7 +97,7 @@ try {
     await s.evaluate('S.oppna({ dator: true })')
     if (lista.some((o) => o.namn === 'meny')) {
       await s.evaluate('S.vanta(() => S.g.bakom)')
-      await s.waitForTimeout(1500)
+      await s.waitForTimeout(3000)
       await s.evaluate('S.v.stopp(); for (let i = 0; i < 240; i++) S.g.uppdatera(1 / 60); S.v.steg(1 / 60); S.v.steg(1 / 60)')
       await ta('meny')
       await s.evaluate('for (let i = 0; i < 600; i++) S.g.uppdatera(1 / 60); S.v.steg(1 / 60); S.v.steg(1 / 60)')
@@ -132,7 +133,7 @@ try {
       }, { n, bilder: kvar.get(n) })
       if (n === 'paus') {
         await s.evaluate('S.spel.paus(); S.v.steg(1 / 60)')
-        await s.waitForTimeout(700)
+        await s.waitForTimeout(2500)
       }
       await ta(n)
       await s.evaluate('S.spel.fortsatt()')
@@ -143,7 +144,7 @@ try {
     if (lista.some((o) => o.namn === 'resultat')) {
       const skede = await s.evaluate('(() => { for (let i = 0; i < 60 * 300 && S.las().skede === "kor"; i++) S.g.uppdatera(1 / 60); for (let i = 0; i < 90; i++) S.g.uppdatera(1 / 60); S.v.steg(1 / 60); S.v.steg(1 / 60); return S.las().skede })()')
       if (skede !== 'resultat') console.log('FEL loppet tog aldrig slut, skedet är', skede)
-      await s.waitForTimeout(1500)
+      await s.waitForTimeout(3000)
       await ta('resultat')
     }
     const u = await lasare.newPage({ viewport: { width: b * Math.min(val.kol, bilder.length), height: h * Math.ceil(bilder.length / val.kol) } })
@@ -282,10 +283,18 @@ async function provkor(s) {
     await s.keyboard.up('ArrowLeft'); await s.keyboard.up('ArrowUp')
     ok(Math.hypot(c.x - a.x, c.z - a.z) > 3 && c.fart > 3, `gasen drar ${Math.hypot(c.x - a.x, c.z - a.z).toFixed(1)} m på två och en halv sekund`)
     ok(d < -0.3, `vänster styr åt vänster (${d.toFixed(2)})`)
+    await i('S.v.stopp()') // utan bilder i vägen kommer trycken så tätt som de gör på riktigt
     await s.keyboard.press('Escape')
     ok(await i('S.las().skede === "paus"'), 'Escape pausar')
+    await s.keyboard.press('Space')
+    ok(await i('S.las().skede === "paus"'), 'ett tryck som var på väg när rutan kom räknas inte')
+    await s.waitForTimeout(700)
     await s.keyboard.press('Escape')
     ok(await i('S.las().skede === "kor"'), 'Escape igen fortsätter')
+    // Bilden står fortfarande still, som när datorn går i vila eller världen byggs om
+    await i('S.vanta(() => S.las().skede === "paus", 30)')
+    ok(true, 'utan nya bilder blir det paus')
+    await i('S.v.start()')
   }
   if (process.env.SPEL_NIVA) {
     await i('S.spel.paus(); S.spel.tillMenyn()'); await i('S.vanta(() => S.g.bakom)'); await i('S.starta({ lage: "lopp" })')
@@ -293,12 +302,22 @@ async function provkor(s) {
     await i('for (let j = 0; j < 900; j++) S.g.uppdatera(1 / 60)')
     const t = await i('S.g.lopp.tid')
     await i((k) => window.S.v.sattKvalitet(k), process.env.SPEL_NIVA)
-    await i('S.vanta(() => S.g.lopp)')
+    await i('S.vanta(() => S.g.lopp && /klar/.test(S.las().pausorsak ?? ""))')
+    ok(await i('S.las().skede === "paus" && document.querySelector(".rr-orsak")?.textContent.includes("klar")'), 'loppet väntar i paus och säger när bilden är klar')
+    await i('S.spel.fortsatt()'); await i('S.vanta(() => S.las().skede === "kor")')
     const u = await i('S.g.lopp.tid')
     ok(u >= t && u < t + 8, `loppet fortsätter där det var (${t.toFixed(1)} s, ${u.toFixed(1)} s efteråt)`)
   }
   await stang()
   ok((await i('S.v.info.fel')).length === 0, 'inga fel i världen')
+
+  console.log('\ngrafiken försvinner mitt i')
+  await i('S.oppna()'); await i('S.vanta(() => S.g.bakom)'); await i('S.starta({ lage: "lopp" })')
+  if (await i('(() => { const f = S.v.duk.getContext("webgl2")?.getExtension("WEBGL_lose_context"); f?.loseContext(); return !!f })()')) {
+    await i('S.vanta(() => S.las().borta, 20)')
+    await s.waitForTimeout(300)
+    ok(await i('S.las().skede === "paus" && !document.querySelector(".rr")'), 'det blir paus, och spelets rutor lämnar plats för sidans eget besked')
+  }
   console.log(fel ? `\n${fel} fel` : '\nAllt stämmer')
   return fel ? 1 : 0
 }

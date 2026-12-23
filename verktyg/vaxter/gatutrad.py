@@ -32,7 +32,7 @@ def frukt(fro, H, bredd, fot):
     s.mitt = lambda y: np.array([0, H * .5, 0]); return s
 def ungt(fro, H, bredd, fot):
     """Ungt gatuträd: rak pinnstam och en gles, uppåtstående krona."""
-    s = Trad(fro); st = s.gren([0, -.08, 0], [s.r(-.03, .03), 1, s.r(-.03, .03)], H * .96, 14, .06, lambda t: .05); t = np.linspace(0, 1, 14); rs = fot * (1 - t) ** .8 + .006; s.ror(st, rs, 8, 0); az = 0.
+    s = Trad(fro); st = s.gren([0, -.08, 0], [s.r(-.03, .03), 1, s.r(-.03, .03)], H * .96, 14, .016, lambda t: .05); t = np.linspace(0, 1, 14); rs = fot * (1 - t) ** .8 + .006; s.ror(st, rs, 8, 0); az = 0.
     for i in range(12):
         q = i / 11; tt = .42 + .56 * q; p, d = langs(st, tt); az += 2.4; L = bredd * (1.15 - .75 * q) * s.r(.8, 1.2); k = s.gren(p, ut_fran(d, math.radians(s.r(34, 56)), az), L, 7, .35, lambda u: .5); s.ror(k, np.linspace(.6 * np.interp(tt, t, rs), .004, 7), 4, 1)
         for j in range(int(L * 9) + 2): p3, d3 = langs(k, 1 if j == 0 else s.r(.2, 1)); s.kvist(p3, nrm(ut_fran(d3, s.r(.1, .9), s.r(0, 6.28)) + [0, .2, 0]), s.r(.36, .58), 1)

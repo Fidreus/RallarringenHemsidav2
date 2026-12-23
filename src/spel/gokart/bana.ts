@@ -327,6 +327,8 @@ function bygg(arstid: Lage, lage: Spellage, gata: Gata | Gata[] | undefined): Ba
     return d
   }
   bygghinder(punkt, oppen, rad, ledig)
+  // Skylten som säger vad rampen är till för, på insidan av svängen upp, där ingen kör
+  stolpar.push({ x: RAMP.x + RAMP.tx * 1.7 - RAMP.tz * 2, z: RAMP.z + RAMP.tz * 1.7 + RAMP.tx * 2, r: 0.2, slag: 'skylt' })
 
   // Snitselband runt hela banan. I loppet 3,4 m utanför asfalten: plats att köra brett och komma tillbaka, men inte att fastna i någons
   // trädgård. I triangelns södra spets går det 7,5 m in, så att genvägen får plats. När hela gatan är öppen är det 7,5 m överallt,
@@ -410,13 +412,19 @@ function bygg(arstid: Lage, lage: Spellage, gata: Gata | Gata[] | undefined): Ba
   }
   for (const w of vaggar) lagg(VV, w, Math.min(w.a[0], w.b[0]), Math.max(w.a[0], w.b[0]), Math.min(w.a[1], w.b[1]), Math.max(w.a[1], w.b[1]), (x, z) => avst(x, z, w.a[0], w.a[1], w.b[0], w.b[1]) < RACK + RN * 0.71 + 0.9)
   for (const s of stolpar) lagg(SS, s, s.x - s.r, s.x + s.r, s.z - s.r, s.z + s.r, (x, z) => Math.hypot(x - s.x, z - s.z) < RACK + RN * 0.71 + s.r)
-  const svar = { vaggar: TOMV as readonly Vagg[], stolpar: TOMS as readonly Stolpe[] }
+  const svar = { vaggar: TOMV as readonly Vagg[], stolpar: TOMS as readonly Stolpe[] }, flerV: Vagg[] = [], flerS: Stolpe[] = []
   const nara: Bana['nara'] = (x, z, r) => {
     const c = ruta(x, z)
     if (r <= RACK) { svar.vaggar = (c >= 0 && VV[c]) || TOMV; svar.stolpar = (c >= 0 && SS[c]) || TOMS; return svar }
-    const v = new Set<Vagg>(), s = new Set<Stolpe>()
-    for (let a = x - r; a < x + r + RN; a += RN) for (let b = z - r; b < z + r + RN; b += RN) { const d = ruta(Math.min(a, x + r), Math.min(b, z + r)); if (d >= 0) { VV[d]?.forEach((w) => v.add(w)); SS[d]?.forEach((w) => s.add(w)) } }
-    return { vaggar: [...v], stolpar: [...s] }
+    // Kameran frågar längre bort än så varje bild: samla i samma två listor, de håller till nästa fråga
+    flerV.length = flerS.length = 0
+    for (let a = x - r; a < x + r + RN; a += RN) for (let b = z - r; b < z + r + RN; b += RN) {
+      const d = ruta(Math.min(a, x + r), Math.min(b, z + r)), v = VV[d], s = SS[d]
+      if (v) for (const w of v) if (!flerV.includes(w)) flerV.push(w)
+      if (s) for (const o of s) if (!flerS.includes(o)) flerS.push(o)
+    }
+    svar.vaggar = flerV; svar.stolpar = flerS
+    return svar
   }
 
   // --- Saker -------------------------------------------------------------------------------------------------------------------
@@ -464,8 +472,9 @@ function bygghinder(punkt: Bana['punkt'], oppen: boolean, rad: (l: Pt[], slag: '
     // Den första går vidare fram till staketet, annars fastnar man på uppfarten bakom den
     rad([pt(64.5, -7), ...bage(68, 92, (t) => -(3.6 + 0.5 * buk(t))), pt(96, -3.7), pt(100.2, -3.95)], 'halm')
     rad([pt(142.5, -7), ...bage(146, 173, (t) => -(3.6 + 0.9 * buk(t)))], 'halm')
-    // Hårnålen: en vid båge som slutar längs uppfarten på nr 66, så att den som går för brett glider ut på raksträckan i stället för in i bilarna
-    rad([...Array.from({ length: 9 }, (_, i): Pt => { const a = ((42 + i * 9.6) * Math.PI) / 180; return [HARNAL.x + 12 * Math.cos(a), HARNAL.z + 12 * Math.sin(a)] }), ur66(-9.6, 5.2), ur66(-7.6, 6), ur66(-5, 6.45), ur66(-2, 6.6), ur66(0.3, 6.67)], 'halm')
+    // Hårnålen: en vid båge som slutar längs uppfarten på nr 66, så att den som går för brett glider ut på raksträckan i stället för in i bilarna.
+    // Den går i en jämn sväng innanför soptunnorna: en knick där blir en ficka som nybörjaren kör in i varv efter varv
+    rad([...Array.from({ length: 9 }, (_, i): Pt => { const a = ((42 + i * 9.6) * Math.PI) / 180; return [HARNAL.x + 12 * Math.cos(a), HARNAL.z + 12 * Math.sin(a)] }), ur66(-8.4, 7.3), ur66(-5, 6.45), ur66(-2, 6.6), ur66(0.3, 6.67)], 'halm')
     rad([ur66(4.4, 6.67), ur66(5.7, 6.62)], 'halm')
     // Band tvärs över triangeln: in kommer man från öster, ut bara över rampen eller tillbaka samma väg
     rad([ur66(21.5, 21.5), ur66(22.5, 14.2)], 'grans')

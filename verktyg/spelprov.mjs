@@ -533,9 +533,10 @@ Object.assign(PROV, {
     still.hoppaOver(); for (let i = 0; i < 3.5 / STEG; i++) still.steg({ 0: styrning({ gas: 1 }) })
     ok(still.fas === 'nedrakning' && still.karts.every((k, i) => Math.abs(k.x - x0[i]) < 0.05), 'ingen tjuvstartar')
     const riv = (fore, o = {}) => { const q = regellopp({ ...o }, (k, l) => styrning({ gas: l.tid > -fore ? 1 : 0 }), { klar: (l) => l.tid > 1.5 }), h = q.alla.find((h) => h.typ === 'rivstart' && h.kart === 0); return { h: h?.lyckad, m: q.lopp.karts[0].strack, turbo: q.antal('turbo', 0) } }
-    const sen = riv(-0.1), direkt = riv(0.01), lugnt = riv(0.01, { svarighet: 'lugn' }), perfekt = riv(0.6), okej = riv(0.2), tidig = riv(2.5), lugn = riv(2.5, { svarighet: 'lugn' }), hjalp = riv(2.5, { hjalpratt: true })
+    const sen = riv(-0.1), direkt = riv(0.01), lugnt = riv(0.01, { svarighet: 'lugn' }), perfekt = riv(0.6), okej = riv(0.2), tidig = riv(2.5, { svarighet: 'vild' }), vildsen = riv(-0.1, { svarighet: 'vild' }), lagom = riv(2.5), lugn = riv(2.5, { svarighet: 'lugn' }), hjalp = riv(2.5, { hjalpratt: true })
     ok(perfekt.h === true && okej.h === true && perfekt.m > okej.m && okej.m > sen.m, `rivstart i rätt ögonblick ger mest: efter 1,5 s ${r1(perfekt.m - sen.m)} m längre än den som väntar, lite sent ${r1(okej.m - sen.m)} m`)
-    ok(tidig.h === false && tidig.m < sen.m && sen.m - tidig.m < 12, `för tidigt gör att hjulen spinner, ${r1(sen.m - tidig.m)} m efter`)
+    ok(tidig.h === false && tidig.m < vildsen.m && vildsen.m - tidig.m < 12, `på vild gör för tidig gas att hjulen spinner, ${r1(vildsen.m - tidig.m)} m efter`)
+    ok(lagom.h === undefined && Math.abs(lagom.m - direkt.m) < 1, 'på lagom missar man bara rivstarten')
     ok(lugn.h === undefined && hjalp.h === undefined && Math.abs(lugn.m - lugnt.m) < 1 && Math.abs(hjalp.m - direkt.m) < 1, 'på lugn och med hjälpratt straffas ingen för att hålla gasen nere')
   },
   /** Varven går inte att lura. */
@@ -564,16 +565,34 @@ Object.assign(PROV, {
     ok(v.map((h) => h.varv).join() === '1,2,3' && arlig.antal('sistaVarvet') === 1 && arlig.antal('mal') === 1 && Math.abs(v.reduce((a, h) => a + h.tid, 0) - arlig.lopp.karts[0].mal) < 0.001, `tre ärliga varv: ${v.map((h) => r2(h.tid)).join(' ')} s, tillsammans sluttiden ${r2(arlig.lopp.karts[0].mal)}`)
     ok(Math.abs(arlig.lopp.karts[0].bastaVarv - Math.min(...v.map((h) => h.tid))) < 1e-9, 'bästa varvet stämmer')
   },
+  /** Avåkningar i tre vinklar längs hela banan, åt båda hållen och rakt in i det som står där. Den som gasar ska vidare utan att lyftas. */
+  fickor() {
+    for (const arstid of ['dag', 'jul']) {
+      const b = bana(arstid), stallen = []; let n = 0
+      for (let s = 0; s < b.langd; s += 2) for (const sida of [-1, 1]) for (const g of [20, 35, 50]) {
+        const f = skapaFysik(b, { arstid }), k = nyKart(0, 'rav', true, { x: 0, z: 0, rikt: 0 }), p = b.punkt(s, 0), hem = foljare(b, { arstid })
+        k.x = p.x; k.z = p.z; k.rikt = p.rikt - (sida * g * Math.PI) / 180; k.vx = -Math.sin(k.rikt) * 12; k.vz = -Math.cos(k.rikt) * 12
+        let still = 0, small = false
+        for (let i = 0; i < 6 / STEG && still < 2; i++) { const h = []; f.steg([k], { 0: { ...(small ? hem(k) : styrning()), gas: 1 } }, h); small ||= i > 90 || h.some((e) => e.typ === 'krock'); if (k.snurr <= 0 && !k.luft) still = Math.abs(k.fart) < 0.8 ? still + STEG : Math.abs(k.fart) > 1.5 ? 0 : still }
+        n++
+        if (still >= 2) stallen.push(`${r1(k.x)},${r1(k.z)}`)
+      }
+      ok(stallen.length <= n * 0.005, `${arstid}: av ${n} avåkningar kilas ${stallen.length} fast i två sekunder ${stallen.slice(0, 6).join('  ')}`)
+    }
+  },
   /** Den som sitter fast, vänt fel eller gett upp får hjälp, och loppet tar alltid slut. */
   tillbaka() {
     const b = bana('dag', 'tid'), f = foljare(b, { broms: true }), pa = (k) => Math.abs(k.sida) < 4.6 && ['asfalt', 'sten'].includes(k.underlag)
     let t = 0, fore = 0
-    const knapp = regellopp({ lage: 'tid' }, (k, l) => { t = l.tid; if (t > 10 && t < 10.02) fore = k.strack; return { ...f(k), tillbaka: t > 10 && t < 10.2 } }, { klar: (l, a) => a.some((h) => h.typ === 'tillbaka') }), k = knapp.lopp.karts[0]
+    const tryck = (sek, o = {}) => regellopp({ lage: 'tid' }, (k, l) => { t = l.tid; if (t > 10 && t < 10.02) fore = k.strack; return { ...f(k), ...(o.stilla && t > 8 ? { gas: 0, broms: k.fart > 0.5 ? 1 : 0 } : {}), tillbaka: t > 10 && t < 10 + sek } }, { klar: (l, a) => l.tid > (o.tid ?? 11) || a.some((h) => h.typ === 'tillbaka') })
+    ok(tryck(0.2).antal('tillbaka') === 0, 'råkar man nudda knappen i full fart åt rätt håll händer inget')
+    ok(tryck(0.2, { stilla: true }).antal('tillbaka') === 1, 'men står man still räcker ett tryck')
+    const knapp = tryck(1), k = knapp.lopp.karts[0]
     ok(knapp.antal('tillbaka') === 1 && pa(k) && k.fred > 1 && fore - k.strack < 6, `knappen lyfter tillbaka till vägen, ${r1(fore - k.strack)} m bakom`)
     // Rakt in i balarna med gasen i botten
     let vand = false
-    const s0 = regellopp({ lage: 'tid' }, (k, l) => { if (l.tid > 6 && !vand) { vand = true; k.rikt += Math.PI / 2 } return vand ? styrning({ gas: 1 }) : f(k) }, { tid: 20, klar: (l, a) => a.some((h) => h.typ === 'tillbaka') }), lyft = s0.alla.find((h) => h.typ === 'tillbaka')
-    ok(lyft?.t < 16, `den som står med nosen i kanten och gasar lyfts ut efter ${r1(lyft?.t - 6)} s`)
+    const s0 = regellopp({ lage: 'tid' }, (k, l) => { if (l.tid > 6 && !vand) { vand = true; k.rikt += Math.PI / 2 } return vand ? styrning({ gas: 1 }) : f(k) }, { tid: 20, klar: (l, a) => a.some((h) => h.typ === 'tillbaka') || (l.tid > 6.6 && l.karts[0].fart > 4) }), loss = s0.lopp.tid - 6
+    ok(loss < 5, `den som står med nosen i kanten och gasar är i fart igen efter ${r1(loss)} s, ${s0.antal('tillbaka') ? 'lyft' : 'utan att lyftas'}`)
     // Ingen vid datorn, ett barn som bara håller gasen, en som kör i ring
     for (const [vad, styr] of [['ingen håller i ratten', null], ['bara gas, ingen ratt', () => styrning({ gas: 1 })], ['kör i ring', () => styrning({ gas: 1, styr: 1 })], ['backar hela tiden', () => bakat()], ['håller in tillbaka-knappen', () => styrning({ gas: 1, tillbaka: true })]]) {
       const r = regellopp({ svarighet: 'lugn' }, styr, { klar: (l) => l.fas === 'slut' }), { karts, tid, fas } = r.lopp
@@ -587,6 +606,7 @@ Object.assign(PROV, {
     { const d = duell(), k = d.karts[0], kvar = []; d.steg(1); d.saker.ge(k, 'bullar'); for (let i = 0; i < 4; i++) { d.saker.anvand(k, d.karts, false, 20, []); kvar.push(k.sak ? k.antal : 0); d.steg(0.5) } ok(kvar.join() === '2,1,0,0' && !k.sak, `tre bullar räcker till tre (${kvar.join(' ')})`) }
     { const d = duell(9); d.steg(1); d.anv(1, 'boll'); d.steg(2); const h = d.nar('traff'); ok(h?.kart === 0 && h.av === 1 && h.med === 'boll', `vattenballongen framåt träffar den nio meter fram efter ${r1(h?.t - 21)} s`) }
     { const d = duell(6); d.steg(1); d.anv(0, 'boll', true); d.steg(2); ok(d.nar('traff')?.kart === 1, 'vattenballongen bakåt träffar den som ligger bakom') }
+    { const d = duell(12); d.steg(1); d.anv(0, 'boll'); d.steg(2); ok(d.nar('traff')?.kart === 1, 'den som leder behöver inte hålla in titta bakåt: finns bara någon bakom flyger den dit') }
     { const d = duell(9, { s0: 45 }), v = []; d.karts[0].rikt -= 0.7; d.steg(0.05, [0, 1]); d.anv(0, 'boll'); let forra = null; d.steg(4, [0, 1], () => { const f = d.saker.foremal[0]; if (f) { if (forra !== null && Math.abs(vinkel(f.rikt - forra)) > 0.15) v.push(f.id); forra = f.rikt } return !f }); ok(v.length >= 1 && v.length <= 5 && !d.saker.foremal.length, `den studsar mot kanten ${v.length} gånger och spricker sedan`) }
     { const d = duell(9, { s0: 45 }); d.steg(1); d.anv(0, 'pol'); const p = d.saker.foremal[0], q = d.b.narmast(p.x, p.z), v = d.b.punkt(q.s - 7, q.sida); d.fysik.placera(d.karts[1], v.x, v.z, Math.atan2(v.x - p.x, v.z - p.z)); d.steg(2.5); const h = d.nar('traff'); ok(h?.kart === 1 && h.med === 'pol', 'fläcken: den bakom kör i den'); const d2 = duell(9); d2.steg(1); d2.anv(0, 'pol'); d2.steg(16, [0, 1]); ok(!d2.saker.foremal.length, 'fläcken torkar upp av sig själv') }
     { const d = duell(30, { antal: 3 }); d.steg(1); d.anv(2, 'klippare'); d.steg(8); const h = d.nar('traff'); ok(h?.kart === 1 && h.med === 'klippare' && !d.har('traff', 0) && !d.har('traff', 2), `gräsklipparen hinner ifatt den närmast framför efter ${r1(h?.t - 21)} s och lämnar resten i fred`) }
@@ -616,8 +636,11 @@ Object.assign(PROV, {
     // Kör om samma varv: då ska spöket ligga i karten
     let langst = 0, sedd = 0
     const igen = regellopp({ lage: 'tid', varv: 2, spoke: s }, (k, l) => { const q = l.spokeLage; if (q && k.varv === 0) { sedd++; if (s.tid === ett.alla.find((h) => h.typ === 'varv').tid) langst = Math.max(langst, Math.hypot(q.x - k.x, q.z - k.z)) } return f(k) }, { klar: (l) => l.fas === 'slut' })
+    const forst = b.narmast(s.data[0], s.data[2]).s, slut = b.narmast(s.data.at(-4), s.data.at(-2)).s
+    ok(Math.min(forst, b.langd - forst) < (s.tid === ett.alla.find((h) => h.typ === 'varv').tid ? 4 : 0.2) && Math.min(slut, b.langd - slut) < 1.2, `inspelningen börjar och slutar vid linjen (${r2(forst)} och ${r2(slut)} m)`)
     ok(sedd > 1000 && langst < 1.2, `spöket syns, och samma körning ligger som mest ${r2(langst)} m ifrån`)
     ok(igen.alla.filter((h) => h.typ === 'varv').every((h) => !h.rekord) || igen.lopp.nyttSpoke()?.tid < s.tid, 'lika fort är inget rekord')
+    ok(!regellopp({ lage: 'tid', varv: 1, rekord: s.tid - 1 }, (k) => f(k), { klar: (l) => l.fas === 'slut' }).alla.some((h) => h.typ === 'varv' && h.rekord), 'har spöket försvunnit ur minnet gäller ändå den sparade tiden')
     const fort = regellopp({ lage: 'tid', varv: 2, spoke: s }, (k) => g(k), { klar: (l) => l.fas === 'slut' })
     ok(fort.lopp.nyttSpoke()?.tid < s.tid && fort.alla.some((h) => h.typ === 'varv' && h.rekord), `den som sladdar slår det: ${r2(fort.lopp.nyttSpoke()?.tid)} s`)
   },
@@ -631,9 +654,13 @@ Object.assign(PROV, {
     const hitt = alla.filter((h) => h.typ === 'hittade')
     ok(hitt.length === b.gomda.length && !kvar.size && hitt.at(-1).kvar === 0 && l.fas === 'slut' && l.karts[0].mal > 0, `${hitt.length} gömda bullar, sedan är det klart`)
     ok(!alla.some((h) => h.typ === 'varv' || h.typ === 'sistaVarvet') && !alla.some((h) => h.typ === 'rakna' && h.n > 0), 'inga varv och ingen nedräkning')
+    for (let n = 0; n < 6 / STEG; n++) l.steg({ 0: styrning() })
+    ok(Math.abs(l.karts[0].fart) < 0.1, `efteråt stannar karten och backar inte iväg (${r2(l.karts[0].fart)} m/s)`)
     // Fast bakom ett hus: tillbaka till asfalten
-    const r = regellopp({ lage: 'fri' }, (k, l) => styrning({ gas: 1, styr: l.tid > 4 ? 0.6 : 0, tillbaka: l.tid > 9 && l.tid < 9.1 }), { klar: (l) => l.tid > 9.3 })
-    ok(r.antal('tillbaka') >= 1 && b.underlag(r.lopp.karts[0].x, r.lopp.karts[0].z) === 'asfalt', 'tillbaka-knappen ställer en på asfalten')
+    for (const ggr of [1, 2]) {
+      const r = regellopp({ lage: 'fri' }, (k, l) => styrning({ gas: 1, styr: l.tid > 4 ? 0.6 : 0, tillbaka: (l.tid > 9 && l.tid < 9.8) || (l.tid > 13 && l.tid < 13.8) }), { klar: (l, a) => a.filter((h) => h.typ === 'tillbaka').length >= ggr || l.tid > 14.5 }), k = r.lopp.karts[0], q = b.start[0]
+      ok(r.antal('tillbaka') === ggr && /asfalt|sten/.test(b.underlag(k.x, k.z)) && Math.hypot(k.x - q.x, k.z - q.z) > 3, `tillbaka-knappen ställer en på hård mark i närheten, gång ${ggr}, inte vid starten`)
+    }
   },
   /** Samma frö ger samma lopp, inga konstiga tal, och räkningen hinns med. */
   hallbart() {

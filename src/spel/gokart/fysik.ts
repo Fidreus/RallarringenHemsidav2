@@ -56,6 +56,9 @@ export const AXEL = 0.42
 export const KROPP = 0.56
 const VOLT = 1 //            sekunder snurr för den som landar i halmbalarna efter den stora rampen
 const RAMPKANT = 0.5 //       så nära rampens sida kommer kartens mitt
+const HJALPMINST = 0.6 //     så mycket av ratten har hjälpratten alltid, så fort som den låter det gå (m/s)
+const HJALPFART = 10.5
+const KILAD = 0.35 //         sekunder stilla mot en vägg med gasen nere, sedan vrider sig karten loss
 const SUGTID = 1 //           sekunder bakom någon innan suget ger en liten turbo
 
 interface Yta { grepp: number; topp: number; drag: number }
@@ -121,10 +124,12 @@ export const TOM: Styrning = { styr: 0, gas: 0, broms: 0, sladd: false, sak: fal
 interface Minne {
   gir: number; knapp: boolean; nar: Narmast; hopp: boolean; trick: boolean; hogt: number; over: boolean; markvy: number; lufttid: number
   snurrtid: number; snurrfran: number; krockvila: number; knuffvila: number; plattvila: number; bakvand: number; spinn: number; accel: number; x0: number; z0: number
+  /** Så länge karten stått och tryckt mot en vägg, och åt vilket håll väggarna trycker tillbaka. */
+  kil: number; kx: number; kz: number
 }
 const nyttMinne = (): Minne => ({
   gir: 0, knapp: false, nar: { s: 0, sida: 0, i: -1 }, hopp: false, trick: false, hogt: 0, over: false, markvy: 0, lufttid: 0,
-  snurrtid: 0, snurrfran: 0, krockvila: 0, knuffvila: 0, plattvila: 0, bakvand: 0, spinn: 0, accel: 0, x0: NaN, z0: NaN
+  snurrtid: 0, snurrfran: 0, krockvila: 0, knuffvila: 0, plattvila: 0, bakvand: 0, spinn: 0, accel: 0, x0: NaN, z0: NaN, kil: 0, kx: 0, kz: 0
 })
 /** Lös sak i rörelse. */
 interface Lost extends LosdelLage { slag: Losdel['slag']; x0: number; z0: number; rikt: number; vx: number; vy: number; vz: number; gx: number; gy: number; gz: number; ror: boolean; borta: number }
@@ -150,7 +155,7 @@ export interface Fysik {
 }
 
 /** Går vägen från (ax, az) till (bx, bz) tvärs genom väggen? */
-const korsar = (ax: number, az: number, bx: number, bz: number, w: Vagg) => {
+export const korsar = (ax: number, az: number, bx: number, bz: number, w: Vagg) => {
   const cx = w.a[0], cz = w.a[1], dx = w.b[0], dz = w.b[1], ex = bx - ax, ez = bz - az, fx = dx - cx, fz = dz - cz
   return (ex * (cz - az) - ez * (cx - ax)) * (ex * (dz - az) - ez * (dx - ax)) < 0 && (fx * (az - cz) - fz * (ax - cx)) * (fx * (bz - cz) - fz * (bx - cx)) < 0
 }
@@ -234,8 +239,9 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
   }
 
   /**
-   * Hjälpratten: styr mot bästa spåret framför karten när ingen rör ratten, och tar över mjukt när karten är på väg av gatan.
-   * Den som styr själv märker den knappt mitt på vägen. Bara gasen intryckt räcker för ett helt varv.
+   * Hjälpratten: styr mot bästa spåret framför karten när ingen rör ratten, och tar över när karten är på väg av gatan. Den hjälper till
+   * lite hela tiden, även den som rattar för fullt: det är den som inte kan som behöver den. Farten hålls nere så att man hinner med,
+   * så bara gasen intryckt räcker för ett helt varv men inte för att köra ifrån de andra.
    */
   const hjalp = { styr: 0, lyft: false }
   function hjalpratt(k: Kart, st: Styrning, m: Minne) {
@@ -251,9 +257,9 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
     // Var är karten om en halv sekund?
     const om = k.sida + (k.vx * -p.tz + k.vz * p.tx) * 0.5
     const fara = klamp((Math.max(om - p.hoger, -om - p.vanster) + 1.4) / 1.4, 0, 1), ledig = 1 - klamp((Math.abs(st.styr) - 0.05) / 0.4, 0, 1)
-    const del = Math.max(ledig * 0.95, fara * 0.9)
+    const del = Math.max(ledig * 0.95, fara, HJALPMINST)
     hjalp.styr = st.styr + (auto - st.styr) * del
-    hjalp.lyft = k.turbo <= 0 && del > 0.5 && k.fart > q.fart * (vinter ? 0.86 : 1) + 0.8
+    hjalp.lyft = k.turbo <= 0 && k.fart > Math.min(HJALPFART, q.fart * (vinter ? 0.86 : 1) + 0.8)
   }
 
   function stegKart(k: Kart, st: Styrning, h: Handelse[]) {
@@ -351,7 +357,9 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
     k.z += k.vz * dt
     stegRamper(k, m, h, fx, fz)
     stegHojd(k, m, h)
+    const vx = k.x, vz = k.z
     stegVaggar(k, m, h, fx, fz)
+    lossa(k, m, gas, k.x - vx, k.z - vz)
     stegPlattor(k, m, h)
 
     // Var på banan
@@ -463,6 +471,24 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
         h.push({ typ: 'krock', kart: k.id, mot: stolpe ? 'stolpe' : 'vagg', styrka: Math.min(1, fart / 12), x: k.x + fx * AXEL * sida - nx * KROPP, y: k.y + 0.3, z: k.z + fz * AXEL * sida - nz * KROPP, slag })
       }
     }
+  }
+
+  /**
+   * Står karten still med nosen i ett hörn räcker det inte att styra: båda axlarna ligger emot. Då vrider den sig själv mot vägen och
+   * trycks loss åt det håll väggarna trycker, så att man kommer vidare på en halv sekund i stället för att vänta på att bli lyft.
+   */
+  function lossa(k: Kart, m: Minne, gas: number, dx: number, dz: number) {
+    // Karten studsar mot väggen i små steg, så kontakten glöms långsamt
+    m.kx = m.kx * 0.97 + dx; m.kz = m.kz * 0.97 + dz
+    const l = Math.hypot(m.kx, m.kz), loss = m.kil > KILAD
+    m.kil = gas > 0.3 && k.snurr <= 0 && !k.luft && l > 1e-4 && Math.abs(k.fart) < (loss ? 2 : 0.8) ? Math.min(1, m.kil + STEG) : Math.max(0, m.kil - STEG * 4)
+    if (m.kil <= KILAD || l < 1e-6) return
+    const ux = m.kx / l, uz = m.kz / l
+    bana.punkt(m.nar.s + 5, 0, P)
+    const ex = P.x - k.x, ez = P.z - k.z, e = Math.hypot(ex, ez) || 1, fel = vinkel(Math.atan2(-(ux * 0.8 + ex / e), -(uz * 0.8 + ez / e)) - k.rikt)
+    k.rikt = vinkel(k.rikt + klamp(fel, -5 * STEG, 5 * STEG))
+    k.x += ux * 1.6 * STEG
+    k.z += uz * 1.6 * STEG
   }
 
   /** Sista spärren: i en trängsel mot en vägg kan flera knuffar på samma steg annars räcka för att pressa någon igenom. */

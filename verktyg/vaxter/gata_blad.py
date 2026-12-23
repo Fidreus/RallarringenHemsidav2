@@ -68,9 +68,9 @@ def vriden(c, s, v):
     """Kvisten skalad och vriden v radianer moturs. Normalernas riktning vrids med."""
     m = max(8, round(C * s)); q = np.dstack([np.asarray(Image.fromarray(c[..., k]).resize((m, m), Image.BOX if s < .5 else Image.BILINEAR).rotate(math.degrees(v), Image.BILINEAR, expand=True)) for k in range(7)]); a = q[..., 6]; x, y = q[..., 3] * 2 - a, q[..., 4] * 2 - a
     q[..., 3], q[..., 4] = (x * math.cos(v) - y * math.sin(v) + a) / 2, (x * math.sin(v) + y * math.cos(v) + a) / 2; return q
-def klistra(d, q, x, y, djup=1., ton=1., runt=False):
-    """Lägger q med mitten i (x, y). djup 0..1 mörkar skuggan."""
-    h, b = q.shape[:2]; i, j = np.arange(h) + round(y - h / 2), np.arange(b) + round(x - b / 2); q = q.copy(); q[..., :3] *= ton; q[..., 5] *= djup; H, B = d.shape[:2]
+def klistra(d, q, x, y, djup=1., ton=1., runt=False, lut=0.):
+    """Lägger q med mitten i (x, y). djup 0..1 mörkar skuggan. lut = hur mycket hela kvisten får vicka, så att den fångar ljuset olika."""
+    h, b = q.shape[:2]; i, j = np.arange(h) + round(y - h / 2), np.arange(b) + round(x - b / 2); q = q.copy(); q[..., :3] *= ton; q[..., 5] *= djup; q[..., 3:5] += q[..., 6:] * np.array([r(-lut, lut), r(-lut, lut)]) if lut else 0; H, B = d.shape[:2]
     if runt: i %= H; j %= B
     else: vi, vj = (i >= 0) & (i < H), (j >= 0) & (j < B); q = q[vi][:, vj]; i, j = i[vi], j[vj]
     ix = np.ix_(i, j); d[ix] = d[ix] * (1 - q[..., 6:]) + q
@@ -80,27 +80,35 @@ def fast(d, q, x, y, v, s, **k):
 
 kant = lambda d: d * np.clip(np.minimum(np.arange(C), C - 1 - np.arange(C)) / 10 - .3, 0, 1)[None, :, None].astype('f4')
 hack = [g(f'hack{i}') for i in (1, 2, 3)]; vupp = [g('vupp1'), g('vupp2')]; vhang = [g('vhang1'), g('vhang2')]; rost = lambda c: farga(c, np.array([.72, .335, .15]) * 1.15)
+grabrun = lambda c: farga(c, np.array([1.32, 1.12, .9]))  # björkens rödbruna ris blir gråbrunt
 def kal(nr):  # kal, klippt häck: fina upprätta kvistar tätt ihop
     d = tom()
     for i in range(9): k = i % 3; fast(d, vhang[(i + nr) % 2] if k else vupp[(i + nr) % 2], C * (.5 + r(-.13, .13)), C * .995, r(-.1, .1), r(.8, .98) if k else r(.86, .98), djup=.6 + .4 * i / 8, ton=np.array([1.3, 1.22, 1.12]) * r(.8, 1.35))
+    return grabrun(kant(d))
+def sma(nr):  # liguster, buxbom och andra småbladiga: glesa småkvistar huller om buller, så att kortets form aldrig syns
+    d = tom(); L = [(x, y) for y in range(4) for x in range(4)]; rng.shuffle(L)
+    for i, (x, y) in enumerate(L[:13]): t = i / 12; klistra(d, vriden(hack[(i + nr) % 3], r(.27, .4), r(-1.5, 1.5)), C * (.16 + x * .227 + r(-.05, .05)), C * (.16 + y * .227 + r(-.05, .05)), djup=.35 + .65 * t, ton=r(.6, 1.35), lut=.28)
     return kant(d)
-def sma(nr):  # liguster, buxbom och andra småbladiga: samma kvist i mindre skala, tätt
-    d = tom()
-    for i in range(15): t = i / 14; s = 1 if (i + nr) % 2 else -1; fast(d, hack[(i + nr) % 3], C * (.5 + r(-.03, .03)), C * (.98 - t * .52), -s * (1.15 - t * .8) * r(.7, 1.1) if i < 14 else 0, r(.36, .5), djup=.65 + .35 * t, ton=r(.8, 1.2))
+def tuja(nr):  # klippt tuja: flera små solfjädrar över varandra, mest uppåt
+    d = tom(); L = [(x, y) for y in range(4) for x in range(4)]; rng.shuffle(L)
+    for i, (x, y) in enumerate(L[:14]): t = i / 13; klistra(d, vriden(n_((i + nr) % 2, 0), r(.34, .5), r(-1.0, 1.0)), C * (.17 + x * .22 + r(-.05, .05)), C * (.17 + y * .22 + r(-.05, .05)), djup=.35 + .65 * t, ton=r(.65, 1.35), lut=.26)
     return kant(d)
-def lov(nr):  # lövträd: större kvist med många mellanstora blad
-    d = tom(); fast(d, vriden(vupp[nr], 1, 0)[:C, :C], C * .5, C * .99, 0, .8, djup=.6, ton=.7)
-    for i in range(24): t = i / 23; s = 1 if (i + nr) % 2 else -1; q = r(0, .26) * (1.15 - t); fast(d, hack[(i + nr) % 3], C * (.5 + s * q), C * (.97 - t * .62), -s * (1.2 - t * .85) * r(.5, 1.15), r(.27, .37), djup=.55 + .45 * r(0, 1), ton=r(.72, 1.28))
-    for i in range(7): fast(d, hack[i % 3], C * (.5 + r(-.13, .13)), C * r(.55, .8), r(-1.2, 1.2), r(.27, .36), djup=r(.6, 1), ton=r(.72, 1.28))
+def lov(nr):  # lövträd: en ojämn solfjäder av smågrenar med luft emellan
+    d = tom(); fast(d, vriden(vupp[nr], 1, 0)[:C, :C], C * .5, C * .99, 0, .85, djup=.6, ton=.7); G = []
+    for i in range(7):
+        a = -1.05 + i * .35 + r(-.14, .14); l = C * r(.5, .98) * (1.05 - abs(a) * .28); x0, y0 = C * .5, C * (.97 - .22 * (i % 2))
+        for k in range(6): t = .28 + .72 * k / 5; G.append((x0 - math.sin(a) * l * t * .72, y0 - math.cos(a) * l * t * .9, a + (r(.35, 1.1) * (1 if k % 2 else -1) if k < 5 else 0)))
+    rng.shuffle(G)
+    for i, (x, y, v) in enumerate(G): fast(d, hack[(i + nr) % 3], x, y + C * .06, v, r(.15, .23), djup=.35 + .65 * i / len(G), ton=r(.6, 1.35), lut=.28)
     return kant(d)
 def glest(nr):  # kalt lövträd
     d = tom()
-    for i in range(3): fast(d, vupp[(i + nr) % 2], C * (.5 + (i - 1) * .05), C * .99, (1 - i) * .34 + r(-.08, .08), r(.86, .98), ton=r(.85, 1.2))
-    return kant(d)
+    for i in range(4): v = (-.78, -.24, .3, .82)[i] + r(-.1, .1); fast(d, vupp[(i + nr) % 2], C * (.5 - v * .06), C * .995, v, r(.62, .78) if abs(v) > .5 else r(.8, .98), ton=r(1.0, 1.4))
+    return grabrun(kant(d))
 vand = lambda c: np.dstack([c[:, ::-1, :3], c[:, ::-1, 6:] - c[:, ::-1, 3:4], c[:, ::-1, 4:]])
 halm = lambda c: farga(c, np.array([1.55, 1.12, .52]))
 # Ordningen är artens nummer i koden (moduler.ts). `kal` = tunna kvistar som läses skarpare. m = kvistens höjd i meter.
-ARTER = [('hack', .2, 0, [hack[0], hack[2]]), ('brun', .2, 0, [rost(hack[0]), rost(hack[2])]), ('kal', .5, 1, [kal(0), kal(1)]), ('tuja', .2, 0, [n_(0, 0), n_(1, 0)]), ('sma', .2, 0, [sma(0), sma(1)]), ('barr', .3, 0, [n_(2, 0), n_(3, 0)]), ('tall', .42, 0, [n_(0, 1), n_(1, 1)]),
+ARTER = [('hack', .2, 0, [hack[0], hack[2]]), ('brun', .2, 0, [rost(hack[0]), rost(hack[2])]), ('kal', .5, 1, [kal(0), kal(1)]), ('tuja', .2, 0, [tuja(0), tuja(1)]), ('sma', .2, 0, [sma(0), sma(1)]), ('barr', .3, 0, [n_(2, 0), n_(3, 0)]), ('tall', .42, 0, [n_(0, 1), n_(1, 1)]),
          ('buske', .26, 0, [g('buske1'), g('buske2')]), ('silver', .3, 0, [g('silver'), vand(g('silver'))]), ('rod', .26, 0, [farga(g('buske1'), [1.0, .13, .16]), farga(g('buske2'), [.8, .11, .17])]), ('bjork', .85, 0, [g('bjork1'), g('bjork2')]), ('bjorkkal', .7, 1, [g('vhang1'), g('vhang2')]),
          ('lov', .6, 0, [lov(0), lov(1)]), ('lovkal', .5, 1, [glest(0), glest(1)]), ('stra', .5, 1, [g('stra'), vand(g('stra'))]), ('halm', .5, 1, [halm(g('stra')), halm(vand(g('stra')))])]
 def halv(a): return (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4

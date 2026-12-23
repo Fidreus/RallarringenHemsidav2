@@ -26,7 +26,8 @@ export const pekratt = { nere: false, x: 0, y: 0, styr: 0, broms: 0 }
 type Knapp = 'vanster' | 'hoger' | 'gas' | 'broms' | 'sladd' | 'sak' | 'bakat' | 'tillbaka'
 const TANGENT: Record<string, Knapp> = {
   ArrowLeft: 'vanster', KeyA: 'vanster', ArrowRight: 'hoger', KeyD: 'hoger', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'broms', KeyS: 'broms',
-  Space: 'sladd', ShiftLeft: 'sak', ShiftRight: 'sak', KeyX: 'sak', KeyC: 'bakat', KeyR: 'tillbaka'
+  // Z ligger bra till om mellanslag inte går ihop med pilarna på tangentbordet. Inte Ctrl: Ctrl+W stänger fliken
+  Space: 'sladd', KeyZ: 'sladd', ShiftLeft: 'sak', ShiftRight: 'sak', KeyX: 'sak', KeyC: 'bakat', KeyR: 'tillbaka'
 }
 const KNAPPAR: readonly Knapp[] = ['vanster', 'hoger', 'gas', 'broms', 'sladd', 'sak', 'bakat', 'tillbaka']
 
@@ -218,6 +219,8 @@ export function skapaStyrning(element: HTMLElement): Styrdon {
         if (tid < 0) { ut.gas = ut.sladd ? 1 : 0; ut.sladd = false } else if (!ut.broms) ut.gas = 1
       }
       lasKontroll()
+      // Hjälpratten gasar också, som på telefonen: då räcker det att styra. Pil ner bromsar och backar som vanligt
+      if (tid >= 0 && lasSpel().val.hjalpratt && ut.broms < 0.1) ut.gas = 1
       return ut
     },
     nollstall,

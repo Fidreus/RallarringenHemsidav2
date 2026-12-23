@@ -98,9 +98,9 @@ export const HUSKROPPAR: Kropp[] = []
 const husnat = rutnat<Kropp>((k) => [k.x0 - 2, k.x1 + 2, k.z0 - 2, k.z1 + 2])
 /** Uppmätta konturer i stället för kartans, för de tre närmaste husen. */
 const MATTA: Record<string, readonly Pt[]> = {
-  '66': [[-0.2, 0], [0, 0], [0, 2.72], [4.23, 2.72], [4.23, 0], [9.97, 0], [9.97, -10.39], [-0.2, -10.39]],
+  '66': [[-0.2, 0], [0, 0], [0, 2.72], [4.23, 2.72], [4.23, 0], [9.97, 0], [9.97, -10.39], [6.32, -10.39], [6.32, -13.6], [5.5, -14.57], [0.55, -14.57], [0, -13.6], [0, -10.39], [-0.2, -10.39]],
   '66g': [[-3.82, 0], [0, 0], [0, -10.4], [-3.82, -10.4]],
-  '64': [[28, 0], [28, 2.72], [23.77, 2.72], [23.77, 0], [18.03, 0], [18.03, -10.39], [28, -10.39]],
+  '64': [[28, 0], [28, 2.72], [23.77, 2.72], [23.77, 0], [18.03, 0], [18.03, -10.39], [21.68, -10.39], [21.68, -13.6], [22.5, -14.57], [27.45, -14.57], [28, -13.6], [28, -10.39]],
   '64g': HUS64.garage,
   '68': HUS68.kontur
 }
@@ -125,6 +125,13 @@ export const sdRabatt = (x: number, z: number) => Math.max(sdRekt(x, z, { ...RAB
 export const STEN68: Pt[] = [[-6.25, -4.9], [-8.46, -1.16], [-9.05, -0.35], [-9.0, 0.35], [-8.45, 1.1], [-8.34, 1.7], [-8.55, 2.35], [-9.0, 3.05], [-9.55, 3.89], [-10.08, 4.7], [-10.9, 6.3], [-11.4, 8.6], [-16, 8], [-27, -1.5], [-22.3, -3.2], [-19.91, -2.14], [-14.97, 1.09], [-13.15, -1.08], [-7.66, -9.55], [-7.3, -7.2]]
 export const STEN64: Pt[] = [[14.62, 6.95], [32.0, 6.95], [31.9, -0.3], [28, -0.3], [28, 2.72], [23.77, 2.72], [23.77, 0], [18.03, 0], [18.03, -4.4], [14.9, -4.4]]
 export const BADD64: Rekt[] = [{ x0: 16.4, x1: 20.9, z0: 5.0, z1: 6.55 }, { x0: 22.5, x1: 26.6, z0: 4.75, z1: 6.4 }]
+/** Marksten bakom nr 66: mellan boden och garaget, runt uterummet och fram längs norra gaveln. Bortom Z = -14 ritar gata/mark samma yta ur tomtens data. */
+export const BAK66: Pt[] = [[10.4, 1.9], [11.12, 1.9], [11.12, -15.7], [-1.05, -15.7], [-1.06, -14.2], [-2.2, -14], [-2.2, -9.6], [0, -9.6], [0, -13.6], [0.55, -14.57], [5.5, -14.57], [6.32, -13.6], [6.32, -10.39], [10.4, -10.39]]
+/** Grusremsan mellan norra gaveln och stenen. */
+export const GAVELGRUS: Rekt = { x0: 9.97, x1: 10.4, z0: -10.39, z1: 0 }
+/** Plattorna bakom nr 64: gång längs södra gaveln (i husramen) och runt uterummet. Mörka plattor på uteplatsen i hörnet. */
+export const BAK64: Pt[] = [[16.95, -4.4], [16.95, -21.2], [24.65, -21.2], [25.2, -16.45], [32, -16.4], [32, -12.6], [28, -12.6], [28, -13.6], [27.45, -14.57], [22.5, -14.57], [21.68, -13.6], [21.68, -10.39], [18.03, -10.39], [18.03, -4.4]]
+export const DACK64: Rekt = { x0: 17.95, x1: 21.68, z0: -16.4, z1: -10.39 }
 /** Stenlagda infarter vid de andra husen: riktade lådor från garaget till gatan. */
 type Infart = { cx: number; cz: number; ux: number; uz: number; l: number; b: number }
 export const INFARTER: Infart[] = []
@@ -164,7 +171,7 @@ const sdInfart = (x: number, z: number) => {
 export const sdStenNara = (x: number, z: number) => {
   if (x < -30 || x > 40 || z < -14 || z > 12) return 99
   return Math.min(
-    Math.max(sdPoly(x, z, STEN66), -sdRabatt(x, z)), sdPoly(x, z, STEN68),
+    Math.max(sdPoly(x, z, STEN66), -sdRabatt(x, z)), sdPoly(x, z, STEN68), z < 2 ? Math.min(sdPoly(x, z, BAK66), sdPoly(x, z, BAK64)) : 99,
     Math.max(sdPoly(x, z, STEN64), -Math.min(sdRekt(x, z, BADD64[0]), sdRekt(x, z, BADD64[1])))
   )
 }
@@ -180,7 +187,7 @@ export const sdJord = (x: number, z: number) => {
   for (const b of BADD64) d = Math.min(d, sdRekt(x, z, b))
   return Math.min(d, sdRekt(x, z, HACK))
 }
-export const sdGrus = (x: number, z: number) => Math.min(sdRabatt(x, z), sdRekt(x, z, GARAGEGANG), sdRekt(x, z, { x0: 0, x1: 4.23, z0: 2.6, z1: 3.15 }), sdRekt(x, z, { x0: -11, x1: -5.2, z0: -14, z1: -4.6 }))
+export const sdGrus = (x: number, z: number) => Math.min(sdRabatt(x, z), sdRekt(x, z, GARAGEGANG), sdRekt(x, z, GAVELGRUS), sdRekt(x, z, { x0: 0, x1: 4.23, z0: 2.6, z1: 3.15 }), sdRekt(x, z, { x0: -11, x1: -5.2, z0: -14, z1: -4.6 }))
 export const MUR64: Rekt[] = [{ x0: 16.4, x1: 20.9, z0: 6.3, z1: 6.6 }, { x0: 20.65, x1: 20.95, z0: 5.0, z1: 6.3 }, { x0: 16.4, x1: 16.7, z0: 5.0, z1: 6.3 }, { x0: 22.5, x1: 26.6, z0: 6.15, z1: 6.45 }, { x0: 22.4, x1: 22.7, z0: 4.75, z1: 6.15 }]
 export const sdMur = (x: number, z: number) => { let d = 99; for (const m of [...MURAR, ...MUR64]) d = Math.min(d, sdRekt(x, z, m)); return d }
 
@@ -198,7 +205,7 @@ export function sdGras(x: number, z: number): number {
   d = Math.max(d, -sdSten(x, z))
   if (x > -30 && x < 40 && z > -15 && z < 9) {
     d = Math.max(d, -sdJord(x, z), -sdGrus(x, z), -sdMur(x, z))
-    d = Math.max(d, -sdRekt(x, z, { x0: 13.32, x1: 14.62, z0: -30, z1: 6.7 }))
+    d = Math.max(d, -sdRekt(x, z, { x0: 13.32, x1: 14.62, z0: HACK.z0, z1: 6.7 }))
     if (x > -4 && x < 13.35 && z > -10.4 && z < 7) d = Math.max(d, gras66(x, z), Math.hypot(x - KLOTBUSKE.x, z - KLOTBUSKE.z) < 1 ? 1 : -9)
     if (z > 6 && z < GATA.z0 + 0.6 && x > -12 && x < 32) d = Math.max(d, z - 6.45)
   }

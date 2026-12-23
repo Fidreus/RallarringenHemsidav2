@@ -31,7 +31,7 @@ export interface Banpunkt {
 
 /** `tjock` = halva tjockleken i meter när den avviker från det vanliga (TJOCK i fysik.ts). */
 export interface Vagg { a: P2; b: P2; slag: 'hus' | 'hack' | 'mur' | 'staket' | 'halm' | 'grans'; tjock?: number }
-export interface Stolpe { x: number; z: number; r: number; slag: 'trad' | 'lykta' | 'sten' | 'bil' | 'buske' | 'annat' }
+export interface Stolpe { x: number; z: number; r: number; slag: 'trad' | 'lykta' | 'sten' | 'bil' | 'buske' | 'annat' | 'skylt' }
 /** Lös sak som flyger iväg när man kör på den. */
 export interface Losdel { id: number; x: number; z: number; rikt: number; slag: 'kon' | 'kartong' | 'boll' | 'sopkarl' | 'snogubbe'; bara?: Lage }
 export interface Ramp { x: number; z: number; rikt: number; bredd: number; langd: number; hojd: number }
@@ -190,6 +190,8 @@ export interface Loppval {
   fro: number
   /** Spelarens bästa varv i tidskörning. */
   spoke?: Spoke | null
+  /** Tiden att slå i tidskörning, om den är bättre än spökets (spöket kan ha försvunnit ur webbläsarens minne). */
+  rekord?: number | null
 }
 
 /** Ett inspelat varv, 20 lägen per sekund. */

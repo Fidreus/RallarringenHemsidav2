@@ -17,7 +17,7 @@ function Snabb() {
   return (
     <div className="rr-snabb" data-m="snabb" hidden>
       {antal < 4 && (enhet === 'pek' ? <p>Styr med vänster tumme. Gasen går av sig själv.</p>
-        : <dl>{KNAPPAR[enhet].filter((k) => /Styr|Gasa|Sladda|saken/.test(k.vad)).map((k) => <div key={k.vad}><dd>{k.tecken.map((t) => <Tecken key={t} t={t} enhet={enhet} />)}</dd><dt>{k.vad}</dt></div>)}</dl>)}
+        : <dl>{KNAPPAR[enhet].filter((k) => /Styr|Gasa|Sladda|saken/.test(k.vad)).map((k) => <div key={k.vad} data-gas={k.vad === 'Gasa' || undefined}><dd>{k.tecken.map((t) => <Tecken key={t} t={t} enhet={enhet} />)}</dd><dt>{k.vad}</dt></div>)}</dl>)}
       <button type="button" data-m="hoppa" onClick={spel.hoppaOver}>Hoppa över</button>
     </div>
   )
@@ -52,7 +52,7 @@ export function Matare() {
         )}
       </div>
       <canvas className="rr-karta" data-m="karta" aria-hidden="true" />
-      <button type="button" className="rr-pausknapp" aria-label="Paus" tabIndex={-1} onClick={spel.paus}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" strokeWidth="4.5" /></svg></button>
+      <button type="button" className="rr-pausknapp" aria-label="Paus" tabIndex={-1} onClick={() => spel.paus()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" strokeWidth="4.5" /></svg></button>
 
       <div className="rr-fart" aria-hidden="true">
         <div className="rr-vimplar"><Vimpelrad /><Vimpelrad fylld /></div>
@@ -69,7 +69,7 @@ export function Matare() {
       <div className="rr-sak" data-m="sak" aria-hidden="true">
         <div className="rr-skiva">{SAKER.map((s) => <span key={s} data-sak={s}><Sakbild sak={s} arstid={arstid} /></span>)}</div>
         <b className="rr-antal" data-m="sakantal" />
-        <p data-m="saknamn" />
+        <p><b data-m="saknamn" /><span data-m="sakom" /></p>
         {enhet !== 'pek' && <Tecken t={enhet === 'handkontroll' ? 'LB' : 'X'} enhet={enhet} />}
       </div>
       <div className="rr-tumratt" data-m="ratt" aria-hidden="true"><Ratt /></div>

@@ -10,6 +10,7 @@ import { textur } from '../../texturer'
 import type { Kvalitet } from '../../typer'
 import { LOST, type Hal, type Karta } from './former'
 import { stenmonster } from './monster'
+import { medLyktsken } from './lyktsken'
 import { laggSno, snolager } from './sno'
 
 export interface Kartnoder { hal: Karta['hal']; a(p: Nod): Nod; b(p: Nod): Nod; id(p: Nod): Nod; /** Rad 0 och 1: det stenlagda, rad 2: grus och rabatter. */ bit(id: Nod, rad: number): Nod; gata(p: Nod): Nod; sten: Texture; stensida: number; texturer: Texture[] }
@@ -124,7 +125,7 @@ export function gatumaterial(k: Kartnoder, kval: Kvalitet) {
   const l = a.l.mul(styrka).add(litet.zw.sub(0.5).mul(0.05)).add(T.vec2(0, spricka.mul(0.5).mul(T.smoothstep(0.02, 0.004, d))))
   const s = snolager(p, { V: kant, S: B.z.negate(), E: B.w.negate(), lage: G.x, spar: gata }, kval !== 'lag')
   laggSno(m, s, p, f, T.float(0.93).sub(strak.mul(0.06)).sub(fukt.mul(0.34)).add(jord.mul(0.05)), l, { vat: 0.36, glans: 0.62 })
-  return m
+  return medLyktsken(m)
 }
 
 export function stenmaterial(k: Kartnoder, kval: Kvalitet) {
@@ -168,7 +169,7 @@ export function stenmaterial(k: Kartnoder, kval: Kvalitet) {
   laggSno(m, s, p, f, T.mix(T.mix(T.float(0.86), 0.78, arTra), 0.97, fog), lv, { vat: 0.55, glans: 0.5 })
   m.aoNode = T.mix(1, 0.45, fog.mul(nar).mul(s.x.oneMinus()))
   m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2
-  return m
+  return medLyktsken(m)
 }
 
 /** Gräsmark, grus och rabatter, och ängen och skogsmarken längre bort. */
@@ -205,5 +206,5 @@ export function gronmaterial(k: Kartnoder, kval: Kvalitet) {
   laggSno(m, s, p, f, T.float(0.96), T.mix(g.l.mul(0.8), t.l.mul(1.1), los), { vat: 0.61, glans: 0.75, glitter: !lag })
   m.aoNode = T.mix(1, t.h.mul(0.8).add(0.4).min(1), los.mul(s.x.oneMinus()))
   m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 2
-  return m
+  return medLyktsken(m)
 }

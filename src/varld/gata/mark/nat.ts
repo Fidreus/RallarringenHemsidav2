@@ -4,13 +4,16 @@
  */
 import { BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three/webgpu'
 import type { Kvalitet } from '../../typer'
-import { markhojd } from '../../mark/hojd'
+import { markhojd, niva } from '../../mark/hojd'
 import { hojd } from '../hojd'
-import { F, avstRekt, klamp, mjuk, urRam, type Karta } from './former'
+import { F, avstRekt, klamp, mjuk, urRam, type Hal, type Karta } from './former'
 import { lutningar, snotjocklek } from './sno'
 
 /** Husramens höjd: marken i världen, avläst i husramens koordinater. */
 export const hojdRam = (X: number, Z: number) => { const w = urRam(X, Z); return hojd(w[0], w[1]) }
+
+/** Bitar inne i hålet som den färdiga ytan lämnar öppna (hela meter): infarten till nr 62, entrén till nr 68 och golvkanten på nr 64. De ligger en hårsmån lägre, så att den färdiga ytan vinner där båda finns. */
+const LAPPAR: Hal[] = [{ x0: 32, x1: 38, z0: -2, z1: 8 }, { x0: -21, x1: -13, z0: -6, z1: 2 }, { x0: 18, x1: 28, z0: -3, z1: 3 }]
 
 const HALV = 512, FIN = 0.25 // halva rutnätets sida, och den minsta rutan
 export interface Marknat { gata: BufferGeometry[]; sten: BufferGeometry[]; gront: BufferGeometry[]; horn: number }
@@ -70,10 +73,13 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
     return s > 1 && fel(X, Z, s) > (hog ? 0.02 : 0.06) * (avstRekt(X + s / 2, Z + s / 2, inre) > 0 ? 6 : 1)
   }
   const inuti = (L: number, i: number, j: number) => { const s = sida(L), X = i * s - HALV, Z = j * s - HALV; return X >= hal.x0 && X + s <= hal.x1 && Z >= hal.z0 && Z + s <= hal.z1 }
+  const i_ = (L: number, i: number, j: number, r: Hal, helt: boolean) => { const s = sida(L), X = i * s - HALV, Z = j * s - HALV; return helt ? X >= r.x0 && X + s <= r.x1 && Z >= r.z0 && Z + s <= r.z1 : X < r.x1 && X + s > r.x0 && Z < r.z1 && Z + s > r.z0 }
+  /** Rutan ritas inte: den ligger i hålet och inte i någon lapp. */
+  const bort = (L: number, i: number, j: number) => inuti(L, i, j) && !LAPPAR.some((r) => i_(L, i, j, r, false))
   const ko: [number, number, number][] = []
   const lagg = (L: number, i: number, j: number) => {
-    if (inuti(L, i, j)) return
-    if (delar(L, i, j)) { lov.set(key(L, i, j), -1); for (let q = 0; q < 4; q++) lagg(L + 1, i * 2 + (q & 1), j * 2 + (q >> 1)); return }
+    if (bort(L, i, j)) return
+    if (delar(L, i, j) || (inuti(L, i, j) && !LAPPAR.some((r) => i_(L, i, j, r, true)))) { lov.set(key(L, i, j), -1); for (let q = 0; q < 4; q++) lagg(L + 1, i * 2 + (q & 1), j * 2 + (q >> 1)); return }
     lov.set(key(L, i, j), 0); ko.push([L, i, j])
   }
   const rot = (2 * HALV) / 32
@@ -90,7 +96,7 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
       while (g >= 0 && !lov.has(key(g, gi, gj))) { g--; gi >>= 1; gj >>= 1 }
       if (g < 0 || lov.get(key(g, gi, gj)) !== 0) continue
       lov.set(key(g, gi, gj), -1)
-      for (let q = 0; q < 4; q++) { const u = gi * 2 + (q & 1), v = gj * 2 + (q >> 1); if (inuti(g + 1, u, v)) continue; lov.set(key(g + 1, u, v), 0); ko.push([g + 1, u, v]) }
+      for (let q = 0; q < 4; q++) { const u = gi * 2 + (q & 1), v = gj * 2 + (q >> 1); if (bort(g + 1, u, v)) continue; lov.set(key(g + 1, u, v), 0); ko.push([g + 1, u, v]) }
       ko.push([L, i, j])
       break
     }
@@ -133,7 +139,7 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
     if (v % 4000 === 3999) await paus()
     const X = PX[v * 2], Z = PX[v * 2 + 1], ut = avstRekt(X, Z, hal), e = 0.5
     // Gräset runt nr 66 ligger någon centimeter högre och är lite ojämnt: samma höjd vid skarven, utjämnat på fyra meter
-    const y = hojdRam(X, Z) + (ut < 4 ? markhojd(klamp(X, hal.x0 + 0.01, hal.x1 - 0.01), klamp(Z, hal.z0 + 0.01, hal.z1 - 0.01)) * mjuk(4, 0, ut) * mjuk(0.1, -0.3, k.prov(F.asfalt, X, Z)) : 0)
+    const y = (ut < -0.01 ? niva(X, Z) - 0.012 : hojdRam(X, Z)) + (ut >= 0 && ut < 4 ? markhojd(klamp(X, hal.x0 + 0.01, hal.x1 - 0.01), klamp(Z, hal.z0 + 0.01, hal.z1 - 0.01)) * mjuk(4, 0, ut) * mjuk(0.1, -0.3, k.prov(F.asfalt, X, Z)) : 0)
     pos[v * 3] = X; pos[v * 3 + 1] = y; pos[v * 3 + 2] = Z
     // Normalen ur höjdfunktionen: sömlös över hålets kant och över rutor av olika storlek
     const ax = (hojdRam(X - e, Z) - hojdRam(X + e, Z)) / (2 * e), az = (hojdRam(X, Z - e) - hojdRam(X, Z + e)) / (2 * e), l = Math.sqrt(ax * ax + az * az + 1)

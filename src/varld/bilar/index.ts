@@ -1,5 +1,6 @@
 // Röd Model 3 Performance och vit Model Y på uppfarten. Modellerna byggs av verktyg/blender/bygg.py.
-import { Group, type Camera } from 'three/webgpu'
+import { Group, type Camera, type Object3D } from 'three/webgpu'
+import { niva } from '../mark/hojd'
 import { placera66 } from '../plats'
 import { BILAR } from '../tomt'
 import type { Del, Sammanhang } from '../typer'
@@ -8,20 +9,22 @@ import { laddaBil, type Bil, type BilModell } from './bil'
 export { BILMATT, laddaBil, type Bil, type BilModell } from './bil'
 
 export async function skapaBilar(ctx: Sammanhang): Promise<Del> {
-  const grupp = placera66(new Group()), namn = Object.keys(BILAR) as BilModell[], bilar: Bil[] = []
+  const grupp = placera66(new Group()), namn = Object.keys(BILAR) as BilModell[], bilar: Bil[] = [], skuggor: Object3D[] = []
   const svar = await Promise.allSettled(namn.map((m) => laddaBil(m, ctx)))
   svar.forEach((s, i) => {
     if (s.status === 'rejected') return console.error(`Bilen ${namn[i]} kunde inte laddas`, s.reason)
     const b = s.value, plats = BILAR[namn[i]]
     // BILAR anger bilens mitt, modellen har origo mitt mellan axlarna
-    b.grupp.position.set(plats.x, 0, plats.z - (b.matt.fram - b.matt.bak) / 2)
+    b.grupp.position.set(plats.x, niva(plats.x, plats.z), plats.z - (b.matt.fram - b.matt.bak) / 2)
     grupp.add(b.grupp)
     bilar.push(b)
+    b.grupp.traverse((o) => { if (o.renderOrder === 1) skuggor.push(o) }) // den mjuka skuggan under bilen
   })
   // Den fina modellen är tung: den närmaste bilen får den på 9 meter, den andra först när man står intill
   const uppdatera = (_dt: number, _tid: number, kamera: Camera) => {
     const d = bilar.map((b) => b.avstand(kamera)), narmast = Math.min(...d)
     bilar.forEach((b, i) => b.uppdatera(d[i], d[i] === narmast ? 9 : 4.5))
+    for (const o of skuggor) o.visible = narmast < 90
   }
   return { grupp, sattLage: () => bilar.forEach((b) => b.uppdatera()), uppdatera, kasta() { bilar.forEach((b) => b.kasta()) } }
 }

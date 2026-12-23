@@ -15,11 +15,12 @@ function Hjalp({ stang }: { stang(): void }) {
 }
 
 function Lista({ hjalp }: { hjalp(): void }) {
-  const ref = useMenystyrning<HTMLElement>(spel.fortsatt, true), lage = useSpel((s) => s.val.lage)
+  const ref = useMenystyrning<HTMLElement>(spel.fortsatt, true, 500), lage = useSpel((s) => s.val.lage), orsak = useSpel((s) => s.pausorsak)
   return (
     <section ref={ref} className="rr-ark rr-paus" role="dialog" aria-modal="true" aria-labelledby="rr-paus">
       <div className="rr-remsa" />
       <h2 id="rr-paus" className="rr-rubrik">Paus</h2>
+      {orsak && <p className="rr-orsak" role="status">{orsak}</p>}
       <div className="rr-lista">
         <button type="button" className="rr-stor" data-forst onClick={spel.fortsatt}>Fortsätt</button>
         <button type="button" onClick={spel.korIgen}>{lage === 'fri' ? 'Börja om' : 'Börja om från start'}</button>

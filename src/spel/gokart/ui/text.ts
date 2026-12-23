@@ -9,6 +9,13 @@ export const LAGE: Record<Spellage, { namn: string; om: string }> = {
   fri: { namn: 'Fri körning', om: 'Kör var du vill på gatan och leta efter tio gömda' }
 }
 export const SVAR: Record<Svarighet, string> = { lugn: 'Lugn', lagom: 'Lagom', vild: 'Vild' }
+/** Står under valet, så att den som aldrig kört vet var man börjar. */
+export const SVAROM: Record<Svarighet, string> = {
+  lugn: 'För dig som kör första gången.',
+  lagom: 'Jämna lopp där paketen avgör.',
+  vild: 'De andra sladdar, kastar och tar genvägen.'
+}
+export const HJALPOM = 'Hjälpratten gasar och svänger med dig.'
 
 export const SAK: Record<SakId, Record<Lage, string>> = {
   bulle: { dag: 'Kanelbulle', jul: 'Lussekatt' },
@@ -18,6 +25,10 @@ export const SAK: Record<SakId, Record<Lage, string>> = {
   klippare: { dag: 'Robotgräsklippare', jul: 'Robotgräsklippare' },
   vast: { dag: 'Reflexväst', jul: 'Reflexväst' },
   fika: { dag: 'Fikapaus', jul: 'Fikapaus' }
+}
+/** Vad man gör med saken, i så få ord att det hinns med i farten. Visas de två första gångerna man får den. */
+export const SAKOM: Record<SakId, string> = {
+  bulle: 'Ger fart', bullar: 'Ger fart, en i taget', boll: 'Kasta på någon', pol: 'Lägg den bakom dig', klippare: 'Jagar den framför', vast: 'Skyddar dig', fika: 'Alla framför stannar'
 }
 /** Det som är kvar av de tre. */
 export const antalSaker = (n: number, arstid: Lage) => (n > 1 ? `${n > 2 ? 'Tre' : 'Två'} ${arstid === 'jul' ? 'lussekatter' : 'bullar'}` : `En ${arstid === 'jul' ? 'lussekatt' : 'bulle'}`)
@@ -33,6 +44,8 @@ export function tidtext(s: number | null) {
   const h = Math.floor(s * 100 + 1e-6), m = Math.floor(h / 6000)
   return `${m}:${String(Math.floor(h / 100) % 60).padStart(2, '0')},${String(h % 100).padStart(2, '0')}`
 }
+const ANTAL = ['Ingen', 'En', 'Två', 'Tre', 'Fyra', 'Fem', 'Sex', 'Sju', 'Åtta', 'Nio', 'Tio']
+export const antal = (n: number) => ANTAL[n] ?? String(n)
 /** Skillnad med tecken: "+0,42". */
 export const skillnad = (s: number) => `${s < 0 ? '−' : '+'}${Math.abs(s).toFixed(2).replace('.', ',')}`
 
@@ -58,10 +71,10 @@ export const KNAPPAR: Record<Enhet, Knapprad[]> = {
     { vad: 'Styr', tecken: ['←', '→'], eller: ['A', 'D'] },
     { vad: 'Gasa', tecken: ['↑'], eller: ['W'] },
     { vad: 'Bromsa och backa', tecken: ['↓'], eller: ['S'] },
-    { vad: 'Sladda', tecken: ['Mellanslag'], om: 'Håll in genom kurvan. När du släpper får du fart.' },
+    { vad: 'Sladda', tecken: ['Mellanslag'], eller: ['Z'], om: 'Håll in genom kurvan. När du släpper får du fart.' },
     { vad: 'Använd saken', tecken: ['X'], eller: ['Skift'], om: 'Kör på ett paket så får du en sak.' },
-    { vad: 'Titta bakåt', tecken: ['C'] },
-    { vad: 'Tillbaka till banan', tecken: ['R'] },
+    { vad: 'Titta bakåt', tecken: ['C'], om: 'Håll in den när du kastar, så flyger det bakåt.' },
+    { vad: 'Tillbaka till banan', tecken: ['R'], om: 'Håll in den om du är i farten.' },
     { vad: 'Paus', tecken: ['Esc'], eller: ['P'] }
   ],
   handkontroll: [
@@ -70,7 +83,7 @@ export const KNAPPAR: Record<Enhet, Knapprad[]> = {
     { vad: 'Bromsa och backa', tecken: ['LT'], eller: ['B'] },
     { vad: 'Sladda', tecken: ['RB'], eller: ['X'], om: 'Håll in genom kurvan. När du släpper får du fart.' },
     { vad: 'Använd saken', tecken: ['LB'], eller: ['Y'], om: 'Kör på ett paket så får du en sak.' },
-    { vad: 'Titta bakåt', tecken: ['spak ner'] },
+    { vad: 'Titta bakåt', tecken: ['spak ner'], om: 'Håll ner den när du kastar, så flyger det bakåt.' },
     { vad: 'Tillbaka till banan', tecken: ['Select'] },
     { vad: 'Paus', tecken: ['Start'] }
   ],

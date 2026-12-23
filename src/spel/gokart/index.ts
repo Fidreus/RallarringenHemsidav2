@@ -35,10 +35,16 @@ export interface GokartVal {
 interface Scen { lage: Lage; kvalitet: Kvalitet; bana: Bana | null; saker: Bansaker | null; losa: (Bilddel & { grupp: Group }) | null; karts: Karts | null; eff: Effekter | null }
 
 const MEST = 0.25 //      sekunder per bild som mest. Går bilden trögare än så saktar spelet in i stället för att hoppa
+/** Kommer ingen ny bild på så många sekunder tystnar motorn, och sedan blir det paus. Gäller mot datorns egen takt, så att en långsam dator ändå får köra. */
+const TYST = 0.7, STOPP = 2.5
+const ANPASSAR = 'Bilden anpassas till din dator. Det tar en liten stund.', KLART = 'Nu är bilden klar. Fortsätt när du vill.'
 const INGA: readonly Handelse[] = [], TOMMA: Record<number, Styrning> = {}
 
 /** Släpper fram en bild. Klockan behövs när fliken är gömd, då kommer inga bildrutor. */
 const bildruta = () => new Promise<void>((r) => { const t = setTimeout(r, 400); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r) }) })
+
+/** Vem som sitter i spökets kart. null = inget spöke. */
+const spokforare = (val: Loppval) => (val.lage === 'tid' ? val.spoke?.forare ?? val.forare : null)
 
 export class Gokart implements Upplevelse {
   #v!: Varld
@@ -58,6 +64,11 @@ export class Gokart implements Upplevelse {
   #sista: Styrning | null = null
   #arstid: Lage = 'dag'
   #styrningar: Record<number, Styrning> = {}
+  #vakt = 0
+  /** När den senaste bilden kom (ms), och hur långt det brukar vara mellan dem (s). */
+  #senast = 0
+  #takt = 0.02
+  #tystad = false
 
   constructor(private val: GokartVal) {}
 
@@ -93,16 +104,27 @@ export class Gokart implements Upplevelse {
       paus: () => { ljud.paus(true); rorelse.skuggor = false },
       fortsatt: () => ljud.paus(false),
       tillMenyn: () => this.#visaMeny(),
-      avsluta: () => this.val.lamna(),
+      avsluta: () => {
+        this.#omgang++ // det som håller på att byggas behövs inte längre
+        this.val.lamna()
+      },
       ljud: (pa) => { ljud.pa = pa },
       hoppaOver: () => { if (this.#lopp?.fas === 'inflygning') this.#lopp.hoppaOver() }
     })
+    // Byggs världen om mitt i ett lopp kommer inga bilder alls: då får inte motorn brumma vidare och tangenterna hänga kvar
+    if (!this.val.dator) this.#vakt = window.setInterval(() => this.#vaka(), 250)
+    v.duk.addEventListener('webglcontextlost', () => { spel.paus(); ljud.tyst(); spel.borta(true) }, { signal: this.#av.signal })
+    // Esc ur helskärm når aldrig fram som tangent, men den som trycker på Esc vill ha paus
+    let helt = !!document.fullscreenElement
+    document.addEventListener('fullscreenchange', () => { const nu = !!document.fullscreenElement; if (helt && !nu) spel.paus(); helt = nu }, { signal: this.#av.signal })
     this.#visaMeny()
   }
 
   stoppa() {
     this.#slut = true
     this.#omgang++
+    clearInterval(this.#vakt)
+    this.#lasNiva(false)
     this.#av.abort()
     this.#loss()
     this.#lopp = null
@@ -172,7 +194,7 @@ export class Gokart implements Upplevelse {
       s.karts?.kasta()
       s.karts = karts
     }
-    s.karts.sattSpoke(val.lage === 'tid' ? val.spoke?.forare ?? val.forare : null)
+    s.karts.sattSpoke(spokforare(val))
     s.eff ??= skapaEffekter({ kvalitet: ctx.kvalitet, arstid: ctx.lage, kamera: v.kamera, spelare: 0 })
     s.eff.rensa()
 
@@ -180,7 +202,7 @@ export class Gokart implements Upplevelse {
     this.#kam.kapa()
     this.#rita(s, lopp, INGA, 0, 1)
     // Även sådant som ett avbrutet försök hann bygga
-    await this.#varm([s.saker!, s.losa!, s.karts, s.eff].map((d) => d.grupp).filter((g) => !g.parent), (a) => forlopp(0.6 + 0.4 * a, a < 0.5 ? 'Pumpar däcken' : 'Knyter hjälmarna'))
+    await this.#varm([s.saker!, s.losa!, s.karts, s.eff].map((d) => d.grupp).filter((g) => !g.parent), galler, (a) => forlopp(0.6 + 0.4 * a, a < 0.5 ? 'Pumpar däcken' : 'Knyter hjälmarna'))
     if (!galler()) return
     if (!bakom) {
       this.#ljud.meny(false)
@@ -194,6 +216,8 @@ export class Gokart implements Upplevelse {
     this.#rest = 0
     this.#bakom = bakom
     this.#lopp = lopp
+    this.#lasNiva(!bakom)
+    this.#senast = performance.now()
     this.uppdatera(0)
   }
 
@@ -201,7 +225,7 @@ export class Gokart implements Upplevelse {
    * Lägger nya saker i scenen så att deras shaders är färdiga innan någon kör. Kan världen bygga dem i bakgrunden (`varm`) görs det,
    * annars visas några material i taget bakom rutan.
    */
-  async #varm(nya: Object3D[], forlopp: (andel: number) => void) {
+  async #varm(nya: Object3D[], galler: () => boolean, forlopp: (andel: number) => void) {
     const v = this.#v as Varld & { varm?(o: Object3D[]): Promise<void> }, alla: Mesh[] = []
     for (const g of nya) g.traverse((o) => { if ((o as Mesh).material) alla.push(o as Mesh) })
     if (!alla.length) return forlopp(1)
@@ -212,13 +236,16 @@ export class Gokart implements Upplevelse {
     alla.forEach((o) => { o.layers.mask = 0; o.frustumCulled = false })
     nya.forEach((g) => { g.visible = true })
     try {
-      for (let i = 0; i < material.length && !this.#slut; i += taget) {
+      for (let i = 0; i < material.length && galler(); i += taget) {
         const nu = new Set(material.slice(i, i + taget))
         alla.forEach((o, k) => { if (nu.has(o.material)) o.layers.mask = spar[k][0] })
         forlopp(i / material.length)
         await bildruta()
       }
-    } finally { alla.forEach((o, k) => { o.layers.mask = spar[k][0]; o.frustumCulled = spar[k][1] }) }
+    } finally {
+      alla.forEach((o, k) => { o.layers.mask = spar[k][0]; o.frustumCulled = spar[k][1] })
+      if (!galler()) for (const g of nya) g.removeFromParent() // värms på nytt nästa gång
+    }
   }
 
   #riv() {
@@ -233,8 +260,15 @@ export class Gokart implements Upplevelse {
   // Varje bild ------------------------------------------------------------------------------------------
 
   uppdatera(dt: number) {
-    const v = this.#v
+    const v = this.#v, nu = performance.now()
     if (this.#slut) return
+    const gick = (nu - this.#senast) / 1000
+    this.#senast = nu
+    if (gick < STOPP * 2) this.#takt += (gick - this.#takt) * 0.2
+    if (this.#tystad) {
+      this.#tystad = false
+      if (lasSpel().skede === 'kor') this.#ljud.paus(false)
+    }
     try {
       if (v.lage !== this.#arstid) this.#nyArstid()
       const l = this.#lopp, s = this.#scen
@@ -247,6 +281,18 @@ export class Gokart implements Upplevelse {
       this.#lopp = null
       spel.avsluta()
     }
+  }
+
+  /** Säger till världens automatik att inte byta kvalitet av sig själv under ett lopp. Byts den ändå blir det paus, se `#vaka`. */
+  #lasNiva(pa: boolean) { (this.#v as Varld & { lasNiva?: boolean }).lasNiva = pa }
+
+  /** Går fyra gånger i sekunden, även när inga bilder ritas. */
+  #vaka() {
+    if (lasSpel().skede !== 'kor' || !this.#lopp) return
+    if (this.#scen && this.#scen.kvalitet !== this.#v.kvalitet) return spel.paus(ANPASSAR)
+    const tyst = (performance.now() - this.#senast) / 1000
+    if (tyst > Math.max(STOPP, this.#takt * 4)) spel.paus()
+    else if (tyst > Math.max(TYST, this.#takt * 3) && !this.#tystad) { this.#tystad = true; this.#ljud.paus(true) }
   }
 
   #steg(l: Lopp, s: Scen, dt: number) {
@@ -307,21 +353,27 @@ export class Gokart implements Upplevelse {
     else spel.tillMenyn()
   }
 
-  /** Världen byggdes om i en annan kvalitet. Loppet väntar medan spelets saker byggs om, och fortsätter där det var. */
+  /** Världen byggdes om i en annan kvalitet. Loppet väntar i paus medan spelets saker byggs om, och spelaren startar det igen när den är beredd. */
   #nyNiva(l: Lopp) {
     const bakom = this.#bakom, nr = ++this.#omgang, galler = () => nr === this.#omgang && !this.#slut
     this.#lopp = null
     if (bakom) return this.#visaMeny()
+    if (!this.val.dator) spel.paus(ANPASSAR)
     this.#ko = this.#ko.then(async () => {
       if (!galler()) return
       const v = this.#v, ctx = { lage: v.lage, kvalitet: v.kvalitet }
       this.#riv()
-      const falt = l.karts.map((k) => k.forare), karts = await skapaKarts([...falt, ...FORARID.filter((f) => !falt.includes(f))], ctx, { spelare: 0, spoke: l.val.spoke?.forare })
+      const falt = l.karts.map((k) => k.forare), karts = await skapaKarts([...falt, ...FORARID.filter((f) => !falt.includes(f))], ctx, { spelare: 0, spoke: spokforare(l.val) ?? undefined })
       if (!galler()) return karts.kasta()
       const s: Scen = (this.#scen = { ...ctx, bana: l.bana, karts, saker: skapaBansaker(l.bana, ctx), losa: skapaLossaker(l.bana, ctx), eff: skapaEffekter({ kvalitet: ctx.kvalitet, arstid: ctx.lage, kamera: v.kamera, spelare: 0 }) })
       this.#rita(s, l, INGA, 0, 1)
-      await this.#varm([karts.grupp, s.saker!.grupp, s.losa!.grupp, s.eff!.grupp], () => {})
-      if (galler()) this.#lopp = l
+      await this.#varm([karts.grupp, s.saker!.grupp, s.losa!.grupp, s.eff!.grupp], galler, () => {})
+      if (!galler()) return
+      this.#lopp = l
+      this.#senast = performance.now()
+      if (this.val.dator) return
+      spel.paus() // den som tryckt på Fortsätt innan allt var på plats
+      spel.pausorsak(KLART)
     }).catch((e) => { console.error(e); if (galler()) spel.avsluta() })
   }
 }

@@ -5,6 +5,8 @@
 import { PerspectiveCamera, Scene, WebGPURenderer, type Light, type Material, type Mesh, type Object3D } from 'three/webgpu'
 import { DynamicLighting } from 'three/addons/lighting/DynamicLighting.js'
 import { skapaBilar } from './bilar'
+import { GATUDELAR } from './gata'
+import { skapaSkymd, type Skymd } from './gata/skymd'
 import { skapaGrannar } from './grannar'
 import { skapaHus66 } from './hus'
 import { skapaJul } from './jul'
@@ -55,7 +57,9 @@ const DELAR: { id: string; vad: string; skapa(ctx: Sammanhang): Del | Promise<De
   { id: 'grannar', vad: 'Bygger grannhusen', skapa: skapaGrannar },
   { id: 'vaxter', vad: 'Planterar', skapa: skapaVaxter },
   { id: 'bilar', vad: 'Ställer fram bilarna', skapa: skapaBilar },
-  { id: 'jul', vad: 'Tar fram julsakerna', skapa: skapaJul }
+  { id: 'jul', vad: 'Tar fram julsakerna', skapa: skapaJul },
+  // Resten av gatan sist: provbiten är det man ser först
+  ...GATUDELAR
 ]
 
 /** Högsta täthet per nivå, och så många bildpunkter som mest: annars blir en stor skärm mycket tyngre än en liten. */
@@ -95,6 +99,7 @@ export class Varld {
   #val: VarldVal
   #delar: { id: string; del: Del }[] = []
   #ljus: ReturnType<typeof skapaLjus> | null = null
+  #skymd: Skymd | null = null
   #kedja: ReturnType<typeof skapaBild> | null = null
   #upplevelse: Upplevelse | null = null
   #slojan = document.createElement('canvas') // ögonblicksbild som tonas bort vid lägesbyte
@@ -215,6 +220,7 @@ export class Varld {
     await this.#varmUpp((a) => { del.shaders = a; vad = a < 0.35 ? 'Tänder ljuset' : a < 0.7 ? 'Målar fasaden' : 'Putsar bilarna'; visa() })
     if (!galler()) return
     this.tider.shaders = Math.round(performance.now() - t)
+    this.#skymd = skapaSkymd(this.#delar)
     vad = 'Klart'
     del.shaders = 1
     visa()
@@ -232,6 +238,7 @@ export class Varld {
     }
     this.#delar = []
     this.#ljus = null
+    this.#skymd = null
   }
 
   #notera(del: string, fel: unknown) {
@@ -300,6 +307,7 @@ export class Varld {
     const nr = this.#bygge, kedja = this.#kedja, grupper = this.#foremal(true), matning = this.#matning
     if (!kedja) return
     this.#matning = null // det här hackar lite, och ska inte räknas
+    this.#skymd?.visa()
     const gomda = new Set(grupper.flat())
     // Listan över vad som ska byggas görs direkt i anropet. Allt kan därför återställas innan nästa bild ritas.
     const spar: [Object3D, boolean, number, boolean][] = []
@@ -378,6 +386,7 @@ export class Varld {
       sattMiljo({ natt: m.fran[0] + (m.till[0] - m.fran[0]) * a, sno: m.fran[1] + (m.till[1] - m.fran[1]) * b })
       if (b === 1) this.#miljo = null
     }
+    this.#skymd?.uppdatera(this.kamera)
     this.#kedja?.rendera()
   }
 

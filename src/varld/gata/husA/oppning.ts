@@ -90,7 +90,7 @@ export function fonster(g: Bygge, o: Op, rum: Rum, val: { foder: V3; karm: V3; b
     g.snoyta([r.P(e + 0.01, 0.006, 0.006), r.P(f - 0.01, 0.006, 0.006), r.P(f - 0.01, -0.004, 0.08), r.P(e + 0.01, -0.004, 0.08)], N, skyddad ? 0.022 : 0.05)
   }
   r.ring(-x, x, 0, o.h, 0.032, -0.04, -0.06, val.karm, [0, 0.4, 0.75, 0.5])
-  if (o.fylld) { r.L(-x + 0.02, x - 0.02, 0.02, y0, -0.05, -0.018, val.karm); for (let i = 0; i < luft; i++) { const k = o.b / luft, a = -x + i * k; r.L(a + 0.09, a + k - 0.09, 0.09, y0 - 0.07, -0.02, -0.008, ton(val.karm, 0.96)) } }
+  if (o.fylld) { r.L(-x + 0.02, x - 0.02, 0.02, y0 + 0.036, -0.05, -0.014, val.karm); for (let i = 0; i < luft; i++) { const k = o.b / luft, a = -x + i * k; r.L(a + 0.09, a + k - 0.09, 0.09, y0 - 0.07, -0.016, -0.004, ton(val.karm, 0.96)) } }
   const k = (o.b - 0.05) / luft, w = golv ? 0.075 : 0.056
   for (let i = 0; i < luft; i++) {
     const a = -x + 0.025 + i * k + (i ? 0.006 : 0), e = -x + 0.025 + (i + 1) * k - (i < luft - 1 ? 0.006 : 0)
@@ -133,7 +133,7 @@ export function dorr(g: Bygge, o: Op, rum: Rum, val: { foder: V3; karm: V3; farg
   } else if (stil === 'spalter') {
     // Slät dörr med fyra små rutor i rad
     for (let i = 0; i < 4; i++) { const y = 0.5 + i * 0.37; r.ring(b - 0.36, b - 0.13, y, y + 0.24, 0.025, zd + 0.01, zd + 0.002, KROM, D); r.glas(rekt(b - 0.34, b - 0.15, y + 0.02, y + 0.22), zd + 0.004, l2, MJOLK) }
-  } else for (let i = 1; i < 6; i++) r.q(a + (w * i) / 6 - 0.004, a + (w * i) / 6 + 0.004, 0.02, h - 0.06, zd + 0.002, ton(c, 0.55), D)
+  } else for (let i = 1; i < 6; i++) r.q(a + (w * i) / 6 - 0.004, a + (w * i) / 6 + 0.004, 0.02, h - 0.06, zd + 0.006, ton(c, 0.55), D)
   // Trycke på bricka, lås och tröskel
   const s = stil === 'spalter' ? a + 0.07 : b - 0.07, inat = s > 0 ? -1 : 1, M: V4 = [0, 0.13, 0.95, 0.25]
   r.L(s - 0.018, s + 0.018, 0.92, 1.12, zd, zd + 0.01, KROM, 'z', M); r.L(Math.min(s, s + inat * 0.115), Math.max(s, s + inat * 0.115), 1.03, 1.05, zd + 0.035, zd + 0.052, KROM, '', M); r.L(s - 0.01, s + 0.01, 1.03, 1.05, zd, zd + 0.04, KROM, 'zZ', M)
@@ -150,8 +150,8 @@ export function port(g: Bygge, o: Op, val: { foder: V3; farg: V3; karm: V3 }, st
     const y0 = 0.01 + i * sh, y1 = y0 + sh, f = 0.016, P = r.P, kant = (ya: number, yb: number, za: number, zb: number, n: V3) => nat.yta([P(-x, ya, za), P(x, ya, za), P(x, yb, zb), P(-x, yb, zb)], enhet(plus(r.n, n)), r.R, Y, ton(c, 0.62), D)
     kant(y0, y0 + f, zd - 0.014, zd, [0, -1, 0]); kant(y1, y1 - f, zd - 0.014, zd, Y)
     r.q(-x, x, y0 + f, y1 - f, zd, c, D)
-    if (stil === 'kassett') { const m = Math.max(2, Math.round(o.b / 0.62)), w = o.b / m; for (let j = 0; j < m; j++) { const a = -x + j * w + 0.07, b = a + w - 0.14; r.ring(a, b, y0 + 0.09, y1 - 0.09, 0.02, zd + 0.004, zd + 0.004, ton(c, 0.86), D) } }
-    else { const m = Math.round(o.b / 0.13); for (let j = 1; j < m; j++) { const a = -x + (j * o.b) / m; r.q(a - 0.004, a + 0.004, y0 + f, y1 - f, zd + 0.002, ton(c, 0.6), D) } }
+    if (stil === 'kassett') { const m = Math.max(2, Math.round(o.b / 0.62)), w = o.b / m; for (let j = 0; j < m; j++) { const a = -x + j * w + 0.07, b = a + w - 0.14; r.ring(a, b, y0 + 0.09, y1 - 0.09, 0.02, zd + 0.006, zd + 0.006, ton(c, 0.86), D) } }
+    else { const m = Math.round(o.b / 0.13); for (let j = 1; j < m; j++) { const a = -x + (j * o.b) / m; r.q(a - 0.004, a + 0.004, y0 + f, y1 - f, zd + 0.006, ton(c, 0.6), D) } }
   }
   r.L(-0.07, 0.07, 0.62, 0.645, zd, zd + 0.045, KROM); r.L(-x, x, -0.02, 0.018, zd, zd + 0.02, MORK, 'zy')
 }

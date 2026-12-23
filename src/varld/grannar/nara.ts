@@ -3,7 +3,7 @@ import { attribute } from 'three/tsl'
 import { Group, Matrix4, Mesh, MeshStandardNodeMaterial, Vector3, type Material } from 'three/webgpu'
 import { byggHusA, type HusASpec } from '../hus'
 import { dela, enhet, farg, kryss, minus, mjuk, plus, prick, ton, type V3, type V4 } from '../hus/geo'
-import { ENTRELAMPA, MATT as M, OPPNINGAR, oppningsMatris, type Oppning } from '../hus/matt'
+import { ENTRELAMPA, HUVAR, KUPAFONSTER, MATT as M, OPPNINGAR, oppningsMatris, type Oppning } from '../hus/matt'
 import { paTak, type Takfall } from '../hus/pannor'
 import { Bygge } from '../jul/bygge'
 import { ljusstake, stjarnor } from '../jul/fonster'
@@ -96,11 +96,11 @@ function kruka(h: Hus, x: number, z: number, R: number, H: number, c: V3, blad: 
 const byt = (id: string, nytt: Partial<Oppning>) => (o: Oppning) => (o.id === id ? { ...o, ...nytt } : o)
 
 export function skapa64(ctx: Sammanhang, l: Lager, plats: Plats, ram66: Plats): Del {
-  const fasad = '#4a5458', mork = '#434d54', oppningar = OPPNINGAR.map((o) => ({ ...o, sprojs: o.slag === 'fonster' ? ([1, 2] as [number, number]) : undefined })).map(byt('gavel-n-1', { mitt: -4.25, y: 3.36, b: 0.94, h: 1.38 })).map(byt('gavel-n-2', { mitt: -6.12, y: 3.36, b: 0.94, h: 1.38 })).map(byt('gavel-n-3', { mitt: -5.4, y: 0.92, b: 0.78, h: 1.24 }))
+  const fasad = '#4a5458', mork = '#434d54', oppningar = [...OPPNINGAR, { ...KUPAFONSTER, mitt: 4.4, y: 3.85, b: 3.2, h: 1.1 }].map((o) => ({ ...o, sprojs: o.slag === 'fonster' ? ([1, 2] as [number, number]) : undefined })).map(byt('gavel-n-1', { mitt: -4.25, y: 3.36, b: 0.94, h: 1.38 })).map(byt('gavel-n-2', { mitt: -6.12, y: 3.36, b: 0.94, h: 1.38 })).map(byt('gavel-n-3', { mitt: -5.12, y: 0.73, b: 0.77, h: 1.31 })).map(byt('bak-1', { mitt: 8.65, b: 1.05, h: 1.2 })).map(byt('bak-dorr', { mitt: 7.5, b: 0.88, h: 2.1 })), takfonster = [{ x: 5.47, z: -1.95, b: 0.8, l: 1.08 }]
   const del = husUrSats({
     plats, oppningar,
-    spec: { farger: { fasad, foder: mork, vindskiva: '#414b52', stolpe: '#a5662f', sockel: '#7c7d7b', tak: '#985a4c', plat: '#9c5349', ranna: '#25282b' }, spegel: true, garage: 'garage', oppningar, takfonster: [{ x: 5.85, z: -1.95, b: 0.66, l: 1.08 }], huvar: [], entrelampa: ENTRELAMPA, bak: true, ljus: 0, detalj: 'fjarr', fro: 64 },
-    opp: { foder: 0x434d54, foderTopp: 0xab6f38, karm: 0xe9e9e6, dorr: 0xc2cdcc, port: 0x4a5258, smyg: 0xa56832, morkSmyg: OPPNINGAR.map((o) => o.id), frostade: ['garage-syd'], rum: { kok: 0.85, kontor: 0.45 }, takfonster: [{ x: 5.85, z: -1.95, b: 0.66, l: 1.08 }] },
+    spec: { farger: { fasad, foder: mork, vindskiva: '#414b52', stolpe: '#a5662f', sockel: '#7c7d7b', tak: '#985a4c', plat: '#9c5349', ranna: '#25282b' }, spegel: true, garage: 'garage', oppningar, takfonster, huvar: HUVAR, entrelampa: ENTRELAMPA, bak: { kupa: { x0: 1.65, x1: 6.95, sida: 0.56 }, rokror: false }, garagetak: { nockZ: -6.1, in: 0.6 }, ljus: 0, detalj: 'fjarr', fro: 64 },
+    opp: { foder: 0x434d54, foderTopp: 0xab6f38, karm: 0xe9e9e6, dorr: 0xc2cdcc, port: 0x4a5258, smyg: 0xa56832, morkSmyg: OPPNINGAR.map((o) => o.id), frostade: ['garage-syd', 'kupa'], rum: { kok: 0.85, kontor: 0.45 }, takfonster, uterum: { stil: '64', ljus: 0.3 } },
     stakar: [['kok', -0.75], ['gavel-n-1', 0], ['gavel-n-2', 0]], stjarna: 'kontor'
   }, ctx, l)
   const f: Farger = { fasad: farg(fasad), tak: farg('#985a4c'), vind: farg('#414b52'), foder: farg(mork), ranna: farg('#25282b') }, h = new Hus(l, plats, true, f, 640), g = new Hus(l, ram66, true, { ...f, vind: farg('#1d1f22') }, 641), pryd = farg('#5b676e')
@@ -109,13 +109,13 @@ export function skapa64(ctx: Sammanhang, l: Lager, plats: Plats, ram66: Plats): 
   gavelprydnad(h, [M.frontespis.bredd / 2, M.frontespis.nock, M.utbygg.djup + M.frontespis.utsprang - 0.03], X, Z, 0.95, pryd)
   gavelprydnad(h, [-Q + 0.03, nock, -D / 2], Z, NX, 1.28, pryd)
   // Vågrät list mitt på gavlarna
-  for (const [x, n] of [[B, 1], [0, -1]]) h.block([n > 0 ? x : x - 0.032, n > 0 ? x + 0.032 : x, 2.7, 2.81, -D + 0.02, -0.02], pryd, 0.9, 0.7, '')
+  for (const [x, n] of [[B, 1], [0, -1]]) h.block([n > 0 ? x : x - 0.032, n > 0 ? x + 0.032 : x, n > 0 ? 2.25 : 2.7, n > 0 ? 2.36 : 2.81, -D + 0.02, -0.02], pryd, 0.9, 0.7, '')
   // Parabol på södra gaveln
   {
-    const n = h.D(X), p = h.W([B + 0.42, 3.15, -9.35]), a = enhet(plus(plus(n, Y, 0.45), h.D(Z), 0.55)), e1 = enhet(kryss(Y, a)), e2 = kryss(e1, a), c = farg('#cfd2d2'), pr: [number, number][] = [[0.001, 0], [0.14, 0.012], [0.27, 0.042], [0.38, 0.088]]
+    const n = h.D(X), p = h.W([B + 0.68, 3.5, -8.7]), a = enhet(plus(plus(n, Y, 0.45), h.D(Z), 0.55)), e1 = enhet(kryss(Y, a)), e2 = kryss(e1, a), c = farg('#cfd2d2'), pr: [number, number][] = [[0.001, 0], [0.14, 0.012], [0.27, 0.042], [0.38, 0.088]]
     l.vagg.svarv(p, pr, 18, ton(c, 0.8), LACK, [e1, a, e2]); l.vagg.svarv(p, [...pr].reverse(), 18, c, LACK, [e1, a, e2])
-    const v = h.W([B, 3.0, -9.35])
-    l.vagg.ror([v, plus(v, n, 0.24), plus(plus(v, n, 0.3), Y, 0.08), plus(p, a, -0.01)], 0.02, 6, farg('#a9adae'), LACK)
+    const v = h.W([B, 3.35, -8.7])
+    l.vagg.ror([v, plus(v, n, 0.5), plus(plus(v, n, 0.56), Y, 0.08), plus(p, a, -0.01)], 0.02, 6, farg('#a9adae'), LACK)
     const m = plus(plus(p, a, 0.42), Y, -0.08); l.vagg.ror([plus(plus(p, e2, 0.3), a, 0.04), plus(p, a, 0.3), m], 0.011, 5, farg('#a9adae'), LACK); l.vagg.ror([m, plus(m, a, -0.09)], 0.03, 8, farg('#dcdcd8'), LACK, true)
   }
   // Uteplatsen: runt bord, två stolar, krukor och svart matta
@@ -126,17 +126,35 @@ export function skapa64(ctx: Sammanhang, l: Lager, plats: Plats, ram66: Plats): 
   stol(g, 18.75, 0.95, 1.5); stol(g, 20.42, 1.05, -1.7)
   kruka(g, 17.97, 0.62, 0.17, 0.3, farg('#e2e1dc'), 26, 0.55, 5); kruka(g, 21.0, 0.55, 0.19, 0.36, farg('#26282a'), 34, 0.95, 9); kruka(g, 20.98, 1.05, 0.12, 0.22, farg('#d8d7d1'), 14, 0.3, 12)
   g.block([21.25, 22.75, 0, 0.016, 0.12, 1.0], farg('#141516'), 0.8, 0.95)
-  // Svart uthus med pulttak och vit grillvägg på baksidan
+  // Svart plåtskorsten strax bakom nocken, med välvd huv och grå plåt i taket
   {
-    const x0 = 15.9, x1 = 21.2, z0 = -20.1, z1 = -17.7, s = farg('#1f2022'), w = 0.055
-    for (const x of [x0, (x0 + x1) / 2, x1]) for (const z of [z0, z1]) g.block([x - w, x + w, 0, z === z1 ? 2.32 : 2.1, z - w, z + w], s)
-    for (let y = 1.25; y < 2.1; y += 0.105) { g.block([x0, x1, y, y + 0.07, z0 - 0.02, z0 + 0.02], s, 0.9, 0.7, ''); g.block([x0 - 0.02, x0 + 0.02, y, y + 0.07, z0, z1], s, 0.9, 0.7, '') }
-    g.block([x0 - 0.06, x1 + 0.06, 0, 1.2, z0 - 0.1, z0 + 0.1], farg('#d9d8d2'), 0.9, 0.9); g.block([x0 - 0.1, x0 + 0.1, 0, 1.2, z0, z1], farg('#d9d8d2'), 0.9, 0.9)
-    g.block([x0 + 0.6, x0 + 1.35, 0, 1.0, z0 + 0.1, z0 + 0.8], farg('#cfcec8'), 0.9, 0.9); g.block([x0 + 0.8, x0 + 1.15, 1.0, 3.0, z0 + 0.15, z0 + 0.5], farg('#d4d3cd'), 0.9, 0.9)
-    const c: V3[] = [[x0 - 0.3, 2.2, z0 - 0.3], [x1 + 0.3, 2.2, z0 - 0.3], [x1 + 0.3, 2.46, z1 + 0.3], [x0 - 0.3, 2.46, z1 + 0.3]], n = enhet([0, z1 - z0 + 0.6, -0.26]), papp = farg('#34363a')
+    const x0 = 3.2, x1 = 3.85, z0 = -5.95, z1 = -5.3, y = 8.2, svart = farg('#1d1f21'), sida: V4 = [0.2, 0.1, 1, 0.5], n = enhet([0, 1, -TAN]), P = (x: number, z: number): V3 => h.W([x, nock - TAN * Math.abs(z + D / 2) + 0.09, z])
+    l.vagg.yta([P(x0 - 0.2, z0 - 0.28), P(x1 + 0.2, z0 - 0.28), P(x1 + 0.2, z1 + 0.08), P(x0 - 0.2, z1 + 0.08)], h.D(n), h.D(X), h.D([0, TAN, 1]), farg('#9b9e9d'), LACK)
+    h.block([x0, x1, 6.4, y, z0, z1], svart, 1, 0.5)
+    h.block([x0 - 0.04, x1 + 0.04, y - 0.1, y, z0 - 0.04, z1 + 0.04], svart, 1, 0.5)
+    const m = 8, q = (k: number, x: number): V3 => { const a = (k / m) * Math.PI; return h.W([x, y + 0.03 + Math.sin(a) * 0.23, (z0 + z1) / 2 - Math.cos(a) * 0.35]) }
+    for (let k = 0; k < m; k++) { const a = ((k + 0.5) / m) * Math.PI; l.vagg.yta([q(k, x0), q(k, x1), q(k + 1, x1), q(k + 1, x0)], h.D([0, Math.sin(a), -Math.cos(a)]), h.D(X), h.D(Z), svart, sida); for (const [x, v] of [[x0, NX], [x1, X]] as [number, V3][]) l.vagg.yta([h.W([x, y, (z0 + z1) / 2]), q(k, x), q(k + 1, x)], h.D(v), h.D(Z), Y, svart, sida) }
+  }
+  // Uteköket: svart pulttak på stolpar, vit bröstning mot tomten och glesa ribbor runt om (nr 66:s ram, mark 0)
+  {
+    const x0 = 17.4, x1 = 22.85, z0 = -20.85, z1 = -18.1, s = farg('#1f2022'), gra = farg('#6f757a'), w = 0.05, zv = -20.45
+    const ribbor = (a: [number, number], b: [number, number], topp: number, c: V3, steg = 0.125, hojd = 0.095) => {
+      const langsX = a[1] === b[1], L = Math.abs(langsX ? b[0] - a[0] : b[1] - a[1]), n = Math.max(1, Math.round(L / 1.8)), p0 = Math.min(langsX ? a[0] : a[1], langsX ? b[0] : b[1])
+      for (let y = topp - hojd; y > 0.06; y -= steg) g.block(langsX ? [p0, p0 + L, y, y + hojd, a[1] - 0.012, a[1] + 0.012] : [a[0] - 0.012, a[0] + 0.012, y, y + hojd, p0, p0 + L], c, 0.9, 0.7, '')
+      for (let k = 0; k <= n; k++) { const q = p0 + (L * k) / n; g.block(langsX ? [q - 0.035, q + 0.035, 0, topp, a[1] + 0.012, a[1] + 0.08] : [a[0] + 0.012, a[0] + 0.08, 0, topp, q - 0.035, q + 0.035], c, 0.9, 0.7) }
+    }
+    for (const x of [17.95, 20.1, 22.2]) for (const z of [zv, -18.45]) g.block([x - w, x + w, 0, z === zv ? 1.93 : 2.24, z - w, z + w], s)
+    g.block([17.95, 22.2, 0, 1.5, zv - 0.06, zv + 0.06], farg('#d9d8d2'), 0.9, 0.9)
+    g.block([18.2, 21.9, 0, 0.88, zv + 0.06, zv + 0.68], farg('#c9c8c2'), 0.9, 0.7); g.block([18.15, 21.95, 0.88, 0.92, zv + 0.06, zv + 0.72], farg('#2b2c2e'), 0.9, 0.7)
+    ribbor([22.2, zv], [24, zv], 1.5, gra); ribbor([24, zv], [24, -16.8], 1.5, gra)
+    ribbor([17.95, -10.45], [17.95, -16.5], 1.35, s); ribbor([17.95, -16.5], [17.95, -18.4], 1.9, s)
+    const c: V3[] = [[x0, 2, z0], [x1, 2, z0], [x1, 2.4, z1], [x0, 2.4, z1]], n = enhet([0, z1 - z0, -0.4]), papp = farg('#2c2e31')
     l.vagg.yta(c.map(g.W), g.D(n), g.D(X), g.D(Z), papp, [0, 0.28, 0.95, 0.93]); l.vagg.yta(c.map((p) => g.W(plus(p, Y, -0.12))), [0, -1, 0], g.D(X), g.D(Z), s, [0, 0.28, 0.6, 0.9])
     for (const [i, j, e] of [[0, 1, NZ], [1, 2, X], [2, 3, Z], [3, 0, NX]] as [number, number, V3][]) l.vagg.yta([c[i], c[j], plus(c[j], Y, -0.13), plus(c[i], Y, -0.13)].map(g.W), g.D(e), g.D([e[2], 0, -e[0]]), Y, s, LACK)
-    g.snotacke(c[3], c[2], enhet([0, -0.26, -(z1 - z0 + 0.6)]), n, Math.hypot(0.26, z1 - z0 + 0.6), 0, [true, true])
+    g.snotacke(c[3], c[2], enhet([0, -0.4, z0 - z1]), n, Math.hypot(0.4, z1 - z0), 0, [true, true])
+    // Ljusgrått plank av stående brädor norr om plattorna
+    for (let x = 28.9; x < 31.8; x += 0.125) g.block([x, x + 0.115, 0.05, 1.6 + ((x * 37) % 1) * 0.006, -16.42, -16.395], farg('#8b9294', 0.92 + ((x * 91) % 1) * 0.16), 0.9, 0.85)
+    for (const y of [0.4, 1.25]) g.block([28.9, 31.8, y, y + 0.09, -16.395, -16.35], farg('#7d8385'), 0.9, 0.85, '')
   }
   // Sken från entrélampan och fönstren
   sken(l, h.W([ENTRELAMPA.x, 1.62, 0.05]), h.D(Z), 1.9, 2, h.belyst(0.7), 0)
@@ -150,7 +168,7 @@ export function skapa64(ctx: Sammanhang, l: Lager, plats: Plats, ram66: Plats): 
 /** Nr 68. Utan `ctx` byggs huskroppen i förenklad form (låg kvalitet). */
 export function skapa68(ctx: Sammanhang | null, l: Lager, h68: HusA): Del | null {
   const plats = h68.plats
-  const oppningar = OPPNINGAR.filter((o) => o.id !== 'garage' && o.id !== 'garage-syd').map(byt('kontor', { luft: 2, b: 1.3 }))
+  const oppningar = OPPNINGAR.filter((o) => !['garage', 'garage-syd', 'bak-dorr'].includes(o.id)).map(byt('kontor', { luft: 2, b: 1.3 })).map(byt('bak-1', { mitt: 8.2, y: 0.75, b: 1.4, h: 1.4, luft: 2 }))
   const del = ctx && husUrSats({
     plats, oppningar,
     spec: { farger: { fasad: SVART68, foder: '#eceae4', vindskiva: '#eeede9', stolpe: '#e9e7e1', sockel: '#7f7e79', tak: '#8c5044', plat: '#8f4540' }, spegel: true, garage: 'carport', oppningar, takfonster: [], huvar: [{ x: 0.62, z: -0.82 }], entrelampa: ENTRELAMPA, bak: false, ljus: 0, detalj: 'fjarr', fro: 68 },
@@ -199,8 +217,8 @@ export function skapa68(ctx: Sammanhang | null, l: Lager, h68: HusA): Del | null
 
 /** Boden bakom garaget på nr 66:s tomt: tegelklätt pulttak och vit liggande panel. */
 export function bodenPa66(l: Lager, ram66: Plats) {
-  const g = new Hus(l, ram66, true, { fasad: VIT, tak: farg('#a55f50'), vind: farg('#25272a'), foder: VIT, ranna: SVART }, 661), vit = farg('#dcdbd5'), x0 = -4.5, x1 = -2.72, z0 = -12.95, z1 = -10.5, lut = Math.atan2(0.66, 2.3), fot = 2.02, topp = (x: number) => fot + Math.tan(lut) * (x + 4.85) - 0.1
+  const g = new Hus(l, ram66, true, { fasad: VIT, tak: farg('#a55f50'), vind: farg('#25272a'), foder: VIT, ranna: SVART }, 661), vit = farg('#dcdbd5'), x0 = -4.4, x1 = -2.2, z0 = -14.0, z1 = -10.85, lut = Math.atan2(0.5, 2.55), fot = 1.55, topp = (x: number) => fot + Math.tan(lut) * (x + 4.6) - 0.1
   for (const [n, a, b] of [[Z, [x0, z1], [x1, z1]], [NZ, [x1, z0], [x0, z0]], [X, [x1, z1], [x1, z0]], [NX, [x0, z0], [x0, z1]]] as [V3, number[], number[]][]) g.vagg([[a[0], 0.04, a[1]], [b[0], 0.04, b[1]], [b[0], topp(b[0]), b[1]], [a[0], topp(a[0]), a[1]]], n, vit, { panel: 0.5, sockel: false })
   for (const [x, z, sx, sz] of [[x0, z0, -1, -1], [x1, z0, 1, -1], [x0, z1, -1, 1], [x1, z1, 1, 1]]) g.knut(x, z, sx, sz, topp(x) - 0.02, 0.04)
-  g.pulttak({ x0: -4.85, x1: -2.55, z0: -13.2, z1: -10.18 }, fot, lut)
+  g.pulttak({ x0: -4.6, x1: -2.05, z0: -14.15, z1: -10.7 }, fot, lut)
 }

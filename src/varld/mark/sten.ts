@@ -3,12 +3,13 @@ import { Box3, BufferAttribute, BufferGeometry, Mesh, MeshPhysicalNodeMaterial, 
 import { slump } from '../slump'
 import { BRUNNAR, RABATT, UPPFART_KANT } from '../tomt'
 import { T, brus, lut, markTextur, type Nod } from './brus'
-import { BADD64, STEN64, STEN66, STEN68, klamp, sdPoly, sdRabatt, sdRekt, type Pt } from './former'
+import { BADD64, BAK64, BAK66, DACK64, NARA, STEN64, STEN66, STEN68, klamp, sdPoly, sdRabatt, sdRekt, type Pt } from './former'
 import { STEG } from './prylar'
 import { snoPaMark, type Snokarta } from './sno'
 
 const RAD = 0.14 // radbredd
-interface Yta { inne(x: number, z: number): number; rot: number; ox: number; oz: number; x0: number; x1: number; z0: number; z1: number; ljus(x: number, z: number, r: number): number; mork: number; y?: number }
+const LANGDER = [0.14, 0.175, 0.21]
+interface Yta { inne(x: number, z: number): number; rot: number; ox: number; oz: number; x0: number; x1: number; z0: number; z1: number; ljus(x: number, z: number, r: number): number; mork: number; y?: number; /** Sida på kvadratiska plattor i raka rader. */ platta?: number; /** Större stenar, där de bara syns på håll. */ stor?: number }
 
 /** Ett nät per tomt (68, 66, 64), så att det utanför bilden hoppas över. `synliga` = hur mycket av varje nät som behövs när resten ligger under full snö. */
 export function marksten(sno: Snokarta) {
@@ -23,23 +24,29 @@ export function marksten(sno: Snokarta) {
     tomter[cx < -7.7 ? 0 : cx < 13.4 ? 1 : 2][sno.prov(cx, cz) > 0.035 ? 'dolda' : 'idx'].push(n, n + 2, n + 1, n + 1, n + 2, n + 3)
   }
   const lagg = (o: Yta) => {
-    const c = Math.cos(o.rot), s = Math.sin(o.rot)
+    const c = Math.cos(o.rot), s = Math.sin(o.rot), P = o.platta, k = o.stor ?? 1, H = RAD * k
+    if (P) {
+      for (let z = o.z0 + P / 2; z < o.z1 + P / 2; z += P) for (let x = o.x0 + P / 2; x < o.x1 + P / 2; x += P) if (o.inne(x, z) < P * 0.7) sten(x, z, P / 2, P / 2, 0, o.y ?? 0.008, o.ljus(x, z, r()) * (0.88 + r() * 0.24), o.inne)
+      return
+    }
     let forra: number[] = []
-    for (let j = 0, z = o.z0 + RAD / 2; z < o.z1; j++, z += RAD) {
+    for (let j = 0, z = o.z0 + H / 2; z < o.z1; j++, z += H) {
       const nu: number[] = []
       let x = o.x0 - r() * 0.2
       while (x < o.x1) {
         // Tre längder, aldrig fog mot fog med raden innan
         const q = r()
-        let l = q < 0.3 ? 0.14 : q < 0.62 ? 0.175 : 0.21
-        if (forra.some((f) => Math.abs(f - (x + l)) < 0.035)) l = l === 0.21 ? 0.14 : l + 0.035
-        if (forra.some((f) => Math.abs(f - (x + l)) < 0.03)) l = l > 0.18 ? 0.175 : 0.21
+        let n = q < 0.3 ? 0 : q < 0.62 ? 1 : 2
+        const mots = (d: number) => forra.some((f) => Math.abs(f - (x + LANGDER[n] * k)) < d * k)
+        if (mots(0.035)) n = (n + 1) % 3
+        if (mots(0.03)) n = n === 2 ? 1 : 2
+        const l = LANGDER[n] * k
         const mx = x + l / 2, X = o.ox + mx * c - z * s, Z = o.oz + mx * s + z * c
         x += l
         nu.push(x)
         if (o.inne(X, Z) > 0.125) continue
         const mork = r() < o.mork
-        sten(X, Z, l / 2, RAD / 2, o.rot, o.y ?? 0.008, klamp((mork ? 0.26 + r() * 0.22 : 0.62 + r() * 0.34) * o.ljus(X, Z, r()), 0, 1.3), o.inne)
+        sten(X, Z, l / 2, H / 2, o.rot, o.y ?? 0.008, klamp((mork ? 0.26 + r() * 0.22 : 0.62 + r() * 0.34) * o.ljus(X, Z, r()), 0, 1.3), o.inne)
       }
       forra = nu
     }
@@ -52,6 +59,8 @@ export function marksten(sno: Snokarta) {
     // Ljusare, nyare sten längst åt sydväst, och renare sten under taket
     ljus: (x, z) => (x < -4.98 && z > 3.9 ? 1.32 : 1) * (z < 2.7 && x > 4 ? 0.92 : 1)
   })
+  // Baksidan på 66: grå och beige om vartannat som på uppfarten
+  lagg({ inne: (x, z) => Math.max(sdPoly(x, z, BAK66), 0.004 - sdPoly(x, z, STEN66), NARA.z0 - 0.05 - z), rot: 0, ox: 0, oz: 0, x0: -2.3, x1: 11.2, z0: NARA.z0 - 0.14, z1: 2, mork: 0.2, ljus: () => 0.96, stor: sno.w < 1000 ? 1.45 : 1 })
   for (let x: number = UPPFART_KANT[4][0]; x < 5.84;) { const l = [0.14, 0.175, 0.21, 0.21][Math.floor(r() * 4)]; if (x + l / 2 < RABATT.x0 || x + l / 2 > RABATT.x1) sten(x + l / 2, 6.93, l / 2, 0.07, 0, 0.0085, 0.6 + r() * 0.4, (X, Z) => sdPoly(X, Z, STEN66)); x += l }
   // Båge: små stående stenar vinkelrätt mot kanten
   const ring: Pt[] = []
@@ -92,6 +101,11 @@ export function marksten(sno: Snokarta) {
   }
   const falt64 = (x: number, z: number) => Math.max(sdPoly(x, z, STEN64), -Math.min(sdRekt(x, z, BADD64[0]), sdRekt(x, z, BADD64[1])))
   lagg({ inne: falt64, rot: 0, ox: 0, oz: 0.04, x0: 14.4, x1: 32.2, z0: -4.5, z1: 7, mork: 0.3, ljus: () => 0.82 })
+
+  // Plattorna bakom 64: ljusa stora runt huset, mörka på uteplatsen
+  const dack = (x: number, z: number) => sdRekt(x, z, DACK64), bak64 = (x: number, z: number) => Math.max(sdPoly(x, z, BAK64), NARA.z0 - z)
+  lagg({ inne: (x, z) => Math.max(bak64(x, z), 0.004 - dack(x, z)), rot: 0, ox: 0, oz: 0, x0: 16.95, x1: 32, z0: NARA.z0, z1: -4.4, mork: 0, ljus: () => 1.12, platta: 0.5 })
+  lagg({ inne: (x, z) => Math.max(bak64(x, z), dack(x, z)), rot: 0, ox: 0, oz: 0, x0: 17.95, x1: 21.7, z0: NARA.z0, z1: -10.39, mork: 0, ljus: () => 0.1, platta: 0.45 })
 
   const attr = (d: number[], n: number) => new BufferAttribute(new Float32Array(d), n)
   const delat = { position: attr(pos, 3), normal: attr(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3), lok: attr(lok, 2), matt: attr(matt, 3), slag: attr(slag, 4) }, mat = stenmaterial(sno)

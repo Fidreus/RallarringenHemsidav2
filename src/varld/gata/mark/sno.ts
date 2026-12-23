@@ -66,7 +66,7 @@ export function snolager(p: Nod, { V, S, E, lage, spar }: Falt, fin = true): Nod
         SPAR.forEach(([c, v, bredd], i) => { const n = [sidled.x, sidled.y, sidled.x.oneMinus(), sidled.y.oneMinus()][i], d = l.sub(c).sub(n.sub(0.5).mul(0.16)).div(b1.mul(0.8).add(0.62).mul(bredd)), d2 = d.mul(d); kor = T.max(kor, T.exp(d2.mul(d2).mul(-0.7)).mul(v)) })
         kor = kor.mul(spar).toVar()
         const brott = br(T.vec2(p.x.add(40), p.y.mul(1.7)), 11).y.mul(0.55).add(br(T.vec2(p.x.mul(0.7), p.y), 6.7).z.mul(0.45))
-        const rand = kor.mul(T.smoothstep(0.36, 0.62, brott.add(kor.sub(0.75).mul(0.3)))).toVar()
+        const rand = kor.mul(T.smoothstep(0.24, 0.74, brott.add(kor.sub(0.75).mul(0.3)).add(b.x.sub(0.5).mul(0.1)))).toVar() // tonas ut i längdled: spåren ska inte se avhuggna ut
         // Packad snö med lös modd uppkastad bredvid spåren, bar asfalt i det mest körda
         const pack = b1.mul(b1).mul(0.022).add(0.012).add(T.max(0, b2.sub(0.42)).mul(0.02)).add(b3.mul(0.004)), modd = kor.mul(3).clamp().mul(kor.oneMinus()).mul(b2).mul(0.014)
         const g = pack.add(modd).mul(kor.mul(0.55).oneMinus()).mul(rand.oneMinus()).sub(rand.mul(0.0012)).add(b3.mul(b2).mul(rand).mul(0.004))

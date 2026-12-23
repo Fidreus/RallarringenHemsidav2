@@ -7,7 +7,7 @@
  *
  * Ingen träff kostar mer än en dryg sekund, den som just träffats är fredad en stund, och reflexvästen stoppar allt.
  */
-import { tryckUt, vinkel, type Fysik } from './fysik'
+import { korsar, tryckUt, vinkel, type Fysik } from './fysik'
 import { STEG, type Bana, type Foremal, type Handelse, type Kart, type Narmast, type SakId, type Spellage, type Svarighet } from './typer'
 
 // --- Talen -----------------------------------------------------------------------------------------
@@ -31,6 +31,9 @@ const BOLLIV = 3.4
 const BOLLSTUDSAR = 4 //         mot väggar, sedan spricker den
 const SIKTE = 0.21 //            radianer: så mycket hjälper siktet till mot den som är nästan mitt framför
 const SIKTEBAK = 0.4 //          bakåt ser man inte lika bra, då hjälper det till mer
+const KASTRACKVIDD = 25 //       är ingen inom så många meter framför men någon bakom flyger ballongen bakåt av sig själv
+/** Så mycket böjer ballongen av i luften mot den den siktades på, rad/s och som mest totalt. Inte på vild. */
+const BOLLGIR = 0.75, BOLLSVANG = 0.27
 export const POLR = 1.25
 const POLLIV = 14
 const POLTRAFFAR = 2 //          sedan är fläcken uttorkad
@@ -43,7 +46,7 @@ const FIKAVILA = 18 //           sekunder mellan två fikapauser
 type Vikter = Record<SakId, number>
 /** Chansen till varje sak efter placering. De främsta får försvar, de sista får fart och fika. */
 const LOTT: readonly Vikter[] = [
-  { bulle: 1.5, bullar: 0, boll: 3.4, pol: 3, klippare: 0, vast: 2.2, fika: 0 },
+  { bulle: 2.4, bullar: 0, boll: 1.5, pol: 3.8, klippare: 0, vast: 2.4, fika: 0 },
   { bulle: 2.6, bullar: 0.3, boll: 3.6, pol: 2, klippare: 1, vast: 1.6, fika: 0 },
   { bulle: 3.2, bullar: 1, boll: 3, pol: 1.2, klippare: 2.2, vast: 1.2, fika: 0 },
   { bulle: 3.2, bullar: 1.8, boll: 2.2, pol: 0.6, klippare: 2.8, vast: 1, fika: 0 },
@@ -55,7 +58,7 @@ const LOTT_FRI: Vikter = { bulle: 3, bullar: 2.5, boll: 3, pol: 1, klippare: 0, 
 
 // --- Det som rör sig ---------------------------------------------------------------------------------
 
-interface Sak extends Foremal { vx: number; vy: number; vz: number; alder: number; rakna: number; offer: number; fart: number; nar: Narmast }
+interface Sak extends Foremal { vx: number; vy: number; vz: number; alder: number; rakna: number; offer: number; fart: number; nar: Narmast; svang: number }
 
 export interface Sakval { lage: Spellage; svarighet: Svarighet }
 export interface Saker {
@@ -101,20 +104,32 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
     let antal = 0, aldst = -1
     foremal.forEach((f, i) => { if (f.slag === slag) { antal++; if (aldst < 0) aldst = i } })
     if (antal >= MAX) foremal.splice(aldst, 1)
-    const f: Sak = { id: nr++, slag, x, y, z, rikt, agare: k.id, liv, vx: 0, vy: 0, vz: 0, alder: 0, rakna: 0, offer: -1, fart: 0, nar: { s: k.s, sida: k.sida, i: -1 } }
+    const f: Sak = { id: nr++, slag, x, y, z, rikt, agare: k.id, liv, vx: 0, vy: 0, vz: 0, alder: 0, rakna: 0, offer: -1, fart: 0, nar: { s: k.s, sida: k.sida, i: -1 }, svang: 0 }
     foremal.push(f)
     return f
   }
 
+  /** Ligger någon inom kasthåll åt det hållet? Bredare än siktet, för vägen svänger. */
+  function nagon(k: Kart, karts: readonly Kart[], tecken: number) {
+    for (const o of karts) {
+      if (o === k || o.mal !== null) continue
+      const d = varv(o.s - k.s, bana.langd) * tecken
+      if (d > 1 && d < KASTRACKVIDD) return true
+    }
+    return false
+  }
+
   /** Den som är närmast mitt framför, inom 26 m. Vattenballongen kastas lite före den. */
+  let siktad = -1
   function sikta(k: Kart, karts: readonly Kart[], rikt: number, fart: number, sikte: number) {
     let bast = sikte, ut = rikt
+    siktad = -1
     for (const o of karts) {
       if (o === k || o.mal !== null) continue
       const d = Math.hypot(o.x - k.x, o.z - k.z)
       if (d > 26 || d < 1) continue
       const t = d / Math.max(8, fart - o.fart * Math.cos(o.rikt - rikt)), dx = o.x + o.vx * t - k.x, dz = o.z + o.vz * t - k.z, fel = vinkel(Math.atan2(-dx, -dz) - rikt)
-      if (Math.abs(fel) < bast) { bast = Math.abs(fel); ut = rikt + fel }
+      if (Math.abs(fel) < bast) { bast = Math.abs(fel); ut = rikt + fel; siktad = o.id }
     }
     return ut
   }
@@ -129,16 +144,20 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
       case 'bulle': case 'bullar': fysik.turbo(k, BULLTURBO, ut, 1); break
       case 'vast': k.vast = VASTTID; break
       case 'boll': {
-        const t = bakat ? -1 : 1, fart = bakat ? 13 : Math.max(0, k.fart) + BOLLFART, rikt = sikta(k, karts, bakat ? vinkel(k.rikt + Math.PI) : k.rikt, fart, bakat ? SIKTEBAK : SIKTE)
+        const bak = bakat || (val.lage === 'lopp' && !nagon(k, karts, 1) && nagon(k, karts, -1))
+        const t = bak ? -1 : 1, fart = bak ? 13 : Math.max(0, k.fart) + BOLLFART, rikt = sikta(k, karts, bak ? vinkel(k.rikt + Math.PI) : k.rikt, fart, bak ? SIKTEBAK : SIKTE)
         const f = lagg('boll', k, k.x + fx * 0.9 * t, k.y + 0.8, k.z + fz * 0.9 * t, vinkel(rikt), BOLLIV)
         f.vx = -Math.sin(rikt) * fart
         f.vz = -Math.cos(rikt) * fart
         f.vy = 1.7
+        f.offer = val.svarighet === 'vild' ? -1 : siktad
         break
       }
       case 'pol': { const x = k.x - fx * 2, z = k.z - fz * 2; lagg('pol', k, x, bana.hojd(x, z), z, rnd() * 6.28, POLLIV); break }
       case 'klippare': {
-        const x = k.x + fx * 1.5, z = k.z + fz * 1.5, f = lagg('klippare', k, x, bana.hojd(x, z), z, k.rikt, KLIPPLIV)
+        // Framför nosen, men aldrig på andra sidan en vägg: då börjar den under karten i stället
+        const w = bana.nara(k.x, k.z, 1.8).vaggar.some((v) => korsar(k.x, k.z, k.x + fx * 1.9, k.z + fz * 1.9, v)) ? 0 : 1.5
+        const x = k.x + fx * w, z = k.z + fz * w, f = lagg('klippare', k, x, bana.hojd(x, z), z, k.rikt, KLIPPLIV)
         f.fart = Math.max(6, k.fart + 1)
         f.offer = framfor(f, karts)
         break
@@ -168,6 +187,17 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
 
   function stegBoll(f: Sak, karts: readonly Kart[], tid: number, ut: Handelse[]) {
     f.vy -= 9 * STEG
+    // Den böjer av lite mot den som väjer, men bara lite: det ska gå att komma undan
+    if (f.offer >= 0 && Math.abs(f.svang) < BOLLSVANG) for (const o of karts) if (o.id === f.offer) {
+      const fart = Math.hypot(f.vx, f.vz), dx = o.x - f.x, dz = o.z - f.z, t = Math.min(1, Math.hypot(dx, dz) / Math.max(6, fart))
+      const fel = vinkel(Math.atan2(-(dx + o.vx * t), -(dz + o.vz * t)) - Math.atan2(-f.vx, -f.vz))
+      if (Math.abs(fel) > 0.9) { f.offer = -1; break }
+      const a = Math.max(-BOLLGIR * STEG, Math.min(BOLLGIR * STEG, fel)), c = Math.cos(a), s = Math.sin(a), vx = f.vx * c + f.vz * s
+      f.vz = -f.vx * s + f.vz * c
+      f.vx = vx
+      f.svang += a
+      break
+    }
     f.x += f.vx * STEG; f.y += f.vy * STEG; f.z += f.vz * STEG
     const g = bana.hojd(f.x, f.z) + BOLLR, fart = Math.hypot(f.vx, f.vz)
     // Studsar i låga skutt längs vägen, så att den alltid är i höjd med kartarna

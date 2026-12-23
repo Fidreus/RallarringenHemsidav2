@@ -1,5 +1,5 @@
 // Lampor, husnummer, slangvinda, ventilhuvar, rökrör, stolpe.
-import { bas, enhet, farg, kryss, minus, plus, type Nat, type V3, type V4 } from './geo'
+import { bas, enhet, farg, kryss, minus, plus, ton, type Nat, type V3, type V4 } from './geo'
 import { rundad } from './lister'
 
 const Y: V3 = [0, 1, 0]
@@ -142,4 +142,10 @@ export function parabol(plat: Nat, faste: V3, ut: V3, c: V3) {
   plat.ror([faste, plus(faste, ut, 0.2), plus(plus(faste, ut, 0.24), Y, 0.06), plus(mitt, a, -0.02)], 0.022, 8, s, d)
   plat.ror([P(0, 0.03, 0.36), P(0, 0.42, 0.2), P(0, 0.5, 0.02)], 0.012, 6, s, d)
   plat.svarv(P(0, 0.47, 0), [[0, 0], [0.03, 0], [0.03, 0.09], [0, 0.09]], 10, farg('#e6e6e2'), d, [e1, a, e2])
+}
+
+/** Vitt insynsskydd av glesa liggande brädor rakt ut från baksidans hörn: sänks ett steg längst ut. Benen går ner till marken, som faller två decimeter. */
+export function insynsskydd(tra: Nat, x: number, z0: number, zSteg: number, z1: number, topp: [number, number], c: V3, rnd: () => number) {
+  for (const [a, b, t] of [[z0, zSteg, topp[0]], [zSteg, z1, topp[1]]]) for (let y = t - 0.085; y > -0.12; y -= 0.1) tra.lada([x, 0, 0], X, Z, Y, [-0.011, 0.011, b + 0.004, a - 0.004, y, y + 0.085], ton(c, 0.93 + rnd() * 0.08), [0.3, 0.3, 0.95, 0.5], { uv0: [rnd() * 3, rnd() * 3] })
+  for (const [z, t] of [[z0 - 0.04, topp[0]], [(z0 + zSteg) / 2, topp[0]], [zSteg, topp[0]], [z1 + 0.04, topp[1]]]) tra.lada([x, 0, z], X, Y, Z, [-0.075, -0.011, -0.4, t + 0.02, -0.035, 0.035], c, [0.3, 0.2, 0.95, 0.5])
 }

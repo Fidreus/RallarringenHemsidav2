@@ -9,6 +9,8 @@ export class Minikarta {
   #dz = 0
   #p = 1 // bildpunkter per css-punkt
   #farg = { kant: '', tusch: '', marke: '' }
+  #sokt = -1
+  #klocka = 0
 
   constructor(private duk: HTMLCanvasElement) { this.#c = duk.getContext('2d')! }
 
@@ -72,6 +74,14 @@ export class Minikarta {
     }
   }
 
+  /** Ringar in en gömd bulle, -1 = ingen. */
+  sok(nr: number) { this.#sokt = nr }
+  /** Var på kartan en plats ligger, i ord. */
+  hall(x: number, z: number) {
+    const u = this.#x(x) / this.duk.width, v = this.#z(z) / this.duk.height, sida = u < 0.36 ? 'till vänster' : u > 0.64 ? 'till höger' : ''
+    return v < 0.36 ? `högst upp ${sida}`.trim() : v > 0.64 ? `längst ner ${sida}`.trim() : sida || 'i mitten'
+  }
+
   #x = (x: number) => x * this.#skala + this.#dx
   #z = (z: number) => z * this.#skala + this.#dz
 
@@ -80,6 +90,11 @@ export class Minikarta {
     if (!this.#vag.width || !this.#farg.kant) return
     c.clearRect(0, 0, this.duk.width, this.duk.height)
     c.drawImage(this.#vag, 0, 0)
+    if (lopp.val.lage === 'fri') {
+      const g = lopp.bana.gomda
+      for (let i = 0; i < g.length; i++) if (lopp.hittade[i]) this.#prick(g[i][0], g[i][1], 2.6, '#e8a33d', 1)
+      if (this.#sokt >= 0 && !lopp.hittade[this.#sokt]) this.#ring(g[this.#sokt])
+    }
     if (lopp.spokeLage) this.#prick(lopp.spokeLage.x, lopp.spokeLage.z, 4, this.#farg.kant, 0.7)
     for (const f of lopp.foremal) if (f.slag === 'klippare') this.#prick(f.x, f.z, 2.6, '#e07b2c', 1)
     for (let i = lopp.ordning.length - 1; i >= 0; i--) { const k = lopp.karts[lopp.ordning[i]]; if (k !== jag) this.#prick(k.x, k.z, 4.4, FORARE[k.forare].farg, 1) }
@@ -102,6 +117,18 @@ export class Minikarta {
     c.fillStyle = this.#farg.marke
     c.fill()
     c.restore()
+  }
+
+  /** En ring på ungefär 25 meter, lite vid sidan av så att den inte pekar ut platsen exakt. */
+  #ring([x, z]: readonly [number, number]) {
+    const c = this.#c, p = this.#p
+    this.#klocka = (this.#klocka + 0.05) % 6.283
+    c.globalAlpha = 0.65 + 0.35 * Math.sin(this.#klocka)
+    c.beginPath()
+    c.arc(this.#x(x + 5 * Math.sin(x)), this.#z(z + 5 * Math.cos(z)), Math.max(9 * p, 25 * this.#skala), 0, 7)
+    c.strokeStyle = this.#farg.kant; c.lineWidth = 5 * p; c.stroke()
+    c.strokeStyle = '#e8a33d'; c.lineWidth = 2.5 * p; c.stroke()
+    c.globalAlpha = 1
   }
 
   #prick(x: number, z: number, r: number, farg: string, alfa: number) {

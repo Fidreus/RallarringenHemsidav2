@@ -7,7 +7,7 @@ import { Gomd, Portratt } from './Bilder'
 import { Ljudknapp, Omkopplare, Segment } from './Delar'
 import { useMenystyrning } from './fokus'
 import { Knapphjalp } from './Knapphjalp'
-import { GOMDA, LAGE, ORDNING, SVAR, tidtext } from './text'
+import { GOMDA, HJALPOM, LAGE, ORDNING, SVAR, SVAROM, tidtext } from './text'
 
 const LAGVAL = (['lopp', 'tid', 'fri'] as const).map((l) => [l, LAGE[l].namn] as const)
 const SVARVAL = SVARIGHETER.map((s) => [s, SVAR[s]] as const)
@@ -56,14 +56,17 @@ function Valark({ val, arstid, fel, r, hjalp }: { val: Val; arstid: 'dag' | 'jul
           </fieldset>
           <p className="rr-rad" aria-hidden="true"><b>{f.namn}</b> {f.om}</p>
         </div>
-        <div className="rr-sista">
-          {val.lage === 'lopp' && <Segment namn="svar" etikett="Svårighet" val={SVARVAL} nu={val.svarighet} valj={(svarighet) => andraVal({ svarighet })} />}
-          {val.lage === 'tid' && <p className="rr-rad rr-iladan">{r.varv ? <>En spökförare kör ditt bästa varv, <b>{tidtext(r.varv.tid)}</b> med {FORARE[r.varv.forare].namn}.</> : <>Ditt bästa varv sparas och kör sedan bredvid dig som spökförare.</>}</p>}
-          {val.lage === 'fri' && <p className="rr-bullrad" role="img" aria-label={`Du har hittat ${r.bullar} av 10 ${GOMDA[arstid]} som mest`}>{Array.from({ length: 10 }, (_, i) => <span key={i} data-ja={i < r.bullar || undefined}><Gomd arstid={arstid} /></span>)}</p>}
-          <div className="rr-kopplingar">
-            <Omkopplare pa={val.hjalpratt} byt={(hjalpratt) => andraVal({ hjalpratt })}>Hjälpratt</Omkopplare>
-            <Ljudknapp />
+        <div>
+          <div className="rr-sista">
+            {val.lage === 'lopp' && <Segment namn="svar" etikett="Svårighet" val={SVARVAL} nu={val.svarighet} valj={(svarighet) => andraVal({ svarighet })} />}
+            {val.lage === 'tid' && <p className="rr-rad rr-iladan">{r.varv ? <>En spökförare kör ditt bästa varv, <b>{tidtext(r.varv.tid)}</b> med {FORARE[r.varv.forare].namn}.</> : <>Ditt bästa varv sparas och kör sedan bredvid dig som spökförare.</>}</p>}
+            {val.lage === 'fri' && <p className="rr-bullrad" role="img" aria-label={`Du har hittat ${r.bullar} av 10 ${GOMDA[arstid]} som mest`}>{Array.from({ length: 10 }, (_, i) => <span key={i} data-ja={i < r.bullar || undefined}><Gomd arstid={arstid} /></span>)}</p>}
+            <div className="rr-kopplingar">
+              <Omkopplare pa={val.hjalpratt} byt={(hjalpratt) => andraVal({ hjalpratt })}>Hjälpratt</Omkopplare>
+              <Ljudknapp />
+            </div>
           </div>
+          <p className="rr-rad rr-om-svar" aria-live="polite">{val.lage === 'lopp' && SVAROM[val.svarighet]}{val.hjalpratt && ` ${HJALPOM}`}</p>
         </div>
       </div>
       <div className="rr-knapprad">

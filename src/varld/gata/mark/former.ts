@@ -501,7 +501,8 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
       for (const q of gator) { const d = segment(x, z, q); if (d < d1) { if (m && m.grupp !== q.grupp) d2 = d1; d1 = d; m = q } else if (d < d2 && q.grupp !== m!.grupp) d2 = d }
       if (!m || d1 > 4.4) continue
       // Läget i sidled räknas åt samma håll som i mark/sno.ts, så att spåren går ihop
-      const lat = ((x - m.a[0]) * -m.uz + (z - m.a[1]) * m.ux) * (m.ux < -0.3 ? -1 : 1), p = (j * gb + i) * 4
+      // (i kurvan norrut ligger den färdiga ytans spår ett par decimeter vid sidan om: det rätas upp på arton meter)
+      const lat = ((x - m.a[0]) * -m.uz + (z - m.a[1]) * m.ux) * (m.ux < -0.3 ? -1 : 1) + (x < hal.x0 + 2 && z > hal.z0 && z < hal.z1 ? 0.18 * mjuk(18, 0, avstRekt(x, z, hal)) : 0), p = (j * gb + i) * 4
       g[p] = klamp(Math.round(128 + lat * 31), 0, 255)
       g[p + 1] = Math.round(255 * mjuk(0.1, 1.1, d2 - d1) * mjuk(4.2, 3.6, d1))
       // Remsan närmast de jämna numren på västra gatan är lagd senare och mörkare, liksom den avlästa långa lagningen

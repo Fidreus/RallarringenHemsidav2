@@ -46,7 +46,7 @@ export function snofall(kval: Kvalitet, rnd: () => number, ljus: [number, number
   const w = modelWorldMatrix.mul(vec4(p, 1)), vy = cameraViewMatrix.mul(w), dist = length(vy.xyz)
   const px = dist.mul(2).div(cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y.mul(screenSize.y))
   const kant = smoothstep(0.5, 0.36, p.sub(kam).div(B).abs().x.max(p.sub(kam).div(B).abs().z)), nara = smoothstep(0.6, 1.9, dist)
-  const synlig = kant.mul(nara).mul(step(-0.02, p.y)).mul(float(1).sub(undertak(p as Node<'vec3'>)))
+  const synlig = kant.mul(nara).mul(step(-0.7, p.y)).mul(float(1).sub(undertak(p as Node<'vec3'>)))
   const R0 = C.x, R = max(R0, px.mul(0.62)), tunn = R0.div(R)
   const vri = t.mul(C.w.sub(0.5).mul(2.4)).add(fas), c = vri.cos(), s = vri.sin(), qx = g.x.sub(0.5).mul(2), qy = g.y.mul(2), platt = C.w.mul(0.35).add(0.65)
   const hx = qx.mul(c).sub(qy.mul(s).mul(platt)), hy = qx.mul(s).add(qy.mul(c).mul(platt))

@@ -43,7 +43,7 @@ const narma = (takt: number, dt: number) => 1 - Math.exp(-takt * dt)
 const TJOCK: Record<Vagg['slag'], number> = { hus: 0.05, hack: 0.45, staket: 0.05, mur: 0, halm: 0, grans: 0 }
 const LUFT = 0.35 //     så nära en vägg får kameran komma
 /** 2 = för hög att titta över, 1 = kameran lyfter över den, 0 = bryr sig inte. */
-const HOJD: Record<Stolpe['slag'], number> = { trad: 2, bil: 1, buske: 1, annat: 1, lykta: 2, sten: 0 }
+const HOJD: Record<Stolpe['slag'], number> = { trad: 2, bil: 1, buske: 1, annat: 1, lykta: 2, sten: 0, skylt: 1 }
 const GIRMAX = 4.8 //    så fort får kameran vrida sig, radianer per sekund
 const ENKLA_STEG = 0.32 // meter mellan proven när vägen bakåt synas
 

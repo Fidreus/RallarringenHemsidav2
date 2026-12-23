@@ -34,6 +34,8 @@ const INSPELNING = 6 // steg mellan lägena i ett spöke, 20 per sekund
 /** Sekunder innan man lyfts tillbaka: står fast med gasen nere, kör åt fel håll, kommer ingen vart. */
 const FAST = 2.2, BAKVAND = 3.5, INGENVART = 7
 const FREDAD = 1.5
+/** Tillbaka-knappen sitter bredvid sladd och sak: den som är på väg åt rätt håll måste hålla in den, och en gång var tredje sekund räcker. */
+const HALLTID = 0.6, LYFTVILA = 3
 const GENVAGEN = 50 // meter: rampen över triangeln sparar 43. Längre kliv längs banan räknas inte förrän man är tillbaka där man var
 
 export interface Extra {
@@ -54,7 +56,9 @@ interface Minne {
   langst: number
   ingen: number
   sak: boolean
-  tillbaka: boolean
+  /** Hur länge tillbaka-knappen hållits inne. Oändligt = redan använd, släpp först. */
+  hall: number
+  lyft: number
   /** När gasen trycktes ner under nedräkningen, NaN = uppe. */
   gas: number
   imal: boolean
@@ -74,7 +78,7 @@ export function skapaLopp(val: Loppval, bana: Bana = skapaBana(val.arstid, val.l
   const minnen: Minne[] = karts.map((k) => {
     const q = bana.narmast(k.x, k.z)
     k.s = q.s; k.sida = q.sida; k.strack = varv(q.s); k.y = bana.hojd(k.x, k.z)
-    return { s: q.s, vags: k.strack, plats: [], platstid: 0, varvstart: 0, still: 0, bak: 0, langst: k.strack, ingen: 0, sak: false, tillbaka: false, gas: NaN, imal: false }
+    return { s: q.s, vags: k.strack, plats: [], platstid: 0, varvstart: 0, still: 0, bak: 0, langst: k.strack, ingen: 0, sak: false, hall: 0, lyft: -99, gas: NaN, imal: false }
   })
   const ordning = karts.map((k) => k.id).sort((a, b) => karts[b].strack - karts[a].strack)
   ordning.forEach((id, i) => { karts[id].plats = i + 1 })
@@ -101,7 +105,8 @@ export function skapaLopp(val: Loppval, bana: Bana = skapaBana(val.arstid, val.l
         const traff = 1 - Math.abs(fore - RIVSTART[1]) / (RIVSTART[0] - RIVSTART[2])
         fysik.turbo(k, RIVTURBO[0] + (RIVTURBO[1] - RIVTURBO[0]) * traff, ut, 0.5 + 0.5 * traff)
         ut.push({ typ: 'rivstart', kart: k.id, lyckad: true })
-      } else if (fore > RIVSTART[0] && val.svarighet !== 'lugn' && !val.hjalpratt) {
+      } else if (fore > RIVSTART[0] && val.svarighet === 'vild' && !val.hjalpratt) {
+        // Den som gasar för tidigt missar bara rivstarten. På vild får man hjulspinn också
         fysik.hjulspinn(k, SPINNTID)
         ut.push({ typ: 'rivstart', kart: k.id, lyckad: false })
       }
@@ -120,7 +125,8 @@ export function skapaLopp(val: Loppval, bana: Bana = skapaBana(val.arstid, val.l
     const m = minnen[k.id]
     if (fri) {
       // Där man senast körde på asfalten, en liten stund innan det gick fel
-      const p = m.plats.length ? m.plats.splice(0)[0] : bana.start[0]
+      const p = m.plats[0] ?? bana.start[0]
+      m.plats.length = Math.min(1, m.plats.length) // den platsen är bra, spara den om det går fel igen
       fysik.placera(k, p.x, p.z, p.rikt)
     } else {
       let s = m.vags - 1.5
@@ -173,12 +179,12 @@ export function skapaLopp(val: Loppval, bana: Bana = skapaBana(val.arstid, val.l
     if (fri) return
     // Över linjen, och nere på vägen: den som hoppar över triangeln får sitt varv när den landat
     const mal = (k.varv + 1) * L
-    if (k.mal === null && k.strack >= mal && Math.abs(k.sida) < 4.8) {
+    if (k.mal === null && fas !== 'slut' && k.strack >= mal && Math.abs(k.sida) < 4.8) {
       const nar = tid() - (d > 0 && d < 1 ? Math.min(1, (k.strack - mal) / d) * STEG : 0), t = nar - m.varvstart
       m.varvstart = nar
       k.varv++
-      const rekord = val.lage === 'tid' && t < Math.min(val.spoke?.tid ?? Infinity, k.bastaVarv ?? Infinity)
-      if (val.lage === 'tid') { if (rekord) sparaSpoke(t); inspelat.length = 0; inspelat.hel = true }
+      const rekord = val.lage === 'tid' && t < Math.min(val.spoke?.tid ?? Infinity, val.rekord ?? Infinity, k.bastaVarv ?? Infinity)
+      if (val.lage === 'tid') { if (rekord) sparaSpoke(t); inspelat.length = 0; inspelat.hel = true; band = 0 }
       k.bastaVarv = Math.min(k.bastaVarv ?? Infinity, t)
       ut.push({ typ: 'varv', kart: k.id, varv: k.varv, tid: t, rekord })
       if (k.varv >= val.varv) { k.mal = nar; k.varvtid = t; k.sak = null; k.antal = k.lottar = 0; sistaIn = tid(); return }
@@ -198,14 +204,20 @@ export function skapaLopp(val: Loppval, bana: Bana = skapaBana(val.arstid, val.l
 
   // --- Spöket ----------------------------------------------------------------------------------------------------------------
   const inspelat: number[] & { hel?: boolean } = Object.assign([] as number[], { hel: true })
+  let band = 0 // steg sedan varvet började
   let basta: Spoke | null = null
   const S = { x: 0, y: 0, z: 0, rikt: 0 }
   let spokeSyns = false
-  const sparaSpoke = (t: number) => { if (inspelat.hel && inspelat.length >= 8) basta = { tid: t, forare: jag.forare, arstid: val.arstid, data: [...inspelat, jag.x, jag.y, jag.z, jag.rikt] } }
+  /** Sista läget dras ut till en hel lucka, så att spöket går i mål i samma fart som man själv gjorde. */
+  function sparaSpoke(t: number) {
+    const n = inspelat.length, u = band % INSPELNING, k = u ? INSPELNING / u : 1
+    if (!inspelat.hel || n < 8) return
+    const ut_ = (nu_: number, i: number) => inspelat[n - 4 + i] + (nu_ - inspelat[n - 4 + i]) * k
+    basta = { tid: t, forare: jag.forare, arstid: val.arstid, data: [...inspelat, ut_(jag.x, 0), ut_(jag.y, 1), ut_(jag.z, 2), jag.rikt] }
+  }
   function stegSpoke() {
     if (fas === 'kor' && jag.mal === null) {
-      const n = Math.round((tid() - jm.varvstart) / STEG)
-      if (n >= 0 && n % INSPELNING === 0) { if (inspelat.length < 20 * 4 * 240) inspelat.push(jag.x, jag.y, jag.z, jag.rikt); else inspelat.hel = false }
+      if (band++ % INSPELNING === 0) { if (inspelat.length < 20 * 4 * 240) inspelat.push(jag.x, jag.y, jag.z, jag.rikt); else inspelat.hel = false }
     }
     const d = (basta ?? val.spoke)?.data, u = Math.max(0, jag.varvtid) / (INSPELNING * STEG), i = Math.floor(u) * 4
     spokeSyns = !!d && (fas === 'nedrakning' || fas === 'kor') && jag.mal === null && i + 7 < d.length
@@ -282,14 +294,19 @@ export function skapaLopp(val: Loppval, bana: Bana = skapaBana(val.arstid, val.l
       for (const k of karts) {
         const m = minnen[k.id], egen = k === jag && !extra.dator
         if (!igang) { vantar.styr = egen ? st?.styr ?? 0 : 0; styrningar[k.id] = egen ? vantar : TOMMA; continue }
-        // Efter målgången tar datorn ratten. I fri körning kan man vara var som helst, då rullar karten bara ut
-        const s = (styrningar[k.id] = egen && k.mal === null ? st ?? TOMMA : fri ? rullar : gang.styr(k, syn))
-        if (k.mal === null) {
+        // Efter målgången tar datorn ratten. I fri körning kan man vara var som helst, då rullar karten bara ut,
+        // utan broms när den stannat, annars backar den iväg. Datorn tar också över om loppet brutits innan man kom fram
+        if (fri) rullar.broms = k.fart > 0.4 ? 0.25 : 0
+        const s = (styrningar[k.id] = egen && k.mal === null && fas !== 'slut' ? st ?? TOMMA : fri ? rullar : gang.styr(k, syn))
+        if (k.mal === null && fas !== 'slut') {
           if (s.sak && !m.sak) saker.anvand(k, karts, s.bakat, t, ut)
-          if (s.tillbaka && !m.tillbaka && k.snurr <= 0) lyft(k)
+          if (!s.tillbaka) m.hall = 0
+          else if (k.snurr <= 0 && t - m.lyft > LYFTVILA) {
+            const bra = k.manniska && k.fart > 3 && !k.felhall && (k.underlag === 'asfalt' || k.underlag === 'sten')
+            if ((m.hall += STEG) > (bra ? HALLTID : 0)) { lyft(k); m.lyft = t; m.hall = -Infinity }
+          }
         }
         m.sak = s.sak
-        m.tillbaka = s.tillbaka
       }
 
       fysik.steg(karts, styrningar, ut)

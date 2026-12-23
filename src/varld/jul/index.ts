@@ -1,11 +1,12 @@
 // Julpyntet på nr 66 och gatan: ljusslingor, stjärna, ljusstakar, granar, figurer, rök och snöfall.
-import { Group, Matrix4, Mesh, MeshStandardNodeMaterial, PointLight, type Material, type Vector3 } from 'three/webgpu'
+import { Group, Matrix4, Mesh, MeshStandardNodeMaterial, PointLight, Vector3, type Material, type Object3D } from 'three/webgpu'
 import { attribute, float, positionLocal, step, vec3 } from 'three/tsl'
-import { MATT, OPPNINGAR, fasten, oppningsMatris } from '../hus/matt'
+import { MATT, OPPNINGAR, SKORSTEN, fasten, oppningsMatris } from '../hus/matt'
 import { brusCpu } from '../mark/brus'
-import { markhojd } from '../mark/hojd'
+import { lyft } from '../gata/lyft'
+import { GRANPLATS, markhojd, niva } from '../mark/hojd'
 import { uNatt, uSno } from '../miljo'
-import { placera66 } from '../plats'
+import { placera66, tillVarld } from '../plats'
 import { slump } from '../slump'
 import { KLOTBUSKE, TRADGARDSLAMPA } from '../tomt'
 import type { Del, Lage, Sammanhang } from '../typer'
@@ -20,9 +21,8 @@ import { lagor, rok, snofall } from './luft'
 import { granbotten, infall, Skenytor, SKYMNING } from './sken'
 
 const TRADGARDSGRAN: GranVal = { x: 8.3, z: 4.6, hojd: 2.6, radie: 0.86, varv: 0.2, grenar: 9, tathet: 0.085, flik: 0.4, lampavstand: 0.2, golv: 0.12, gallra: 0.12 }
-const STOR_GRAN: GranVal = { x: 9, z: 19, hojd: 7, radie: 1.95, varv: 0.4, grenar: 10, tathet: 0.15, flik: 0.6, lampavstand: 0.43, golv: 0.15, gallra: 0.16 }
+const STOR_GRAN: GranVal = { x: GRANPLATS[0], z: GRANPLATS[1], hojd: 7, radie: 1.95, varv: 0.4, grenar: 10, tathet: 0.15, flik: 0.6, lampavstand: 0.43, golv: 0.15, gallra: 0.16 }
 /** Rökröret på den bakre tillbyggnadens tak, mätt i drönarfotot. */
-const SKORSTEN = v3(0.22, 3.98, -13.41)
 const MARSCHALLER = [[4.5, 6.5], [5.56, 6.5], [4.48, 4.7], [5.58, 4.7]] as const
 /** Snöns yta på öppen gräsmark i jul, som mark/sno.ts räknar den. */
 const snoyta = (x: number, z: number) => markhojd(x, z) + 0.135 + 0.07 * (brusCpu(0, x, z, 21) - 0.5) + 0.022 * (brusCpu(1, x, z, 6.3) - 0.5) + 0.007 * (brusCpu(2, x, z, 5.2) - 0.5)
@@ -37,6 +37,7 @@ export function skapaJul(ctx: Sammanhang): Del {
 
   // Granarna: egna ljusvolymer så att barr och snö lyses av alla lampor.
   const toppar: Vector3[] = [], slang: { dispose(): void }[] = []
+  const bortom: Object3D[] = [] // ritas inte bortom 130 meter
   for (const val0 of [TRADGARDSGRAN, STOR_GRAN]) {
     const stor = val0 === STOR_GRAN, val = { ...val0, grenar: val0.grenar - (lag ? 3 : 0), tathet: val0.tathet * glest }, ved = stor ? granved : saker
     const gran = byggGran(val, rnd, ved), r = stor ? 0.017 : 0.0085
@@ -47,7 +48,9 @@ export function skapaJul(ctx: Sammanhang): Del {
     const kallor = stor ? [...lampor, { p: gran.topp.clone().add(v3(0, 0.22, 0)), styrka: 9 }] : lampor
     granbotten(sken, kallor, val.x, val.z, val.radie, snoyta, stor ? 5.6 : 2.1, stor ? 4.6 : 1.5, lag ? [10, 28] : stor ? [18, 46] : [13, 32])
     const volym = ljusvolym(kallor, { cell: stor ? 0.12 : 0.055, racker: stor ? 1.3 : 0.75, nara: stor ? 0.1 : 0.05, styrka: stor ? 0.022 : 0.0048 })
-    g.add(...kortMeshar(gran.kort, barrMaterial(volym), 2), kuddMesh(gran.kuddar, snoMaterial(volym, stor ? 0.03 : 0.018), stor || lag))
+    const trad = [...kortMeshar(gran.kort, barrMaterial(volym), 2), kuddMesh(gran.kuddar, snoMaterial(volym, stor ? 0.03 : 0.018), stor || lag)]
+    g.add(...trad)
+    bortom.push(...(stor ? [trad[1]] : trad)) // av den stora granen bara de finaste kvistarna
     toppar.push(gran.topp); slang.push(volym.textur)
   }
 
@@ -111,11 +114,11 @@ export function skapaJul(ctx: Sammanhang): Del {
   ljusstake(op('kok'), 0.78, saker, nara, rnd, { bredd: 0.4 })
   ljusstake(op('kok-syd'), 0, saker, nara, rnd, { z: -0.2 }); ljusstake(op('kok-nord'), -0.02, saker, nara, rnd, { z: -0.2 })
   ljusstake(op('gavel-n-1'), 0, saker, nara, rnd, { trad: tra }); ljusstake(op('gavel-n-2'), 0, saker, nara, rnd, { trad: rod })
-  ljusstake(op('bak-1'), 0.33, saker, nara, rnd, { trad: tra })
+  ljusstake(op('bak-1'), 0, saker, nara, rnd, { trad: tra })
 
   // Dörren, gången och trädgården
   const kransM = oppningsMatris(f.dorr).multiply(new Matrix4().makeTranslation(0, 1.235, -0.022))
-  g.add(...kortMeshar(krans(s, kransM, 0.158), barrMaterial(null)))
+  const kransen = kortMeshar(krans(s, kransM, 0.158), barrMaterial(null)); g.add(...kransen)
   lykta(s, 5.93, 0.082, 0.7, 0.12, 0.46); lykta(s, 5.66, 0.082, 1.0, -0.3, 0.3) // på avsatsen, 8 cm hög
   halmbock(s, 4.56, 0.005, 2.2, 0.95, 0.56)
   for (const [x, z] of MARSCHALLER) { marschall(s, x + (rnd() - 0.5) * 0.06, 0.004, z + (rnd() - 0.5) * 0.08); sken.kort(v3(x, 0.14, z), 0.75, 0.5, 3) }
@@ -142,13 +145,21 @@ export function skapaJul(ctx: Sammanhang): Del {
   meshar[0].castShadow = true // husets lampor kastar skuggor av det som står vid dörren
   for (const m of meshar) { m.receiveShadow = true; g.add(m) }
 
+  // Allt ovan står plant (se GRANPLATS i mark/hojd.ts). Bara skenet på snön når ut dit marken lutar.
+  const skenet = sken.mesh()
+  lyft(new Group().add(skenet), niva, { lutning: false })
   const lamplista = [...nara, ...fjarran, ...bort]
-  g.add(...skapaLampor({ nara, fjarran, bort: bort.filter((l) => l.l) }, rnd, ctx.kvalitet), sken.mesh())
+  g.add(...skapaLampor({ nara, fjarran, bort: bort.filter((l) => l.l) }, rnd, ctx.kvalitet), skenet)
   g.add(skapaGlod([...lamplista, { p: lampa[0].p, d: v3(0, 1, 0), r: 0.05, l: 0, styrka: 1.1, sockel: 'ingen', glod: 0.55 }, ...s.lagor.map((l): Lampa => ({ p: l.p.clone().add(v3(0, l.h * 0.3, 0)), d: v3(0, 1, 0), r: l.h * 0.12, l: l.h * 0.3, styrka: 0.75 * l.styrka, sockel: 'ingen', glod: l.h * 2.4, lever: true }))], rnd))
-  g.add(lagor(s.lagor, rnd), rok(SKORSTEN, ctx.kvalitet, rnd))
+  const eld = lagor(s.lagor, rnd), roken = rok(v3(...SKORSTEN), ctx.kvalitet, rnd); g.add(eld, roken)
+  roken.userData.alltid = true // syns över taken långt bort (gata/skymd.ts)
+  // Det som bara är någon bildpunkt långt bortifrån ritas inte. Lamporna och den stora granen syns alltid.
+  const sma = [meshar[0], meshar[2], meshar[3], ...kransen, eld], har = tillVarld(6, 1, 4), oga = new Vector3()
   g.add(snofall(ctx.kvalitet, rnd, [
     [TRADGARDSGRAN.x, 1.2, TRADGARDSGRAN.z, 0.75], [STOR_GRAN.x, 2.6, STOR_GRAN.z, 4], [5.9, 1.75, 0.5, 0.6], [2.2, 1.5, 3.1, 0.8], [KLOTBUSKE.x, 0.9, KLOTBUSKE.z + 0.3, 0.5], [5.03, 0.3, 5.6, 0.5], [3.2, 4.2, 3.4, 0.7], [17.2, 5.6, 7.6, 2.2]
   ]))
+
+  bortom.push(meshar[1]) // sladdarna i den stora granen
 
   // Två riktiga ljus, utan skuggor: inne i trädgårdsgranen och vid marschallerna.
   const l1 = new PointLight(0xffb469, 0, 10, 2), l2 = new PointLight(0xff9f4a, 0, 9, 2), ljus = placera66(new Group())
@@ -159,7 +170,12 @@ export function skapaJul(ctx: Sammanhang): Del {
   satt(ctx.lage)
   return {
     grupp, sattLage: satt,
-    uppdatera(_dt, tid) { if (jul) l2.intensity = 1.3 * (0.94 + 0.07 * Math.sin(tid * 9.1) + 0.05 * Math.sin(tid * 14.7 + 1) + 0.07 * Math.sin(tid * 3.3)) },
+    uppdatera(_dt, tid, kamera) {
+      const d = kamera.getWorldPosition(oga).distanceTo(har)
+      for (const m of sma) m.visible = d < 65
+      for (const m of bortom) m.visible = d < 130
+      if (jul) l2.intensity = 1.3 * (0.94 + 0.07 * Math.sin(tid * 9.1) + 0.05 * Math.sin(tid * 14.7 + 1) + 0.07 * Math.sin(tid * 3.3))
+    },
     kasta() { slang.forEach((t) => t.dispose()); grupp.traverse((o) => { const m = o as Mesh; m.geometry?.dispose(); (m.material as Material | undefined)?.dispose() }); l1.dispose(); l2.dispose() }
   }
 }

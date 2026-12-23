@@ -1,15 +1,16 @@
 // Fönster, dörr, garageport, takfönster och rummen innanför.
 import { Color, Group, Mesh, MeshStandardNodeMaterial, SpotLight, type BufferGeometry, type Texture } from 'three/webgpu'
-import { OPPNINGAR, TAKFONSTER, oppningsMatris, type Oppning } from '../hus/matt'
+import { OPPNINGAR66, TAKFONSTER, oppningsMatris, type Oppning } from '../hus/matt'
 import { SKUGGLAGER, uNatt, uSno } from '../miljo'
 import { placera66 } from '../plats'
 import { slump } from '../slump'
 import type { Del, Sammanhang } from '../typer'
 import { Samling } from './geo'
-import { dorr, foder, fonster, fonstermatt, garageport, takfonster, type Delar } from './karm'
+import { altandorr, dorr, foder, fonster, fonstermatt, garageport, takfonster, type Delar } from './karm'
 import { glasMaterial, rumsMaterial, snoMaterial, speglingsnod, takglasMaterial, uteMaterial } from './material'
 import { byggRum, type RumNamn } from './rum'
 import { byggPanorama, panoramasteg } from './spegling'
+import { byggUterum, type UterumsVal } from './uterum'
 
 export interface OppningsSpec {
   /** Färger. Utelämnade tas från nr 66. */
@@ -30,17 +31,21 @@ export interface OppningsSpec {
   takfonster?: { x: number; z: number; b: number; l: number }[]
   /** Strålkastare som släpper ut fönsterljuset på marken. */
   ljusUt?: boolean
+  /** Uterummet på baksidan. Kräver `bak` i husets egen spec. */
+  uterum?: UterumsVal
   /** Hus som aldrig ses på nära håll: enklare rum som inte kastar skugga. */
   fjarr?: boolean
 }
 
 /** Färgerna är avlästa ur fotona: vita foder, mörk smyg på utbyggnaden och porten, gråvit dörr. */
-export const SPEC66: Required<OppningsSpec> = {
+export const SPEC66: Required<Omit<OppningsSpec, 'uterum'>> = {
   foder: 0xe6e6e2, foderTopp: 0xe6e6e2, karm: 0xe9e9e6, dorr: 0xdfd8c8, port: 0xe8eaec, smyg: 0x15182a,
-  morkSmyg: ['kok', 'kok-syd', 'kok-nord', 'garage'], frostade: ['garage-syd', 'gavel-n-3'], ila: ['entre', 'entre-sida', 'kok-nord', 'gavel-n-3'],
+  morkSmyg: ['kok', 'kok-syd', 'kok-nord', 'garage'], frostade: ['garage-syd', 'gavel-n-3', 'kupa'], ila: ['entre', 'entre-sida', 'kok-nord', 'gavel-n-3', 'kupa'],
   rum: { kok: 1, hall: 0.25, kontor: 1, sov: 0.5, vardagsrum: 0.8 }, takfonster: TAKFONSTER, ljusUt: true, fjarr: false
 }
 
+/** Väggar som aldrig ses på riktigt nära håll: där räcker det glesare nätet. */
+const BAKOM = new Set<Oppning['vagg']>(['bak', 'kupa', 'gavel-nord', 'garage-syd'])
 const RUM_FOR: Record<string, RumNamn | undefined> = { kok: 'kok', hall: 'hall', kontor: 'kontor', sov: 'sov', vardagsrum: 'vardagsrum' }
 
 /** Var man ställer något i ett fönster (ljusstake, stjärna): bänkens höjd och djup i öppningens egen ram. */
@@ -80,8 +85,9 @@ export function byggOppningar(oppningar: Oppning[], egen: OppningsSpec, ctx: Sam
     const ljusbredvid = o.slag === 'dorr' ? oppningar.find((q) => q.slag === 'sidoljus' && q.vagg === o.vagg && Math.abs(q.mitt - o.mitt) < 1.2) : undefined
     if (!dorren) foder(d.ute, o, farger, ljusbredvid && { op: ljusbredvid, dx: ljusbredvid.mitt - o.mitt, dy: ljusbredvid.y - o.y })
     if (o.slag === 'garageport') garageport(d, o, farger)
+    else if (o.slag === 'altandorr') altandorr(d, o, farger, r)
     else if (o.slag === 'dorr') dorr(d, o, farger, { fin }, r)
-    else fonster(d, o, farger, { mork: spec.morkSmyg.includes(o.id), frostad: spec.frostade.includes(o.id), grovt: grad < 2, bank: o.rum === 'kok' ? 0.12 : o.rum === 'kontor' ? 0.14 : 0.03, plisse: o.rum === 'kok', glod: rumAv(o) ? (spec.rum[rumAv(o)!] ?? 0) : 0, sno: spec.ila.includes(o.id) ? 0 : 1, fin }, r)
+    else fonster(d, o, farger, { mork: spec.morkSmyg.includes(o.id), frostad: spec.frostade.includes(o.id), grovt: grad < 2 || BAKOM.has(o.vagg), bank: o.rum === 'kok' ? 0.12 : o.rum === 'kontor' ? 0.14 : 0.03, plisse: o.rum === 'kok', glod: rumAv(o) ? (spec.rum[rumAv(o)!] ?? 0) : 0, sno: spec.ila.includes(o.id) ? 0 : 1, fin }, r)
   }
   const rumAv = (o: Oppning) => (o.rum && !spec.frostade.includes(o.id) && o.slag !== 'garageport' ? RUM_FOR[o.rum] : undefined)
   for (const rum of Object.keys(spec.rum) as RumNamn[]) {
@@ -91,6 +97,7 @@ export function byggOppningar(oppningar: Oppning[], egen: OppningsSpec, ctx: Sam
   const start = d.inne.antal
   oppningar.filter((o) => { const n = rumAv(o); return !n || spec.rum[n] === undefined }).forEach(byggEn)
   d.inne.baka(start, (_p, _n, _e, ut) => { ut[0] = ut[1] = ut[2] = 0; ut[3] = 0.05 })
+  if (egen.uterum) byggUterum(d, egen.uterum, farger, grad)
   spec.takfonster.forEach((t) => takfonster(d, t, fin))
 
   const grupp = new Group(), geometrier: BufferGeometry[] = [], material: MeshStandardNodeMaterial[] = []
@@ -138,7 +145,7 @@ export function byggOppningar(oppningar: Oppning[], egen: OppningsSpec, ctx: Sam
 }
 
 export function skapaOppningar(ctx: Sammanhang): Del {
-  const del = byggOppningar(OPPNINGAR, SPEC66, ctx)
+  const del = byggOppningar(OPPNINGAR66, { ...SPEC66, uterum: { ljus: 0.35 } }, ctx)
   placera66(del.grupp)
   return del
 }
