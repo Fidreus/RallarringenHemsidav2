@@ -1,5 +1,5 @@
 // Provar gränssnittet i nio skärmstorlekar med en enfärgad bild i stället för 3D-världen. Klart på en halv minut.
-// node verktyg/ytprov.mjs [mapp för bilder]     Standard: .foto/yta
+// node verktyg/ytprov.mjs [mapp för bilder] [rutor|blink]     Standard: .foto/yta och allt. Delarna kan köras samtidigt i var sin mapp.
 // Letar efter rutor som krockar, text som kapas, saker utanför skärmen och knappar som är för små för ett finger,
 // och kontrollerar att tangentbord, pilar och skärmläsartext gör det de säger.
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -11,6 +11,7 @@ const require = createRequire(import.meta.url), rot = resolve(dirname(fileURLToP
 let pw
 try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
 const mapp = resolve(process.argv[2] ?? `${rot}/.foto/yta`), ut = `${mapp}/bygge`
+const bara = process.argv[3], gor = (del) => !bara || bara === del
 mkdirSync(mapp, { recursive: true })
 
 /** Det av Varld som sidan använder, utan något att rita. */
@@ -79,7 +80,7 @@ async function granska(s, namn) {
 const laget = (s) => s.evaluate(() => ({ lage: document.documentElement.dataset.lage, gar: !!document.querySelector('.kors'), x: window.__varld.kamera.position.x, y: window.__varld.kamera.position.y, z: window.__varld.kamera.position.z, sagt: document.querySelector('[aria-live], [role=status]')?.textContent ?? '' }))
 const fokus = (s) => s.evaluate(() => document.activeElement?.ariaLabel || document.activeElement?.textContent.trim().slice(0, 20))
 
-for (const [w, h, finger] of [[1920, 1080, 0], [1440, 900, 0], [1280, 720, 0], [1024, 768, 0], [844, 390, 1], [667, 375, 1], [390, 844, 1], [360, 640, 1], [320, 568, 1]]) {
+if (gor('rutor')) for (const [w, h, finger] of [[1920, 1080, 0], [1440, 900, 0], [1280, 720, 0], [1024, 768, 0], [844, 390, 1], [667, 375, 1], [390, 844, 1], [360, 640, 1], [320, 568, 1]]) {
   const s = await oppna({ viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h}`, tryck = (namn) => s.getByRole('button', { name: namn })[finger ? 'tap' : 'click']()
   await granska(s, `${n} titta`)
   await tryck('Gå på gatan'); await s.waitForTimeout(400)
@@ -100,7 +101,7 @@ for (const [w, h, finger] of [[1920, 1080, 0], [1440, 900, 0], [1280, 720, 0], [
   ok((await s.locator('.vyer [data-pa]').textContent()) === 'Följer Vegas' && !(await s.locator('.foljlista').count()), `${n}: följer inte Vegas`)
   await s.context().close()
 }
-{
+if (gor('rutor')) {
   const s = await oppna({ viewport: { width: 1280, height: 720 } })
   await s.getByRole('button', { name: 'Stäng guiden' }).focus(); await s.keyboard.press('Enter'); await s.waitForTimeout(80)
   ok((await fokus(s)) === 'Så styr du', 'fokus försvinner när guiden stängs')
@@ -114,13 +115,30 @@ for (const [w, h, finger] of [[1920, 1080, 0], [1440, 900, 0], [1280, 720, 0], [
   ok(!(await laget(s)).gar, 'Esc slutar inte gå')
   await s.context().close()
 }
-{
+if (gor('rutor')) {
   const s = await oppna({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   await s.getByRole('button', { name: 'Gå på gatan' }).tap(); await s.waitForTimeout(5500)
   const a = await laget(s), k = await s.locator('.kors [data-k=fram]').boundingBox()
   await s.touchscreen.tap(k.x + 30, k.y + 30); await s.waitForTimeout(1200)
   const b = await laget(s), l = Math.hypot(a.x - b.x, a.z - b.z)
   ok(l > 0.5 && l < 1.5, `ett kort tryck på pilen går ${l.toFixed(2)} m`)
+  await s.context().close()
+}
+// "Kör gokart" blinkar till ibland, tills man har öppnat spelet
+if (gor('blink')) for (const [n, vag, o] of [['blink-dag', '?lage=dag', { viewport: { width: 1280, height: 720 } }], ['blink-jul', '?lage=jul', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) {
+  const s = await oppna({ vag, deviceScaleFactor: 2, ...o }), kor = s.locator('.gor .kor')
+  await s.waitForSelector('.gor .kor[data-blinkar]')
+  const antal = await kor.evaluate((e) => { const l = e.getAnimations().filter((a) => a.animationName === 'blinka'); l.forEach((a) => { a.pause(); a.currentTime = 150 }); return l.length })
+  ok(antal === 1, `${n}: knappen blinkar inte`)
+  await s.screenshot({ path: `${mapp}/${n}.png` })
+  await s.waitForTimeout(1800)
+  ok(!(await s.locator('[data-blinkar]').count()), `${n}: blinkningen tar inte slut`)
+  if (n === 'blink-dag') {
+    await kor.click(); await s.waitForSelector('.gor', { state: 'detached' })
+    await s.getByRole('button', { name: /gatan/i }).first().click(); await s.waitForSelector('.gor .kor')
+    await s.mouse.move(640, 300); await s.waitForTimeout(7000)
+    ok(!(await s.locator('[data-blinkar]').count()), `${n}: blinkar fast spelet har varit öppet`)
+  }
   await s.context().close()
 }
 await las.close()

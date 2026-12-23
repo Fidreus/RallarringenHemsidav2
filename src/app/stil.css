@@ -105,6 +105,11 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
 /* Tre knappar i rad: "Gå på gatan" är fylld medan man går */
 .gor [data-pa] { background: var(--text); color: var(--panel); }
 .gor .kor { background: var(--markor); border-color: var(--markor); color: var(--yta); }
+.gor .kor[data-blinkar]:not(:hover, :focus-visible) { animation: blinka 1.5s ease-out; }
+@keyframes blinka {
+  0%, 30%, 100% { background: var(--markor); border-color: var(--markor); box-shadow: 0 0 0 0 color-mix(in srgb, var(--markor) 0%, transparent); }
+  10%, 42% { background: color-mix(in srgb, var(--markor) 68%, #ffe9b8); border-color: color-mix(in srgb, var(--markor) 68%, #ffe9b8); box-shadow: 0 0 0 5px color-mix(in srgb, var(--markor) 55%, transparent), 0 0 22px 8px color-mix(in srgb, var(--markor) 50%, transparent); }
+}
 @media (hover: hover) { .gor .kor:not(:disabled):hover { background: var(--text); border-color: var(--text); color: var(--panel); } }
 
 /* Knappguiden och tangenterna man går med -------------------------------------- */

@@ -42,6 +42,20 @@ function useHelskarm() {
   return { pa, framme, vaxla }
 }
 
+/** "Kör gokart" blinkar till som ett par strålkastare då och då, tills man har öppnat spelet en gång. */
+function useBlink(pa: boolean) {
+  const [blinkar, satt] = useState(false)
+  useEffect(() => {
+    if (!pa) return satt(false)
+    let t = window.setTimeout(function blinka() {
+      satt(!document.hidden)
+      t = window.setTimeout(() => { satt(false); t = window.setTimeout(blinka, 13000) }, 1600)
+    }, 5000)
+    return () => clearTimeout(t)
+  }, [pa])
+  return blinkar || undefined
+}
+
 /** Efter ett val med mus eller finger ska tangenterna styra kameran igen, inte reglaget. Den som valde med tangentbordet är kvar i det. */
 const slapp = (e: HTMLElement) => { if (!e.matches(':focus-visible')) e.blur() }
 
@@ -50,7 +64,9 @@ export function App() {
   const { fas, andel, vad, lage, vy, hus, liv, folj, handelse, laget, kvalitet, niva, byter, bygger, besked } = useLager()
   const spelar = useSpel((s) => s.oppet), skede = useSpel((s) => s.skede)
   const [om, sattOm] = useState(false), [karta, sattKarta] = useState(false), [lista, sattLista] = useState(false)
-  const skarm = useHelskarm()
+  const skarm = useHelskarm(), harKort = useRef(false)
+  if (spelar) harKort.current = true
+  const blinkar = useBlink(fas === 'klar' && !harKort.current)
 
   useEffect(() => {
     starta(bild.current!).catch((e) => {
@@ -119,7 +135,7 @@ export function App() {
         {!spelar && <div className="gor">
           <button type="button" className="knapp" disabled={fas !== 'klar'} data-pa={laget === 'gar' || undefined} onClick={(e) => { sattKarta(false); sattLista(false); gaPaGatan(); slapp(e.currentTarget) }}>{laget === 'gar' ? 'Sluta gå' : 'Gå på gatan'}</button>
           <button type="button" className="knapp" disabled={fas !== 'klar'} aria-expanded={karta} onClick={() => { sattLista(false); sattKarta(!karta) }}>{hus ? `Hus nr ${hus}` : 'Hitta ditt hus'}</button>
-          <button type="button" className="knapp kor" disabled={fas !== 'klar'} onPointerEnter={hamtaSpel} onFocus={hamtaSpel} onClick={oppnaSpel}>Kör gokart</button>
+          <button type="button" className="knapp kor" data-blinkar={blinkar} disabled={fas !== 'klar'} onPointerEnter={hamtaSpel} onFocus={hamtaSpel} onClick={oppnaSpel}>Kör gokart</button>
         </div>}
         {!spelar && <div className="verktyg">
           <label className="kvalitet">
