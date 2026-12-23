@@ -34,7 +34,7 @@ Rekorden sparas i webbläsaren, dag och jul för sig: bästa varv, bästa placer
 
 Tio platser på varje lista, dag och jul för sig: **snabbaste varvet** (lopp och tidskörning), **snabbaste loppet** (tre varv i lopp) och **snabbast till alla tio** gömda bullar i fri körning. Ett lopp ger högst en rad på varje lista. Svårigheten och hjälpratten hindrar ingen från att komma med men står på raden. Vid lika tid står den kvar som var först.
 
-Kom tiden med står platsen i resultatet, med ett namnfält som är ifyllt sedan förra gången. Fältet tar aldrig fokus själv. Den som kör vidare utan att trycka på Spara får det namn som står i fältet, och är det tomt står det "Hemlig förare". Varvet i ett lopp som avbryts räknas också. I menyn finns hela listan, och tiden att slå i det valda läget.
+Kom tiden med står platsen i resultatet, med ett namnfält som är ifyllt sedan förra gången. Fältet tar aldrig fokus själv, och Esc ångrar det man skrev och lämnar fältet. Den som kör vidare utan att trycka på Spara får det namn som står i fältet, och är det tomt står det "Hemlig förare". Varvet i ett lopp som avbryts räknas också. I menyn finns hela listan, och tiden att slå i det valda läget.
 
 Koden är `topplista.ts` (listorna och var de bor) och `ui/Topplista.tsx`. En tid under det som banan medger tas aldrig in: `minstaTider` i `lopp.ts` räknar med högsta fart med turbo och vindsug hela vägen, och genvägen varje varv.
 
@@ -49,7 +49,7 @@ Utan server gäller listan "på den här enheten" och sparas i webbläsaren. Med
 | fält | |
 |---|---|
 | `id` | text, 1–40 tecken. Samma id en gång till ger ingen ny rad och ändrar inte den gamla, men svaret är som vanligt: spelet skickar igen när svaret kom bort |
-| `namn` | 0–14 tecken utan styrtecken och utan mellanslag i kanterna. Tomt = hemlig förare |
+| `namn` | 0–14 tecken utan styrtecken, osynliga tecken och mellanslag i kanterna. Tomt = hemlig förare |
 | `forare` | `rav`, `alg`, `igelkott`, `skata`, `ekorre`, `gravling` |
 | `tid` | sekunder med högst tre decimaler |
 | `nar` | när tiden sattes, millisekunder sedan 1970 |
@@ -57,6 +57,8 @@ Utan server gäller listan "på den här enheten" och sparas i webbläsaren. Med
 | `hjalpratt` | sant eller falskt |
 
 Servern kan inte lita på det som skickas. Den måste själv kontrollera listans namn, alla fält ovan, att tiden är rimlig (varv minst 13,8 s, lopp minst 41,4 s, bullar minst 21,8 s, allt högst en timme; siffrorna skrivs ut av `node verktyg/toppprov.mjs` och ändras om banan gör det), att `nar` inte ligger i framtiden, och att det inte kommer fler än ungefär tio rader i minuten från samma håll. Den som bygger den behöver också kunna ta bort en rad, för namnen syns för hela gatan, och ska inte spara något mer om den som körde än raden själv.
+
+Servern finns i `server/` och provas med `node verktyg/serverprov.mjs`. Hur den körs hemma på en Unraid står i [DRIFT.md](DRIFT.md).
 
 Svarskoder: 400, 409, 413 och 422 betyder att raden aldrig tas in, då slänger spelet den. Allt annat, till exempel 429 för den som skickar för ofta och 500, betyder försök igen senare.
 

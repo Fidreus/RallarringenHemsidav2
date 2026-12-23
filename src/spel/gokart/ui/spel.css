@@ -286,7 +286,7 @@
 .rr-felhall span { display: block; font-size: 0.58em; font-weight: 600; letter-spacing: 0; padding-top: 0.2em; }
 
 /* Sigge är på vägen. Högt upp, så att vägen där han sitter syns */
-.rr-katt { display: none; align-items: center; gap: 0.35em; margin-top: -9cqh; padding: 0.3em 0.8em 0.34em 0.55em; background: #f0b02c; color: #2a201a; box-shadow: inset 0 0 0 3px #2a201a, 0 0 0 3px #f0b02c; font-size: clamp(19px, 4cqmin, 34px); animation: rr-katt 0.7s ease-in-out infinite alternate; }
+.rr-katt { display: none; align-items: center; align-self: start; gap: 0.35em; margin-top: -9cqh; padding: 0.3em 0.8em 0.34em 0.55em; background: #f0b02c; color: #2a201a; box-shadow: inset 0 0 0 3px #2a201a, 0 0 0 3px #f0b02c; font-size: clamp(19px, 4cqmin, 34px); animation: rr-katt 0.7s ease-in-out infinite alternate; }
 .rr-katt[data-pa] { display: flex; }
 .rr-mitt:has(.rr-rop[data-pa]) .rr-katt { margin-top: -13cqh; }
 .rr-katt svg { width: 1.7em; height: 1.7em; fill: currentColor; }

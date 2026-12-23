@@ -40,14 +40,16 @@ export interface Kalla {
   skicka(lista: ListId, rad: Topprad): Svar | Promise<Svar>
 }
 type Listor = Partial<Record<ListId, Topprad[]>>
-interface Koad { lista: ListId; rad: Topprad }
+/** `oklar` = loppet pågår eller namnet är inte bestämt, här eller i en annan flik. */
+interface Koad { lista: ListId; rad: Topprad; oklar?: boolean }
 
 // --- Raderna --------------------------------------------------------------------------------------------
 
-/** Utan styrtecken, osynliga tecken, högar av accenter och mellanslag i kanterna. */
+/** Utan styrtecken, osynliga tecken, högar av accenter och mellanslag i kanterna. Tomt om inget syns. Servern nekar det som inte är rensat (server/regler.mjs). */
 export const rensaNamn = (v: unknown) => {
-  const s = (typeof v === 'string' ? v.slice(0, 200) : '').normalize('NFC').replace(/\s/g, ' ').replace(/\p{C}/gu, '').replace(/ +/g, ' ').replace(/(\p{M}{2})\p{M}+/gu, '$1')
-  return [...s.trim()].slice(0, NAMNLANGD).join('').trim()
+  const s = (typeof v === 'string' ? v.slice(0, 200) : '').normalize('NFC').replace(/\s/g, ' ').replace(/\p{C}|(?!\uFE0F)\p{Default_Ignorable_Code_Point}|\u2800/gu, '').replace(/ +/g, ' ').replace(/(\p{M}{2})\p{M}+/gu, '$1')
+  const namn = [...s.trim()].slice(0, NAMNLANGD).join('').trim()
+  return /[^\p{M} ]/u.test(namn) ? namn : ''
 }
 
 const arTal = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
@@ -56,7 +58,7 @@ function tolka(v: unknown): Topprad | null {
   const r = v as Partial<Topprad> | null
   if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id || !arTal(r.tid)) return null
   return {
-    id: r.id.slice(0, 40), namn: rensaNamn(r.namn), forare: Object.hasOwn(FORARE, r.forare!) ? r.forare! : 'rav', tid: r.tid, nar: arTal(r.nar) ? r.nar : 0,
+    id: r.id.slice(0, 40), namn: rensaNamn(r.namn), forare: Object.hasOwn(FORARE, r.forare!) ? r.forare! : 'rav', tid: r.tid, nar: arTal(r.nar) && r.nar <= 8.64e15 ? r.nar : 0, // längre fram finns inga dagar
     svarighet: ['lugn', 'lagom', 'vild'].includes(r.svarighet!) ? r.svarighet! : null, hjalpratt: r.hjalpratt === true
   }
 }
@@ -73,7 +75,7 @@ const platsI = (rader: readonly Topprad[], id: string) => rader.findIndex((r) =>
 
 type Lagring = () => Pick<Storage, 'getItem' | 'setItem'>
 interface Sparat { namn: string; listor: Listor; ko: Koad[] }
-const NYCKEL = 'rallarrallyt-topp', KOLANGD = 40
+const NYCKEL = 'rallarrallyt-topp', KOLANGD = 40, TIMME = 36e5
 const arLista = (v: unknown): v is ListId => /^(dag|jul)-(varv|lopp|bullar)$/.test(String(v))
 
 /** Webbläsarens minne. Är det spärrat eller trasigt gäller det som finns här tills sidan stängs. */
@@ -90,7 +92,7 @@ function skapaMinne(lagring: Lagring) {
         nu = {
           namn: rensaNamn(m?.namn),
           listor: Object.fromEntries(Object.entries(m?.listor ?? {}).filter(([l]) => arLista(l)).map(([l, r]) => [l, ordna(tolkaAlla(r))])),
-          ko: (Array.isArray(m?.ko) ? m.ko : []).flatMap((k) => { const rad = tolka(k?.rad); return rad && arLista(k.lista) ? [{ lista: k.lista, rad }] : [] })
+          ko: (Array.isArray(m?.ko) ? m.ko : []).flatMap((k) => { const rad = tolka(k?.rad); return rad && arLista(k.lista) ? [{ lista: k.lista, rad, oklar: k.oklar === true }] : [] })
         }
       } catch { /* spärrat eller trasigt */ }
       return nu
@@ -172,20 +174,30 @@ export function skapaTopplista({ lagring = () => localStorage, server = null, kl
     if (fraga < (senast[lista] ?? 0)) return
     senast[lista] = fraga
     visa({ gata: { ...lager.getState().gata, [lista]: rader }, tyst: false })
+    // Nu går det att säga om den nya tiden räcker till gatan, vad enheten än sa
+    const { nya } = lager.getState(), slag = LISTSLAG.find((l) => lista === `${nya?.arstid}-${l}`), rad = slag && nya!.rader[slag]
+    if (rad && !nya!.klar) { koa({ lista, rad, oklar: true }, false); visa() }
   }
 
+  /** Bara det som har en chans skickas. Är gatans lista okänd får enhetens egen avgöra (`hemma`). */
+  function koa(k: Koad, hemma: boolean) {
+    const ko = minne.las().ko.filter((o) => o.rad.id !== k.rad.id), g = lager.getState().gata[k.lista]
+    minne.skriv({ ko: (g ? platsI(ordna([...g, k.rad]), k.rad.id) : hemma) ? [...ko, k].slice(-KOLANGD) : ko })
+  }
   const kommande = () => { const { nya } = lager.getState(); return nya && !nya.klar ? Object.values(nya.rader).map((r) => r.id) : [] }
+  /** Servern ändrar aldrig en rad, så den skickas först när namnet är bestämt. En flik som stängts mitt i bestämmer aldrig: efter en timme går raden iväg som den är. */
+  const vantar = ({ rad, oklar }: Koad) => kommande().includes(rad.id) || (!!oklar && Math.abs(klocka() - rad.nar) < TIMME)
   /** Skickar det som väntar, en rad i taget. Tar det stopp får resten vänta till nästa gång. */
   async function tomKo() {
     if (!server || skickar) return
     skickar = true
     for (;;) {
-      const namnlosa = kommande(), k = minne.las().ko.find((k) => !namnlosa.includes(k.rad.id)), fraga = ++nr
+      const k = minne.las().ko.find((k) => !vantar(k))
       if (!k) break
       try {
         const { rader } = await server.skicka(k.lista, k.rad)
         minne.skriv({ ko: minne.las().ko.filter((o) => o.rad.id !== k.rad.id) })
-        svarade(k.lista, rader, fraga)
+        svarade(k.lista, rader, ++nr) // räknas från svaret: en lista som frågats dessförinnan kan sakna raden
       } catch (e) {
         if (!(e instanceof Nekad)) { visa({ tyst: true }); break }
         minne.skriv({ ko: minne.las().ko.filter((o) => o.rad.id !== k.rad.id) })
@@ -195,13 +207,9 @@ export function skapaTopplista({ lagring = () => localStorage, server = null, kl
     skickar = false
   }
 
-  function lagg(lista: ListId, rad: Topprad) {
+  function lagg(lista: ListId, rad: Topprad, oklar = false) {
     const { plats } = enhet.skicka(lista, rad)
-    if (server) {
-      // Bara det som har en chans skickas. Är gatans lista okänd får enhetens egen avgöra
-      const ko = minne.las().ko.filter((k) => k.rad.id !== rad.id), g = lager.getState().gata[lista]
-      minne.skriv({ ko: (g ? platsI(ordna([...g, rad]), rad.id) : plats) ? [...ko, { lista, rad }].slice(-KOLANGD) : ko })
-    }
+    if (server) koa({ lista, rad, oklar }, plats !== null)
   }
 
   function spara() {
@@ -225,13 +233,14 @@ export function skapaTopplista({ lagring = () => localStorage, server = null, kl
         const tid = Math.round((tider[slag] ?? 0) * 1000) / 1000, forut = rader[slag]
         if (!(tid >= nytt.minst[slag]) || (forut && forut.tid <= tid)) continue // fortare än så går det inte att köra
         const rad = (rader[slag] = { id: forut?.id ?? `${klocka().toString(36)}-${Math.random().toString(36).slice(2, 10)}`, namn: lager.getState().namn, forare: jag.forare, tid, nar: klocka(), svarighet: lage === 'lopp' ? svarighet : null, hjalpratt })
-        lagg(`${arstid}-${slag}`, rad)
+        lagg(`${arstid}-${slag}`, rad, true)
       }
       visa({ nya: { ...nya, rader } })
     },
     skriv: (utkast: string) => lager.setState({ utkast }),
     spara,
     async hamta(arstid: Lage) {
+      visa() // en annan flik kan ha skrivit
       if (!server) return
       await Promise.all(LISTSLAG.map(async (slag) => {
         const lista = `${arstid}-${slag}` as const, fraga = ++nr
@@ -246,4 +255,8 @@ export function skapaTopplista({ lagring = () => localStorage, server = null, kl
 const ADRESS = import.meta.env.VITE_TOPPLISTA as string | undefined
 export const topplista = skapaTopplista({ server: ADRESS ? servern(ADRESS) : null })
 export const useTopp = topplista.lager
-if (ADRESS && typeof window !== 'undefined') window.addEventListener('online', () => void topplista.tomKo())
+if (ADRESS && typeof window !== 'undefined') {
+  window.addEventListener('online', () => void topplista.tomKo())
+  // Den som stänger sidan lämnar resultatet
+  window.addEventListener('pagehide', (e) => { if (!e.persisted) topplista.spara() })
+}

@@ -59,13 +59,24 @@ const rad = (tid, o = {}) => ({ id: `r${tid}-${o.nar ?? 1}`, namn: 'Kalle', fora
 /** Kör ett låtsaslopp i mål och sparar med ett namn. */
 const kor = (t, varv, mal, namn, o) => { t.anmal(latslopp(o), kart(varv, mal)); if (namn !== undefined) { t.skriv(namn); t.spara() } }
 const namnen = (t, lista) => visad(t.lager.getState(), lista).rader.map((r) => r.namn)
+const vila = (ms) => new Promise((r) => setTimeout(r, ms))
+/** En server i minnet där svaren tar olika lång tid, i ms. En ny rad syns för andra först när den är sparad, som i server/lager.mjs. */
+const trogserver = (get, post) => {
+  const s = {
+    listor: {}, get, post,
+    hamta: async (l) => { const r = s.listor[l] ?? []; await vila(s.get); return r },
+    skicka: async (l, r) => { await vila(s.post); if (!s.listor[l]?.some((o) => o.id === r.id)) s.listor[l] = ordna([...(s.listor[l] ?? []), r]); return { rader: s.listor[l], plats: null } }
+  }
+  return s
+}
 const vanta = async (f, ms = 2000) => { for (const slut = Date.now() + ms; Date.now() < slut;) { if (f()) return true; await new Promise((r) => setTimeout(r, 10)) } return false }
 
 const PROV = {
   namn() {
     for (const [in_, ut, vad] of [
       ['  Kalle  ', 'Kalle', 'mellanslag i kanterna'], ['Ka\u0000l\nle\t K', 'Kal le K', 'styrtecken'], ['Anna\u200b\u202eB\ufeff', 'AnnaB', 'osynliga tecken'], ['abcdefghijklmnopqrst', 'abcdefghijklmn', 'för långt'],
-      ['abcdefghijklm nop', 'abcdefghijklm', 'inget mellanslag sist efter kapningen'], ['😀'.repeat(20), '😀'.repeat(14), 'hela tecken kapas'], ['   ', '', 'bara mellanslag'], [null, '', 'inget alls'], [{}, '', 'något helt annat'], ['A\u0301sa', 'Ása', 'accenter'], ['a' + '\u0336'.repeat(30), 'a\u0336\u0336', 'höga staplar av accenter']
+      ['abcdefghijklm nop', 'abcdefghijklm', 'inget mellanslag sist efter kapningen'], ['😀'.repeat(20), '😀'.repeat(14), 'hela tecken kapas'], ['   ', '', 'bara mellanslag'], [null, '', 'inget alls'], [{}, '', 'något helt annat'], ['A\u0301sa', 'Ása', 'accenter'], ['a' + '\u0336'.repeat(30), 'a\u0336\u0336', 'höga staplar av accenter'],
+      ['\u3164\u3164', '', 'bokstäver som inte syns'], ['\u2800', '', 'tom punktskrift'], ['Bo\u3164\u2800\u115f', 'Bo', 'osynligt efter ett namn'], ['\ufe0f\u0301', '', 'accenter utan bokstav'], ['❤\ufe0f', '❤\ufe0f', 'hjärtat behåller sin färg']
     ]) ok(rensaNamn(in_) === ut, `${vad}: ${JSON.stringify(rensaNamn(in_))}`)
   },
   ordning() {
@@ -100,7 +111,7 @@ const PROV = {
     kor(t, MINST.varv, MINST.lopp, 'Precis')
     ok(namnen(t, 'jul-varv').length === 1 && namnen(t, 'jul-lopp').length === 1, 'precis på gränsen går bra')
   },
-  enheten() {
+  async enheten() {
     const m = minnet(), t = skapaTopplista({ lagring: () => m }), s = () => t.lager.getState(), jag = kart(27.5)
     // Varven räknas när de körs, även om loppet aldrig blir klart
     const l = latslopp()
@@ -127,6 +138,9 @@ const PROV = {
     t.anmal(latslopp(), kart(20, 60, { manniska: false }))
     ok(!namnen(t, 'jul-lopp').includes('') && s().listor['jul-lopp'].length === 1, 'datorn hamnar aldrig på listan')
     // Två flikar
+    const nyast = skapaTopplista({ lagring: () => m }), gammal = skapaTopplista({ lagring: () => m })
+    kor(nyast, null, 90, 'Ny', { lage: 'fri' }); await gammal.hamta('jul')
+    ok(namnen(gammal, 'jul-bullar').join() === 'Ny', 'det som sparats i en annan flik syns när listan öppnas')
     const a = skapaTopplista({ lagring: () => m }), b = skapaTopplista({ lagring: () => m })
     kor(a, 25, null, 'A', { arstid: 'dag' }); kor(b, 24, null, 'B', { arstid: 'dag' })
     a.lager.setState({}); kor(a, 26, null, 'A2', { arstid: 'dag' })
@@ -145,9 +159,35 @@ const PROV = {
       try { const t = skapaTopplista({ lagring: () => m }); kor(t, 25, 80, 'Kalle'); gick = namnen(t, 'jul-varv').join() === 'Kalle' && JSON.parse(m.getItem('rallarrallyt-topp')).namn === 'Kalle' } catch (e) { gick = false; console.log(e) }
       ok(gick, `trasigt minne: ${text.slice(0, 40)}`)
     }
-    const m = minnet(); m.setItem('rallarrallyt-topp', JSON.stringify({ namn: 'x\u0000'.repeat(40), listor: { 'jul-varv': [rad(30), null, { id: 'a', tid: 'fort' }, { id: 'b', tid: 25, forare: 'toString', svarighet: 'omöjlig', namn: ['x'] }, rad(28)] } }))
+    const m = minnet(); m.setItem('rallarrallyt-topp', JSON.stringify({ namn: 'x\u0000'.repeat(40), listor: { 'jul-varv': [rad(30), null, { id: 'a', tid: 'fort' }, { id: 'b', tid: 25, forare: 'toString', svarighet: 'omöjlig', namn: ['x'], nar: 1e300 }, rad(28)] } }))
     const s = skapaTopplista({ lagring: () => m }).lager.getState()
-    ok(s.namn === 'x'.repeat(14) && s.listor['jul-varv'].map((r) => r.tid).join() === '25,28,30' && s.listor['jul-varv'][0].forare === 'rav' && s.listor['jul-varv'][0].svarighet === null, 'halvt trasigt minne: de hela raderna finns kvar')
+    ok(s.namn === 'x'.repeat(14) && s.listor['jul-varv'].map((r) => r.tid).join() === '25,28,30' && s.listor['jul-varv'][0].forare === 'rav' && s.listor['jul-varv'][0].svarighet === null && dagtext(s.listor['jul-varv'][0].nar) === '', 'halvt trasigt minne: de hela raderna finns kvar')
+  },
+  /** Svar som kommer om varandra, och två flikar på samma minne. */
+  async ordningsfoljd() {
+    for (const [get, post, vad] of [[5, 40, 'listan svarar före raden'], [40, 5, 'listan frågades före raden men svarar efter']]) {
+      const s = trogserver(get, post), t = skapaTopplista({ lagring: minnet, server: s })
+      await t.hamta('jul')
+      kor(t, 25, 80, 'Kalle'); void t.hamta('jul')
+      await vanta(() => !t.lager.getState().ko.length); await vila(60)
+      ok(namnen(t, 'jul-varv').join() === 'Kalle' && namnen(t, 'jul-lopp').join() === 'Kalle', `${vad}: den nya tiden står kvar på båda listorna`)
+    }
+    const m = minnet(), s = trogserver(1, 1), flik = (o) => skapaTopplista({ lagring: () => m, server: s, ...o }), a = flik(), b = flik(), l = latslopp(), jag = kart(27)
+    a.anmal(l, jag); await b.hamta('jul'); await vila(20)
+    ok(!s.listor['jul-varv'] && b.lager.getState().ko.length === 1, 'en annan flik skickar inte raden medan loppet pågår')
+    jag.bastaVarv = 24.5; a.anmal(l, jag); a.skriv('Kalle'); a.spara()
+    ok(await vanta(() => !a.lager.getState().ko.length) && s.listor['jul-varv'].length === 1 && s.listor['jul-varv'][0].namn === 'Kalle' && s.listor['jul-varv'][0].tid === 24.5, 'så det bästa varvet kommer fram, med rätt namn')
+    a.anmal(latslopp(), kart(26)); await flik({ klocka: () => Date.now() + 36e5 + 1 }).hamta('jul')
+    ok(await vanta(() => s.listor['jul-varv'].length === 2), 'en flik som stängdes mitt i ett lopp: raden skickas av nästa efter en timme')
+    // Gatans lista kommer först efter målgången, och enheten har tio bättre tider
+    const e = minnet(); e.setItem('rallarrallyt-topp', JSON.stringify({ namn: 'Förr', listor: { 'jul-varv': Array.from({ length: 10 }, (_, i) => rad(20 + i / 10)) }, ko: [] }))
+    const q = trogserver(1, 1), t = skapaTopplista({ lagring: () => e, server: q }), nu = () => t.lager.getState(), p = () => placering(nu(), 'varv', nu().nya, nu().nya.rader.varv)
+    kor(t, 30, null, undefined)
+    ok(p().plats === null && p().kvar > 0, 'för långsam för enheten medan gatans lista är okänd')
+    await t.hamta('jul')
+    ok(p().gata && p().plats === 1 && !q.listor['jul-varv'], 'men får sin plats, och sitt namnfält, när gatans lista kommer')
+    t.skriv('Kalle'); t.spara()
+    ok(await vanta(() => !nu().ko.length) && q.listor['jul-varv']?.[0].namn === 'Kalle', 'och skickas med namnet man valde')
   },
   async servern() {
     const s = latsasserver(), adress = await s.starta(), m = minnet(), ny = (minne = m) => skapaTopplista({ lagring: () => minne, server: servern(adress, 250) }), t = ny(), nu = () => t.lager.getState()
@@ -315,7 +355,15 @@ createRoot(ram).render(createElement(Spelrutor))`
     ok(ruta.y > 0 && ruta.y + ruta.height <= Math.min(h, knapp.y), `${n}: namnfältet syns utan att rulla`)
     ok((await falt.inputValue()) === 'Kalle', `${n}: ifyllt med namnet från förra gången`)
     await s.waitForTimeout(700)
+    const status = () => s.locator('.rr-toppruta [role=status]').allTextContents()
+    ok((await status()).at(-1) === '', `${n}: rutan för beskedet till skärmläsaren finns från början`)
     await falt[finger ? 'tap' : 'click']()
+    if (!finger) {
+      ok((await s.locator('.rr-resultat .rr-knapprad').boundingBox()).y === knapp.y, `${n}: knapparna står still när man klickar i fältet`)
+      await falt.fill('Ka'); await s.keyboard.press('Escape')
+      ok((await falt.inputValue()) === 'Kalle' && (await laget(s)).skede === 'resultat' && (await fokus(s)) === 'Kör igen', `${n}: Esc ångrar det man skrev och lämnar bara fältet`)
+      await falt.click()
+    }
     if (finger) {
       // Ett tangentbord som täcker undre halvan, som på en telefon
       const syns = Math.round(h * (h > w ? 0.56 : 0.44))
@@ -335,6 +383,7 @@ createRoot(ram).render(createElement(Spelrutor))`
     await s.waitForSelector('.rr-toppsparat')
     const e = await laget(s)
     ok(e.topp.namn === 'wasd xzcrp c' && e.topp.listor['jul-varv'].some((r) => r.namn === 'wasd xzcrp c') && e.skede === 'resultat', `${n}: Enter sparar, och loppet startar inte om`)
+    ok((await status()).at(-1) === 'Sparat som wasd xzcrp c.', `${n}: beskedet läses upp`)
     ok((await fokus(s)) === 'Kör igen' && await s.evaluate(() => !document.querySelector('.rr-ark').style.bottom && !document.querySelector('[data-skriver]')), `${n}: tillbaka på Kör igen`)
     await granska(s, `${n} sparat`); await foto(s, `${n}-sparat`)
     await tryck('Se topplistan'); await foto(s, `${n}-lista-efter`)
@@ -353,7 +402,8 @@ createRoot(ram).render(createElement(Spelrutor))`
     // Första gången, i fri körning, utan namn
     let s = await oppna(390, 844, { arstid: 'dag' })
     await s.evaluate(() => T.mal(92.31, null, 'fri', { forare: 'skata' })); await s.waitForSelector('.rr-toppruta'); await granska(s, 'bullarna'); await foto(s, 'bullar-tomt')
-    await s.evaluate(() => T.lager.spel.tillMenyn())
+    await s.waitForTimeout(1300); await s.locator('#rr-toppnamn').focus(); await s.keyboard.press('Escape')
+    ok((await laget(s)).skede === 'resultat', 'första Esc lämnar fältet'); await s.keyboard.press('Escape')
     ok((await laget(s)).topp.listor['dag-bullar'][0].namn === '' && (await s.locator('.rr-meny').textContent()).includes('Du leder med 1:32,31'), 'utan namn: hemlig förare, och tiden att slå i menyn')
     await s.context().close()
     // Med server

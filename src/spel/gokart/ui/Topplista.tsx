@@ -1,5 +1,5 @@
 /** Topplistan: rutan med alla listor, och beskedet i resultatet när en ny tid kom med. */
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { useSpel } from '../lager'
 import { arMin, LISTSLAG, MEST, NAMNLANGD, placering, topplista, useTopp, visad, type Listslag, type Topprad } from '../topplista'
 import { FORARE } from '../typer'
@@ -64,8 +64,7 @@ export function Toppruta({ oppna }: { oppna(slag: Listslag): void }) {
   const hela = !!s.gata[`${nya.arstid}-${b.slag}`]
   const spara = (e: FormEvent) => {
     e.preventDefault()
-    // Fältet försvinner. Fokus går till Kör igen, och telefonens tangentbord fälls ner
-    falt.current?.closest('.rr-ark')?.querySelector<HTMLElement>('[data-forst]')?.focus({ preventScroll: true })
+    lamna(falt.current!)
     topplista.spara()
   }
   return (
@@ -75,41 +74,55 @@ export function Toppruta({ oppna }: { oppna(slag: Listslag): void }) {
         <b>Plats {b.plats} {b.gata ? 'på gatans topplista' : hela ? 'på den här enheten' : 'på topplistan'}</b>
         <span>{LISTA[b.slag].satt} {tidtext(b.tid)}.{c && ` ${LISTA[c.slag].det} gav plats ${c.plats}.`}{b.kvar && ` ${sek(b.kvar)} sekunder till gatans plats ${MEST}.`}</span>
       </p>
-      {nya.klar ? (
-        <p className="rr-toppsparat"><span>Sparat som <b>{s.namn || HEMLIG}</b>.</span><button type="button" className="rr-liten" onClick={() => oppna(b.slag)}>Se topplistan</button></p>
-      ) : (
+      {!nya.klar && (
         <form onSubmit={spara}>
           <label className="rr-dold" htmlFor="rr-toppnamn">Ditt namn på topplistan</label>
           <Namnfalt falt={falt} namn={s.utkast} />
           <button type="submit">Spara</button>
         </form>
       )}
+      {/* Finns från början, tom: skärmläsaren läser upp det som ändras i den */}
+      <p className={nya.klar ? 'rr-toppsparat' : 'rr-dold'}>
+        <span role="status">{nya.klar && <>Sparat som <b>{s.namn || HEMLIG}</b>.</>}</span>
+        {nya.klar && <button type="button" className="rr-liten" onClick={() => oppna(b.slag)}>Se topplistan</button>}
+      </p>
     </div>
   )
 }
 
+/** Fokus går från fältet till Kör igen, och telefonens tangentbord fälls ner. */
+const lamna = (falt: HTMLElement) => falt.closest('.rr-ark')?.querySelector<HTMLElement>('[data-forst]')?.focus({ preventScroll: true })
+
 /**
- * Får aldrig fokus av sig självt. Telefonens tangentbord lägger sig ovanpå sidan: så länge man skriver slutar arket där tangentbordet börjar,
+ * Får aldrig fokus av sig självt. Telefonens tangentbord lägger sig ovanpå sidan: så länge det är uppe slutar arket där tangentbordet börjar,
  * och fältet rullas fram.
  */
 function Namnfalt({ falt, namn }: { falt: RefObject<HTMLInputElement | null>; namn: string }) {
+  const fore = useRef(namn)
+  /** Esc ger tillbaka det ifyllda namnet och lämnar fältet. Först nästa Esc stänger arket, och då sparas det. */
+  const angra = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return
+    e.stopPropagation()
+    if (e.nativeEvent.isComposing) return
+    topplista.skriv(fore.current)
+    lamna(falt.current!)
+  }
   useEffect(() => {
     const f = falt.current!, ark = f.closest<HTMLElement>('.rr-ark')!, v = window.visualViewport, slut = new AbortController(), o = { signal: slut.signal }
     const flytta = () => {
-      const ram = ark.parentElement!.getBoundingClientRect(), skriver = document.activeElement === f, over = v && skriver && v.scale < 1.1 ? Math.max(0, ram.bottom - v.offsetTop - v.height) : 0
-      ark.toggleAttribute('data-skriver', skriver)
+      const ram = ark.parentElement!.getBoundingClientRect(), over = v && document.activeElement === f && v.scale < 1.1 ? Math.max(0, ram.bottom - v.offsetTop - v.height) : 0
+      ark.toggleAttribute('data-skriver', over > 80)
       ark.style.top = over > 80 ? `${Math.max(0, v!.offsetTop - ram.top)}px` : ''
       ark.style.bottom = over > 80 ? `${over}px` : ''
       if (over > 80) f.scrollIntoView({ block: 'center' })
     }
     v?.addEventListener('resize', flytta, o)
     v?.addEventListener('scroll', flytta, o)
-    f.addEventListener('focus', () => ark.setAttribute('data-skriver', ''), o)
     return () => {
       slut.abort()
       ark.removeAttribute('data-skriver')
       ark.style.top = ark.style.bottom = ''
     }
   }, [falt])
-  return <input ref={falt} id="rr-toppnamn" type="text" value={namn} maxLength={NAMNLANGD} placeholder="Förnamn eller smeknamn" autoComplete="off" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done" onChange={(e) => topplista.skriv(e.target.value)} />
+  return <input ref={falt} id="rr-toppnamn" type="text" value={namn} maxLength={NAMNLANGD} placeholder="Förnamn eller smeknamn" autoComplete="off" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done" onKeyDown={angra} onChange={(e) => topplista.skriv(e.target.value)} />
 }
