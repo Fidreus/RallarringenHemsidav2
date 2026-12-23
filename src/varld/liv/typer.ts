@@ -104,6 +104,10 @@ export interface Foljbar {
   gor?(): string
   /** Hur kul det är att titta på den just nu, 0 till 1: en sovande katt 0,2, Sigge framför en bil som väntar 1. Vyn "Livet på gatan" väljer efter det. */
   intresse?(): number
+  /** Mitt i något som man vill se slutet på: en nisse som hoppar upp i ett fönster ska få landa innan kameran åker vidare. */
+  upptagen?(): boolean
+  /** Står den vid ett fönster som den snart hoppar upp i: punkten där den kommer att hänga. Kameran ställer sig så att den syns där också. */
+  vidFonster?(): Readonly<{ x: number; y: number; z: number }> | null
 }
 
 export interface Liv extends Del {

@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, LoadingManager, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Vector3, type Camera, type Material, type Object3D } from 'three/webgpu'
+import { BufferAttribute, BufferGeometry, Group, Line3, LoadingManager, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Vector3, type Camera, type Material, type Object3D } from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { SKUGGLAGER, uSno } from '../miljo'
 import type { Sammanhang } from '../typer'
@@ -39,6 +39,20 @@ const MATERIAL = {
   rod: () => lackMaterial('rod'), lack: () => lackMaterial('ovriga'), detalj: () => detaljMaterial(), rullar: () => detaljMaterial(true),
   glas: () => glasMaterial(), sno: () => snoMaterial(), skuggkropp: () => new MeshBasicNodeMaterial()
 }
+/** Hur långt varje hörn i vindrutan (alfa 1) har till rutans kant, i den blå kanalen: 1 = 60 cm. Där inne går den svarta tryckta randen (se glasMaterial). */
+function tryckkant(o: Mesh) {
+  const { color: c, position: p } = o.geometry.attributes, ix = o.geometry.index!, S = o.scale.x, kanter = new Map<string, [number, number]>(), rutan = new Set<number>()
+  const id = (i: number) => `${Math.round(p.getX(i) * 9999)},${Math.round(p.getY(i) * 9999)},${Math.round(p.getZ(i) * 9999)}`
+  for (let t = 0; t < ix.count; t += 3) if (c.getW(ix.getX(t)) > 0.8) for (let k = 0; k < 3; k++) {
+    // En kant som bara en triangel har ligger ytterst
+    const i = ix.getX(t + k), j = ix.getX(t + ((k + 1) % 3)), a = id(i), b = id(j), n = a < b ? `${a} ${b}` : `${b} ${a}`
+    rutan.add(i)
+    if (!kanter.delete(n)) kanter.set(n, [i, j])
+  }
+  const bitar = [...kanter.values()].map(([i, j]) => new Line3(new Vector3().fromBufferAttribute(p, i), new Vector3().fromBufferAttribute(p, j))), h = new Vector3(), q = new Vector3()
+  for (const i of rutan) { h.fromBufferAttribute(p, i); c.setZ(i, Math.min(1, (Math.min(...bitar.map((l) => l.closestPointToPoint(h, true, q).distanceTo(h))) * S) / 0.6)) }
+}
+
 /** Håller reda på vad en bil lånat. */
 export class Lan {
   #tagna: string[] = []
@@ -50,6 +64,7 @@ export class Lan {
     const svar = lana(nyckel, async () => {
       const { scene } = await laddare[ko].loadAsync(`${import.meta.env.BASE_URL}tillgangar/modeller/bilar/${nyckel}`), nat: Record<string, Mesh> = {}
       scene.traverse((o) => { if (o instanceof Mesh) { (o.material as Material).dispose(); nat[o.userData.name as string] = o } })
+      if (nat.glas) tryckkant(nat.glas)
       return nat
     }, (p) => p.then((nat) => Object.values(nat).forEach((o) => o.geometry.dispose()), () => {}))
     return svar

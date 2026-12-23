@@ -7,6 +7,8 @@ export const LEDER = 23, PALETT = LEDER * 3, LAMPA = PALETT + 6, REGLAGE = LAMPA
 export const BUFFERT = 1024, FLEST = Math.floor(BUFFERT / RADER)
 
 const tmp = new Float64Array(12)
+/** Som Math.hypot, men utan skräp: den här räknas hundratals gånger per bild. */
+const langd = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z)
 
 export class Skelett {
   /** Ledernas lägen i världen, tolv tal per led. */
@@ -46,9 +48,9 @@ export class Skelett {
   }
   /** En led på en given plats, med y-axeln från (dx, dy, dz) sett uppåt: i vila pekar lemmen rakt ner. f = ungefär framåt. */
   lem(i: number, px: number, py: number, pz: number, dx: number, dy: number, dz: number, fx: number, fy: number, fz: number, s: number, tjock = 1) {
-    const m = this.m, o = i * 12, l = Math.hypot(dx, dy, dz) || 1, ax = -dx / l, ay = -dy / l, az = -dz / l, d = fx * ax + fy * ay + fz * az
+    const m = this.m, o = i * 12, l = langd(dx, dy, dz) || 1, ax = -dx / l, ay = -dy / l, az = -dz / l, d = fx * ax + fy * ay + fz * az
     let zx = fx - ax * d, zy = fy - ay * d, zz = fz - az * d
-    const q = Math.hypot(zx, zy, zz) || 1
+    const q = langd(zx, zy, zz) || 1
     zx /= q; zy /= q; zz /= q
     const xx = ay * zz - az * zy, xy = az * zx - ax * zz, xz = ax * zy - ay * zx, t = s * tjock
     m[o] = xx * t; m[o + 1] = ax * s; m[o + 2] = zx * t; m[o + 3] = px
@@ -62,11 +64,11 @@ export class Skelett {
   boj(i: number, j: number, H: Float64Array, h: number, mx: number, my: number, mz: number, kx: number, ky: number, kz: number, l1: number, l2: number, s: number, framK: 1 | -1, ut: Float64Array, u = 0) {
     const x = H[h], y = H[h + 1], z = H[h + 2]
     let dx = mx - x, dy = my - y, dz = mz - z
-    const l = Math.hypot(dx, dy, dz) || 1e-6, d = Math.min(l, (l1 + l2) * 0.9985)
+    const l = langd(dx, dy, dz) || 1e-6, d = Math.min(l, (l1 + l2) * 0.9985)
     dx /= l; dy /= l; dz /= l
     const a = Math.max(-l1, Math.min(l1, (l1 * l1 - l2 * l2 + d * d) / (2 * d))), hojd = Math.sqrt(Math.max(0, l1 * l1 - a * a)), k = kx * dx + ky * dy + kz * dz
     let px = kx - dx * k, py = ky - dy * k, pz = kz - dz * k
-    const q = Math.hypot(px, py, pz) || 1
+    const q = langd(px, py, pz) || 1
     px /= q; py /= q; pz /= q
     const bx = x + dx * a + px * hojd, by = y + dy * a + py * hojd, bz = z + dz * a + pz * hojd, ex = x + dx * d, ey = y + dy * d, ez = z + dz * d
     this.lem(i, x, y, z, bx - x, by - y, bz - z, px * framK, py * framK, pz * framK, s)
@@ -107,7 +109,7 @@ export class Fjader {
       v[0] += ((x - p[0]) * this.styvhet - v[0] * this.broms) * h; v[1] += ((y - p[1]) * this.styvhet - v[1] * this.broms - this.tyngd) * h; v[2] += ((z - p[2]) * this.styvhet - v[2] * this.broms) * h
       p[0] += v[0] * h; p[1] += v[1] * h; p[2] += v[2] * h
     }
-    const dx = p[0] - x, dy = p[1] - y, dz = p[2] - z, l = Math.hypot(dx, dy, dz)
+    const dx = p[0] - x, dy = p[1] - y, dz = p[2] - z, l = langd(dx, dy, dz)
     if (l > langst) { const k = langst / l; p[0] = x + dx * k; p[1] = y + dy * k; p[2] = z + dz * k }
   }
 }

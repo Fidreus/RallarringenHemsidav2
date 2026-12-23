@@ -4,7 +4,7 @@
  * som återanvänds, så det skapas inget skräp medan man kör.
  */
 import {
-  AddEquation, BufferGeometry, CustomBlending, DataTexture, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferGeometry,
+  AddEquation, BufferGeometry, CustomBlending, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferGeometry,
   InstancedInterleavedBuffer, InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial,
   OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, SrcColorFactor, UnsignedByteType, ZeroFactor, type Camera, type NodeBuilder
 } from 'three/webgpu'
@@ -58,7 +58,7 @@ function geometri(p: number[], i: number[]) {
 }
 
 const FALT = ['iA', 'iB', 'iC', 'iD', 'iE']
-/** En ring av bitar. `ny` ger platsen att skriva på, den äldsta skrivs över. */
+/** En ring av bitar. `ny` ger platsen att skriva på, den äldsta skrivs över. Bufferten är inte DynamicDrawUsage: då skickar three hela ringen till grafikkortet varje bild. */
 class Ring {
   readonly d: Float32Array
   readonly geo = new InstancedBufferGeometry()
@@ -75,7 +75,6 @@ class Ring {
     this.bredd = falt * 4
     this.d = new Float32Array(n * this.bredd)
     this.#buf = new InstancedInterleavedBuffer(this.d, this.bredd, 1)
-    this.#buf.setUsage(DynamicDrawUsage)
     this.geo.index = bas.index
     for (const k of Object.keys(bas.attributes)) this.geo.setAttribute(k, bas.attributes[k])
     for (let k = 0; k < falt; k++) this.geo.setAttribute(FALT[k], new InterleavedBufferAttribute(this.#buf, 4, k * 4))

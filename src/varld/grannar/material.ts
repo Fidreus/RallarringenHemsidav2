@@ -189,10 +189,11 @@ function lampa() {
   return m
 }
 
-/** Lampors och fönsters sken på vägg och mark: mjuka fläckar som läggs på. uv = -1..1, data.x = 1 om det bara gäller jul. */
+/** Lampors och fönsters sken på vägg och mark: mjuka fläckar som läggs på. uv = -1..1, data.x = 1 om det bara gäller jul, data.y = 1 för dem på marken: de dras lite mot kameran, annars skär snön av dem i en rak kant. De på väggen ligger still, annars bleks husnumren framför dem. */
 function sken() {
-  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), f = farg(), q = T.uv() as Nod
-  const a = T.max(q.dot(q).oneMinus(), 0) as Nod
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), f = farg(), q = T.uv() as Nod
+  const a = T.max(q.dot(q).oneMinus(), 0) as Nod, p = T.positionGeometry as Nod, dit = T.cameraPosition.sub(p) as Nod, langt = dit.length() as Nod
+  m.positionNode = p.add(dit.div(langt).mul(langt.sub(1.5).max(0).mul(0.08).min(0.45)).mul(data().y)) as Nod
   m.colorNode = f.rgb.mul(f.rgb).mul(a.mul(a).mul(a.mul(0.6).add(0.4))).mul(uNatt).mul(T.mix(1, uJul, data().x)) as Nod
   return m
 }

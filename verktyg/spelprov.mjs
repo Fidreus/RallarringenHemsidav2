@@ -872,6 +872,14 @@ Object.assign(PROV, {
     const ga = (fro) => { let h = 0; ettLopp(loppval({ fro, svarighet: 'vild' }), 'van', (l) => { h = (Math.imul(h, 31) + Math.round(l.sigge.x * 1e4) + Math.round(l.sigge.z * 1e4) + Math.round(l.karts[3].x * 1e4)) | 0 }); return h }
     const [a, c, d] = [ga(5), ga(5), ga(6)]
     ok(a === c && a !== d, 'samma frö ger samma promenad, ett annat en annan')
+  },
+  /** Snön plogas efter en avskrift av banan (varld/mark/plogfri.ts). Flyttas banan utan den kör karten i en snövall. */
+  async plogfri() {
+    const { KORLINJE, BALAR } = await server.ssrLoadModule('/src/varld/mark/plogfri.ts'), { tillRam } = await server.ssrLoadModule('/src/varld/gata/mark/former.ts'), b = bana('jul')
+    const till = (linjer, x, z) => { let d = 99; const p = tillRam(x, z); for (const l of linjer) for (let i = 1; i < l.length; i++) { const [a, c] = [l[i - 1], l[i]], ex = c[0] - a[0], ez = c[1] - a[1], t = Math.min(1, Math.max(0, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ez) / (ex * ex + ez * ez))); d = Math.min(d, Math.hypot(p[0] - a[0] - ex * t, p[1] - a[1] - ez * t)) } return d }
+    const mitt = Math.max(...b.punkter.map((p) => till([KORLINJE], p.x, p.z))), halm = Math.max(...b.vaggar.filter((v) => v.slag === 'halm').map((v) => till(BALAR, (v.a[0] + v.b[0]) / 2, (v.a[1] + v.b[1]) / 2)))
+    ok(mitt < 0.5, `mittlinjen är högst ${r2(mitt)} m från den plogade linjen`)
+    ok(halm < 0.8, `halmbalarna är högst ${r2(halm)} m från de avskrivna raderna`)
   }
 })
 

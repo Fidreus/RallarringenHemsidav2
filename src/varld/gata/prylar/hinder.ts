@@ -1,5 +1,5 @@
 /** Hinder för kameran och spelet: allt fast som gatuprylarna ställer ut, som rektanglar och cirklar i världens plan. Ren räkning utan three. */
-import { BAGAR, BREVLADOR, CYKLAR, FLAGGSTANG, GATUSKYLTAR, GUNGA, KARL, KRUKOR, LEKSTUGA, LYKTOR, MOBLER, MURAR, SKAP, STAKET, STENAR, STUDSMATTOR, TAVLA, TRADSKYDD, TUNNA, type Mobel } from './lista'
+import { BAGAR, BREVLADOR, CYKLAR, FLAGGSTANG, GATUSKYLTAR, GUNGA, KARL, KLATTER, KRUKOR, LEKSTUGA, LYKTOR, MOBLER, MURAR, SKAP, STAKET, STENAR, STUDSMATTOR, TAVLA, TRADSKYDD, TUNNA, VAXTHUS, ODLING, type Mobel } from './lista'
 
 export type Hinderslag = 'lykta' | 'staket' | 'mur' | 'sten' | 'brevlada' | 'skap' | 'skylt' | 'flaggstang' | 'mobel' | 'kruka' | 'cykel'
 /** x, z = mitten, l = längd i riktningen v (vinkeln från x mot z), b = bredd, h = höjd över marken, allt i meter. */
@@ -21,6 +21,8 @@ export const HINDER: readonly Hinder[] = [
   ...GATUSKYLTAR.map((g) => cirkel('skylt', g.x, g.z, 0.12, 2.6)), ...BAGAR.map((g) => cirkel('skylt', g.x, g.z, 0.22, 1.3)), ...linje('skylt', [TAVLA.a, TAVLA.b], 0.12, TAVLA.h + TAVLA.over),
   cirkel('flaggstang', FLAGGSTANG.x, FLAGGSTANG.z, 0.2, FLAGGSTANG.h),
   ...MOBLER.map((m) => cirkel('mobel', m.x, m.z, ...MOBELMATT[m.slag])), ...STUDSMATTOR.map((s) => cirkel('mobel', s.x, s.z, s.r, s.stolpar ? 2.5 : 0.9)), rekt('mobel', LEKSTUGA.x, LEKSTUGA.z, 2, 2.5, -LEKSTUGA.v, 2.3), cirkel('mobel', GUNGA.x, GUNGA.z, 1.1, 1.9),
+  // Dammen bakom nr 64, så att ingen går på vattnet, och det som står i trädgårdarna intill
+  cirkel('mobel', -90.3, 7.1, 4.2, 0.3), rekt('mobel', VAXTHUS.x, VAXTHUS.z, VAXTHUS.b, VAXTHUS.d, 0, VAXTHUS.nock), cirkel('mobel', KLATTER.x, KLATTER.z, 1.7, 2.1), ...ODLING.map((o) => rekt('mobel', o.x, o.z, o.b, o.d, -o.v, o.h)),
   ...TRADSKYDD.map(([x, z]) => cirkel('mobel', x, z, 0.42, 0.55)), cirkel('kruka', TUNNA.x, TUNNA.z, TUNNA.r, 0.8), ...KARL.map((k) => cirkel('mobel', k.x, k.z, 0.4, 1.05)),
   ...KRUKOR.map((k) => cirkel('kruka', k.x, k.z, k.r, k.h + 0.2)), ...CYKLAR.map((c) => rekt('cykel', c.x, c.z, 1.75, 0.5, c.v, 1.02))
 ]

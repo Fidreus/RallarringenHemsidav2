@@ -19,7 +19,7 @@ interface Slinga {
 }
 
 /** Första punkten i turen över hela gatan: från nordost, med gatan rakt in i bilden. */
-export const HELA: { fran: P3; mot: P3 } = { fran: [104, 58, -168], mot: [-16, 0, -8] }
+export const HELA: { fran: P3; mot: P3 } = { fran: [104, 58, -168], mot: [-16, 0.2, -8] }
 const HELATUREN: readonly (readonly [P3, P3])[] = [
   [HELA.fran, HELA.mot],
   [[62, 44, -112], [-34, 0, 14]],

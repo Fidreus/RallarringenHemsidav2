@@ -79,12 +79,30 @@ async function granska(s, namn) {
   await s.screenshot({ path: `${mapp}/${namn.replaceAll(' ', '-')}.png` })
 }
 const laget = (s) => s.evaluate(() => ({ lage: document.documentElement.dataset.lage, gar: !!document.querySelector('.kors'), x: window.__varld.kamera.position.x, y: window.__varld.kamera.position.y, z: window.__varld.kamera.position.z, sagt: document.querySelector('[aria-live], [role=status]')?.textContent ?? '' }))
+/** När kameran följer någon står det ingenting i bilden, och ingen mening om vad som händer någonstans på sidan. */
+const utanText = async (s, n) => {
+  const t = await s.evaluate(() => [
+    ...[...document.querySelectorAll('.bild *')].filter((e) => e.getBoundingClientRect().width > 1 && [...e.childNodes].some((c) => c.nodeType === 3 && c.data.trim()) && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((e) => e.textContent),
+    ...window.__varld.liv.foljbara.map((f) => f.gor?.()).filter((m) => m && document.body.textContent.includes(m))
+  ])
+  ok(!t.length, `${n}: text när kameran följer: ${t.join(' | ')}`)
+}
 const fokus = (s) => s.evaluate(() => document.activeElement?.ariaLabel || document.activeElement?.textContent.trim().slice(0, 20))
 
 if (gor('rutor')) for (const [w, h, finger] of [[1920, 1080, 0], [1440, 900, 0], [1280, 720, 0], [1024, 768, 0], [844, 390, 1], [667, 375, 1], [390, 844, 1], [360, 640, 1], [320, 568, 1]]) {
   const s = await oppna({ viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h}`, tryck = (namn) => s.getByRole('button', { name: namn })[finger ? 'tap' : 'click']()
   await tryck('Så styr du'); await s.waitForTimeout(100) // under julen öppnas guiden inte av sig själv
   await granska(s, `${n} titta`)
+  if (finger) {
+    // Guiden täcker en stor del av bilden: fingret ska gå igenom den när man drar, men ett tryck på den flyttar ingenting
+    const g = await s.locator('.guide').boundingBox(), x = g.x + g.width / 2, y = g.y + g.height * 0.7, k = await s.context().newCDPSession(s), rikt = () => s.evaluate(() => window.__varld.kamera.quaternion.toArray())
+    const peka = (type, p) => k.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p, y }] : [] }), a = await rikt()
+    await peka('touchStart', x); for (let i = 1; i <= 8; i++) { await peka('touchMove', x + i * 10); await s.waitForTimeout(16) } await peka('touchEnd'); await s.waitForTimeout(250)
+    const b = await rikt(), gar = () => s.locator('.vyer button', { hasText: 'Sluta gå' }).isVisible()
+    ok(Math.abs(a.reduce((q, v, i) => q + v * b[i], 0)) < 0.99995, `${n}: det går inte att dra i bilden genom guiden`)
+    await s.touchscreen.tap(x, y); await s.waitForTimeout(250)
+    ok(!(await gar()) && (await s.locator('.guide').isVisible()), `${n}: ett tryck på guiden flyttar kameran`)
+  }
   await tryck('Gå på gatan'); await s.waitForTimeout(400)
   await granska(s, `${n} går`)
   await tryck('Stäng guiden'); await s.waitForTimeout(100)
@@ -95,14 +113,13 @@ if (gor('rutor')) for (const [w, h, finger] of [[1920, 1080, 0], [1440, 900, 0],
   await s.evaluate(() => document.querySelector('.bild > p.bygger:last-child')?.remove())
   if (await s.getByRole('button', { name: 'Sluta gå' }).isVisible()) await tryck('Sluta gå')
   await tryck('Livet på gatan'); await s.waitForTimeout(1500)
-  // Ingen text i bilden, men skärmläsaren får veta vad som händer
-  ok((await s.locator('[data-handelse]').textContent()).length > 4, `${n}: ingen mening om det som händer`)
-  ok(await s.evaluate(() => !document.querySelector('.hjalp') && document.querySelector('[data-handelse]').getBoundingClientRect().width <= 1), `${n}: text i bilden i Livet på gatan`)
+  await utanText(s, `${n}: Livet på gatan`)
   await granska(s, `${n} livet`)
   await tryck('Följ någon'); await s.waitForTimeout(300)
   await granska(s, `${n} lista`)
   await tryck('Vegas'); await s.waitForTimeout(300)
   ok((await s.locator('.vyer [data-pa]').textContent()) === 'Följer Vegas' && !(await s.locator('.foljlista').count()), `${n}: följer inte Vegas`)
+  await utanText(s, `${n}: Följ Vegas`)
   await s.context().close()
 }
 if (gor('rutor')) {
@@ -140,7 +157,7 @@ if (gor('start')) await Promise.all([
   await gor?.(s)
   await s.waitForTimeout(6500)
   ok((await vy()) === vantat, `start ${n}: ${await vy()} i stället för ${vantat}`)
-  if (vantat === 'Livet på gatan') ok(!new URL(s.url()).search && (await s.locator('[data-handelse]').textContent()).length > 4, `start ${n}: adressen blev ${s.url()}`)
+  if (vantat === 'Livet på gatan') { ok(!new URL(s.url()).search, `start ${n}: adressen blev ${s.url()}`); await utanText(s, `start ${n}`) }
   if (n === 'jul, klickat Hela gatan') ok(new URL(s.url()).search === '?vy=hela', `start ${n}: adressen blev ${s.url()}`)
   await s.context().close()
 }))

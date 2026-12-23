@@ -5,26 +5,14 @@
 // Använder samma lås som foto.mjs, så att högst två webbläsare körs samtidigt.
 import { createRequire } from 'node:module'
 import { riktigaGranser } from './riktig.mjs'
-import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
+import { taLas } from './las.mjs'
 const require = createRequire(import.meta.url)
 let pw
 try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
 const [adress = 'http://localhost:5173/index.html', mapp = new URL('../.foto/provkor', import.meta.url).pathname, bara] = process.argv.slice(2)
-const lasmapp = new URL('../.foto/', import.meta.url).pathname
 mkdirSync(mapp, { recursive: true })
-mkdirSync(lasmapp, { recursive: true })
-let las
-for (let i = 0; !las; i++) {
-  for (const n of [1, 2]) {
-    const f = `${lasmapp}las${n}`
-    try { const fd = openSync(f, 'wx'); writeSync(fd, String(process.pid)); closeSync(fd); las = f; break } catch {
-      try { const p = Number(readFileSync(f, 'utf8')); try { process.kill(p, 0) } catch { if (p) unlinkSync(f) } } catch {}
-    }
-  }
-  if (!las) await new Promise((r) => setTimeout(r, 300))
-}
-const slapp = () => { try { unlinkSync(las) } catch {} }
-for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { slapp(); process.exit(1) })
+const slapp = await taLas()
 
 const TID = Number(process.env.PROV_TID ?? 120) * 1000
 const fel = [], prov = []
@@ -214,6 +202,16 @@ try {
     const b = await stilla(s)
     return avstand(fore, b) < 0.1 && !s.url().includes('spel=') ? 'kameran står där den stod' : `kameran ${fore} blev ${b}`
   })
+  await steg('bakåtknappen stänger kartan och pausar loppet, och lämnar inte sidan', async () => {
+    const finns = (v) => s.locator(v).waitFor(), borta = (v) => s.locator(v).waitFor({ state: 'detached' })
+    await s.getByRole('button', { name: 'Hus nr 40' }).click()
+    await finns('.karta'); await s.goBack(); await borta('.karta')
+    await s.getByRole('button', { name: 'Kör gokart' }).click()
+    await finns('.rr[data-skede=meny]')
+    await s.getByRole('button', { name: 'Kör', exact: true }).click()
+    await finns('.rr[data-skede=kor]'); await s.goBack(); await finns('.rr[data-skede=paus]'); await s.goBack(); await borta('.rr')
+    return s.url().includes('prov') && !s.url().includes('spel=')
+  })
   await steg('Om sidan öppnas och stängs med tangentbordet', async () => {
     await s.getByRole('button', { name: 'Om sidan' }).focus()
     await s.keyboard.press('Enter')
@@ -267,6 +265,9 @@ try {
     await m.getByRole('button', { name: 'Hela gatan' }).tap()
     await m.waitForFunction(() => window.__varld.kamera.position.y > 45)
     await m.waitForTimeout(1500)
+    // Guiden täcker nedre delen av bilden i en telefon tills den stängs, och släpper inte igenom fingret
+    const guide = m.getByRole('button', { name: 'Stäng guiden' })
+    if (await guide.count()) await guide.tap()
     const r = await m.locator('.duk').boundingBox()
     await m.touchscreen.tap(r.x + r.width * 0.5, r.y + r.height * 0.6)
     await m.waitForFunction(() => window.__varld.kamera.position.y < 6)

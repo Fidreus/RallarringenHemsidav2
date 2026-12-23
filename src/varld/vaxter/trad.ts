@@ -11,7 +11,7 @@ import META from './trad.json'
 const mix = mix0 as (...a: N[]) => N
 /** s = storlek, v = vridning. */
 const TRAD: { x: number; z: number; s: number; v: number }[] = [
-  { x: -87.5, z: 22.9, s: 0.46, v: 2.0 }, { x: -92.6, z: 25.6, s: 0.36, v: 4.4 }, { x: -89.4, z: 5.2, s: 0.6, v: 0.7 }, { x: -79.9, z: 47.2, s: 0.47, v: 5.1 }, { x: -66.5, z: 50.5, s: 0.46, v: 3.1 }
+  { x: -87.5, z: 22.9, s: 0.46, v: 2.0 }, { x: -92.6, z: 25.6, s: 0.36, v: 4.4 }, { x: -97.6, z: 2.2, s: 0.6, v: 0.7 }, { x: -79.9, z: 47.2, s: 0.47, v: 5.1 }, { x: -66.5, z: 50.5, s: 0.46, v: 3.1 }
 ]
 
 function vedmaterial() {

@@ -2,8 +2,7 @@
 import type { Varld } from '../varld/varld'
 import { spel, useSpel } from '../spel/gokart/lager'
 import type { Kvalitet, Lage } from '../varld/typer'
-import type { Foljbar } from '../varld/liv/typer'
-import { adress, skrivAdress, type FoljId, type Kvalitetsval } from './adress'
+import { adress, lasHash, skrivAdress, type FoljId, type Kvalitetsval } from './adress'
 import { gissaNiva } from './gissa'
 import { las, satt } from './lager'
 import type { Knapp, Titta } from './titta/titta'
@@ -45,25 +44,22 @@ const gissaKvalitet = (): Kvalitet => forut() ?? gissaNiva({
 
 const nyTitta = () => {
   const { vy, hus } = las()
-  satt({ vy: hus ? null : vy ?? 'hela', folj: null, handelse: '', nedtryckt: new Set() })
+  satt({ vy: hus ? null : vy ?? 'hela', folj: null, nedtryckt: new Set() })
   return new Titta_!({
     vy: las().vy, hus,
     rord: () => { satt({ vy: null, hus: null }); spara() },
     andrat: (laget) => satt(laget === 'gar' ? { laget, besked: 'Nu går du på gatan' } : { laget }),
     knappar: (nedtryckt) => satt({ nedtryckt }),
-    foljer: (folj) => { satt({ folj, besked: folj ? `Följer ${namnet(folj)}` : '' }); spara() },
-    hander: (vem) => { visad = vem; satt({ handelse: vem ? mening(vem) : '' }) }
+    foljer: (folj) => { satt({ folj, besked: folj ? `Följer ${namnet(folj)}` : '' }); spara() }
   })
 }
 
 // Livet på gatan ---------------------------------------------------------------------------------
 
-let visad: Foljbar | null = null
-const mening = (f: Foljbar) => f.gor?.() ?? f.namn
 const namnet = (id: FoljId) => varld?.liv?.foljbara.find((f) => f.id === id)?.namn ?? ''
-/** Vad var och en gör just nu, till listan "Följ någon". */
+/** Vad var och en gör just nu, till listan "Följ någon". Syns bara där: när kameran följer någon ska det inte stå något om det. */
 export const vadGor = (id: FoljId) => varld?.liv?.foljbara.find((f) => f.id === id)?.gor?.() ?? ''
-/** Vilka som går att följa ändras med årstiden, och meningen under bilden med det som händer. */
+/** Vilka som går att följa ändras med årstiden. */
 function kollaLivet() {
   if (!varld || las().fas !== 'klar') return
   // Tomten går alltid att ropa på i jul, även när han inte syns
@@ -73,7 +69,6 @@ function kollaLivet() {
     livsstart = 0
     if (las().vy === 'hela' && las().laget === 'tur' && !useSpel.getState().oppet) valjVy('livet')
   }
-  if (visad && las().vy === 'livet') { const handelse = mening(visad); if (handelse !== las().handelse) satt({ handelse }) }
 }
 let klocka = 0
 /** När den första titten över gatan är slut och kameran letar upp det som händer. 0 = inte alls. Den som vill ha lugnt på skärmen slipper. */
@@ -152,19 +147,21 @@ export function matvarden() {
 export function stoppa() {
   omgang++
   clearInterval(klocka)
-  visad = null
   varld?.kasta()
   varld = titta = null
 }
 
 export function forsokIgen() {
   const el = hallare
+  if (useSpel.getState().oppet) spel.avsluta()
+  spara()
   stoppa()
   if (el) void starta(el).catch(() => {})
 }
 
 export async function valjLage(lage: Lage) {
   const { vy } = las(), finns = !vy || vyerFor(lage).some((v) => v.id === vy)
+  adress.lageValt = true
   satt({ lage, vy: finns ? vy : 'hela', byter: !!varld })
   spara()
   if (!varld) return
@@ -201,6 +198,7 @@ export const hamtaSpel = () => { hamtaRutor().catch(() => {}); import('../spel/g
 export function oppnaSpel() {
   const v = varld, nr = omgang
   if (!v || las().fas !== 'klar' || useSpel.getState().oppet) return
+  satt({ spelfel: false })
   spel.oppna(las().lage)
   spara()
   import('../spel/gokart').then(({ Gokart }) => {
@@ -208,11 +206,21 @@ export function oppnaSpel() {
     if (!useSpel.getState().oppet) return spara() // stängt innan det hann laddas
     titta = null
     v.sattUpplevelse(new Gokart({ lamna: () => void lamnaSpel(v) }))
-  }).catch((e) => {
-    console.error(e)
-    spel.avsluta()
-    satt({ besked: 'Spelet gick inte att ladda. Försök igen.' })
-  })
+  }).catch(spelFel)
+}
+/** Spelet eller dess rutor gick inte att hämta, eller stannade på ett fel. */
+export function spelFel(e: unknown) {
+  console.error(e)
+  if (!useSpel.getState().oppet) return // redan stängt
+  spel.avsluta()
+  spara()
+  satt({ spelfel: true })
+}
+let spelforsok = 0
+/** Andra gången laddas sidan om: har den bytts ut på servern sedan den öppnades heter spelets filer något annat. */
+export function forsokSpelet() {
+  oppnaSpel()
+  if (spelforsok++ && navigator.onLine) location.reload() // adressen säger att spelet ska öppnas
 }
 
 function lamnaSpel(v: Varld) {
@@ -227,6 +235,15 @@ export async function valjKvalitet(kvalitet: Kvalitetsval) {
   satt({ kvalitet })
   spara()
   await varld?.sattKvalitet(kvalitet === 'auto' ? gissaKvalitet() : kvalitet, kvalitet === 'auto')
+}
+
+/** Någon bytte #-delen på en sida som redan är öppen. */
+export function foljHash() {
+  const { lage, hus, folj: vem, spel: kor } = lasHash()
+  if (lage && lage !== las().lage) void valjLage(lage)
+  if (hus) valjHus(hus)
+  else if (vem) folj(vem)
+  if (kor) oppnaSpel()
 }
 
 export function spara() {

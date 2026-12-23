@@ -9,11 +9,12 @@ import { NARA66, avstRekt, mjuk, tillRam } from '../mark/former'
 import { Nat, Snonat } from './form'
 import { brevlada, lykta, skap, skyltar, type Ljus } from './gatan'
 import { HINDER, type Hinderslag } from './hinder'
-import { BREVLADOR, CYKLAR, FLAGGSTANG, KARL, KRUKOR, LYKTOR, MOBLER, MURAR, SKAP, STAKET, STENAR, STUDSMATTOR, TRADSKYDD, TUNNA, LEKSTUGA, GUNGA } from './lista'
+import { BREVLADOR, CYKLAR, FLAGGSTANG, KARL, KRUKOR, LYKTOR, MOBLER, MURAR, SKAP, STAKET, STENAR, STUDSMATTOR, TRADSKYDD, TUNNA, LEKSTUGA, GUNGA, KLATTER, ODLING, PERGOLA, VAXTHUS } from './lista'
 import { skapaMaterial } from './material'
 import { cykel, gunga, karl, kruka, lekstuga, mobel, studsmatta, tradskydd, tunna } from './mobler'
 import { jord, mitten, mur, sten } from './murar'
 import { staket } from './staket'
+import { damm, klatterstallning, odling, pergola, vaxthus } from './tradgardar'
 
 /**
  * Allt finns i två former i samma nät: en för nära håll och en förenklad för långt håll (`grov` i form.ts). Vilken som ritas avgörs för varje sak för sig,
@@ -136,6 +137,11 @@ export async function skapaGatuprylar(ctx: Sammanhang): Promise<Del> {
   await sak(p(TUNNA), 'smatt', (m, s, f) => tunna(m, s, f))
   await sak(p(LEKSTUGA), 'stort', (m, s) => lekstuga(m, s))
   await sak(p(GUNGA), 'stort', (m, _, f) => gunga(m, f))
+  await sak([[-90.3, 7.1]], 'stort', (m) => damm(m))
+  await sak(p(VAXTHUS), 'stort', (m, s) => vaxthus(m, s))
+  await sak(p(KLATTER), 'stort', (m, s) => klatterstallning(m, s))
+  for (const q of ODLING) await sak(p(q), 'stort', (m, s) => odling(q, m, s))
+  await sak(p(PERGOLA), 'stort', (m) => pergola(m))
 
   const lagg = (g: BufferGeometry, m: Material, namn: string, ordning: number) => {
     const o = new Mesh(g, m)

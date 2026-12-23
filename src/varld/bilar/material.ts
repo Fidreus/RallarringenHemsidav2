@@ -1,6 +1,6 @@
 import { Color, CustomBlending, DoubleSide, FrontSide, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, Vector4, type Node, type Object3D } from 'three/webgpu'
 import {
-  atan, attribute, cameraPosition, color, cos, float, floor, Fn, fract, fwidth, If, max, min, mix, modelScale, modelWorldMatrix, mx_noise_float, normalGeometry, normalize, normalLocal, normalView, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, reflect, sign, smoothstep, sin, step, uniform, vec2, vec3, vec4
+  atan, attribute, cameraPosition, color, cos, float, floor, Fn, fract, frontFacing, fwidth, If, max, min, mix, modelScale, modelWorldMatrix, mx_noise_float, normalGeometry, normalize, normalLocal, normalView, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, reflect, select, sign, smoothstep, sin, step, uniform, vec2, vec3, vec4
 } from 'three/tsl'
 import { SNOFARG, uSno } from '../miljo'
 import type { Lack } from './matt'
@@ -23,7 +23,7 @@ type Rgb = [number, number, number]
 export const LACKER: Record<Exclude<Lack, 'rod'>, { kant: Rgb; rakt: Rgb; metall: number; rahet: number; flinga: number; glitter: number }> = {
   vit: { kant: [0.66, 0.71, 0.77], rakt: [0.83, 0.825, 0.805], metall: 0.04, rahet: 0.42, flinga: 0.06, glitter: 0.05 },
   gradd: { kant: [0.62, 0.57, 0.44], rakt: [0.8, 0.745, 0.58], metall: 0, rahet: 0.45, flinga: 0, glitter: 0 }, // enfärgad, utan flingor
-  silver: { kant: [0.34, 0.355, 0.37], rakt: [0.56, 0.565, 0.565], metall: 0.55, rahet: 0.36, flinga: 0.14, glitter: 0.12 },
+  silver: { kant: [0.22, 0.23, 0.243], rakt: [0.4, 0.405, 0.41], metall: 0.65, rahet: 0.36, flinga: 0.14, glitter: 0.12 },
   gra: { kant: [0.027, 0.028, 0.03], rakt: [0.068, 0.07, 0.072], metall: 0.45, rahet: 0.36, flinga: 0.14, glitter: 0.04 }
 }
 
@@ -63,6 +63,13 @@ export function lackMaterial(slag: 'rod' | 'ovriga') {
     m.clearcoatNode = float(1).sub(salt.mul(0.9)).mul(float(1).sub(skymd.mul(0.74)))
     m.specularIntensityNode = float(1).sub(skymd.mul(0.7))
   }
+  // Plåtens insida syns bara genom rutorna: den bortre vindrutestolpen, takkanten och dörrarna. Den är matt, mörk klädsel, utan den såg man rakt ut genom karossen.
+  const ute = select(frontFacing, 1, 0) as Tal
+  m.side = DoubleSide
+  m.colorNode = mix(vec3(0.03), m.colorNode as Vek, ute)
+  m.clearcoatNode = (m.clearcoatNode as Tal).mul(ute)
+  m.specularIntensityNode = ((m.specularIntensityNode ?? float(1)) as Tal).mul(ute)
+  m.aoNode = ute.mul(0.88).add(0.12)
   return m
 }
 const SKALA = 2.36 // lägena är packade till -1..1 av en halv billängd
@@ -105,7 +112,8 @@ export type Vindruta = [number, number, number, number, number]
 
 /**
  * Tonat glas: speglingen läggs ovanpå och resten dämpas med glasets ton. Ingen genomskinlighetspass behövs.
- * color = roten ur andelen ljus som släpps igenom. Alfa 0 = rutans insida, som speglar den mörka kupén i stället för himlen, 1 = vindrutan.
+ * color = roten ur andelen ljus som släpps igenom (röd och grön). Alfa 0 = rutans insida, som speglar den mörka kupén i stället för himlen, 1 = vindrutan.
+ * Blå = avståndet till vindrutans kant (se tryckkant i bil.ts).
  * userData.vindruta har rutans mått (Vindruta). I jul är rutorna frostiga och torkarna har gjort två solfjädrar rena på vindrutan.
  */
 export function glasMaterial() {
@@ -128,7 +136,8 @@ export function glasMaterial() {
   m.roughnessNode = mix(float(0.02), float(0.75), smoothstep(0.05, 0.6, frost))
   const slapp = c.x.mul(c.x).mul(0.4).add(c.y.mul(c.y).mul(0.6)), inne = step(c.w, 0.3)
   m.aoNode = float(1).sub(inne.mul(0.9))
-  m.opacityNode = float(1).sub(slapp.mul(float(1).sub(f)).mul(float(1).sub(frost)))
+  const tryck = smoothstep(0.079, 0.071, c.z).mul(step(0.8, c.w)) // svart tryck närmast vindrutans kant, 4,5 cm brett
+  m.opacityNode = float(1).sub(slapp.mul(float(1).sub(f)).mul(float(1).sub(frost)).mul(float(1).sub(tryck)))
   m.blending = CustomBlending
   m.blendSrc = OneFactor
   m.blendDst = OneMinusSrcAlphaFactor

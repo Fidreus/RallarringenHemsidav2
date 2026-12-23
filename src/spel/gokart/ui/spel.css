@@ -86,7 +86,7 @@
 .rr-segment label { position: relative; flex: 1 1 auto; display: grid; cursor: pointer; }
 .rr-segment label + label { border-left: 1.5px solid var(--rr-tusch); }
 .rr input[type='radio'], .rr input[type='checkbox'] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.rr-segment span { display: grid; place-items: center; min-height: 43px; padding: 0 0.7em 1px; font-weight: 600; font-size: 1.06em; white-space: nowrap; }
+.rr-segment span { display: grid; place-items: center; min-height: 44px; padding: 0 0.7em 1px; font-weight: 600; font-size: 1.06em; white-space: nowrap; }
 .rr-segment input:checked + span { background: var(--rr-tusch); color: var(--rr-papper); }
 .rr-segment input:focus-visible + span, .rr[data-enhet='handkontroll'] .rr-segment input:focus + span { outline: 3px solid var(--rr-marke); outline-offset: 3px; z-index: 1; }
 
@@ -104,7 +104,7 @@
 .rr-forarrad label:has(:focus-visible), .rr[data-enhet='handkontroll'] .rr-forarrad label:has(:focus) { outline: 3px solid var(--rr-marke); outline-offset: 3px; z-index: 1; }
 
 .rr-sista { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 22px; }
-.rr-sista > :first-child { flex: 1 1 15em; max-width: 100%; min-height: 46px; }
+.rr-sista > :first-child { flex: 1 1 15em; max-width: 100%; min-height: 47px; }
 .rr-kopplingar { display: flex; gap: 22px; }
 .rr-kopplare { position: relative; display: flex; align-items: center; gap: 0.6em; min-height: 44px; font-weight: 600; cursor: pointer; }
 .rr-kopplare span { display: flex; align-items: center; gap: 0.6em; }
@@ -194,6 +194,9 @@
 .rr-prova { flex: 1 1 auto; min-height: 52px; padding: 0 18px 2px; background: none; border: 3px solid var(--rr-marke) !important; white-space: nowrap; color: var(--rr-marke); font-size: 1.2em; font-weight: 700; text-align: left; letter-spacing: -0.01em; }
 .rr-resultat .rr-knapprad::after { content: ''; flex: 1 0 100%; order: 1; } /* de små knapparna på egen rad */
 .rr-resultat .rr-liten { order: 2; }
+/* Listan tonar ut mot knapparna, så att det syns när det finns fler förare under dem. */
+.rr-resultat .rr-val { padding-bottom: 24px; }
+.rr-resultat .rr-knapprad::before { content: ''; position: absolute; inset: auto 0 100%; height: 24px; background: linear-gradient(transparent, var(--rr-papper)); pointer-events: none; }
 .rr-ark .rr-knapprad:has(.rr-prova) .rr-stor { flex: 1 1 7em; }
 .rr-tabell { width: 100%; border-collapse: collapse; font-size: 1.04em; font-variant-numeric: tabular-nums; }
 .rr-tabell td, .rr-tabell tbody th { height: 2.45em; padding: 0 8px; border-bottom: 1px solid color-mix(in srgb, var(--rr-tusch) 20%, transparent); text-align: right; font-weight: 500; white-space: nowrap; }
@@ -345,6 +348,7 @@
 @container rr (max-width: 639px) {
   .rr-vansterhorn span { display: none; }
   .rr-resultat .rr-knapprad:has(.rr-prova) { row-gap: 8px; }
+  .rr-tabell td, .rr-tabell tbody th { height: 2.1em; }
   .rr-horn { font-size: 0.82em; }
 }
 @container rr (max-width: 639px) and (max-height: 740px) {
@@ -398,7 +402,6 @@
   .rr-kopplingar { flex: none; gap: 14px; }
   .rr-kopplare span { gap: 0.45em; }
   .rr-forarrad label { aspect-ratio: 1 / 0.86; }
-  .rr-segment span { min-height: 41px; }
   .rr-paus .rr-rubrik { font-size: 2.6em; }
   .rr-knappar { display: grid; grid-template-columns: 1fr 1fr; gap: 0 34px; }
   .rr-hjalp { padding-top: 0.9em; }

@@ -29,8 +29,8 @@ export async function skapaSiggebild(ctx: Sammanhang, kamera: PerspectiveCamera)
       g.rotation.y = S.rikt + Math.PI
       const avstand = kamera.position.distanceTo(g.position)
       if (hopp && 'hoppa' in figur) (figur as typeof figur & { hoppa(r: Rorelse, sek?: number): void }).hoppa(r, 1)
-      figur.uppdatera(dt, r, avstand)
-      if (avstand > SYNS) g.visible = false
+      g.visible = avstand < SYNS
+      if (g.visible) figur.uppdatera(dt, r, avstand)
     },
     kasta() { figur.kasta(); grupp.removeFromParent() }
   }

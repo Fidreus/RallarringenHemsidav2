@@ -37,7 +37,7 @@ const RAD = 180 / Math.PI, SKOG_AVST = 650, LANGST = 9000, RADER = 9 // meter ti
 const uppe = smoothstep(12, 45, cameraPosition.y).mul(uSkymning.oneMinus())
 const disfarg = (rikt: V3) => {
   const mot = dot(normalize(rikt.xz.add(1e-5)), normalize(uSol.xz)).mul(0.5).add(0.5)
-  return mix(mix(uDis, vec3(0.62, 0.76, 0.98), uppe), uDisSol, mot.pow(5)) as unknown as V3
+  return mix(mix(uDis, vec3(1, 1.1, 1.26), uppe), uDisSol, mot.pow(5)) as unknown as V3
 }
 
 /** Dis på ett visst avstånd: [färg, andel]. Nära har det grundfärgen, långt bort tar det upp skenet från solen. */

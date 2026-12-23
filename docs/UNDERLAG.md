@@ -72,7 +72,7 @@ Vid midvinter står solen som högst knappt 10° över horisonten i Växjö och 
 
 ## Integritet
 
-Sajten bör inte visa namn, registreringsskyltar eller igenkännbara personer, och bilar bör sakna skyltar. Undantag i modell: på uppfarten till nr 66 står en röd Tesla Model 3 Performance och en vit Tesla Model Y Juniper (bilarna på fotona är gamla). Stäm gärna av med grannarna innan den blir offentlig.
+Sajten bör inte visa namn, registreringsskyltar eller igenkännbara personer, och bilar bör sakna skyltar. Undantag i modell: på uppfarten till nr 66 står en röd Tesla Model 3 Performance och en vit Tesla Model Y Juniper (bilarna på fotona är gamla). På beställarens önskan står också bilar av samma sort och färg som grannarnas hos nr 8, 12, 14, 22 och 38, med tomma skyltar (`src/varld/bilar/platser.ts`). Stäm gärna av med grannarna innan den blir offentlig.
 
 ## Saknas
 

@@ -3,7 +3,7 @@
  * så att även spelets regler kan läsa den (se hinder.ts). Det mesta kommer ur data/gata.json, resten är avläst i flygfotot och filmen och står här.
  */
 import karta from '../../../../data/karta.json'
-import { GEMENSAMT, HUSA, TOMTER, iVarlden, type Hex, type P2 } from '../data'
+import { DAMM, GEMENSAMT, HUSA, TOMTER, iVarlden, type Hex, type P2 } from '../data'
 
 /** Gatlyktan vid nr 66 byggs i mark/prylar.ts. */
 const LYKTA66: P2 = [-47.5, 12.1]
@@ -60,7 +60,7 @@ const MURFARG: Record<number, { farg: Hex; tackt?: Hex }> = { 5: { farg: '#A9A59
 const KANT = (h: number) => h <= 0.13
 export const MURAR: Murbit[] = [
   // Kantstenen utanför nr 10 och 14 ligger i gatans mark (KANTSTEN i mark/former.ts), och norra muren vid nr 5 är hopsatt av två avläsningar nedan
-  ...TOMTER.flatMap((t) => t.murar.filter((m, i) => !(t.nr === 10 || t.nr === 14 || (t.nr === 5 && i === 3))).flatMap((m): Murbit[] => {
+  ...TOMTER.flatMap((t) => t.murar.filter((_, i) => !(t.nr === 10 || t.nr === 14 || (t.nr === 5 && i === 3))).flatMap((m): Murbit[] => {
     const natur = m.slag === 'natursten' || t.nr === 54 || t.nr === 52, b = m.bredd ?? (KANT(m.hojd) ? 0.12 : 0.24), bas = { nr: t.nr, hojd: m.hojd, bredd: b, stil: KANT(m.hojd) && b < 0.3 ? 'kant' : natur ? 'natur' : 'block', ...(MURFARG[t.nr] ?? { farg: '#A09B91' }) } as const
     if (t.nr === 5 && m.hojd === 0.5) return [{ ...bas, linje: m.linje, farg: '#77746F', tackt: '#B5B1A8' }]
     // Nr 62: dubbel mur med jord emellan
@@ -70,7 +70,8 @@ export const MURAR: Murbit[] = [
   { nr: 5, linje: [[-46, -63.3], [-45.7, -64.4], [-43, -66.8], [-42.2, -67.5], [-39.9, -68.3], [-36.8, -68.75], [-27, -69.6], [-12.6, -70.7]], hojd: 0.35, bredd: 0.26, stil: 'natur', farg: '#9A9790' },
   { nr: 46, linje: [[-1.3, -80], [2.7, -80.3]], hojd: 0.25, bredd: 0.2, stil: 'block', farg: '#8A857B' },
   { nr: 52, linje: [[-82.2, -124.6], [-80.6, -122.6], [-78.9, -121.6], [-70, -121.3], [-62.8, -120.9]], hojd: 0.4, bredd: 0.3, stil: 'natur', farg: '#A8A296' },
-  { nr: 24, linje: [[38.7, -48.8], [38.7, -47.4], [39.7, -46.5], [41.2, -46.3]], hojd: 0.8, bredd: 0.2, stil: 'puts', farg: '#EEEEEA' }
+  { nr: 24, linje: [[38.7, -48.8], [38.7, -47.4], [39.7, -46.5], [41.2, -46.3]], hojd: 0.8, bredd: 0.2, stil: 'puts', farg: '#EEEEEA' },
+  { nr: 64, linje: [...DAMM, DAMM[0]], hojd: 0.17, bredd: 0.28, stil: 'natur', farg: '#8A8578' }
 ]
 /** Jorden i den dubbla muren vid nr 62. */
 export const JORD62 = { a: [-56.8, -2.4] as P2, b: [-49.5, -2.3] as P2, bredd: 0.26, h: 0.28 }
@@ -161,6 +162,12 @@ export const CYKLAR: { x: number; z: number; v: number; farg: Hex }[] = ([[3, '#
 /** Sopkärl: de fyra vid murens ände hos nr 62 och ett vid nr 12 (filmen). */
 export const KARL: { x: number; z: number; v: number; farg: Hex }[] = [{ x: -49.95, z: -1.55, v: 0.05, farg: '#1D3A2C' }, { x: -50.7, z: -1.5, v: -0.06, farg: '#1D3A2C' }, { x: -49.95, z: -3.2, v: 0.02, farg: '#1D3A2C' }, { x: -50.7, z: -3.25, v: 0.1, farg: '#1C2230' }, { x: -27, z: 33, v: 2.6, farg: '#1D3A2C' }]
 /** Studsmattor på baksidorna, på samma ställen som i filmen och flygfotot. */
-export const STUDSMATTOR: { x: number; z: number; r: number; stolpar?: boolean }[] = [{ x: 19.2, z: 7.7, r: 1.85 }, { x: -27, z: 84.8, r: 2.15, stolpar: true }, { x: -78.9, z: -23.4, r: 2.15, stolpar: true }, { x: -82.7, z: 22.6, r: 2.15, stolpar: true }]
+export const STUDSMATTOR: { x: number; z: number; r: number; stolpar?: boolean }[] = [{ x: 19.2, z: 7.7, r: 1.85 }, { x: -27, z: 84.8, r: 2.15, stolpar: true }, { x: -78.9, z: -23.4, r: 2.15, stolpar: true }, { x: -82.7, z: 22.6, r: 2.15, stolpar: true }, { x: -88.2, z: 53.3, r: 2, stolpar: true }]
 /** Lekstugan och gungställningen bakom nr 8 och 10 (filmen). */
 export const LEKSTUGA = { x: -26.9, z: 100.9, v: 2.9 }, GUNGA = { x: -35.4, z: 94, v: 0.9 }
+
+// --- Trädgårdarna bakom nr 64, 66 och 68 (två drönarfoton som ger samma lägen). v = framsidans riktning, b och d = bredd och djup ---
+export const VAXTHUS = { x: -95.95, z: 16.15, v: 0, b: 3, d: 5, takfot: 2, nock: 2.85 }
+export const KLATTER = { x: -90.9, z: 34.3, v: -2.65 }
+export const ODLING: { x: number; z: number; v: number; b: number; d: number; h: number; mork?: boolean }[] = [{ x: -95.1, z: 19.95, v: 0, b: 2.9, d: 1.6, h: 0.28 }, { x: -85.6, z: 42.6, v: 0.6, b: 1.9, d: 0.95, h: 0.5, mork: true }, { x: -84.2, z: 41.6, v: 0.6, b: 1.6, d: 0.9, h: 0.5, mork: true }]
+export const PERGOLA = { x: -93.9, z: 46, r: 1.6, h: 2.1 }

@@ -32,55 +32,46 @@ export function talamod<T>(p: Promise<T>): Promise<T | null> {
 /** Löses när alla påbörjade filer (texturer, modeller, himlar) är laddade, eller när de slutat komma. */
 export const alltLaddat = (): Promise<void> => (aktiva ? talamod(new Promise<void>((r) => vantande.push(r))).then(() => {}) : Promise.resolve())
 
-/** Halva bildernas bredd och höjd, för den lägsta nivån. Texturer som redan är hämtade kastas, så anropa innan världen byggs. */
+/** Halva bildernas bredd och höjd, för den lägsta nivån (tillgangar/halv, görs av verktyg/halva.py). Texturer som redan är hämtade kastas, så anropa innan världen byggs. */
 export function halvaTexturer(pa: boolean) {
   if (pa === halv) return
   halv = pa
+  if (vilar) vilar = []
   cache.forEach((t) => t.dispose())
   cache.clear()
 }
 
+/** Bilderna som bara syns i jul. På dagen hämtas de efter den första bilden, så att den kommer fortare. */
+const BARA_JUL = /jul\/|sno_n|snow_/
+let vilar: (() => void)[] | null = null
+export function julenVantar(pa: boolean) {
+  const v = vilar
+  vilar = pa ? v ?? [] : null
+  if (!pa) v?.forEach((f) => f())
+}
+
 /** Hämtar en bild till en textur. Går det inte görs ett försök till. */
-export function hamtaBild(t: Texture, fil: string, o: { klar?(): void; misslyckad?(): void; halv?: boolean } = {}, forsok = 2) {
+export function hamtaBild(t: Texture, fil: string, o: { klar?(): void; misslyckad?(): void } = {}, forsok = 2) {
   const url = `${import.meta.env.BASE_URL}tillgangar/${fil}`
-  const satt = (bild: unknown) => { t.image = bild; t.needsUpdate = true; o.klar?.() }
-  bilder.load(url, (bild) => {
-    if (!o.halv || Math.max(bild.width, bild.height) <= 512) return satt(bild)
-    filer.itemStart(url)
-    // En ImageBitmap vänds inte när den laddas upp, så det görs här.
-    createImageBitmap(bild, { resizeWidth: bild.width >> 1, resizeHeight: bild.height >> 1, resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
-      .then((liten) => { t.flipY = false; satt(liten) }, () => satt(bild)).finally(() => filer.itemEnd(url))
-  }, undefined, () => {
+  bilder.load(url, (bild) => { t.image = bild; t.needsUpdate = true; o.klar?.() }, undefined, () => {
     if (forsok < 2) return o.misslyckad?.()
     filer.itemStart(url)
     setTimeout(() => { hamtaBild(t, fil, o, forsok - 1); filer.itemEnd(url) }, 1500)
   })
 }
 
-export function textur(fil: string, o: { farg?: boolean; meter?: number } = {}): Texture {
-  const nyckel = `${fil}|${o.farg}|${o.meter}`
+export function textur(fil: string, o: { farg?: boolean } = {}): Texture {
+  const nyckel = `${fil}|${o.farg}`
   let t = cache.get(nyckel)
   if (!t) {
     const ny = (t = new Texture())
-    hamtaBild(ny, fil, { halv, misslyckad: () => { if (cache.get(nyckel) === ny) cache.delete(nyckel) } }) // nästa bygge får försöka igen
+    const hamta = () => hamtaBild(ny, halv ? `halv/${fil}` : fil, { misslyckad: () => { if (cache.get(nyckel) === ny) cache.delete(nyckel) } }) // nästa bygge får försöka igen
+    if (vilar && BARA_JUL.test(fil)) vilar.push(hamta)
+    else hamta()
     t.colorSpace = o.farg ? SRGBColorSpace : NoColorSpace
     t.wrapS = t.wrapT = RepeatWrapping
     t.anisotropy = 8
-    if (o.meter) t.repeat.set(1 / o.meter, 1 / o.meter)
     cache.set(nyckel, t)
   }
   return t
-}
-
-/**
- * PBR-uppsättning från Poly Haven, som parametrar till MeshStandardNodeMaterial.
- * UV ska vara i METER. `meter` = hur stor yta texturen täcker i verkligheten.
- */
-export function pbr(namn: string, meter: number) {
-  const arm = textur(`texturer/${namn}/arm.jpg`, { meter })
-  return {
-    map: textur(`texturer/${namn}/diff.jpg`, { farg: true, meter }),
-    normalMap: textur(`texturer/${namn}/nor.jpg`, { meter }),
-    aoMap: arm, roughnessMap: arm, metalnessMap: arm, roughness: 1, metalness: 1
-  }
 }

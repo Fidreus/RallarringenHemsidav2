@@ -275,6 +275,7 @@ export const FORARE: Record<ForarId, { namn: string; farg: string; farg2: string
 }
 /** Topfart på asfalt utan turbo, m/s. Cirka 50 km/h, men mätaren får gärna ljuga uppåt. */
 export const TOPPFART = 13.5
+/** Kartens yttermått i meter, som i modellen. Läses av verktyg/spelprov.mjs. */
 export const KARTMATT = { langd: 1.75, bredd: 1.2, hojd: 1.35, hjulradie: 0.14, axelavstand: 1.1 }
 
 /** Vad bilden lämnar ut så att index.ts kan driva den. */

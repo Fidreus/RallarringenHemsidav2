@@ -18,7 +18,7 @@ import { slump } from '../../slump'
 import type { Kvalitet, Sammanhang } from '../../typer'
 import type { Figur, Rorelse } from '../typer'
 import { max, min } from './form'
-import { byggManniska, byggStege, harSkyffel, skalaFor, type Roll } from './kropp'
+import { byggManniska, byggStege, byggTakfalt, type Falt, harSkyffel, harSommar, skalaFor, type Roll } from './kropp'
 import { FOT, I, Skelett } from './pose'
 import { Rorelser } from './rorelse'
 import { Svav } from './svav'
@@ -43,15 +43,16 @@ function lamna(k: Kvalitet) {
 
 /** Näten delas av dem som har samma roll. */
 const former = new Map<string, { geo: BufferGeometry; antal: number }>()
-function form(roll: Roll, k: Kvalitet | 'fjarran') {
-  let f = former.get(roll + k)
-  if (!f) former.set(roll + k, (f = { geo: byggManniska(roll, k).geometri(), antal: 0 }))
+function form(roll: Roll, k: Kvalitet | 'fjarran', sommar: boolean) {
+  const n = roll + k + sommar
+  let f = former.get(n)
+  if (!f) former.set(n, (f = { geo: byggManniska(roll, k, sommar).geometri(), antal: 0 }))
   f.antal++
   return f.geo
 }
-function lamnaForm(roll: Roll, k: Kvalitet | 'fjarran') {
-  const f = former.get(roll + k)
-  if (f && !--f.antal) { f.geo.dispose(); former.delete(roll + k) }
+function lamnaForm(roll: Roll, k: Kvalitet | 'fjarran', sommar: boolean) {
+  const n = roll + k + sommar, f = former.get(n)
+  if (f && !--f.antal) { f.geo.dispose(); former.delete(n) }
 }
 
 /** Meter där den glesa formen tar över, och där bara skuggan svävar. */
@@ -61,11 +62,12 @@ let nummer = 0
 
 export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
   const kval = ctx.kvalitet, mat = lana(kval), grupp = new Group(), inre = new Group(), sk = new Skelett(), fro = ++nummer * 131 + roll.length, ror = new Rorelser(sk, harSkyffel(roll), fro, skalaFor(roll)), rnd = slump(fro + 7)
+  let sommar = harSommar(roll) && ctx.lage !== 'jul' // vilka kläder den har på sig
   grupp.name = `människa ${roll}`
   inre.scale.setScalar(skalaFor(roll))
   grupp.add(inre)
   const nat = (k: Kvalitet | 'fjarran'): SkinnedMesh => {
-    const m = new SkinnedMesh(form(roll, k), mat.kropp)
+    const m = new SkinnedMesh(form(roll, k, sommar), mat.kropp)
     m.name = `liv människa ${roll}`
     m.bindMode = 'detached' // benen räknas i figurens egna mått
     m.skeleton = sk.skelett
@@ -79,7 +81,7 @@ export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
   fjarran.visible = false
   grupp.add(svav.mesh)
   const p = new Vector3(), v = new Vector3(), forra = new Vector3(), bladfart = new Vector3()
-  const luftnara = kval === 'lag' ? 26 : 90 // längre bort ritas bara kroppen
+  const luftnara = kval === 'lag' ? 20 : 90 // längre bort ritas bara kroppen
   let takgir = 0, snoSkuld = 0, andSkuld = 0, rokSkuld = 0
   const tathet = kval === 'lag' ? 0.45 : kval === 'mellan' ? 1 : 1.6
 
@@ -88,6 +90,10 @@ export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
     uppdatera(dt: number, r: Readonly<Rorelse>, avstand: number) {
       const syns = avstand < 160, gles = fjarran.visible ? avstand > GLES[kval] - 1.5 : avstand > GLES[kval]
       nara.visible = syns && !gles; fjarran.visible = syns && gles; svav.mesh.visible = avstand < luftnara
+      if (harSommar(roll) && sommar !== (uSno.value as number) < 0.5) {
+        for (const [m, k] of [[nara, kval], [fjarran, 'fjarran']] as const) { m.geometry = form(roll, k, !sommar); lamnaForm(roll, k, sommar) }
+        sommar = !sommar
+      }
       const f = grupp.parent?.userData
       ror.vev = typeof f?.vev === 'number' ? f.vev : null; ror.ratt = typeof f?.ratt === 'number' ? f.ratt : null
       const g = grupp.matrixWorld.elements, gir = Math.atan2(g[8], g[10])
@@ -156,28 +162,50 @@ export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
     },
     kasta() {
       grupp.removeFromParent()
-      lamnaForm(roll, kval); lamnaForm(roll, 'fjarran')
+      lamnaForm(roll, kval, sommar); lamnaForm(roll, 'fjarran', sommar)
       sk.skelett.dispose(); svav.kasta(); lamna(kval)
     }
   }
 }
 const abs2 = Math.abs
 
-const stegar = new Map<Kvalitet, BufferGeometry>()
+const stegar = new Map<Kvalitet, { geo: BufferGeometry; antal: number }>()
 /** Aluminiumstege, 5 m längs +y med pinnar var 28:e centimeter. Luta den mot taket: `stege.rotation.x` = lutningen från lodlinjen (0,26 passar klättraren). */
 export function skapaStege(ctx: Sammanhang): Group & { kasta(): void } {
   const mat = lana(ctx.kvalitet), g = new Group() as Group & { kasta(): void }, sk = new Skelett()
-  let geo = stegar.get(ctx.kvalitet)
-  if (!geo) stegar.set(ctx.kvalitet, (geo = byggStege(ctx.kvalitet)))
+  let s = stegar.get(ctx.kvalitet)
+  if (!s) stegar.set(ctx.kvalitet, (s = { geo: byggStege(ctx.kvalitet), antal: 0 }))
+  s.antal++
+  const stegen = s
   // Samma skinnade material som människorna, så att ingen ny shader behöver byggas. Alla ben står i vila.
   for (const b of sk.skelett.bones) b.matrixWorld.identity()
   for (const m of sk.skelett.boneInverses) m.identity()
-  const m = new SkinnedMesh(geo, mat.kropp)
+  const m = new SkinnedMesh(stegen.geo, mat.kropp)
   m.bindMode = 'detached'; m.skeleton = sk.skelett
   m.boundingSphere = new Sphere(new Vector3(0, 2.5, 0), 2.6)
   m.receiveShadow = true; m.name = 'liv stege'
   m.userData.liv = { x: 0, y: 0, z: 0, w: 1 }
   g.add(m)
-  g.kasta = () => { g.removeFromParent(); sk.skelett.dispose(); lamna(ctx.kvalitet) }
+  g.kasta = () => { g.removeFromParent(); if (!--stegen.antal) { stegen.geo.dispose(); stegar.delete(ctx.kvalitet) } sk.skelett.dispose(); lamna(ctx.kvalitet) }
   return g
+}
+
+/** Skottade fält på ett tak. Gruppen ligger i takets plan: +x längs huset, +z ner mot takfoten. `visa(i, u, djup)`: u = hur långt ner fält i är skottat 0..1, djup = hur mycket ny snö som har lagt sig över det 0..1. */
+export function skapaTakfalt(ctx: Sammanhang, falt: readonly Falt[], panna: readonly [number, number, number]): Group & { visa(i: number, u: number, djup: number): void; kasta(): void } {
+  const mat = lana(ctx.kvalitet), sk = new Skelett(), geo = byggTakfalt(ctx.kvalitet, falt, [...panna]), m = new SkinnedMesh(geo, mat.kropp), B = sk.skelett.bones, uppe = falt.map(() => 0)
+  for (const b of B) b.matrixWorld.makeScale(0, 0, 0)
+  for (const i of sk.skelett.boneInverses) i.identity()
+  m.bindMode = 'detached'; m.skeleton = sk.skelett; m.receiveShadow = true; m.name = 'liv takfält'; m.visible = false
+  m.boundingSphere = new Sphere(new Vector3(5, 0, -2.6), 6.5)
+  m.userData.liv = { x: 0, y: 0, z: 0, w: 1 }
+  return Object.assign(new Group().add(m), {
+    visa(i: number, u: number, djup: number) {
+      const e = B[i].matrixWorld, z0 = falt[i][2], s = u < 0.02 || djup > 0.99 ? 0 : u
+      uppe[i] = s
+      // Växer neråt från sin överkant och sjunker undan när det snöar över
+      e.makeScale(s ? 1 : 0, s ? 1 : 0, s).setPosition(0, -0.15 * djup, z0 * (1 - s))
+      m.visible = uppe.some((q) => q > 0)
+    },
+    kasta() { m.parent?.removeFromParent(); geo.dispose(); sk.skelett.dispose(); lamna(ctx.kvalitet) }
+  })
 }

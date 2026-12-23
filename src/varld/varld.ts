@@ -16,7 +16,7 @@ import type { Liv } from './liv/typer'
 import { skapaMark } from './mark'
 import { sattMiljo, uNatt, uSno, uTid } from './miljo'
 import { skapaOppningar } from './oppningar'
-import { alltLaddat, foljFiler, halvaTexturer, talamod } from './texturer'
+import { alltLaddat, foljFiler, halvaTexturer, julenVantar, talamod } from './texturer'
 import type { Del, Kvalitet, Lage, Sammanhang } from './typer'
 import { skapaVaxter } from './vaxter'
 
@@ -188,6 +188,7 @@ export class Varld {
     let vad = 'Hämtar ljuset', hogst = 0
     const visa = () => { hogst = Math.max(hogst, 0.03 + 0.32 * del.bygg + 0.35 * del.filer * (0.3 + 0.7 * del.bygg) + 0.3 * del.shaders); forlopp?.(Math.min(1, hogst), vad) }
     halvaTexturer(this.kvalitet === 'lag')
+    julenVantar(this.lage === 'dag')
     foljFiler((andel) => { del.filer = andel; visa() })
     visa()
     const ljus = (this.#ljus = skapaLjus(ctx, this.scen, this.#r))
@@ -308,6 +309,7 @@ export class Varld {
   /** Bygger det gömda lägets material medan bilden går, så att sidan visas så fort det valda läget är klart. Görs en gång per bygge. */
   #varmResten() {
     clearTimeout(this.#sen)
+    julenVantar(false)
     return (this.#resten ??= this.#iBakgrunden().catch((e) => this.#notera('shaders', e)))
   }
 

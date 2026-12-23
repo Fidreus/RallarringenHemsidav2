@@ -63,7 +63,6 @@ export function vedmaterial() {
   const lok = p.xyz.mul(D) as N, h = varying(lok.y) as N, bark = varying(kN.w.mul(127 / 60)) as N, uV = varying(u) as N
   m.positionNode = iA().xyz.add(K(lok))
   const nW = varying(K(kN.xyz)) as N, n = normalize(nW) as N
-  m.normalNode = (cameraViewMatrix as N).mul(vec4(n, 0)).xyz.normalize()
   const w = positionWorld as N, gren = vec3(0.085, 0.064, 0.052).mul(mx_noise_float(w.mul(vec3(30, 12, 30)) as N).mul(0.3).add(1)), fin = mx_noise_float(vec3(uV.x.mul(22), uV.y.mul(5), 1) as N) as N, stor = mx_noise_float(w.mul(vec3(3, 1.4, 3)) as N) as N
   // Björk: vit näver, svart sprucken skorpbark vid roten
   const nav = texture(textur('vaxter/naver.webp', { farg: true }), uV.mul(vec2(1, 0.5))) as N, skorpa = smoothstep(0.1, 0.45, h.mul(-0.36).add(0.5).add(stor.mul(0.55))), svart = mix(vec3(0.05, 0.045, 0.04), vec3(0.2, 0.18, 0.16), smoothstep(-0.1, 0.4, fin))
@@ -71,9 +70,12 @@ export function vedmaterial() {
   // Ask och lönn: ljust grågrön, fårad bark. Tall: grå plattor nertill, rostgul flagnande upptill
   const gra = vec3(0.2, 0.185, 0.15).mul(fin.mul(0.45).add(1)).mul(stor.mul(0.2).add(1)), ta = mix(vec3(0.16, 0.125, 0.105), vec3(0.42, 0.2, 0.095), smoothstep(2.5, 5.5, h.add(stor))).mul(fin.mul(0.4).add(1))
   const stam = mix(mix(gra, bj, smoothstep(0.4, 0.6, bark)), ta, smoothstep(1.4, 1.6, bark))
-  // Vid foten är barken mörk av jord och mossa, och där ligger en krage av snö. Så syns inte var stammen skär marken
-  const fot = h.add(stor.mul(0.1)), s = smoothstep(0.2, 0.55, n.y.add(mx_noise_float(w.mul(3.1) as N).mul(0.25)).add(n.x.mul(-0.32).sub(0.12).max(0).mul(step(0.03, r)))).max(smoothstep(0.36, 0.26, fot)).mul(uSno as N)
-  m.colorNode = mix(mix(gren, mix(stam, vec3(0.045, 0.05, 0.022), smoothstep(0.42, 0.17, fot).mul(0.85)), smoothstep(0.012, 0.045, r)), color(SNOFARG), s)
+  // Vid foten är barken mörk av jord och mossa, och där ligger en krage av snö som lutar ut mot marken. Nederkanten är ojämn, som av gräs och driven snö: annars syns stammens kantiga snitt mot marken
+  const fot = h.add(stor.mul(0.1)), krage = smoothstep(0.38, 0.27, fot).mul(uSno as N) as N
+  m.maskNode = h.greaterThan(mix(fin.mul(0.05).add(0.045), stor.mul(0.05).add(0.16), uSno as N))
+  m.normalNode = (cameraViewMatrix as N).mul(vec4(mix(n, vec3(0, 1, 0), krage.mul(0.85)), 0)).xyz.normalize()
+  const s = smoothstep(0.2, 0.55, n.y.add(mx_noise_float(w.mul(3.1) as N).mul(0.25)).add(n.x.mul(-0.32).sub(0.12).max(0).mul(step(0.03, r)))).mul(uSno as N).max(krage)
+  m.colorNode = mix(mix(gren, mix(stam, vec3(0.045, 0.05, 0.022), smoothstep(0.42, 0.17, fot).mul((uSno as N).mul(-0.6).add(0.85))), smoothstep(0.012, 0.045, r)), color(SNOFARG), s)
   m.roughnessNode = mix(float(0.85), float(0.9), s)
   return m
 }

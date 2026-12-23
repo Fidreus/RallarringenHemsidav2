@@ -101,7 +101,8 @@ export function nissform(d: number) {
 /** Varje hållning fyller i alla reglagen (reglage.ts), och de vägs ihop: då blir alla övergångar mjuka. */
 const LAGEN: readonly Hallning[] = ['sta', 'ga', 'spring', 'smyg', 'spana', 'anteckna', 'vinka', 'sitt', 'hanga'], NL = LAGEN.length, IGA = 1, ISPRING = 2, ISMYG = 3, ISPANA = 4, IHANG = 8
 const lage = (h: Hallning) => { const i = LAGEN.indexOf(h); return i < 0 ? 0 : i }
-const { sin, cos, PI, max, min, abs, floor, hypot } = Math, TVA = PI * 2
+const { sin, cos, PI, max, min, abs, floor } = Math, TVA = PI * 2
+const hypot = (x: number, y: number, z = 0) => Math.sqrt(x * x + y * y + z * z) // Math.hypot lämnar skräp efter sig
 const tmp = new Float64Array(ANTAL), pt = new Float64Array(6), hand = new Float64Array(6), fot = new Float64Array(6), rk = new Float64Array(3), LP = new Float64Array(3)
 
 /** Fotens väg: u = 0 till 1 genom ett steg, `b` = andelen den står stilla mot marken, `hel` = stegcykelns längd, `lyft` = så högt den lyfts. Skriver z, y och tåvinkel. */
@@ -133,6 +134,8 @@ export class Nisse {
   mx = 0
   mz = 0
   luft = 0
+  /** 1 när den hukar sig så djupt att rockfållen nästan når marken. */
+  huk = 0
   /** 1 i den bild då den tar tag i blecket, och då den landar efter hoppet. */
   tag = 0
   duns = 0
@@ -179,7 +182,7 @@ export class Nisse {
   satt(x: number, y: number, z: number, yaw: number, r: Readonly<Rorelse>, syns: boolean) {
     if (!this.syns || hypot(x - this.x, z - this.z) > 3) this.#ny = true
     this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.syns = syns
-    this.#malfart = r.fart; this.#svang = r.svang; this.#hall = lage(r.hallning); this.#blick[0] = r.blick[0]; this.#blick[1] = r.blick[1]; this.#hopp = r.hopp ?? 0; this.#hang = r.hallning === 'hanga' ? (r.fonster ?? null) : null
+    this.#malfart = r.fart; this.#svang = r.svang; this.#hall = lage(r.hallning); this.#blick[0] = r.blick[0]; this.#blick[1] = r.blick[1]; this.#hopp = r.hopp ?? 0; this.#hang = r.hallning === 'hanga' && r.fonster?.igang ? r.fonster : null
   }
   /** Ställer figuren i en bestämd fas av steget, för studion. */
   fas(u: number) { this.#u = u }
@@ -269,7 +272,7 @@ export class Nisse {
     const vander = rorsig || wh > 0.5 ? 0 : min(1, abs(this.#svang) * 1.2)
     if (vander > 0.05) for (let j = 0; j < 2; j++) p[FVX + j * 4 + 1] += max(0, sin(TVA * (this.#u + j * 0.5))) * 0.03 * vander
     const bara = w[ISPRING] / summa, bar = this.lykta ? 1 : 0
-    for (let j = 0; j < 2; j++) { const f = (u: number) => (u + j * 0.5) % 1; this.ned[j] = rorsig && f(this.#u) < f(forrU) && !ny ? (bara > 0.5 ? 1 : 0.4) : 0 }
+    for (let j = 0; j < 2; j++) { this.ned[j] = rorsig && (this.#u + j * 0.5) % 1 < (forrU + j * 0.5) % 1 && !ny ? (bara > 0.5 ? 1 : 0.4) : 0 }
     if (bar) { // Lyktarmen hålls ut från kroppen, och lite högre när det går fort
       const a = (1 - p[BOKV]) * (1 - wh)
       p[V] = bland(p[V], 0.075, 0.85 * a); p[V + 1] = bland(p[V + 1], -0.105 + bara * 0.03 + p[LYFT] * 0.1, 0.85 * a); p[V + 2] = bland(p[V + 2], 0.095, 0.75 * a)
@@ -315,6 +318,7 @@ export class Nisse {
       if (mest <= 1e-4) break
       ox += rk[0]; oy += rk[1]; oz += rk[2]
     }
+    k.punkt(HOFT, 0, 0, 0, pt); this.huk = steg(0.012, 0.045, golv + LED[HOFT][1] * s - pt[1])
     k.hang(HUVUD, BROST, p[NP] - b[1] * blick, p[NYA] + b[0] * 0.66 * blick, p[NR] + lut * 0.6, 1 / S.bred, 1, 1 / S.bred, 0, 0, p[HALS])
 
     // Luvan släpar efter huvudet
@@ -322,11 +326,10 @@ export class Nisse {
     const T = this.#tofs
     T.folj(pt[0], pt[1], pt[2], dt, 0.13 * s)
     k.tillbaka(HUVUD, T.p[0] - pt[0], T.p[1] - pt[1], T.p[2] - pt[2], rk)
-    const vrid = (led: number, del: number, foralder: number) => {
-      const x = TOFS[0] - LED[led][0], y = TOFS[1] - LED[led][1], z = TOFS[2] - LED[led][2], q = del / (x * x + y * y + z * z)
-      k.hang(led, foralder, (y * rk[2] - z * rk[1]) * q, (z * rk[0] - x * rk[2]) * q, (x * rk[1] - y * rk[0]) * q)
+    for (let j = 0; j < 2; j++) {
+      const led = j ? TOPP : LUVA, x = TOFS[0] - LED[led][0], y = TOFS[1] - LED[led][1], z = TOFS[2] - LED[led][2], q = (j ? 0.62 : 0.45) / (x * x + y * y + z * z)
+      k.hang(led, j ? LUVA : HUVUD, (y * rk[2] - z * rk[1]) * q, (z * rk[0] - x * rk[2]) * q, (x * rk[1] - y * rk[0]) * q)
     }
-    vrid(LUVA, 0.45, HUVUD); vrid(TOPP, 0.62, LUVA)
     k.hang(SKAGG, HUVUD, max(-0.35, min(0.5 + p[HALS] * 14, rk[1] * 1.6 - p[NP] * 0.35 + p[HALS] * 14)), 0, rk[0] * 1.2, S.skagg || 0.0001, (S.skagg || 0.0001) * (1 - p[SKAGGET]))
     // Flätorna svänger som en pendel under öronen
     k.punkt(HUVUD, 0, -0.03, 0.02, pt); const F = this.#flat

@@ -48,7 +48,7 @@ def paneler(F, L):
     rf = (1, 0, .05)
     p('grillram', rf, 'grill_y grill_i mitt_fram', L['grill_y'][len(L['grill_y']) // 2] * .5 + L['grill_i'][len(L['grill_i']) // 2] * .5, 'krom2', inset=ned(-.008), r=.004, spalt=.001)
     p('grill', rf, 'grill_i mitt_fram grilldel', (1.95, .2, .62), 'nat', inset=ned(.022), ruta=.2, **under)
-    p('grillbalk', rf, 'grill_i mitt_fram grilldel', (1.98, .2, .48), 'blank', inset=skal(rf, 'grill_i grilldel', .012, -.002, .04), **under)
+    p('grillbalk', rf, 'grill_i mitt_fram grilldel', (1.98, .2, .48), 'blank', inset=skal(rf, 'grill_i grilldel', .008, -.001, .07), **under)
     p('intag', rf, 'intag mitt_fram', (1.98, .2, .31), 'nat', inset=ned(.022), ruta=.2, **under)
     ld = (1, .5, .8)
     p('lyktram', ld, 'lykta lykta_in', L['lykta'][3] * .5 + L['lykta_in'][np.argmin(np.linalg.norm(L['lykta_in'] - L['lykta'][3], axis=1))] * .5, 'krom2', inset=ned(-.006), r=.003, spalt=.001)
@@ -57,8 +57,8 @@ def paneler(F, L):
     p('dimhus', fd, 'dimma', M('dimma', fd), 'lack', inset=skal(fd, 'dimma', .002, .024, .022), tol=14, **under)
     p('lampram', bd, 'lampa lampa_in', L['lampa'][3] * .5 + L['lampa_in'][np.argmin(np.linalg.norm(L['lampa_in'] - L['lampa'][3], axis=1))] * .5, 'krom2', inset=ned(-.006), r=.003, spalt=.001)
     p('bakljus', bd, 'lampa_in lampkarna backljus', L['lampa_in'][2] * .5 + L['lampkarna'][np.argmin(np.linalg.norm(L['lampkarna'] - L['lampa_in'][2], axis=1))] * .5, 'bakljus', **under)
-    p('bakkarna', bd, 'lampkarna', M('lampkarna', bd), 'bakmork', **under)
-    p('backljus', bd, 'backljus', M('backljus', bd), 'ljus', **under)
+    p('bakkarna', bd, 'lampkarna', M('lampkarna', bd), 'bakmork', inset=ned(-.003), spalt=0, kanter=False)  # utanpå det ljusa glaset, annars skär de i varandra
+    p('backljus', bd, 'backljus', M('backljus', bd), 'ljus', inset=ned(-.003), spalt=0, kanter=False)
     # ----- blinkersgluggen på skärmen -----
     p('skopram', (0, 1, .2), 'skopa skopa_in', (L['skopa'][0] + L['skopa_in'][np.argmin(np.linalg.norm(L['skopa_in'] - L['skopa'][0], axis=1))]) / 2, 'krom2', inset=ned(-.003), spalt=.001, kanter=False)
     p('skopa', (0, 1, .2), 'skopa_in', M('skopa_in', (0, 1, .2)), 'nat', inset=ned(.004), ruta=.2, **under)
@@ -84,7 +84,7 @@ def tillbehor(F, L, U, D):
     lagg('ljus', riktad(D.svarv([(.0005, .004), (.026, .004), (.040, .000), (.074, .022)][::-1], 14, 40), a, c - n * .050), True); lagg('krom2', riktad(D.svarv([(.074, .022), (.080, .026), (.084, .016)][::-1], 16, 40), a, c - n * .050), True)
     c = L['dimma'][:-1].mean(0); n = normal(F, c[None])[0]; c = c - n * F(c[None])[0]; a = n * .5 + np.array([.5, 0, 0]); lagg('ljus', riktad(D.svarv([(.0005, .010), (.030, .008), (.041, .002)][::-1], 10, 50), a, c - n * .014), True); lagg('blank', riktad(D.svarv([(.040, .001), (.047, .008), (.056, .004), (.058, -.02)][::-1], 14, 40), a, c - n * .014), True)
     # bakljusets ring
-    c = L['lampkarna'][:-1].mean(0) + [0, 0, .015]; n = normal(F, c[None])[0]; c = c - n * F(c[None])[0]; lagg('bakljus', riktad(D.svarv([(.036, .001), (.040, .006), (.046, .001)][::-1], 14, 60), n, c), True)
+    c = L['lampkarna'][:-1].mean(0) + [0, 0, .015]; n = normal(F, c[None])[0]; c = c - n * (F(c[None])[0] - .003); lagg('bakljus', riktad(D.svarv([(.036, .001), (.040, .006), (.046, .001)][::-1], 14, 60), n, c), True)
     # skyltar utan text, kromhandtag, dimljus, avgasrör
     for p, lut, bak in (((2.004, 0, .470), 0, False), ((-1.772, 0, .752), 4, True)):
         e = -1 if bak else 1; r = np.array([(e * .0065, y, z) for y, z in ((.258, .053), (-.258, .053), (-.258, -.053), (.258, -.053))])

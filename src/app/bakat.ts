@@ -20,8 +20,12 @@ export function useBakat(djup: number | null, upp: (till: number) => void) {
     } catch { /* inbäddad sida som inte får röra historiken */ }
   }, [djup])
   useEffect(() => {
-    const byt = () => { const forr = har.current; har.current = plats(); if (har.current < forr) gor.current(har.current)
-      if (!location.hash) spara() } // platsen man kom till har kvar adressen från när man lämnade den
+    const byt = () => {
+      const forr = har.current
+      har.current = plats()
+      if (har.current < forr) gor.current(har.current)
+      if (!location.hash) spara() // platsen man kom till har kvar adressen från när man lämnade den
+    }
     addEventListener('popstate', byt)
     return () => removeEventListener('popstate', byt)
   }, [])

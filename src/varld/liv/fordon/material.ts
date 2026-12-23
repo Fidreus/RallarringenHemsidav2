@@ -94,7 +94,7 @@ export function tattMaterial(kval: Kvalitet) {
     // Lack: djup kulör som ljusnar rakt på, flingor på nära håll, damm eller saltstänk nertill
     farg.mulAssign(T.mix(1, ndv.pow(1.4).mul(0.75).add(0.45), lack))
     // Utan klarlack blir mörka kulörer för klara
-    if (lag) farg.mulAssign(T.mix(1, T.mix(0.6, 1, T.smoothstep(0.02, 0.25, farg.y)), lack))
+    if (lag) farg.mulAssign(T.mix(1, T.mix(T.mix(0.6, 1.7, uNatt), 1, T.smoothstep(0.02, 0.25, farg.y)), lack)) // i skymningen är det tvärtom: där blir mörkblått svart
     else {
       const cell = T.floor(p.mul(620)), h = T.fract(T.sin(cell.dot(T.vec3(12.99, 78.23, 37.72))).mul(43758.545)), syns = T.smoothstep(0.004, 0.0008, T.fwidth(p).length())
       farg.addAssign(farg.mul(6).add(0.012).mul(h.pow(9)).mul(syns).mul(lack).mul(metall))
@@ -106,7 +106,7 @@ export function tattMaterial(kval: Kvalitet) {
     farg.assign(T.mix(farg, T.vec3(0.19, 0.17, 0.16), nott.mul(0.75))); ra.addAssign(nott.mul(0.15))
     // Däck: spår med packad snö på vintern, damm på flankerna
     const monster = T.step(0.75, uv.y.abs()).oneMinus().mul(T.max(T.smoothstep(0.30, 0.36, T.fract(uv.x.mul(28 / Math.PI).add(uv.y.abs().mul(1.7))).sub(0.5).abs()), T.smoothstep(0.09, 0.05, uv.y.abs().sub(0.3).abs())))
-    farg.assign(T.mix(farg, T.mix(farg.mul(n.mul(0.35).add(1).sub(monster.mul(0.6))), T.vec3(0.62, 0.66, 0.72), T.max(monster.mul(0.42).mul(T.smoothstep(0.016, 0.005, T.fwidth(p).length())), T.smoothstep(0.1, 0.7, n).mul(0.24)).mul(uSno)), dack))
+    farg.assign(T.mix(farg, T.mix(farg.mul(n.mul(0.35).add(1).sub(monster.mul(0.6))), T.vec3(0.62, 0.66, 0.72), T.max(monster.mul(0.2).mul(T.smoothstep(0.016, 0.005, T.fwidth(p).length())), T.smoothstep(0.1, 0.7, n).mul(0.24)).mul(uSno)), dack))
     // Brädor, tyg, barr och kedja
     farg.mulAssign(T.mix(1, n.mul(0.42).add(0.95).mul(T.smoothstep(0.006, 0.016, T.fract(uv.y.div(0.105)).sub(0.5).abs().sub(0.5).abs().mul(0.105)).mul(0.6).add(0.4)), tra))
     farg.mulAssign(n.mul(tyg.mul(0.10).add(gran.mul(0.6))).add(1)); farg.addAssign(farg.mul(ndv.oneMinus().pow(3)).mul(tyg.mul(0.9)))
@@ -193,8 +193,9 @@ export function glasMaterial() {
       ao.assign(0)
       const lada = (q: Nod, hx: Nod, h: Nod, z0: Nod, soft: Nod | number) => T.smoothstep(soft, 0, T.length(T.max(T.vec2(q.x.abs().sub(hx), q.y.sub(z0).abs().sub(h)), 0)))
       const tung = T.step(0.1, axlar.z), langd = matt.y.sub(matt.z).mul(0.5), mitt = matt.y.add(matt.z).mul(0.5), kropps = lada(uv, matt.x.sub(0.28), langd.sub(0.3), mitt, 0.62).pow(1.5).mul(T.mix(0.45, 0.78, tung))
-      const hjul = (z: Nod) => { const h = T.vec2(uv.x.abs().sub(matt.w), uv.y.sub(z)).div(T.vec2(0.17, 0.24)); return T.exp(h.dot(h).negate()).mul(0.6) }
-      const skugga = T.float(1).sub(T.float(1).sub(kropps).mul(T.float(1).sub(hjul(axlar.x))).mul(T.float(1).sub(hjul(axlar.y)))).toVar()
+      // Lådcykeln (tung = 0) har sitt enda bakhjul mitt under sig
+      const hjul = (z: Nod, spar: Nod) => { const h = T.vec2(uv.x.abs().sub(spar), uv.y.sub(z)).div(T.vec2(0.17, 0.24)); return T.exp(h.dot(h).negate()).mul(0.6) }
+      const skugga = T.float(1).sub(T.float(1).sub(kropps).mul(T.float(1).sub(hjul(axlar.x, matt.w))).mul(T.float(1).sub(hjul(axlar.y, matt.w.mul(tung))))).toVar()
       // Solens skugga på dagen: kroppen dragen längs ljuset, som det konvexa höljet av en låda och samma låda flyttad
       const svept = (hx: Nod, hz: Nod, z0: Nod, h: number, soft: number) => { const e = syns.zw.mul(h), q = T.vec2(uv.x, uv.y.sub(z0)).sub(e.mul(0.5)), k = e.div(e.length().max(1e-3)); return T.smoothstep(soft, -soft, T.max(T.max(q.x.abs().sub(hx.add(e.x.abs().mul(0.5))), q.y.abs().sub(hz.add(e.y.abs().mul(0.5)))), q.x.mul(k.y).sub(q.y.mul(k.x)).abs().sub(hx.mul(k.y.abs()).add(hz.mul(k.x.abs()))))) }
       skugga.assign(T.max(skugga, T.max(svept(matt.x.mul(0.96), langd.mul(0.97), mitt, 0.82, 0.10), svept(matt.x.mul(0.74), langd.mul(0.62), mitt.sub(langd.mul(0.22)), 1.4, 0.16)).mul(T.mix(0.42, 0.62, tung)).mul(uNatt.oneMinus())))

@@ -19,7 +19,7 @@ export interface Utseende {
     oron: number
     /** Ögonens storlek, 1 = lagom. */
     oga: number
-    /** 0 = öronen rakt upp, 1 = lågt sittande och utåt. */
+    /** 0 = öronen rakt upp, 1 = lågt sittande och utåt, 1,5 = nästan liggande. */
     oronut: number
     svans: number
     /** Benens tjocklek, 1 = katt. */
@@ -36,6 +36,8 @@ export interface Utseende {
     ora: string; orainne: string; ben: string; tass: string; svans: string; svanstopp: string
     ogon: string; nos: string; halsband: string | null
   }
+  /** 0 eller utelämnat = masken täcker ansiktet jämnt. Annars hur tydligt den ritas som smala stråk: från ögonvrån till nosen, bakom ögonen och i pannan. */
+  strak?: number
   /** Det som sitter i halsbandet, och bandets bredd i meter (0,007 om inget sägs). */
   hange?: { slag: 'gps' | 'bricka'; farg: string }
   band?: number
@@ -53,16 +55,17 @@ export interface Utseende {
 
 export const SIGGE: Utseende = {
   namn: 'sigge',
-  matt: { ben: 0.172, rak: 0.3, kropp: 0.248, tjock: 0.1, mage: 1.08, huvud: 1.38, oga: 0.8, oron: 0.053, oronut: 0.85, svans: 0.2, grov: 1.3 },
-  pals: { kropp: 0.02, krage: 0.042, mage: 0.028, byxor: 0.028, ben: 0.01, ansikte: 0.006, svans: 0.05 },
+  matt: { ben: 0.172, rak: 0.3, kropp: 0.248, tjock: 0.1, mage: 1.08, huvud: 1.38, oga: 0.74, oron: 0.05, oronut: 1.45, svans: 0.215, grov: 1.3 },
+  pals: { kropp: 0.02, krage: 0.042, mage: 0.028, byxor: 0.03, ben: 0.01, ansikte: 0.0065, svans: 0.05 },
   tofs: { kropp: 0.18, krage: 0.95 },
   farg: {
-    rygg: '#f8f6f3', sida: '#f8f6f3', mage: '#ede7df', krage: '#f9f7f4', hjassa: '#c3b6a4', mask: '#74675f', kind: '#f3eee7',
-    ora: '#6d605b', orainne: '#8f7a74', ben: '#f3efe9', tass: '#f5f1ea', svans: '#bba898', svanstopp: '#d6c6b0', ogon: '#7e95ab', nos: '#c08a86', halsband: '#0c0c0e'
+    rygg: '#f8f6f3', sida: '#f8f6f3', mage: '#ede7df', krage: '#f9f7f4', hjassa: '#d8c8b0', mask: '#7d6a5c', kind: '#f5f0e8',
+    ora: '#8d7d77', orainne: '#b09c93', ben: '#f3efe9', tass: '#f5f1ea', svans: '#b9a591', svanstopp: '#cfbda5', ogon: '#6a9ad0', nos: '#b98a85', halsband: '#0c0c0e'
   },
+  strak: 1,
   hange: { slag: 'gps', farg: '#17171a' }, band: 0.012, // han är överallt och hälsar på, så han har gps
   gang: { huvud: 0.36, hej: false },
-  glans: 0, rander: 0, kisar: 0.36, strang: 0.36
+  glans: 0, rander: 0, kisar: 0.3, strang: 0
 }
 
 /** Den andra katten på 14 ser ut precis som Sigge (sagt av beställaren), men har inget halsband med gps. */
@@ -73,10 +76,10 @@ export const VEGAS: Utseende = {
   namn: 'vegas',
   matt: { ben: 0.205, rak: 1, kropp: 0.262, tjock: 0.078, mage: 1, huvud: 1.14, oga: 0.97, oron: 0.06, oronut: 0.22, svans: 0.29, grov: 1.12 },
   pals: { kropp: 0.0085, krage: 0.011, mage: 0.011, byxor: 0.011, ben: 0.005, ansikte: 0.0035, svans: 0.012 },
-  tofs: { kropp: 0.08, krage: 0.15 },
+  tofs: { kropp: 0.2, krage: 0.26 },
   farg: {
-    rygg: '#545355', sida: '#504e51', mage: '#5b5a5c', krage: '#585659', hjassa: '#535154', mask: '#4a484c', kind: '#585659',
-    ora: '#3e3c3f', orainne: '#5a4e50', ben: '#59575a', tass: '#5a595c', svans: '#434144', svanstopp: '#3a383b', ogon: '#c9cf84', nos: '#1e1d22', halsband: '#26262a'
+    rygg: '#51545b', sida: '#4d5057', mage: '#585b62', krage: '#55585f', hjassa: '#50535a', mask: '#484a51', kind: '#55585f',
+    ora: '#3c3e44', orainne: '#584f53', ben: '#565960', tass: '#575a61', svans: '#42444b', svanstopp: '#393b41', ogon: '#c9cf84', nos: '#1e1d22', halsband: '#26262a'
   },
   hange: { slag: 'bricka', farg: '#62d977' },
   gang: { huvud: 0.16, hej: true },

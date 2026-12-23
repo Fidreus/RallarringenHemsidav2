@@ -11,8 +11,10 @@ import { FLINGA, kroppsmaterial, MARK, RUND, Sken, Skock, VARM } from './yta'
 
 /** Finhet nära och långt bort, avståndet däremellan, så många fina på en gång, bitar i luften och på marken, och hur långt bort en nisse syns. */
 const NIVA: Record<Kvalitet, { nara: number; langt: number; byt: number; flest: number; bitar: number; syns: number }> = {
-  hog: { nara: 1, langt: 0.5, byt: 13, flest: 5, bitar: 260, syns: 130 }, mellan: { nara: 0.78, langt: 0.45, byt: 9, flest: 3, bitar: 180, syns: 110 }, lag: { nara: 0.45, langt: 0, byt: 0, flest: 99, bitar: 70, syns: 80 }
+  hog: { nara: 1, langt: 0.5, byt: 13, flest: 5, bitar: 260, syns: 130 }, mellan: { nara: 0.78, langt: 0.45, byt: 9, flest: 3, bitar: 180, syns: 110 }, lag: { nara: 0.4, langt: 0, byt: 0, flest: 99, bitar: 70, syns: 80 }
 }
+
+const h = (x: number, z: number) => hojd(x, z) + snodjup(x, z)
 
 export function skapaNissar(ctx: Sammanhang, antal: number): Flock & { fas(i: number, u: number): void } {
   const N = NIVA[ctx.kvalitet], hog = ctx.kvalitet === 'hog', grupp = new Group(), m = kroppsmaterial(ctx.kvalitet), nissar = Array.from({ length: Math.min(antal, FLEST) }, (_, i) => new Nisse(i))
@@ -43,9 +45,12 @@ export function skapaNissar(ctx: Sammanhang, antal: number): Flock & { fas(i: nu
         const upp = Math.min(1.2, n.luft), ut = 1 + upp * 0.8
         sken.satt(i * 3, n.mx, n.y + 0.012, n.mz, 0.004, 0.006, 0.014, ((0.5 - 0.12 * natt) * far) / (1 + upp * 2.6), 0.17 * s * ut, 0.2 * s * ut, MARK, n.yaw)
         // Ljuspölen på snön, och en liten glöd runt lågan
-        if (g && d < 45) { const h = (x: number, z: number) => hojd(x, z) + snodjup(x, z), q = 0.7; lut[0] = (h(L[0] + q, L[2]) - h(L[0] - q, L[2])) / (2 * q); lut[1] = (h(L[0], L[2] + q) - h(L[0], L[2] - q)) / (2 * q); lut[2] = Math.max(-0.12, Math.min(0.12, (h(L[0], L[2]) + n.y) / 2 - n.y)) } else lut.fill(0)
+        if (g && d < 45) { const q = 0.7; lut[0] = (h(L[0] + q, L[2]) - h(L[0] - q, L[2])) / (2 * q); lut[1] = (h(L[0], L[2] + q) - h(L[0], L[2] - q)) / (2 * q); lut[2] = Math.max(-0.12, Math.min(0.12, (h(L[0], L[2]) + n.y) / 2 - n.y)) } else lut.fill(0)
         sken.satt(i * 3 + 1, L[0], n.y + lut[2] + 0.03, L[2], VARM[0] * 0.3 * g * far, VARM[1] * 0.27 * g * far, VARM[2] * 0.12 * g * far, 0, g ? 1.05 : 0, g ? 1.05 : 0, MARK)
         sken.luta(i * 3 + 1, Math.max(-0.35, Math.min(0.35, lut[0])), Math.max(-0.35, Math.min(0.35, lut[1])))
+        // Skuggan runt fötterna faller lite bort från lyktan, och är bredare när den hukar sig med rocken mot marken
+        const fx = n.mx - L[0], fz = n.mz - L[2], fut = 1 + 0.02 / Math.max(0.05, Math.hypot(fx, fz))
+        sken.star(i * 3 + 1, fx * fut, fz * fut, (0.88 + n.huk) * Math.max(0, 1 - n.luft * 6))
         // Glöden ligger en bit framför lyktan, annars skär rutan genom rocken
         const gl = e ? 0.15 / Math.max(0.6, d) : 0, gx = e ? (e[12] - L[0]) * gl : 0, gy = e ? (e[13] - L[1]) * gl : 0, gz = e ? (e[14] - L[2]) * gl : 0
         sken.satt(i * 3 + 2, L[0] + gx, L[1] + gy, L[2] + gz, VARM[0] * 0.42 * g * far, VARM[1] * 0.38 * g * far, VARM[2] * 0.3 * g * far, 0, g ? (n.nere ? 0.15 : 0.25) : 0, 0.25, RUND)

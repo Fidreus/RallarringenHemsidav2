@@ -1,6 +1,6 @@
 // Husets material. Färgen ligger som hörnattribut, så att trä, plåt och pannor blir var sitt ritanrop.
 import { Color, DoubleSide, MeshStandardNodeMaterial, type Node } from 'three/webgpu'
-import { attribute, color, cos, exp, float, mix, mx_noise_float, normalLocal, normalMap, normalWorldGeometry, positionLocal, sin, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl'
+import { attribute, color, cos, exp, float, fwidth, mix, mx_noise_float, normalLocal, normalMap, normalWorldGeometry, positionLocal, sin, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl'
 import { medSno, SNOFARG, uNatt, uSno } from '../miljo'
 import { textur } from '../texturer'
 import { ENTRELAMPA } from './matt'
@@ -12,6 +12,8 @@ const bild = (namn: string, fil: string, meter: number, farg = false, uvn: unkno
   texture(textur(`texturer/${namn}/${fil}.jpg`, { farg }), (uvn as Node<'vec2'>).div(meter)) as Node<'vec4'>
 /** 1 under lo, 0 över hi. */
 const avtar = (hi: number, lo: number, x: unknown) => smoothstep(lo, hi, x as never).oneMinus() as F
+/** Ett mönster som är finare än bildpunkterna blir prickar och rutor. På håll går det därför över i sitt medelvärde. `matt` = läget i mönstret, där ett varv är 1. */
+const jamnat = (monster: unknown, medel: number, matt: unknown) => mix(float(medel), monster as F, avtar(0.55, 0.14, fwidth(matt as F))) as F
 const b2 = (x: unknown, y: unknown, z: unknown) => mx_noise_float(vec3(x as never, y as never, z as never)) as F
 
 export interface HusMaterial { tra: MeshStandardNodeMaterial; tak: MeshStandardNodeMaterial; plat: MeshStandardNodeMaterial; betong: MeshStandardNodeMaterial; glas: MeshStandardNodeMaterial; sno: MeshStandardNodeMaterial; is: MeshStandardNodeMaterial }
@@ -27,7 +29,7 @@ function tra() {
   const smuts = avtar(0.5, 0.05, hojd.add(b2(p.x.mul(5), p.y.mul(2), p.z.mul(5)).mul(0.18))).mul(0.3)
   const grund = farg.rgb.mul(farg.rgb).mul(mix(float(1), korn, 0.1)).mul(strim.add(flack).add(1))
   // Hörnet mellan bräda och läkt: mindre ljus och lite damm
-  const horn = avtar(0.215, 0.15, float(0.5).sub(d.w.sub(0.5).abs()))
+  const horn = jamnat(avtar(0.215, 0.15, float(0.5).sub(d.w.sub(0.5).abs())), 0.12, d.w)
   m.colorNode = mix(grund, grund.mul(vec3(0.62, 0.6, 0.5)), smuts).mul(horn.mul(0.2).oneMinus()) as never
   m.roughnessNode = float(0.56).add(korn.mul(0.06)).add(smuts.mul(0.4)) as never
   // Vägglampan sitter så nära att panelen intill den bränns ljus. Alla husen har den på samma plats, spegelvänt eller inte
@@ -49,11 +51,11 @@ export function pudrat(upp: Node<'float'>, brus: Node<'float'>): Node<'float'> {
 function tak() {
   const m = new MeshStandardNodeMaterial({ roughness: 0.82 }), { farg, d } = attr(), p = positionLocal
   const korn = bild('granular_concrete', 'diff', 1.3, true).g.div(0.136)
-  const tvars = d.x.mul(1.25), vag = cos(tvars.mul(Math.PI * 4)).mul(0.5).add(0.5) as F, ranna = vag.mul(vag).mul(vag) as F, strak = d.w.mul(2).sub(1)
+  const tvars = d.x.mul(1.25), vag = cos(tvars.mul(Math.PI * 4)).mul(0.5).add(0.5) as F, ranna = jamnat(vag.mul(vag).mul(vag), 0.31, tvars.mul(2)), strak = d.w.mul(2).sub(1)
   const stort = b2(p.x.mul(0.55), p.y.mul(0.55), p.z.mul(0.55)), litet = b2(p.x.mul(6), p.y.mul(6), p.z.mul(6)), prick = b2(p.x.mul(55), p.y.mul(55), p.z.mul(55))
   // Skuggan under nästa panna är bredast i rännorna, så att skarven blir vågig
-  const kant = float(0.965).sub(vag.mul(0.085)), under = smoothstep(kant, kant.add(0.035), d.y) as F
-  const fram = avtar(0.05, 0, d.y), skarv = avtar(0.022, 0, tvars.add(0.5).fract().sub(0.5).abs())
+  const kant = float(0.965).sub(vag.mul(0.085)), under = jamnat(smoothstep(kant, kant.add(0.035), d.y), 0.05, d.y)
+  const fram = jamnat(avtar(0.05, 0, d.y), 0.03, d.y), skarv = jamnat(avtar(0.022, 0, tvars.add(0.5).fract().sub(0.5).abs()), 0.02, tvars)
   let c = V(farg.rgb.mul(farg.rgb).mul(korn.mul(0.3).add(0.7)).mul(stort.mul(0.13).add(litet.mul(0.1)).add(strak.mul(0.1)).add(1)))
   // Smuts och påväxt: rännorna, och mörka stråk och fläckar över hela taket
   c = V(mix(c, c.mul(vec3(0.5, 0.45, 0.42)), ranna.mul(0.66).add(litet.mul(0.2)).clamp(0, 1)))

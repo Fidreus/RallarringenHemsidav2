@@ -3,16 +3,18 @@ import { attribute } from 'three/tsl'
 import { Group, Matrix4, Mesh, MeshStandardNodeMaterial, Vector3, type Material } from 'three/webgpu'
 import { byggHusA, type HusASpec } from '../hus'
 import { dela, enhet, farg, kryss, minus, mjuk, plus, prick, ton, type V3, type V4 } from '../hus/geo'
+import { HUSA } from '../gata/data'
 import { ENTRELAMPA, HUVAR, KUPAFONSTER, MATT as M, OPPNINGAR, oppningsMatris, type Oppning } from '../hus/matt'
 import { paTak, type Takfall } from '../hus/pannor'
 import { Bygge } from '../jul/bygge'
 import { ljusstake, stjarnor } from '../jul/fonster'
 import type { Lampa } from '../jul/lampor'
+import { nivaVarld } from '../mark/hojd'
 import { uNatt } from '../miljo'
 import { byggOppningar, type OppningsSpec } from '../oppningar'
 import { slump } from '../slump'
 import type { Del, Lage, Sammanhang } from '../typer'
-import { Hus, husA, lampa, MORK, sken, SVART, VIT, type Farger, type Lager } from './enkelhus'
+import { Hus, husA, lampa, MORK, marksken, sken, SVART, VIT, type Farger, type Lager } from './enkelhus'
 import type { HusA, Plats } from './plan'
 
 const X: V3 = [1, 0, 0], NX: V3 = [-1, 0, 0], Y: V3 = [0, 1, 0], Z: V3 = [0, 0, 1], NZ: V3 = [0, 0, -1], TAN = Math.tan((M.lutning * Math.PI) / 180)
@@ -29,6 +31,8 @@ function takyta(h: Hus, t: Takfall, bitar: number[][][], fran: number) {
 }
 
 const paus = () => new Promise<void>((r) => setTimeout(r)) // sidan får rita mellan stegen
+/** Marken, eller snön på den (`sno` meter), sedd från husets golv: hela huset lyfts till sin nivå efteråt (se `stall` i index.ts). */
+const marken = (nr: number, sno: number) => { const g = HUSA.find((h) => h.nr === nr)!.niva; return (x: number, z: number) => nivaVarld(x, z) - g + sno }
 /** Hus ur byggsatsen, spegelvänt och ställt på plats, med adventsljus i fönstren. */
 async function husUrSats(v: Val, ctx: Sammanhang, l: Lager): Promise<Del> {
   const { o, ez } = v.plats, grupp = new Group(), tak = farg(v.spec.farger.tak), ram = new Hus(l, v.plats, true, { fasad: tak, tak, vind: VIT, foder: VIT, ranna: VIT }, 1), hus = byggHusA({ ...v.spec, takyta: (t, bitar, fran) => takyta(ram, t, bitar, fran) }, ctx)
@@ -162,7 +166,7 @@ export async function skapa64(ctx: Sammanhang, l: Lager, plats: Plats, ram66: Pl
   }
   // Sken från entrélampan och fönstren
   sken(l, h.W([ENTRELAMPA.x, 1.62, 0.05]), h.D(Z), 1.9, 2, h.belyst(0.7), 0)
-  for (const [x, z, a, b] of [[5.6, 1.5, 2.6, 2.4], [2.2, 4.4, 2.6, 2.2], [7.9, 1.6, 1.7, 1.9]]) sken(l, h.W([x, 0.17, z]), Y, a, b, ton(VARMT, 0.55), 0)
+  for (const [x, z, a, b, sno] of [[5.6, 1.5, 2.6, 2.4, 0.04], [2.2, 4.4, 2.6, 2.2, 0.16], [7.9, 1.6, 1.7, 1.9, 0.04]]) marksken(l, h.W([x, 0, z]), a, b, ton(VARMT, 0.55), marken(64, sno)) // köksfönstret lyser på gräsmattan, de andra på skottade plattor
   // Slinga runt stolpen vid entrén
   const p: V3[] = []; for (let k = 0; k <= 30; k++) { const a = k * 0.95; p.push([M.stolpe.x + Math.cos(a) * 0.115, 0.25 + k * 0.07, M.stolpe.z + Math.sin(a) * 0.115]) }
   h.slinga(p, 0.09)
@@ -212,7 +216,7 @@ export async function skapa68(ctx: Sammanhang | null, l: Lager, h68: HusA): Prom
     const r = h.W([-0.62, 0, -13.35]); l.vagg.ror([plus(r, Y, 0.35), plus(r, Y, 3.85)], 0.075, 10, SVART, [0, 0.3, 0.95, 0.4], true); l.vagg.svarv(plus(r, Y, 3.85), [[0.075, 0], [0.13, 0.05], [0.13, 0.08], [0.001, 0.13]], 12, farg('#c9cbcb'), LACK)
   }
   if (ctx) sken(l, h.W([ENTRELAMPA.x, 1.62, 0.05]), h.D(Z), 1.9, 2, h.belyst(0.7), 0)
-  for (const [x, z, a, b] of [[5.6, 1.5, 2.6, 2.4], [2.2, 4.4, 2.6, 2.2]]) sken(l, h.W([x, 0.17, z]), Y, a, b, ton(VARMT, 0.55), 0)
+  for (const [x, z, a, b] of [[5.6, 1.5, 2.6, 2.4], [2.2, 4.4, 2.6, 2.2]]) marksken(l, h.W([x, 0, z]), a, b, ton(VARMT, 0.55), marken(68, 0.04))
   // Slinga längs carportens tak mot gatan och upp längs gaveln
   const G = M.garage, gn = -G.bredd - 0.36
   h.slinga([[gn, G.takfot - 0.13, 0.4], [gn, G.nock - 0.18, G.nockZ], [gn, G.takfot - 0.13, 2 * G.nockZ - 0.4]], 0.3)

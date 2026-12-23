@@ -69,7 +69,9 @@ export function useMenystyrning<T extends HTMLElement>(tillbaka?: () => void, fa
         if (!e.repeat && !vilar()) bak.current()
         return
       }
-      const at = PIL[e.key]
+      // Den som står på en knapp utanför rutan, till exempel Dag eller Jul i sidans rad, har sina pilar kvar
+      const at = PIL[e.key], har = document.activeElement
+      if (at && har && !ram.contains(har) && har.matches('a, button, input, select')) return
       if (at && skrivs(e) && (at === 'v' || at === 'h')) return
       if (at) {
         e.preventDefault()

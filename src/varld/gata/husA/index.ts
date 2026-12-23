@@ -83,10 +83,12 @@ export async function skapaHusA(ctx: Sammanhang): Promise<Del> {
     grupp.add(mesh)
     if (lyser) lysnat.push(mesh); else if (lager === 'sno') snonat.push(mesh)
   }
-  const alla: Byggt[] = [], vagg: BufferGeometry[] = [], tak: BufferGeometry[] = []
+  const alla: Byggt[] = [], vagg: BufferGeometry[] = [], tak: BufferGeometry[] = [], finatak: number[] = []
   for (const f of formerna()) {
     const l = byggHus(f, fin), hus = [{ h: f.h, l }]; await paus()
-    vagg.push(varlden(hus, 'vagg')!); tak.push(varlden(hus, 'tak')!); await paus()
+    // I hög kvalitet är taken två tredjedelar av husens trianglar. På håll och under snö räcker den enklare formen, som ligger sist i samma nät
+    if (fin) { hus.push({ h: f.h, l: byggHus(f, false) }); await paus() }
+    vagg.push(varlden([hus[0]], 'vagg')!); tak.push(varlden(hus, 'tak')!); finatak.push(l.tak.i.length); await paus()
     // Släpp det som är utskrivet
     alla.push({ h: f.h, l: { glas: l.glas, sno: l.sno, lampa: l.lampa, sken: l.sken } as Huslager })
   }
@@ -95,6 +97,7 @@ export async function skapaHusA(ctx: Sammanhang): Promise<Del> {
   vaggnat.mesh.name = 'husA-vagg'; taknat.mesh.name = 'husA-tak'
   /** Väggarna med och utan läkt. Läkten kastar ingen skugga: den är tunn som skuggkartans punkter, och i släpljus blir skuggan lösa streck. Takets skugga kastas av undertaket, som ligger bland väggarna. */
   const vaggar = vaggnat.bitar.map((bit, i) => ({ bit, plats: iVarlden(alla[i].h.plats, 3, -4), nara: bit.ix, bort: [bit.ix[0].subarray(0, vagg[i].userData.bas)] }))
+  const takbitar = taknat.bitar.map((bit, i) => { const nara = [bit.ix[0].subarray(0, finatak[i])]; return { bit, nara, bort: fin ? [bit.ix[0].subarray(finatak[i])] : nara } })
   grupp.add(vaggnat.mesh, taknat.mesh, ...vaggnat.skuggor(vaggar.map((v) => v.bort[0])))
   lagg('glas', mat.glas); lagg('sno', snomat); await paus()
   lagg('lampa', mat.lampa, 6); lagg('sken', mat.sken, 5)
@@ -107,6 +110,8 @@ export async function skapaHusA(ctx: Sammanhang): Promise<Del> {
     uppdatera(_dt, tid, kamera) {
       const { x, y, z } = kamera.position
       for (const v of vaggar) v.bit.ix = Math.hypot(v.plats[0] - x, y, v.plats[1] - z) < LAKTAVSTAND[ctx.kvalitet] ? v.nara : v.bort
+      const takavstand = uSno.value > 0.5 ? 25 : LAKTAVSTAND[ctx.kvalitet]
+      takbitar.forEach((t, i) => { const p = vaggar[i].plats; t.bit.ix = Math.hypot(p[0] - x, y, p[1] - z) < takavstand ? t.nara : t.bort })
       vaggnat.uppdatera(kamera); taknat.uppdatera(kamera)
       lan.uppdatera(tid)
       syns()

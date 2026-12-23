@@ -121,6 +121,8 @@ export class Sken {
   satt(i: number, x: number, y: number, z: number, r: number, g: number, b: number, tackning: number, R0: number, R1: number, slag: number, vrid = 0) { this.#skriv(i * FALT, x, y, z, -1, 0, 0, 0, 0, r, g, b, tackning, R0, R1, slag, vrid) }
   /** Låter en fast fläck följa markens lutning längs x och z. Anropas efter `satt`. */
   luta(i: number, x: number, z: number) { this.#d[i * FALT + 4] = x; this.#d[i * FALT + 5] = z }
+  /** Någon står i ljuspölen, så här långt från mitten: skenet ska ligga på snön och inte på skorna. `vikt` 0 till 1, och upp mot 2 när rocken är nere vid marken. Anropas efter `satt`. */
+  star(i: number, x: number, z: number, vikt: number) { const d = this.#d, o = i * FALT; d[o + 6] = x; d[o + 7] = z; d[o + 15] = vikt }
   /** En bit som lever `liv` sekunder från nu. */
   ny(x: number, y: number, z: number, vx: number, vy: number, vz: number, liv: number, r: number, g: number, b: number, tackning: number, R0: number, R1: number, slag: number, vrid = 0) {
     if (!this.ring) return
@@ -160,8 +162,12 @@ function skensmaterial(hog: boolean) {
   // En stor ljuspöl följer lutningen (b.xy) och dras lite mot kameran, annars skär snön av den i en rak kant
   const px0 = q.x.mul(R).mul(co).add(q.y.mul(lang).mul(si)).toVar(), pz0 = q.y.mul(lang).mul(co).sub(q.x.mul(R).mul(si)).toVar(), platt = T.vec3(px0, px0.mul(b.x).add(pz0.mul(b.y)).mul(fast), pz0)
   const skarm = T.cameraWorldMatrix.mul(T.vec4(q.x.mul(R), q.y.mul(R), 0, 0)).xyz, syns = T.step(l, 0.999)
-  const lage = p.add(T.mix(skarm, platt, mark).mul(syns)).toVar(), dit = T.cameraPosition.sub(lage), vagen = dit.length()
-  m.positionNode = lage.add(dit.div(vagen).mul(vagen.mul(0.06).min(0.3).mul(mark).mul(fast).mul(T.smoothstep(0.5, 0.9, R0))))
+  const lage = p.add(T.mix(skarm, platt, mark).mul(syns)).toVar(), dit = T.cameraPosition.sub(lage).toVar(), vagen = dit.length(), pol = mark.mul(fast).mul(T.smoothstep(0.5, 0.9, R0)).toVar()
+  const lyft = vagen.mul(0.06).min(0.3).div(vagen).toVar()
+  m.positionNode = lage.add(dit.mul(lyft.mul(pol)))
+  // Då hamnar pölen framför skorna och rockfållen på den som står i den (b.zw från mitten, vikten i d.w). Där blicken går genom den delen av figuren släcks den, mjukt som en skugga runt fötterna
+  const fot = T.varying(b.zw.sub(platt.xz)), blick = T.varying(dit.xz.mul(lyft.add(T.float(0.03).div(dit.y.max(0.12))))), star = T.varying(T.vec2(pol.mul(d.w.min(1)), d.w.sub(0.88).clamp(0, 1)))
+  const skymd = star.x.mul(T.smoothstep(T.mix(0.08, 0.11, star.y), T.mix(0.2, 0.27, star.y), fot.sub(blick.mul(fot.dot(blick).div(blick.dot(blick).max(1e-5)).clamp(0, 1))).length()).oneMinus())
   // Nära marken får skuggfläcken inte skära genom gupp
   m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4
   const vq = T.varying(q.xy), r2 = vq.dot(vq).oneMinus().max(0).toVar(), skarp = T.varying(T.vec2(glitter, T.step(slag, 0.5)))
@@ -169,7 +175,7 @@ function skensmaterial(hog: boolean) {
   const blink = T.mix(1, t.mul(T.fract(fas).mul(9).add(5)).add(fas.mul(5)).sin().mul(0.5).add(0.5).pow(3).mul(1.7).add(0.12), glitter)
   const ton = T.varying(T.mix(T.mix(l.oneMinus().pow(1.4).mul(T.smoothstep(0, 0.04, l)), T.smoothstep(1, 0.6, l), mark), 1, fast).mul(tunn.mul(tunn)))
   // Puffarna är snö: de tar himlens ljus. Glöd och glitter lyser själva.
-  m.colorNode = T.vec4(T.varying(c.xyz.mul(blink)).mul(form).mul(ton), T.varying(c.w).mul(form).mul(ton))
+  m.colorNode = T.vec4(T.varying(c.xyz.mul(blink)).mul(form).mul(ton).mul(skymd.oneMinus()), T.varying(c.w).mul(form).mul(ton))
   if (hog) m.mrtNode = T.mrt({ velocity: T.vec4(9, 9, 0, T.step(0.12, form.mul(ton)).mul(T.varying(glitter.add(flinga).min(1)))) })
   return m
 }

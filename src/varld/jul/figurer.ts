@@ -78,7 +78,6 @@ export function spark(s: Samling, x: number, y: number, z: number, vrid: number)
   // Nysnö på sitsen, ryggen och handtaget
   s.kuddar.push(kudde(0, 0, 0, 1, 1, 1).multiply(new Matrix4().makeScale(0.195, 0.05, 0.2)).setPosition(0, 0.458, 0.2).premultiply(M), new Matrix4().makeScale(0.12, 0.05, 0.13).setPosition(0.04, 0.475, 0.17).premultiply(M))
   for (let k = 0; k < 4; k++) s.kuddar.push(new Matrix4().makeScale(0.065, 0.02, 0.013).setPosition(-0.15 + k * 0.1, 0.976, -0.222).premultiply(M))
-  for (const e of [-1, 1]) for (let k = 0; k < 7; k++) s.kuddar.push(new Matrix4().makeScale(0.028 + s.rnd() * 0.02, 0.03, 0.12).setPosition(e * 0.185, 0.004, -0.9 + k * 0.25).premultiply(M))
 }
 
 /** Halmbock av buntad halm med röda band. h = höjd till hornen. */

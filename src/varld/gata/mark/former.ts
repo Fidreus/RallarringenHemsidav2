@@ -6,7 +6,7 @@
 import karta from '../../../../data/karta.json'
 import { klamp, sdTriangel, vidTriangeln } from '../../triangel'
 import type { Kvalitet } from '../../typer'
-import { GEMENSAMT, HUSA, HUSB, TOMTER, iVarlden, type P2, type Yta } from '../data'
+import { DAMM, GEMENSAMT, HUSA, HUSB, TOMTER, iVarlden, type P2, type Yta } from '../data'
 
 /** Samma tal som HUS66 i varld/plats.ts, som inte går att läsa utan three. index.ts kontrollerar att de är lika. */
 export const RAM = { x: -53.092, z: 29.774, rotY: 1.647 }
@@ -24,7 +24,7 @@ export const mjuk = (a: number, b: number, v: number) => { const t = klamp((v - 
 export const avstRekt = (x: number, z: number, r: Hal) => { const a = Math.max(r.x0 - x, x - r.x1), b = Math.max(r.z0 - z, z - r.z1); return a > 0 && b > 0 ? Math.sqrt(a * a + b * b) : Math.max(a, b) }
 
 // --- Det som inte finns i tomternas data, läst ur flygfotot (världen) -----------------------------------------------------------
-/** Ytor utanför tomterna: platsen framför nr 44, parkeringarna vid radhusen och flerfamiljshusen, och den ljusa remsan mellan häcken och asfalten vid nr 5 och 3. */
+/** Ytor utanför tomterna: platsen framför nr 44, parkeringarna vid radhusen och flerfamiljshusen, och den ljusa remsan mellan häcken och asfalten vid nr 5 och 3. Sist dammen, växthusets uteplats och plattgången bakom nr 64. */
 const EGNA_YTOR: { slag: Yta; farg?: string; poly: P2[] }[] = [
   { slag: 'grus', farg: '#A39C92', poly: [[-42.8, -69.8], [-20, -71.9], [15, -74.3], [17.4, -73.7], [15, -73.1], [-20, -70.7], [-41, -68.6]] },
   { slag: 'asfalt', poly: [[19, -82.1], [26.8, -81.2], [27.3, -77.2], [30.5, -72.9], [24, -75], [19, -79]] },
@@ -32,7 +32,8 @@ const EGNA_YTOR: { slag: Yta; farg?: string; poly: P2[] }[] = [
   { slag: 'asfalt', poly: [[49.5, 53.9], [54.1, 68.4], [73.1, 79.3], [66.8, 86.5], [62.2, 86.5], [42.3, 75.6], [45, 68.4], [47.7, 57.5]] },
   { slag: 'asfalt', poly: [[153, -98], [170, -104], [170, -68], [152, -76]] },
   { slag: 'asfalt', poly: [[64, -190.1], [133, -197.4], [134.8, -182], [65, -175.6]] },
-  { slag: 'asfalt', poly: [[-52, -212], [-40, -214], [-28.4, -205], [-30, -197], [-52, -199]] }
+  { slag: 'asfalt', poly: [[-52, -212], [-40, -214], [-28.4, -205], [-30, -197], [-52, -199]] },
+  { slag: 'rabatt', farg: '#3A342A', poly: DAMM }, { slag: 'sten', poly: [[-94.3, 16.4], [-90.9, 15.6], [-90.9, 12.4], [-94.3, 12.4]] }, { slag: 'sten', poly: [[-90.6, 14.95], [-79.2, 12.9], [-79.1, 13.4], [-90.5, 15.45]] }
 ]
 /** Kantsten i ljus betong mot gatan, som punkter ungefär på kanten. De dras till asfaltens kant. h = höjd över asfalten. */
 export const KANTSTEN: { linje: P2[]; h: number }[] = [
@@ -346,18 +347,21 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
       }
     }
   }
-  // Smala glipor mellan sten och asfalt finns inte på riktigt: de båda möts på mitten
-  for (let k = 0; k < A.length; k += 4) {
-    if (k % 400000 === 0) yield
-    const v = A[k], s = Math.max(A[k + 1], A[k + 2])
-    if (v < 50 || s < 50 || v > 178 || s > 178) continue
-    const glipa = (256 - v - s) / 100, w = 1 - mjuk(0.45, 0.8, glipa)
-    if (w <= 0 || glipa <= 0) continue
-    const m = (v - s) / 2, f = A[k + 1] >= A[k + 2] ? 1 : 2, nv = Math.max(v, Math.round(v + (128 + m - v) * w)), ns = Math.max(s, Math.round(s + (128 - m - s) * w))
-    A[k] = Math.min(255, nv); A[k + f] = Math.min(255, ns)
-    const o = 256 - Math.max(nv, ns)
-    for (const [M, g] of [[A, 3], [B, 0], [B, 1]] as const) if (M[k + g] > o) M[k + g] = o
+  /** Smala glipor mellan sten och asfalt finns inte på riktigt: de båda möts på mitten. Bredare än `max` meter är de på riktigt. Bakom en kantsten får asfalten inte flyttas. */
+  function* glipor(max: number): Generator<void> {
+    for (let k = 0; k < A.length; k += 4) {
+      if (k % 400000 === 0) yield
+      const v = A[k], s = Math.max(A[k + 1], A[k + 2])
+      if (v < 50 || s < 50 || v > 178 || s > 178 || I[k + 2] === 255) continue
+      const glipa = (256 - v - s) / 100, w = 1 - mjuk(max * 0.56, max, glipa)
+      if (w <= 0 || glipa <= 0) continue
+      const m = (v - s) / 2, f = A[k + 1] >= A[k + 2] ? 1 : 2, nv = Math.max(v, Math.round(v + (128 + m - v) * w)), ns = Math.max(s, Math.round(s + (128 - m - s) * w))
+      A[k] = Math.min(255, nv); A[k + f] = Math.min(255, ns)
+      const o = 256 - Math.max(nv, ns)
+      for (const [M, g] of [[A, 3], [B, 0], [B, 1]] as const) if (M[k + g] > o) M[k + g] = o
+    }
   }
+  yield* glipor(0.8)
   yield
   const prov = (f: number, x: number, z: number) => {
     const u = klamp(ax.ix(x), 0, b - 1.001), v = klamp(az.ix(z), 0, h - 1.001), i = Math.floor(u), j = Math.floor(v), s1 = u - i, t = v - j, M = falt(f), k = (j * b + i) * 4 + (f & 3), r = b * 4
@@ -468,6 +472,7 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
     for (const n of oar) lagg(n * 4, F.asfalt, 165, 0)
     yield* fyll(0)
   }
+  yield* glipor(0.4) // remsorna ovan kan ha lämnat nya
   yield
   // Gatans kanter och remsor har målats över ändarna på plattorna som ligger tvärs över den: de ska nå hela vägen, och sluta där stenläggningen tar vid
   for (const y of bitar) if (y.typ === 'overgang') mala(y.poly, F.sten, y.id)

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Kvalitet } from './Kvalitet'
 import { matvarden } from './styr'
 
 const lank = (href: string, text: string) => <a href={href} target="_blank" rel="noreferrer">{text}</a>
@@ -38,10 +39,12 @@ export function Om({ stang }: { stang(): void }) {
           <div><dt>Pekskärm</dt><dd>Dra med ett finger för att titta runt. Dra isär två fingrar för att komma närmare, och för ihop dem för att komma längre bort. Tryck på gatan för att gå dit, och håll ner pilarna i bilden för att gå vidare.</dd></div>
           <div><dt>Tangentbord</dt><dd>W och S eller pil upp och ner går framåt och bakåt. Pil åt sidan vrider, A och D går i sidled, Skift springer. Plus och minus zoomar när du inte går. Esc tar dig upp till hela gatan igen.</dd></div>
           <div><dt>Åkturerna</dt><dd>Knapparna Hela gatan, Längs gatan och Över taken åker av sig själva tills du drar i bilden. Tryck igen för att åka vidare.</dd></div>
+          <div><dt>Livet på gatan</dt><dd>Kameran letar själv upp det som händer. Med Följ någon väljer du vem den ska gå efter, till exempel en katt eller traktorn.</dd></div>
         </dl>
 
         <h3>Så flyter bilden</h3>
         <Flyt />
+        <Kvalitet />
 
         <h3>Källor</h3>
         <dl>

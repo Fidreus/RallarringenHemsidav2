@@ -10,9 +10,11 @@ const SKALOR = [1, 0.86, 0.92, 1.04, 0.88, 0.97, 0.84, 1.06], LYKTOR = [true, fa
 export const nisskala = (i: number) => SKALOR[i % SKALOR.length] * (1 + ((i * 0.37) % 1) * 0.05 - 0.025), harLykta = (i: number) => LYKTOR[i % LYKTOR.length]
 
 export const VILA = 0, STALLER = 1, TITTAR = 2, HUKAR = 3, HOPPAR = 4, HANGER = 5, FALLER = 6, LANDAR = 7, TAR = 8
-const G = 9.81, { sin, cos, PI, max, min, abs, exp, sqrt } = Math
+const G = 9.81, { sin, cos, asin, PI, max, min, abs, exp, sqrt, floor } = Math
 /** Dinglar så länge, häver sig upp så länge, och sjunker ner så länge innan den släpper. */
 const DINGEL = 0.7, HAV = 1.05, NER = 0.38
+/** Så länge tar stegen tillbaka från väggen, när den avbryts efter ett hopp som inte räckte. */
+const BAKAT = 0.42
 /** Höften när den hänger i raka armar och när den har hävt sig upp, räknat från händerna, i nissens mått. Höften sitter 0,225 upp. */
 const LAGT = 0.55, HOGT = 0.404
 
@@ -43,8 +45,13 @@ export class Hang implements Underkant {
   forsok = 0
   /** Lyckade hopp i rad: högst vart tredje får missa. */
   raka = 0
+  /** Någon är på väg för att titta: den gnuggar vantarna lite till och hoppar när de är framme, men väntar aldrig längre än ett par sekunder. */
+  vanta = false
+  #talamod = 0
   /** Räknas upp när den tar tag och när den landar, så att figuren vet när snön ska yra. */
   tag = 0; duns = 0
+  /** Hur mycket knäna får ta emot när den landar. */
+  tungt = 1
   #dar = 4
   #kort = false // hoppet som pågår når inte fram
   #dipp = 0; #dipp2 = 0
@@ -68,7 +75,7 @@ export class Hang implements Underkant {
   /** `dar` = så många sekunder den tittar in. */
   borja(k: Underkant, dar: number, miss: boolean, r: () => number) {
     this.hojd = k.hojd; this.vagg = k.vagg; this.bleck = k.bleck; this.yaw = k.yaw
-    this.f = this.y = this.u = 0; this.nere = this.radd = false; this.forsok = 0
+    this.f = this.y = this.u = 0; this.nere = this.radd = false; this.forsok = 0; this.#talamod = 3.5
     this.miss = miss && this.#hojd(0) > 0.16; this.raka = this.miss ? 0 : this.raka + 1
     this.#dar = dar
     this.#dipp = DINGEL + HAV + dar * (0.3 + r() * 0.2); this.#dipp2 = dar > 5 ? this.#dipp + 2.3 : 1e9; this.halk = DINGEL + HAV + dar * (0.08 + r() * 0.1)
@@ -79,17 +86,21 @@ export class Hang implements Underkant {
     if (this.fas === VILA || this.radd) return
     this.radd = true; this.miss = false
     if (this.fas === HANGER) this.#till(FALLER)
-    else if (!this.uppe && this.fas !== LANDAR) this.#till(this.f > 0.01 ? LANDAR : this.nere ? TAR : VILA)
-    else if (this.fas === LANDAR) {
+    else if (!this.uppe && this.fas !== LANDAR) {
+      // Är den redan nere vid lyktan reser den sig med den, från samma läge i ryggen
+      const b = this.bojd
+      this.#till(this.f > 0.01 ? LANDAR : this.nere || this.lyktgrepp > 0.45 ? TAR : VILA)
+      if (this.fas === TAR) this.t = 0.4 * this.langd * (0.5 - sin(asin(1 - 2 * b) / 3))
+    } else if (this.fas === LANDAR) {
       // Står den kvar för nära väggen hinner den ta steget tillbaka först
-      if (this.f > 0.02) { this.langd = max(this.langd, this.t + 0.3); this.#f0 = this.f; this.#bak = this.t } else this.langd = max(this.t, min(this.langd, 0.2))
+      if (this.f > 0.02) { this.langd = max(this.langd, this.t + BAKAT); this.#f0 = this.f; this.#bak = this.t } else this.langd = max(this.t, min(this.langd, 0.2))
     }
   }
   /** Klar på en gång: den har flyttats någon annanstans. */
   nolla() { this.fas = VILA; this.t = this.f = this.y = this.u = 0; this.nere = this.radd = false }
 
   #till(fas: number) {
-    const { s, radd } = this
+    const { s, radd } = this, luften = this.uppe
     this.fas = fas; this.t = 0; this.#f0 = this.f; this.#y0 = this.y
     if (fas === STALLER) this.langd = 1.05
     else if (fas === TITTAR) this.langd = this.forsok ? 1.15 : 1
@@ -109,8 +120,12 @@ export class Hang implements Underkant {
       // Skjuter ifrån med fötterna, så att den landar där den stod
       const v = radd ? 0.15 : 0.35, T = max(0.24, (v + sqrt(v * v + 2 * G * this.y)) / G)
       this.langd = T; this.#vy = (G * T) / 2 - this.y / T; this.#vf = -this.f / T
-    } else if (fas === LANDAR) { this.langd = radd ? 0.2 : 0.55; this.y = 0; this.#bak = 0.1 * this.langd; this.duns++ }
-    else if (fas === TAR) this.langd = radd ? 0.45 : 1
+    } else if (fas === LANDAR) {
+      // Ur luften tar knäna emot och snön yr. Annars avbröts den där den stod, nära väggen, och går bara tillbaka
+      this.tungt = luften ? 1 : 0.3; if (luften) this.duns++
+      this.#bak = luften ? 0.08 : 0; this.langd = !radd ? 0.55 : this.f > 0.02 ? this.#bak + BAKAT : 0.2; this.y = 0
+    }
+    else if (fas === TAR) this.langd = radd ? 0.55 : 1
     else if (fas === VILA) { this.f = this.y = this.u = 0; this.nere = this.radd = false }
   }
   #t0 = 0
@@ -155,6 +170,7 @@ export class Hang implements Underkant {
 
   stega(dt: number) {
     if (this.fas === VILA) return
+    if (this.vanta && this.fas === TITTAR && this.t > this.langd * 0.6 && (this.#talamod -= dt) > 0) return
     this.t += dt
     for (let i = 0; i < 6 && this.fas !== VILA && this.t >= this.langd; i++) { const kvar = this.t - this.langd; this.#nasta(); if (this.fas !== VILA) this.t = kvar }
     if (this.fas === VILA) return
@@ -164,10 +180,14 @@ export class Hang implements Underkant {
   }
   /** Hur hårt vantarna håller i blecket, 0 till 1. */
   get grepp() { const { fas, t, langd } = this; return fas === HANGER ? 1 : fas === FALLER ? 1 - steg(0, 0.09, t) : fas !== HOPPAR ? 0 : this.#kort ? steg(0.2, 0.42, t / langd) * (1 - steg(0.56, 0.75, t / langd)) : steg(0.35, 0.96, t / langd) }
+  /** Hur långt ner ryggen är böjd mot lyktan, 0 till 1. */
+  get bojd() { const x = this.t / this.langd; return this.fas === STALLER ? steg(0, 0.42, x) * (1 - steg(0.62, 1, x)) : this.fas === TAR ? steg(0, 0.4, x) * (1 - steg(0.55, 1, x)) : 0 }
+  /** Under landningen: så långt in mot väggen från sin plats den stod när den kom ner, meter. */
+  get fran() { return this.fas === LANDAR ? this.#f0 : 0 }
   /** Hur mycket armarna bär: då får kroppen flyttas så att de räcker. I luften följer den bara sin kastparabel. */
   get bar() { return this.fas === HANGER ? 1 : this.fas === FALLER ? 1 - steg(0, 0.12, this.t) : 0 }
   /** Och hur mycket vänster hand har med lyktan på marken att göra. */
-  get lyktgrepp() { const x = this.t / this.langd; return this.fas === STALLER ? steg(0.14, 0.44, x) * (1 - steg(0.58, 0.78, x)) : this.fas === TAR ? steg(0.05, 0.42, x) * (1 - steg(0.5, 0.7, x)) : 0 }
+  get lyktgrepp() { const x = this.t / this.langd; return this.fas === STALLER ? steg(0.14, 0.44, x) * (1 - steg(0.58, 0.78, x)) : this.fas === TAR ? steg(0.18, 0.44, x) * (1 - steg(0.5, 0.7, x)) : 0 }
 }
 
 /** Dit lyktan ställs: åt vänster och framåt från punkten där nissen står, och handtagets höjd, i nissens mått. */
@@ -184,7 +204,7 @@ export function hangpose(h: Hang, p: Float64Array, q: number, tid: number) {
   for (let k = 0; k < 2; k++) fot(p, k, k ? -0.05 : 0.05, 0, 0.042, 0)
   armar(p, 0.052, -0.166, 0.03, 0.7)
   if (fas === STALLER || fas === TAR) {
-    const b = fas === STALLER ? steg(0, 0.42, x) * (1 - steg(0.62, 1, x)) : steg(0, 0.4, x) * (1 - steg(0.55, 1, x))
+    const b = h.bojd
     p[HY] = -0.102 * b; p[HP] = 0.16 * b; p[RP] = 0.62 * b; p[RR] = -0.16 * b; p[RYA] = 0.18 * b; p[NP] = -0.12 * b; p[NYA] = 0.45 * b; p[HX] = 0.018 * b; p[HZ] = -0.03 * b
     p[H] = bl(-0.052, -0.02, b); p[H + 1] = bl(-0.166, -0.13, b); p[H + 2] = bl(0.03, 0.11, b)
     if (h.lykta && !(fas === STALLER ? h.nere : !h.nere)) { p[V] = 0.075; p[V + 1] = -0.105; p[V + 2] = 0.095; p[AV] = 0.6 }
@@ -227,9 +247,13 @@ export function hangpose(h: Hang, p: Float64Array, q: number, tid: number) {
     armar(p, 0.1, 0.075 - 0.05 * n + vift, 0.05, 0.9)
     for (let k = 0; k < 2; k++) fot(p, k, k ? -0.056 : 0.056, 0.035 * (1 - n) + (k ? 0.012 : 0), bl(0.1, 0.05, n), bl(0.1, 0.45, n) * (1 - steg(0.85, 1, x)))
   } else if (fas === LANDAR) {
-    const n = steg(0, h.radd ? 0.5 : 0.17, x) * (1 - steg(h.radd ? 0.8 : 0.32, 1, x)), ut = 1 - steg(0.45, 1, x)
+    const n = steg(0, h.radd ? 0.5 : 0.17, x) * (1 - steg(h.radd ? 0.8 : 0.32, 1, x)) * h.tungt, ut = 1 - steg(0.45, 1, x), f0 = h.fran, gatt = f0 > 0.05 ? 1 - h.f / f0 : 0
     p[HY] = -0.1 * n; p[HZ] = -0.026 * n; p[HP] = 0.2 * n; p[RP] = 0.36 * n; p[NP] = -0.38 * n; p[KJ] = 0.1 * n
     armar(p, 0.052 + 0.045 * ut, -0.166 + 0.13 * ut, 0.03 + 0.06 * ut, 0.9)
-    for (let k = 0; k < 2; k++) fot(p, k, k ? -0.056 : 0.056, 0, k ? 0.03 : 0.055, 0)
+    for (let k = 0; k < 2; k++) {
+      // Två korta steg bakåt med var fot: den som bär står still på marken medan kroppen flyttas
+      const c = min(1.999, max(0, gatt * 2.5 - k * 0.5)), i = floor(c), a = gatt ? steg(0, 0.7, c - i) : 0
+      fot(p, k, k ? -0.056 : 0.056, gatt ? 0.032 * sin(PI * a) : 0, (k ? 0.03 : 0.055) + (gatt ? (f0 * (1 - (i + a) / 2) - h.f) / s : 0), 0)
+    }
   }
 }

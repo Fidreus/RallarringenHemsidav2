@@ -7,28 +7,16 @@
 // Varje bild sparas direkt som <mapp>/<namn>.png. Delar lås med foto.mjs: högst två webbläsare samtidigt.
 import { createRequire } from 'node:module'
 import { riktigaGranser } from './riktig.mjs'
-import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
+import { taLas } from './las.mjs'
 const require = createRequire(import.meta.url)
 let pw
 try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
 const [mapp, grund = '', matt = '960x540', ...tagningar] = process.argv.slice(2)
 if (!tagningar.length) { console.error('node verktyg/serie.mjs mapp "kvalitet=hog" 960x540 namn:lage:kam[:bilder] ...'); process.exit(2) }
 const [b, h] = matt.split('x').map(Number), lista = tagningar.map((t) => { const [namn, lage, kam, bilder] = t.split(':'); return { namn, lage, kam, bilder: Number(bilder ?? (/kvalitet=(lag|mellan)/.test(grund) ? 3 : 12)) } })
-const lasmapp = new URL('../.foto/', import.meta.url).pathname
-mkdirSync(lasmapp, { recursive: true })
 mkdirSync(mapp, { recursive: true })
-let las
-for (; !las;) {
-  for (const n of [1, 2]) {
-    const f = `${lasmapp}las${n}`
-    try { const fd = openSync(f, 'wx'); writeSync(fd, String(process.pid)); closeSync(fd); las = f; break } catch {
-      try { const p = Number(readFileSync(f, 'utf8')); try { process.kill(p, 0) } catch { if (p) unlinkSync(f) } } catch {}
-    }
-  }
-  if (!las) await new Promise((r) => setTimeout(r, 300))
-}
-const slapp = () => { try { unlinkSync(las) } catch {} }
-for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { slapp(); process.exit(1) })
+const slapp = await taLas()
 let kod = 0
 const lasare = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {

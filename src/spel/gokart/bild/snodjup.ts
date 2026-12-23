@@ -1,6 +1,7 @@
 /**
  * Hur mycket högre den ritade marken är än reglernas. Snön läses ur markens egna nät: `sno` runt om (gata/mark/nat.ts) och `tjocklek`
- * närmast nr 66 (mark/sno.ts). Slänten bakom timret vid nr 68 finns bara i mark/hojd.ts, som reglerna inte kan läsa utan three.
+ * närmast nr 66 (mark/sno.ts). Slänten bakom timret, gården framför nr 68
+ * och fläcken under den stora julgranen finns bara i mark/hojd.ts, som reglerna inte kan läsa utan three.
  * Reglerna räknar med barmark, så att det går lika lätt att köra i jul. Men kartar, halmbalar och skuggor ska stå ovanpå plogvallen
  * i stället för att försvinna i den, och då måste bilden veta hur hög den är.
  */
@@ -35,9 +36,9 @@ export function lasSnodjup(scen: Object3D | null) {
   })
 }
 
-/** Meter ovanpå bana.hojd. På dagen 0 överallt utom i slänten. */
+/** Meter ovanpå bana.hojd. På dagen 0 överallt utom där mark/hojd.ts lagt marken högre. */
 export function snodjup(x: number, z: number) {
-  const slant = x > -67 && x < -43 && z > 33 && z < 45 ? Math.max(0, nivaVarld(x, z) - hojd(x, z)) : 0
+  const slant = x > -67 && x < -31 && z > 16 && z < 54 ? Math.max(0, nivaVarld(x, z) - hojd(x, z)) : 0
   const u = (x - X0) / RUTA - 0.5, v = (z - Z0) / RUTA - 0.5, i = Math.floor(u), j = Math.floor(v)
   if (!djup || i < 0 || j < 0 || i >= NX - 1 || j >= NZ - 1) return slant
   const a = u - i, b = v - j, c = j * NX + i

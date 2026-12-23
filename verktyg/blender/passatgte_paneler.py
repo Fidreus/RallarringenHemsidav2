@@ -5,7 +5,7 @@ import passatgte as M
 from passat_grund import BD, FD, FODER, HD, LD, UNDER, YTOR, ned  # noqa: F401
 from yta import steg
 
-RULLAR, SNORUTA, SKUGGA = True, .095, 700
+RULLAR, SNORUTA, SKUGGA = True, .082, 700
 BB = (-1, .75, .08)
 
 
@@ -43,7 +43,7 @@ def hjul(D, R, b, Rf, rs): return g.hjul(D, R, b, Rf, rs, g.falg_aero, 'falgsvar
 def hjulen(D): return dict(fram=(M.AXEL, .790, .334, .230, None, .2286, .160), bak=(-M.AXEL, .780, .334, .230, None, .2286, .150), ok='ok_gra')
 
 
-SNOFRITT = dict(lykta=(.03, .09), huv_fram=(.03, .09), vinge=(.05, .12), lucka_sida=(.02, .07))
+SNOFRITT = dict(lykta=(.03, .09), huv_fram=(.03, .09), vinge=(.05, .12), lucka_sida=(.02, .07), list=(.03, .08))
 SPEGLAR = [(-.012, .001, .055)]
 
 

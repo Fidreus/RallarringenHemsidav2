@@ -31,8 +31,8 @@ export function kruka(k: Kruka, m: Nat, sno: Snonat, fro: number, fin: boolean, 
   else if (k.vaxt === 'ljung') { tuva(m, r, H - 0.05, Math.round(50 * q), R * 0.95, 0.2, [0.05, 0.07, 0.03], 0.008 * b0, s, 0.8); tuva(m, r, H + 0.03, Math.round(50 * q), R * 0.95, 0.19, [0.3, 0.07, 0.17], 0.01 * b0, s, 0.8) }
   else if (k.vaxt === 'gras') tuva(m, r, H - 0.05, Math.round(60 * q), R * 0.7, 0.42, [0.2, 0.17, 0.08], 0.005 * b0, s, 1.3)
   else if (k.vaxt === 'blom') { tuva(m, r, H - 0.05, Math.round(45 * q), R, 0.2, [0.035, 0.09, 0.02], 0.02 * b0, s, 1); tuva(m, r, H + 0.09, Math.round(26 * q), R * 0.9, 0.13, [0.62, 0.6, 0.55], 0.02 * b0, s, 1) }
-  const hog = k.vaxt === 'barr' ? H * 0.55 : k.vaxt === 'ingen' ? -0.04 : 0.1
-  sno.mossa(r, 0, H + hog, 0, R * 1.5, R * 1.5, k.vaxt === 'ingen' ? 0.1 : 0.13, 10, 1)
+  // Snön fyller krukan och buktar upp ur den. Det som växer där sticker upp genom den och är vitt av sin egen snö
+  sno.mossa(r, 0, H - 0.045, 0, R * 1.66, R * 1.66, k.vaxt === 'ingen' ? 0.1 : 0.12, 10, 1)
 }
 const ljusRa = (k: Kruka) => (k.h > 0.5 ? 0.22 : 0.62)
 
@@ -145,11 +145,11 @@ export function karl(o: { x: number; z: number; v: number; farg: string }, m: Na
 export function studsmatta({ x, z, r: R, stolpar }: (typeof STUDSMATTOR)[0], m: Nat, sno: Snonat, fin: boolean) {
   const r = ram(x, z, [0, 1]), n = fin ? 36 : 20, runt = (w: number, y: number, f = 0.98) => i(r, Math.cos(w) * R * f, y, Math.sin(w) * R * f)
   m.mark = r.o[1]; m.ton = 0.5
-  m.svarv(r, [[R, 0.83], [R + 0.03, 0.86], [R, 0.89], [R - 0.27, 0.885], [R - 0.29, 0.862]], { farg: stolpar ? [0.03, 0.27, 0.29] : [0.02, 0.07, 0.2], ra: 0.55, slag: 6 }, n); m.svarv(r, [[R - 0.28, 0.868], [0, 0.85]], { farg: [0.025, 0.025, 0.026], ra: 0.75, slag: 6 }, n)
+  m.svarv(r, [[R, 0.83], [R + 0.03, 0.86], [R, 0.89], [R - 0.27, 0.885], [R - 0.29, 0.862]], { farg: stolpar ? [0.022, 0.17, 0.17] : [0.02, 0.07, 0.2], ra: 0.55, slag: 6 }, n); m.svarv(r, [[R - 0.28, 0.868], [0, 0.85]], { farg: [0.025, 0.025, 0.026], ra: 0.75, slag: 6 }, n)
   m.svarv(r, [[0, 0.845], [R, 0.83]].reverse() as [number, number][], { farg: [0.02, 0.02, 0.02], ra: 0.9, slag: 6 }, n)
-  for (let k = 0; k < 4; k++) { const v = k * 1.5708 + 0.4, a = 0.22; m.ror([runt(v - a, 0.84), runt(v - a, 0.05), runt(v - a * 0.8, 0.025), runt(v + a * 0.8, 0.025), runt(v + a, 0.05), runt(v + a, 0.84)], 0.022, KROM, fin ? 8 : 5) }
+  for (let k = 0; k < 4; k++) { const v = k * 1.5708 + 0.4, a = 0.22; m.ror([runt(v - a, 0.84), runt(v - a, 0.05), runt(v - a * 0.8, 0.025), runt(v + a * 0.8, 0.025), runt(v + a, 0.05), runt(v + a, 0.84)], 0.025, KROM, fin ? 8 : 5) }
   if (stolpar) {
-    for (let k = 0; k < 8; k++) { const v = k * 0.7854 + 0.18; m.ror([runt(v, 0.4, 1.03), runt(v, 1.7, 1.05), runt(v, 2.5, 1)], 0.02, SVART, fin ? 7 : 5) }
+    for (let k = 0; k < 8; k++) { const v = k * 0.7854 + 0.18; m.ror([runt(v, 0.4, 1.03), runt(v, 1.7, 1.05), runt(v, 2.5, 1)], 0.026, SVART, fin ? 7 : 5) }
     m.ror(Array.from({ length: n + 1 }, (_, k) => runt((k / n) * 6.2832, 2.5, 1)), 0.014, SVART, 4)
   }
   sno.mossa(r, 0, 0.87, 0, R * 1.94, R * 1.94, 0.15, 24, 1)

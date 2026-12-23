@@ -1,11 +1,11 @@
 /**
  * Där gokartspelet kör får snön inte ligga i vallar: karten och halmbalarna skulle försvinna i dem. Husramen för nr 66, meter.
- * Linjerna är avlästa ur spel/gokart/bana.ts (mittlinjen, och raderna med slaget 'halm'), som är för tung att räkna fram bara för snöns skull.
+ * Linjerna är avlästa ur spel/gokart/bana.ts (mittlinjen, och raderna med slaget 'halm'), som är för tung att räkna fram bara för snöns skull. verktyg/spelprov.mjs jämför dem med banan.
  */
 import { klamp, mjuk, type Pt } from './former'
 
-const KORLINJE: Pt[] = [[16.5, 10.2], [92.4, 10.1], [96.4, 10.5], [98.2, 11.4], [99.5, 12.9], [100.3, 14.7], [101, 18.6], [101.1, 22.6], [100.6, 74.6], [100, 78.5], [98, 82], [95, 84.5], [91.1, 85], [87.6, 83.2], [15.6, 32.6], [-3.3, 21.4], [-5.9, 18.5], [-6.7, 14.6], [-6.1, 12.7], [-3.3, 10], [2.6, 9.1], [16.5, 10.2]]
-const BALAR: Pt[][] = [
+export const KORLINJE: Pt[] = [[16.5, 10.2], [92.4, 10.1], [96.4, 10.5], [98.2, 11.4], [99.5, 12.9], [100.3, 14.7], [101, 18.6], [101.1, 22.6], [100.6, 74.6], [100, 78.5], [98, 82], [95, 84.5], [91.1, 85], [87.6, 83.2], [15.6, 32.6], [-3.3, 21.4], [-5.9, 18.5], [-6.7, 14.6], [-6.1, 12.7], [-3.3, 10], [2.6, 9.1], [16.5, 10.2]]
+export const BALAR: Pt[][] = [
   [[81, 3.1], [84.5, 6.5], [95, 6.1], [97.8, 6.7], [100.7, 8.3], [102.9, 10.8], [104.1, 13.5], [105, 28.9]],
   [[107.7, 71.3], [104.2, 74.9], [102.9, 82.3], [99.6, 86.6], [94.3, 89.4], [90.8, 89.4], [87.9, 88.4], [79.6, 82]],
   [[-9.7, 23.6], [-11.9, 20.3], [-12.9, 16.5], [-12.6, 12.5], [-11, 8.8], [-8.4, 7.3], [-5, 6.5], [0.3, 6.7]], [[4.4, 6.7], [5.7, 6.6]],

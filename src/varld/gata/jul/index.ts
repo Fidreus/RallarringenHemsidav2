@@ -62,9 +62,9 @@ export async function skapaGatujul(ctx: Sammanhang, egna: Record<number, number>
   const samling = (k: Kvarter): Samling => ({ saker: k.grov, sno: k.sno, kuddar: k.kuddar, lagor: alaga, rnd })
   /** Ljuspöl på snön: ligger längs marken, så att den aldrig får en rak kant. h = lampans höjd över ytan. Lyft så mycket som markens grova nät kan sticka upp över snöns form, annars klipps pölen av snön. */
   const lyft = { lag: 0.085, mellan: 0.065, hog: 0.045 }[kval]
-  const pol = (x: number, z: number, R: number, e: number, h: number, yta: (x: number, z: number) => number = snoyta) => sken.yta(hog ? 6 : 4, hog ? 18 : 12, (u, v) => {
-    const r = u ** 1.4 * R, a = v * Math.PI * 2, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r
-    return { p: v3(X, yta(X, Z) + lyft, Z), e: (e * h * h * h) / (r * r + h * h) ** 1.5 * (1 - u * u) ** 2 }
+  const pol = (x: number, z: number, R: number, e: number, h: number, yta: (x: number, z: number) => number = snoyta, inre = 0) => sken.yta(hog ? 6 : 4, hog ? 18 : 12, (u, v) => {
+    const r = inre + u ** 1.4 * (R - inre), a = v * Math.PI * 2, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r
+    return { p: v3(X, yta(X, Z) + lyft, Z), e: (e * h * h * h) / (r * r + h * h) ** 1.5 * (1 - u * u) ** 2 * (inre && !u ? 0 : 1) }
   })
 
   // --- Husen ---
@@ -143,7 +143,7 @@ export async function skapaGatujul(ctx: Sammanhang, egna: Record<number, number>
     else if (slag === 'snolykta') { snoljus.push(v3(x, y + 0.13, z)); pol(x, z, 1.9, 4.2, 0.3) }
     else if (slag === 'marschall') pol(x, z, 1.5, 5, 0.17, (a, c) => hojd(a, c) + sno)
   }
-  for (const st of STAMMAR) { const [, x, z] = st[0]; slingor.stam(har(x, z).fin, st, hojd(x, z)); pol(x, z, 2.4, 1.7, 0.7) }
+  for (const st of STAMMAR) { const [, x, z] = st[0]; slingor.stam(har(x, z).fin, st, hojd(x, z)); pol(x, z, 2.4, 1.7, 0.7, snoyta, st[0][3] + 0.05) } // ljuset tonar in utanför stammen, annars ligger det som ett band över foten
   await paus()
   // Slingor över häckarna mot gatan
   for (const t of TOMTER) for (const [i, fran, till, farg] of PLAN[t.nr]?.hack ?? []) {

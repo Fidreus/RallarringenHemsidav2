@@ -10,6 +10,8 @@ import { friHojd, iKrona, takSkymmer, underTak } from './hinder'
 
 /** Sekunder: kortaste och längsta stopp, och hur länge något får skymma. */
 const KORTAST = 7, LANGST = [11, 18] as const, SKYMD = 1.2
+/** Är den mitt i något stannar kameran högst så länge till, och lite efteråt. */
+const VANTAR = 14, EFTER = 2.5
 /** Så långt ovanför den som visas hänger kameran, meter. */
 const OVAN = 2.7
 /** Och så långt bort, längs marken. */
@@ -65,6 +67,7 @@ export class Smyg {
   #lyft = 0
   #t = 0
   #slut = 0
+  #tak = 0
   /** Så länge den som visas varit skymd, och om det inte finns någon fri plats att åka till. */
   #skymd = 0
   #last = false
@@ -112,6 +115,8 @@ export class Smyg {
   /** Får kameran hänga här, och syns den som visas därifrån? */
   #duger(alla: readonly Foljbar[], f: Foljbar, p: Vector3) {
     if (this.#iLuften(f)) return true
+    const d = f.vidFonster?.()
+    if (d && !this.#ser(alla, f, d.x, d.y, d.z, p.x, p.y, p.z)) return false
     return !underTak(p, 0.7) && !iKrona(p.x, p.y, p.z) && this.#ser(alla, f, f.plats.x, f.plats.y, f.plats.z, p.x, p.y, p.z)
   }
 
@@ -132,15 +137,15 @@ export class Smyg {
       const f = this.#valj(alla)
       if (!f) return null
       this.#sett.set(f.id, this.#tid)
-      const p = this.#mitt(f, k), fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), gata = narmasteGata(p.x, p.z).yaw, bas = BORT[f.id] * (k.aspect < 1 ? 1.1 : 1), h = f.hojd / 2 + OVAN, c = this.#mal
+      const p = this.#mitt(f, k), fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), gata = narmasteGata(p.x, p.z).yaw, ruta = !!f.vidFonster?.(), bas = BORT[f.id] * (k.aspect < 1 ? 1.1 : 1), h = f.hojd / 2 + OVAN, c = this.#mal
       const start = Math.random() * 2 * Math.PI, yaw = Math.atan2(k.getWorldDirection(c).x, c.z)
       let bast = -Infinity
       for (let i = 0; i < RIKTNINGAR; i++) for (const [r, hh] of [[bas, h], [bas * 1.25, h + 0.4], [bas * 0.8, h]]) {
         const v = start + (i / RIKTNINGAR) * 2 * Math.PI
         if (!this.#duger(alla, f, this.#ut(f, v, r, hh, c, p))) continue
-        // Helst snett framifrån, med gatan i bakgrunden, fri sikt dit den är på väg, och utan att behöva vända sig om mitt i åkningen
+        // Den som ska upp i ett fönster syns bäst från sidan, lite bakifrån. Annars helst snett framifrån, med gatan i bakgrunden, fri sikt dit den är på väg, och utan att behöva vända sig om mitt i åkningen
         const fram = this.#iLuften(f) ? 1 : this.gang.fri(p.x + fx * 4, p.y, p.z + fz * 4, c.x, c.y, c.z, true)
-        const s = fram * 0.9 - (this.#iLuften(f) ? Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - 0.15) * 2 : Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - 0.5) * 0.4) + Math.abs(Math.cos(v - gata)) * 0.45 - Math.abs(r - bas) * (r < bas ? 0.3 : 0.05) - Math.hypot(c.x - k.position.x, c.z - k.position.z) * 0.004 - Math.abs(varv(v + Math.PI - yaw)) * 0.12 - (this.#iLuften(f) ? 0 : this.#vaggen(c, p.x, p.z) * 0.9) + Math.random() * 0.3
+        const s = fram * 0.9 - (this.#iLuften(f) ? Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - 0.15) * 2 : Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - (ruta ? -0.4 : 0.5)) * (ruta ? 1 : 0.4)) + Math.abs(Math.cos(v - gata)) * 0.45 - Math.abs(r - bas) * (r < bas ? 0.3 : 0.05) - Math.hypot(c.x - k.position.x, c.z - k.position.z) * 0.004 - Math.abs(varv(v + Math.PI - yaw)) * 0.12 - (this.#iLuften(f) ? 0 : this.#vaggen(c, p.x, p.z) * 0.9) + Math.random() * 0.3
         if (s > bast) { bast = s; this.#v = v; this.#r = r; this.#h = hh }
       }
       if (bast === -Infinity) continue
@@ -150,6 +155,7 @@ export class Smyg {
       this.#last = false
       this.#kolla = 0.25
       this.#slut = LANGST[0] + Math.random() * (LANGST[1] - LANGST[0])
+      this.#tak = this.#slut + VANTAR
       this.#ankar.set(p.x, p.y, p.z)
       this.#fart.set(0, 0, 0)
       this.#vnu = this.#v
@@ -229,6 +235,7 @@ export class Smyg {
     this.#kolla = 0.25
     if (!luft) this.#vidare(alla, f, k.position)
     if (this.#skymd > SKYMD || vag > this.#r * 2 + 4 || (luft && Math.hypot(p.x + 20, p.z + 10) > TOMTEN * 1.3)) return true
+    if (f.upptagen?.() && this.#t < this.#tak) { this.#slut = Math.max(this.#slut, this.#t + EFTER); return false }
     if (this.#t < KORTAST) return false
     const nu = this.#intresse(f)
     return this.#t > this.#slut || (this.#t > KORTAST + 2 && alla.some((q) => q !== f && q.finns() && this.#intresse(q) > nu + 0.35 && this.#tid - (this.#sett.get(q.id) ?? -200) > 30))

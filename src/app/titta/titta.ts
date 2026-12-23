@@ -94,8 +94,6 @@ export class Titta implements Upplevelse {
     andrat?(laget: Laget): void
     /** Vem kameran följer. null = ingen längre. */
     foljer?(id: Foljbar['id'] | null): void
-    /** Vyn "Livet på gatan" visar någon ny. */
-    hander?(vem: Foljbar | null): void
     knappar?(ned: ReadonlySet<Knapp>): void
   }) { this.#vy = val.vy; this.#hus = val.hus }
 
@@ -295,7 +293,6 @@ export class Titta implements Upplevelse {
 
   #vyLaget = (): Laget => (this.#vy && !this.#hus ? 'tur' : 'fri')
   #byt(l: Laget) {
-    if (this.#smyg) this.val.hander?.(null)
     this.#smyg = null
     if (l === 'tur') {
       const { id } = hittaVy(this.#vy, this.#v.lage)
@@ -369,9 +366,8 @@ export class Titta implements Upplevelse {
     const k = this.#k, mot = this.#styr.target
     this.#klippaus -= dt
     if (this.#klipper || (g.vem && !g.stega(dt, alla, k, mot)) || this.#klippaus > 0) return
-    const vem = g.nasta(alla, k)
-    if (!vem) { this.#klippaus = 2; return }
-    if (!this.#lugn.matches) return this.val.hander?.(vem)
+    if (!g.nasta(alla, k)) { this.#klippaus = 2; return }
+    if (!this.#lugn.matches) return
     this.#klipper = true
     void this.#v.overtona(() => {
       this.#klipper = false
@@ -379,7 +375,6 @@ export class Titta implements Upplevelse {
       g.framme()
       g.stega(0, alla, k, mot)
       k.lookAt(mot)
-      this.val.hander?.(vem)
     }, 0.7).catch(() => { this.#klipper = false })
   }
 
@@ -433,7 +428,9 @@ export class Titta implements Upplevelse {
     const p = this.#pek
     if (p?.id !== e.pointerId) return
     this.#pek = null
-    if (e.type === 'pointerup' && !p.drag && !this.#fler && e.timeStamp - p.t < KLICK.ms) this.#klick(e.clientX, e.clientY)
+    // Fingret går igenom guiden när man drar, men ett tryck på den ska inte flytta kameran
+    const g = document.querySelector('.guide')?.getBoundingClientRect(), paGuiden = !!g && e.clientX > g.left && e.clientX < g.right && e.clientY > g.top && e.clientY < g.bottom
+    if (e.type === 'pointerup' && !p.drag && !this.#fler && !paGuiden && e.timeStamp - p.t < KLICK.ms) this.#klick(e.clientX, e.clientY)
   }
   #hjul = (e: WheelEvent) => {
     if (this.#folj && !this.#flykt) return

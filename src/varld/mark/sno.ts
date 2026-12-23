@@ -227,14 +227,16 @@ export function snomaterial(k?: Snokarta) {
   if (k) {
     const uv = uvNod(p), s = T.texture(k.tex, uv).toVar(), e = 0.014
     const h = (dx: number, dz: number) => T.texture(k.tex, uvNod(p.add(T.vec2(dx, dz)))).x
-    const g = T.vec2(h(-e, 0).sub(h(e, 0)), h(0, -e).sub(h(0, e))).div(2 * e).mul(uSno)
+    // Täcket tunnas ut mot områdets kant (T0 i snotacke), så lutning och skugga i gropar gör det också. Annars tar de slut tvärt där gatans snö tar vid
+    const kant = T.smoothstep(0, 2.5, T.min(T.min(p.x.sub(NARA.x0), T.float(NARA.x1).sub(p.x)), T.min(p.y.sub(NARA.z0), T.float(NARA.z1).sub(p.y))))
+    const g = T.vec2(h(-e, 0).sub(h(e, 0)), h(0, -e).sub(h(0, e))).div(2 * e).mul(uSno).mul(kant)
     smuts = s.y
     l = g.add(fin)
     mat.normalNode = upp(l)
     const t = s.x.mul(uSno).add(b.w.sub(0.5).mul(0.006))
     mat.maskNode = t.greaterThan(0.0042)
     // Fördjupningar blir lite mörkare och blåare
-    const gemensam = T.texture(k.tex, uv).level(3.5).x.mul(uSno), djup = gemensam.sub(s.x.mul(uSno)).mul(9).clamp(0, 0.45)
+    const gemensam = T.texture(k.tex, uv).level(3.5).x.mul(uSno), djup = gemensam.sub(s.x.mul(uSno)).mul(9).clamp(0, 0.45).mul(kant)
     mat.colorNode = snofarg(smuts, b).mul(T.mix(T.vec3(1), T.vec3(0.55, 0.68, 0.9), djup))
   } else {
     mat.colorNode = snofarg(T.float(0), b)

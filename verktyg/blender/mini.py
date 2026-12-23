@@ -118,7 +118,7 @@ def linjer(F):
     S('skopa_in', s1((964, 696), (982, 668), (1004, 658), (1092, 657), (1088, 697), (1000, 700)), hard=(3, 4), stangd=True, steg=.006)
     # skärmkanterna och tröskeln i svart plast: slutna kurvor
     a = np.linspace(0, np.pi, 60); ov = lambda cx, r, h: np.r_[[[cx + r, 0, .20]], np.c_[cx + r * np.cos(a), 0 * a, .30 + h * np.sin(a)], [[cx - r, 0, .20]]]
-    for n, (cx, r, h, ri, hi), za, zc in zip('fb', HJULHUS, (.358, .270), (.262, .424)):
+    for n, (cx, r, h, ri, hi), za, zc in zip('fb', HJULHUS, (.328, .270), (.262, .424)):
         y, i = (jamna(ov(cx, *q), .01) for q in ((r, h), (ri, hi))); y = y[(y[:, 2] > za) | (y[:, 0] < cx)]; y = y[(y[:, 2] > zc) | (y[:, 0] > cx)]; i = i[(i[:, 2] > za + .002) | (i[:, 0] < cx)]; i = i[(i[:, 2] > zc - .02 * (n == 'b')) | (i[:, 0] > cx)]
         lagg = lambda q: projicera(F, (0, 1, 0), q, .01)
         L['kant_' + n] = lagg(np.r_[y, i[::-1], y[:1]]); L['ytter_' + n] = lagg(y); L['inner_' + n] = lagg(np.r_[[[cx + ri, 0, .06]], ov(cx, ri, hi), [[cx - ri, 0, .06]]])

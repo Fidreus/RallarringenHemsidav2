@@ -4,11 +4,12 @@
 //   ögonblick: se V nedan, eller t12.5 (sekunder efter startskottet). De tas i den ordning de händer. meny, paus och resultat visar rutorna.
 //   bilder = hur många som ritas innan fotot tas: 2 räcker på lag och mellan, hög behöver ungefär 8 för sin utjämning
 // Alla bilder läggs också ihop på en karta, <mapp>/karta.png.
-// node verktyg/spelfoto.mjs --prov ["kvalitet=lag"]   provar bildtakter, paus, byte av årstid, läckor och att gatan är som förut efteråt
+// node verktyg/spelfoto.mjs --prov ["kvalitet=lag"]   provar bildtakter, paus, byte av årstid, läckor, att livet på gatan får besked och att gatan är som förut efteråt
 // Delar lås med de andra verktygen. FOTO_ADRESS väljer server, FOTO_TID längsta väntan i sekunder.
 import { createRequire } from 'node:module'
 import { riktigaGranser } from './riktig.mjs'
-import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { taLas } from './las.mjs'
 const require = createRequire(import.meta.url)
 let pw
 try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
@@ -18,21 +19,9 @@ const [mapp, grund = 'kvalitet=lag', matt = prov ? '480x270' : '640x360', ...res
 if (!prov && !rest.length) { console.error('node verktyg/spelfoto.mjs mapp "kvalitet=lag&lage=dag" 640x360 [fro=5 ...] start sladd mal ...'); process.exit(2) }
 const val = { fro: 5, forare: 'rav', spel: 'lopp', svar: 'vild', max: 120, kol: 3, rutor: 1, pek: 0 }
 const lista = rest.filter((r) => { const m = /^(\w+)=(.*)$/.exec(r); if (m) val[m[1]] = isNaN(m[2]) ? m[2] : Number(m[2]); return !m }).map((r) => { const [namn, n] = r.split(':'); return { namn, bilder: Number(n ?? (/kvalitet=(lag|mellan)/.test(grund) ? 2 : 8)) } })
-const [b, h] = matt.split('x').map(Number), lasmapp = new URL('../.foto/', import.meta.url).pathname
-mkdirSync(lasmapp, { recursive: true })
+const [b, h] = matt.split('x').map(Number)
 mkdirSync(mapp, { recursive: true })
-let las
-for (; !las;) {
-  for (const n of [1, 2]) {
-    const f = `${lasmapp}las${n}`
-    try { const fd = openSync(f, 'wx'); writeSync(fd, String(process.pid)); closeSync(fd); las = f; break } catch {
-      try { const p = Number(readFileSync(f, 'utf8')); try { process.kill(p, 0) } catch { if (p) unlinkSync(f) } } catch {}
-    }
-  }
-  if (!las) await new Promise((r) => setTimeout(r, 300))
-}
-const slapp = () => { try { unlinkSync(las) } catch {} }
-for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { slapp(); process.exit(1) })
+const slapp = await taLas()
 
 /** I sidan: laddar spelet, visar rutorna om sidan inte gör det själv, och lägger allt som behövs i window.S. */
 async function ladda(val) {
@@ -79,7 +68,7 @@ const V = `(() => { const sigge = (l, k, d) => { const S = l.sigge, f = S && (S.
   vastpa: (l, k) => k.vast > 2, losdel: (l, k, h) => h.some((e) => e.typ === 'krock' && e.kart === 0 && e.mot === 'losdel'), bakat: (l) => l.tid > 6, narkamp: (l, k) => l.tid > 5 && l.karts.filter((o) => o !== k && Math.hypot(o.x - k.x - Math.sin(k.rikt) * -5, o.z - k.z - Math.cos(k.rikt) * -5) < 3.5).length > 1,
   siggeskylt: (l, k) => { const p = l.bana.sigge.find((p) => { const d = Math.hypot(p.skylt.x - k.x, p.skylt.z - k.z); return d > 6 && d < 9 && (p.skylt.x - k.x) * -Math.sin(k.rikt) + (p.skylt.z - k.z) * -Math.cos(k.rikt) > 4 }); return !!p && l.sigge?.ute }, sigge: (l, k) => sigge(l, k, 16), siggenara: (l, k) => sigge(l, k, 6.5), siggeko: (l, k) => l.sigge?.ute && l.sigge.fart === 0 && l.karts.filter((o) => Math.hypot(o.x - l.sigge.x, o.z - l.sigge.z) < 11).length > 2,
   spinner: (l, k, h) => h.some((e) => e.typ === 'sigge' && e.kart === 0 && e.vad === 'spinner'), stopp: (l, k) => k.snurr > 0.35 && k.snurr < 0.6 && Math.hypot(l.sigge.x - k.x, l.sigge.z - k.z) < 3,
-  platta: (l, k) => l.bana.turbo.some((p) => { const f = (p.x - k.x) * -Math.sin(k.rikt) + (p.z - k.z) * -Math.cos(k.rikt); return f > 5.5 && f < 8 && Math.abs(Math.hypot(p.x - k.x, p.z - k.z) ** 2 - f * f) > 1.4 }),
+  platta: (l, k) => l.bana.turbo.some((p) => { const f = (p.x - k.x) * -Math.sin(k.rikt) + (p.z - k.z) * -Math.cos(k.rikt); const at = Math.hypot(p.x - k.x, p.z - k.z) ** 2 - f * f; return f > 5.5 && f < 8 && at > 1.4 && at < 9 }), // bredvid, så att karten inte skymmer den
   varv: (l, k, h) => h.some((e) => e.typ === 'varv' && e.kart === 0), sista: (l, k, h) => h.some((e) => e.typ === 'sistaVarvet' && e.kart === 0), mal: (l, k) => k.mal !== null && l.tid - k.mal > 0.9, runda: (l, k) => k.mal !== null && l.tid - k.mal > 3
 } })()`
 
@@ -177,8 +166,13 @@ async function provkor(s) {
   const fore = await vy(), m0 = await minne()
 
   console.log('\nöppna, köra och stänga')
+  // Världens liv ska få veta det: då går Sigge på banan och inte på gatan samtidigt
+  await i('(() => { const l = S.v.liv; S.sagt = []; if (l) { const f = l.lopp; l.lopp = (p) => { S.sagt.push(p); f.call(l, p) } } })()')
+  const gatan = () => i('(() => { S.v.steg(1 / 60); const l = S.v.liv; return l && { sigge: l.foljbara.find((f) => f.id === "sigge")?.finns(), bilar: l.foljbara.filter((f) => ["v70", "ladcykel", "traktor"].includes(f.id) && f.finns()).length } })()')
+  const g0 = await gatan()
   await oppna()
   ok(await i('S.las().skede === "meny" && S.g.lopp === null'), 'menyn visas med ett lopp bakom')
+  const g1 = await gatan()
   const max = []
   for (const varv of [1, 2, 3]) {
     if (varv > 1) await oppna()
@@ -189,7 +183,9 @@ async function provkor(s) {
     await stang()
     max.push(await minne())
   }
-  const e = await vy()
+  const e = await vy(), g2 = await gatan(), sagt = (await i('S.sagt')).join()
+  if (g0) ok(sagt === 'true,false,true,false,true,false' && g0.sigge && !g1.sigge && !g1.bilar && g2.sigge, `livet på gatan får veta när spelet öppnas och stängs (${sagt}), Sigge på gatan: ${[g0, g1, g2].map((g) => (g.sigge ? 'ja' : 'nej')).join(', ')}`)
+  else ok(false, 'världen har inget liv')
   ok(e.barn === fore.barn, `inget kvar i scenen (${fore.barn} före, ${e.barn} efter)`)
   ok(e.fov === fore.fov && e.pekare === fore.pekare, `bildvinkel och pekare tillbaka (${e.fov})`)
   ok(await i('!S.las().oppet && !document.querySelector(".rr")') || val.rutor === 0, 'rutorna är borta')
@@ -295,13 +291,14 @@ async function provkor(s) {
     ok(await i('S.g.lopp.val.lage === "fri"'), 'knappen Kör startar')
     await s.keyboard.press('Enter')
     await i('S.vanta(() => S.g.lopp.fas === "kor", 60)')
-    const a = await i('(({ x, z, rikt }) => ({ x, z, rikt }))(S.g.lopp.karts[0])')
-    await s.keyboard.down('ArrowUp'); await s.waitForTimeout(2500)
+    // Spelets klocka räknas, inte väggens: en upptagen dator hinner bara med några få bilder
+    const a = await i('(({ x, z, rikt }) => ({ x, z, rikt, tid: S.g.lopp.tid }))(S.g.lopp.karts[0])')
+    await s.keyboard.down('ArrowUp'); await i(`S.vanta(() => S.g.lopp.tid > ${a.tid + 2}, 60)`)
     const c = await i('(({ x, z, rikt, fart }) => ({ x, z, rikt, fart }))(S.g.lopp.karts[0])')
     await s.keyboard.down('ArrowLeft'); await s.waitForTimeout(500)
     const d = await i('S.g.lopp.karts[0].hjul')
     await s.keyboard.up('ArrowLeft'); await s.keyboard.up('ArrowUp')
-    ok(Math.hypot(c.x - a.x, c.z - a.z) > 3 && c.fart > 3, `gasen drar ${Math.hypot(c.x - a.x, c.z - a.z).toFixed(1)} m på två och en halv sekund`)
+    ok(Math.hypot(c.x - a.x, c.z - a.z) > 3 && c.fart > 3, `gasen drar ${Math.hypot(c.x - a.x, c.z - a.z).toFixed(1)} m på två sekunder`)
     ok(d < -0.3, `vänster styr åt vänster (${d.toFixed(2)})`)
     await i('S.v.stopp()') // utan bilder i vägen kommer trycken så tätt som de gör på riktigt
     await s.keyboard.press('Escape')

@@ -30,7 +30,7 @@ export const LED = {
 export const OVERARM = 0.29, UNDERARM = 0.255
 /** Skyffeln i sina egna mått: handtaget i origo, skaftet längs +z, bärande sidan mot +y. */
 export const SKYFFEL = { langd: 1.2, blad: [0, 0.035, 1.22] as P3, lutning: 0.5 }
-export const MUGG = { radie: 0.037, hojd: 0.125 }
+export const MUGG = { radie: 0.041, hojd: 0.115 }
 /** Skallens nedre kant (hakan) i vila. Shadern målar ansiktet härifrån. */
 export const HAKA: P3 = [0, 1.548, 0.006]
 
@@ -86,7 +86,7 @@ interface Garderob {
   tjock: number //  jackans och byxornas omfång
   jacka: Stil; nedtill?: Stil; tack: boolean; huva: boolean; detalj: Stil; reflex: boolean; vast?: Stil
   byxa: Stil; benreflex: boolean; hangslen?: boolean
-  mossa: 'mossa' | 'tofs' | 'oron' | 'hjalm'; mossfarg: Stil; mossdetalj: Stil
+  mossa: 'mossa' | 'tofs' | 'oron' | 'hjalm' | 'keps'; mossfarg: Stil; mossdetalj: Stil
   halsduk?: Stil; upp?: number // hur högt halsduken går
   handske: Stil; kanga: Stil; har: Farg; skagg?: number // skäggstubb, 0..1
   skyffel?: boolean; mugg?: boolean; ben?: boolean
@@ -105,6 +105,17 @@ const GARDEROB: Record<Roll, Garderob> = {
   granne: { langd: 1.69, tjock: 0.9, jacka: ny(0.035, 0.1, 0.085, 0.5, 0.5), tack: true, huva: true, detalj: slat(0.03, 0.035, 0.034, 0.5), reflex: false, byxa: vav(0.03, 0.045, 0.085, 0.6), benreflex: false, mossa: 'tofs', mossfarg: stick(0.62, 0.57, 0.48), mossdetalj: stick(0.42, 0.06, 0.05), halsduk: stick(0.42, 0.06, 0.05), upp: 0.006, handske: { ...stick(0.42, 0.06, 0.05) }, kanga: lad(0.1, 0.055, 0.028), har: [0.2, 0.12, 0.06], mugg: true, ben: true },
   forare: { langd: 1.76, skagg: 0.5, tjock: 0.88, jacka: vav(0.07, 0.075, 0.085, 0.6), tack: false, huva: false, detalj: slat(0.03, 0.03, 0.034, 0.5), reflex: false, byxa: vav(0.03, 0.035, 0.05), benreflex: false, mossa: 'mossa', mossfarg: stick(0.09, 0.085, 0.08), mossdetalj: stick(0.09, 0.085, 0.08), halsduk: stick(0.2, 0.18, 0.15), upp: -0.018, handske: lad(0.04, 0.03, 0.025), kanga: lad(0.03, 0.03, 0.03), har: [0.1, 0.065, 0.04], ben: false }
 }
+/** Bara händer, hud som i ansiktet. */
+const HUD: Stil = { farg: [0.6, 0.36, 0.26], ra: 0.55, typ: TYP.hud, veck: 0 }
+/** På sommaren: skjorta i stället för jacka, keps i stället för mössa, inga handskar och ingen halsduk. De som bara finns på vintern står inte här. */
+const SOMMAR: Partial<Record<string, Partial<Garderob>>> = {
+  cyklist: { jacka: vav(0.2, 0.3, 0.42, 0.7), vast: undefined, byxa: vav(0.26, 0.21, 0.14, 0.6), mossdetalj: { farg: [0.16, 0.09, 0.045], ra: 0.75, typ: TYP.pals }, halsduk: undefined, handske: HUD, tjock: 0.86 },
+  forare: { jacka: vav(0.3, 0.34, 0.4, 0.6), mossa: 'keps', halsduk: undefined, handske: HUD, tjock: 0.84 }
+}
+// Han på 64: samma varselgula överdel året runt, men utan öronlappar, halsduk och handskar. Rollen byter namn när hjullastaren kommer
+SOMMAR.traktor = SOMMAR.lastare = { mossa: 'keps', mossfarg: vav(0.03, 0.045, 0.09, 0.3), mossdetalj: vav(0.03, 0.045, 0.09, 0.3), halsduk: undefined, handske: HUD, byxa: vav(0.05, 0.06, 0.085, 0.9), tjock: 1 }
+/** Klär rollen om sig till sommaren? */
+export const harSommar = (roll: Roll) => !!SOMMAR[roll]
 /** Kroppens skala: nätet byggs för 1,78 m. */
 export const skalaFor = (roll: Roll) => GARDEROB[roll].langd / 1.78
 export const harSkyffel = (roll: Roll) => !!GARDEROB[roll].skyffel
@@ -126,9 +137,9 @@ function smalt(r: Ror, grannar: readonly Ror[], k: number) {
   }
 }
 
-export function byggManniska(roll: Roll, kvalitet: Kvalitet | 'fjarran') {
+export function byggManniska(roll: Roll, kvalitet: Kvalitet | 'fjarran', sommar = false) {
   const jackvikt = jackvikten(roll !== 'forare') // föraren har inga ben, bara överkroppen syns
-  const G = GARDEROB[roll], T = TATHET[kvalitet], b = new Bygge(), tj = G.tjock, fro = roll.length * 3.1 + roll.charCodeAt(0)
+  const G: Garderob = sommar ? { ...GARDEROB[roll], ...SOMMAR[roll] } : GARDEROB[roll], T = TATHET[kvalitet], b = new Bygge(), tj = G.tjock, fro = roll.length * 3.1 + roll.charCodeAt(0)
   const steg = (l: number, per = T.per) => max(3, Math.round((l / 0.068) * per))
 
   // Bålen: jackan från nederkant till krage
@@ -351,6 +362,11 @@ function huvud(b: Bygge, G: Garderob, T: Tathet, fro: number) {
     const uv = (v: number) => (v < 0.12 ? lin(-0.0095, 0.0065, v / 0.12) : v > 0.88 ? lin(0.0065, 0, (v - 0.88) / 0.12) : 0.0065)
     b.rut({ yta: (a, v, ut) => { const q = a * TAU, y = mosskant(q) - 0.002 + 0.048 * v; skalle(q, y, ut, 0.0095 + uv(v)); if (cos(q) > 0) ut.z = HAKA[2] + cos(q) * (oval(sin(q), cos(q), hB(y), hF(y), 2.12) + 0.0095 + uv(v)) }, a: varv, v: T.fin ? [0, 0.12, 0.5, 0.88, 1] : [0, 0.12, 0.88, 1], stil: G.mossdetalj === G.mossfarg ? G.mossfarg : G.mossa === 'tofs' ? G.mossfarg : G.mossfarg, vikt: pa, matt: [0.6, 0.05] })
     if (G.mossa === 'tofs' && T.smatt) b.rut({ yta: (a, v, ut) => { const q = a * TAU, l = v * PI, r = 0.034 * (1 + 0.14 * varvbrus(q, 5, 0, v * 9, 3)); ut.set(HAKA[0] + sin(q) * sin(l) * r, HAKA[1] + 0.235 + 0.05 - cos(l) * r, HAKA[2] - 0.004 + cos(q) * sin(l) * r) }, a: T.liten + 5, v: T.fin ? 8 : 5, stil: { ...G.mossdetalj, typ: TYP.pals }, vikt: pa, matt: [0.2, 0.1] })
+  } else if (G.mossa === 'keps') {
+    // Kepsen: en slät kulle och en välvd skärm över pannan
+    b.rut({ yta: skal((a) => lin(0.112, 0.15, mjuk(-0.5, 0.6, cos(a))), 0.006, 0.004, (_, t) => 0.004 * sin(t * PI)), a: varv, v: T.fin ? 9 : 5, stil: G.mossfarg, vikt: pa, matt: [0.56, 0.14] })
+    const rand = new Vector3()
+    for (const under of [0, 1]) b.rut({ yta: (a, v, ut) => { const q = (a - 0.5) * 2.1, s = sin(q * 1.35); skalle(q, 0.152, rand, 0.0045); ut.set(HAKA[0] + rand.x - HAKA[0], rand.y, HAKA[2] + cos(q) * (oval(sin(q), cos(q), hB(0.152), hF(0.152), 2.12) + 0.0045)); ut.z += v * 0.068 * pow(max(0, cos(q * 1.36)), 0.6); ut.y += -v * 0.012 - 0.011 * s * s * v - under * 0.0025 }, a: T.fin ? 14 : 8, v: T.fin ? 4 : 2, stil: G.mossdetalj, vikt: pa, matt: [0.2, 0.07], oppen: true, vand: !!under, ao: under ? 0.6 : 1 })
   } else if (G.mossa === 'oron') {
     // Öronlappsmössa: tygkulle, päls runt pannan och lappar ner över öronen
     const kant = (a: number) => (cos(a) > 0 ? 0.148 : 0.1)
@@ -400,7 +416,7 @@ function skyffel(b: Bygge, T: Tathet) {
 function mugg(b: Bygge, T: Tathet) {
   const v = fast(B.mugg, 1), { radie: r, hojd: h } = MUGG, n = T.liten + 6, stal: Stil = { ...STAL, ra: 0.42 }
   const varv = (rad: (v: number) => number, y: (v: number) => number, vs: number[], stil: Stil, ao = 1) => b.rut({ yta: (a, w, ut) => { const q = a * TAU; ut.set(sin(q) * rad(w), y(w), cos(q) * rad(w)) }, a: n, v: vs, stil, vikt: v, matt: [0.23, h], ao })
-  const m = slat(0.11, 0.014, 0.012, 0.34)
+  const m = slat(0.72, 0.7, 0.66, 0.3) // vit emalj: en mörk mugg försvinner mot handskar och jacka
   varv(kurva(0, 0, 0.12, r * 0.84, 0.2, r * 0.88, 1, r), kurva(0, -h / 2, 0.12, -h / 2, 1, h / 2 - 0.014), [0, 0.12, 0.2, 0.6, 1], m)
   varv(() => r * 1.015, (w) => h / 2 - 0.014 + 0.014 * w, [0, 1], stal)
   varv((w) => lin(r * 1.015, r * 0.9, w), () => h / 2, [0, 1], stal)
@@ -419,6 +435,31 @@ export function byggStege(kvalitet: Kvalitet) {
     b.snore((t) => [s * w * 0.5, lin(l - 0.03, l + 0.012, t), 0], () => 0.022, 6, 2, SVART, v, { lock: true, upp: Z })
   }
   for (let y = steg; y < l - 0.1; y += steg) b.snore((t) => [lin(-w / 2, w / 2, t), y, 0], () => 0.0145, a, 1, ALU, v, { langd: w })
+  return b.geometri()
+}
+
+/** Ett skottat fält på ett tak: från X0 till X1 längs huset, och från Z0 ner till Z1 längs lutningen. Meter på takytan. */
+export type Falt = readonly [number, number, number, number]
+/** Pannorna där snön är bortskottad, med en ojämn snökant runt om. Ett ben per fält, så att de kan växa ett i taget. */
+export function byggTakfalt(kvalitet: Kvalitet, falt: readonly Falt[], panna: Farg) {
+  const b = new Bygge(), fin = kvalitet !== 'lag', SNO: Stil = { farg: [0.8, 0.85, 0.92], ra: 0.92, typ: TYP.sno }
+  // Snön på taket buktar, och ligger högst 9 cm (hög) eller 7 cm (annars) över regins plan. Fälten ligger strax ovanför, och vallen runt om döljer skarven
+  const upp = kvalitet === 'hog' ? 0.123 : 0.1
+  falt.forEach(([x0, x1, z0, z1], k) => {
+    const v1 = fast(k, 1), kant = (z: number, s: number) => 0.09 * brus(z * 2.3 + s * 7, k) + 0.035 * brus(z * 7, k + s * 3)
+    // Betongpannor: vågor i sidled, trappsteg neråt. Lite snö ligger kvar i rännorna
+    b.rut({
+      yta: (a, v, ut) => { const z = lin(z0, z1, v), x = lin(x0 + kant(z, 1), x1 + kant(z, 2), a); ut.set(x, upp + 0.017 * cos((x / 0.3) * TAU) - 0.018 * (((z / 0.34) % 1) + 1) % 1, z) },
+      a: fin ? Math.round((x1 - x0) / (kvalitet === 'hog' ? 0.05 : 0.075)) : 7, v: Math.round((z1 - z0) / (kvalitet === 'hog' ? 0.085 : fin ? 0.17 : 0.34)),
+      stil: (p) => { const r = mjuk(0.16, 0.55, brus2(p.x * 3.1, p.z * 2.3, k + 3) + 0.22 * cos((p.x / 0.3) * TAU + PI) + 0.14 * brus2(p.x * 13, p.z * 11, k)), m = 0.9 + 0.16 * brus2(Math.floor(p.x / 0.3) * 3.7, Math.floor(p.z / 0.34) * 5.1, k); return { farg: [lin(panna[0] * m, 0.74, r), lin(panna[1] * m, 0.8, r), lin(panna[2] * m, 0.88, r)], ra: lin(0.5, 0.92, r), typ: TYP.slat } },
+      vikt: v1, matt: [x1 - x0, z1 - z0], oppen: true, vand: true
+    })
+    // Kanten: upptill och längs sidorna, som en låg vall
+    const om = (v: number): [number, number] => { const l = z1 - z0, h = x1 - x0, s = v * (2 * l + h); if (s < l) { const z = z1 - s; return [x0 + kant(z, 1), z] } if (s < l + h) { const u = (s - l) / h; return [lin(x0 + kant(z0, 1), x1 + kant(z0, 2), u), z0 - 0.06 * sin(u * PI)] } const z = z0 + s - l - h; return [x1 + kant(z, 2), z] }
+    b.snore((v) => { const [x, z] = om(v); return [x, upp - 0.04, z] }, (v) => 0.095 + 0.03 * brus(v * 31, k) + 0.02 * brus(v * 90, k + 1), fin ? 7 : 5, kvalitet === 'hog' ? 36 : fin ? 24 : 14, SNO, v1, { platt: 0.95, upp: Y, lock: true, langd: 7 })
+    // Den som inte når takfoten slutar i en hög
+    if (z1 < 0) b.snore((v) => [lin(x0 - 0.12, x1 + 0.12, v), upp - 0.03 + 0.03 * sin(v * PI), z1 + 0.1 * sin(v * PI) + kant(v * 3, 3)], (v) => (0.13 + 0.05 * brus(v * 9, k + 5)) * pow(max(0.02, sin(v * PI)), 0.35), fin ? 8 : 5, fin ? 12 : 6, SNO, v1, { platt: 0.9, upp: Y, lock: true, langd: 1.2 })
+  })
   return b.geometri()
 }
 export type { Rut }

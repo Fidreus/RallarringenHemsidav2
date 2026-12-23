@@ -230,7 +230,7 @@ export function skapaTopplista({ lagring = () => localStorage, server = null, kl
       if (nytt !== lopp) { spara(); lopp = nytt; visa({ nya: { arstid, rader: {}, klar: false }, utkast: minne.las().namn }) }
       const nya = lager.getState().nya!, rader = { ...nya.rader }, tider: Record<Listslag, number | null> = { varv: jag.bastaVarv, lopp: lage === 'lopp' ? jag.mal : null, bullar: lage === 'fri' ? jag.mal : null }
       for (const slag of LISTSLAG) {
-        const tid = Math.round((tider[slag] ?? 0) * 1000) / 1000, forut = rader[slag]
+        const tid = Math.floor((tider[slag] ?? 0) * 1000 + 1e-6) / 1000, forut = rader[slag]
         if (!(tid >= nytt.minst[slag]) || (forut && forut.tid <= tid)) continue // fortare än så går det inte att köra
         const rad = (rader[slag] = { id: forut?.id ?? `${klocka().toString(36)}-${Math.random().toString(36).slice(2, 10)}`, namn: lager.getState().namn, forare: jag.forare, tid, nar: klocka(), svarighet: lage === 'lopp' ? svarighet : null, hjalpratt })
         lagg(`${arstid}-${slag}`, rad, true)

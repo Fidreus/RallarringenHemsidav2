@@ -14,7 +14,7 @@ SKUGGA, SNORUTA, PLATGROV = 1500, .098, 5.4
 G = lambda v: (v,) * 3
 # egna namn på småytorna, så att bygg.py inte glesar ut det som redan har få sidor
 YTOR = dict(svart=(G(.020), .55, 0, 0, 0), svartblank=((.006, .006, .007), .08, 0, 0, 0), hal=(G(.005), .9, 0, 0, 1), rum=(G(.022), .62, 0, 0, .9), stoltyg=((.045, .044, .044), .55, 0, 0, .88), alu=((.56, .56, .57), .30, .9, 0, 0), falgsilver=((.60, .60, .61), .26, .9, 0, 0), falgsvart=(G(.012), .30, 0, 0, .15),
-            falgbana=(G(.02), .5, .5, 0, .7), linsglas=((.085, .09, .10), .10, .6, 0, 0), halvljus=((.085, .09, .10), .10, .6, 1, 0), lyktbotten=((.020, .021, .024), .22, .3, 0, .1), bakljus=((.42, .005, .010), .15, 0, 0, 0), bakmork=((.022, .002, .003), .10, 0, 0, 0), bakvit=((.50, .40, .40), .2, 0, 0, 0), skugglinje=(G(.012), .8, 0, 0, .5), skal=((.17, .17, .175), .5, .4, 0, .3), varsel=((.80, .82, .85), .2, 0, 1, 0))
+            falgbana=(G(.02), .5, .5, 0, .7), linsglas=((.085, .09, .10), .10, .6, 0, 0), halvljus=((.085, .09, .10), .10, .6, 1, 0), lyktbotten=((.020, .021, .024), .22, .3, 0, .1), bakljus=((.27, .004, .008), .12, 0, 0, 0), bakmork=((.022, .002, .003), .10, 0, 0, 0), bakvit=((.50, .40, .40), .2, 0, 0, 0), skugglinje=(G(.012), .8, 0, 0, .5), skal=((.17, .17, .175), .5, .4, 0, .3), varsel=((.80, .82, .85), .2, 0, 1, 0))
 
 
 class Panel(pl.Panel):
@@ -37,6 +37,11 @@ def vecken(F):
     q = np.concatenate(P); p, ok = pl.skjut(F, np.c_[q[:, 0], 0 * q[:, 0] + 2, q[:, 1]], np.array([0, -1.0, 0])); return tuple(map(tuple, p[ok].round(4)))
 
 
+def lappen(F):
+    """Läppen under bakrutan: hörn längs krönet och på båda sidor om det."""
+    y, z = map(np.ravel, np.meshgrid(np.arange(.065, .64, .095), (1.046, 1.0085, .984))); p, ok = pl.skjut(F, np.c_[0 * y - 4, y, z], np.array([1.0, 0, 0])); return tuple(map(tuple, p[ok].round(4)))
+
+
 def paneler(F, L):
     pl.GROV = PLATGROV; pl.Panel = Panel; J = []; vk = vecken(F)  # luckornas nät: glesare än Teslorna, bilen har ingen fin nivå
 
@@ -57,7 +62,7 @@ def paneler(F, L):
     p('ned_b', ut, 'dorr_mitt ranna dorr_under kant_b', (-.7, .9, .35), veck=vk)
     p('sida', (0, .8, .6), 'dorr_bak list kant_b stot_skarv lampa lucka_kort glaskant stolpfot', (-1.6, .9, 1.0), **sida)
     p('tak', (0, 0, 1), 'mitt_topp takskarv_f glaskant takskarv_b', (-.7, .2, 1.6), tol=7.5)
-    p('lucka', (-1, .35, .05), 'mitt_bak bakruta lampa lucka_sida lucka_nere', (-2.35, .2, .9))
+    p('lucka', (-1, .35, .05), 'mitt_bak bakruta lampa lucka_sida lucka_nere', (-2.35, .2, .9), veck=lappen(F))
     p('stot_bak', bd, 'mitt_bak lucka_nere lucka_sida lampa stot_skarv kant_b bak_under', (-2.2, .8, .7), **sida)
     p('stot_fram', fd, 'mitt_fram grill lykta skarm_stot kant_f ranna_f lapp_slut lapp_upp nedre vent', (2.2, .6, .67), **sida)
     p('stot_ned', fd, 'lapp_ner lapp_slut ranna_f kant_f fram_under', mellan('lapp_ner', 'fram_under', 1, .72))
@@ -124,7 +129,7 @@ def tillbehor(F, L, U, D):
     fx = lambda y, z: float(fr(abs(y), z)) - .010
     for y in np.arange(-10, 11) * .0418:
         z1, z0 = np.interp(abs(y), over[:, 1], over[:, 2]) + .004, np.interp(abs(y), under[::-1, 1], under[::-1, 2]) - .004
-        n = ribba(np.array([fx(y, z0), y, z0]), np.array([fx(y, z1), y, z1]), .0080, .011); lagg('krom', n if n.n[:, 0].sum() > 0 else n.vand())
+        n = ribba(np.array([fx(y, z0), y, z0]), np.array([fx(y, z1), y, z1]), .0056, .011); lagg('krom', n if n.n[:, 0].sum() > 0 else n.vand())
     a, b = np.array([fx(0, .64) + .014, -.262, .632]), np.array([fx(0, .86) + .014, .262, .862]); n = ribba(a, b, .012, .012); lagg('krom', n if n.n[:, 0].sum() > 0 else n.vand())
     # kromlisterna möts mitt på bilen: panelerna slutar några millimeter från mittplanet
     for u, n, f_, s in ((L['lapp_upp'], L['lapp_ner'], fr, 1), (L['krom_upp'], L['krom_ner'], ba, -1)): z = np.linspace(u[np.argmin(np.abs(u[:, 1])), 2] - .002, n[np.argmin(np.abs(n[:, 1])), 2] + .002, 4); x = np.array([float(f_(0, v)) for v in z]) + s * .0038; q = D.form(np.stack([np.c_[x, 0 * z + y, z] for y in (-.009, .009)], 1), 40); lagg('krom', q if q.n[:, 0].sum() * s > 0 else q.vand())

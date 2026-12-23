@@ -8,7 +8,7 @@ from yta import steg
 AXEL = 1.3955
 NOS, BAK = 2.270, -2.497
 HJULHUS = [(1.392, .334, .378, .370), (-1.390, .334, .380, .350)]  # x, z, halvaxlar
-SKARMKANT, SKARMBAND = .010, .080
+SKARMKANT, SKARMBAND = .006, .110
 # ----- sidan: den skarpa midjelinjen löper genom handtagen från framskärmen till baklyktan, med en smal underskärning -----
 _NER = [(.02, -.17), (.12, -.105), (.20, -.058), (.28, -.036), (.36, -.034), (.46, -.034), (.58, -.026), (.68, -.017)]
 _LINJE = [(-.07, -.013), (-.032, -.015), (-.020, -.014), (.0, .002), (.010, .001), (.045, -.020), (.085, -.050), (.13, -.095), (.21, -.21), (.75, -.80)]

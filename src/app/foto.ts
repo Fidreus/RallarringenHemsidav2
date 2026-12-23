@@ -42,7 +42,10 @@ function stall(v: Varld, namn: string) {
     k.lookAt(mot)
     k.fov = l.fov
   } else {
-    const t = namn.split(',').map(Number), punkt = (x: number, y: number, z: number) => (adress.ram66 ? tillVarld(x, y, z) : new Vector3(x, y, z))
+    const t = namn.split(',').map(Number)
+    // Annars blir bilden svart utan att något säger ifrån
+    if (t.length < 6 || t.some(Number.isNaN)) throw new Error(`Okänd kamera: ${namn}. Välj ${PROVVYER.map((y) => y.id).join(', ')}, hus40, ett namn i data/kameror.json eller x,y,z,x,y,z,bildvinkel`)
+    const punkt = (x: number, y: number, z: number) => (adress.ram66 ? tillVarld(x, y, z) : new Vector3(x, y, z))
     k.position.copy(punkt(t[0], t[1], t[2]))
     k.lookAt(punkt(t[3], t[4], t[5]))
     k.fov = t[6] ?? 45

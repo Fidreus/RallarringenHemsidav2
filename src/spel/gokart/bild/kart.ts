@@ -11,7 +11,7 @@
  * Sätt `rorelse.skuggor = true` (varld/miljo) medan kartarna rör sig, annars ritas deras skuggor bara om var tredje bild.
  */
 import {
-  Bone, BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, IntType, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial,
+  Bone, BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, Group, InstancedMesh, IntType, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial,
   OneFactor, OneMinusSrcAlphaFactor, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, Vector4, type Material, type Object3D
 } from 'three/webgpu'
 import * as TSL from 'three/tsl'
@@ -451,7 +451,6 @@ class Markremsa {
     this.p = new Float32Array(n * 3)
     SNITT.forEach(([z, b], i) => TVARS.forEach((s, j) => { lokal.set([s * b, z], (i * 3 + j) * 2); if (i && j) { const a = i * 3 + j; index.push(a - 4, a - 1, a - 3, a - 3, a - 1, a) } }))
     const pos = new BufferAttribute(this.p, 3)
-    pos.usage = DynamicDrawUsage
     this.g.setAttribute('position', pos)
     this.g.setAttribute('lokal', new BufferAttribute(lokal, 2))
     this.g.setIndex(index.map((_, i) => index[i - (i % 3) + [0, 2, 1][i % 3]]))

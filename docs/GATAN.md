@@ -26,7 +26,7 @@ Varje del är en funktion `(ctx: Sammanhang) => Del | Promise<Del>` i en egen ma
 | `husA/` | `skapaHusA` | De 26 husen av typ A |
 | `husB/` | `skapaHusB` | Husen av typ B och C, bodar, och de grå radhusen och villorna runt om |
 | `vaxter/` | `skapaGatuvaxter` | Häckar, träd, buskar, gräs nära kameran |
-| `prylar/` | `skapaGatuprylar` | Lyktstolpar, staket, murar, stenblock, brevlådor, elskåp, skyltar, bord i triangeln |
+| `prylar/` | `skapaGatuprylar` | Lyktstolpar, staket, murar, stenblock, brevlådor, elskåp, skyltar, bord i triangeln. Trädgårdarna bakom husen (damm, växthus, klätterställning, odlingslådor, pergola) ligger i `tradgardar.ts` |
 | `jul/` | `skapaGatujul` | Julpynt på hela gatan |
 
 `src/varld/gata/index.ts` sätter ihop dem (skrivs sist).
@@ -40,7 +40,7 @@ Varje del är en funktion `(ctx: Sammanhang) => Del | Promise<Del>` i en egen ma
 - **Lampor** är självlysande glas och ett skensprajt. Inga riktiga ljuskällor per lampa.
 - **Material** delas. Nya shaders kostar laddtid: högst ett par nya per del. Skuggor kastas av det som är stort nog att synas.
 - Allt ska tåla att kameran kommer inom 3 meter på gatusidan, och inom 10 meter på baksidorna.
-- **Inget personligt:** inga namn, bilar som liknar grannars, registreringsnummer, husdjur eller människor. Husnummer på väggen går bra. Fotona är underlag för mått, de får aldrig användas som textur eller läggas i projektet.
+- **Inget personligt:** inga namn, bilar som liknar grannars, registreringsnummer, husdjur eller människor. Husnummer på väggen går bra. Undantag: bilarna i `src/varld/bilar/platser.ts` (nr 8, 12, 14, 22 och 38), som beställaren har bett om. De har tomma skyltar och inga märken. Fotona är underlag för mått, de får aldrig användas som textur eller läggas i projektet.
 - Koden är på svenska och tät som resten av projektet. Kommentera varför, inte vad.
 
 ## Prova

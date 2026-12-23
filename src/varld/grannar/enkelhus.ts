@@ -236,8 +236,14 @@ export function lampa(l: Lager, p: V3, r: number, c: V3, jul: number) {
 /** Mjuk ljusfläck mot en yta med normalen n. */
 export function sken(l: Lager, p: V3, n: V3, a: number, b: number, c: V3, jul: number) {
   const e = Math.abs(n[1]) > 0.9 ? ([1, 0, 0] as V3) : enhet(kryss(Y, n)), f = kryss(n, e), i = l.sken.p.length / 3
-  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) l.sken.horn(plus(plus(p, e, x * a), f, y * b), n, x, y, c, [jul, 0, 0, 0])
+  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) l.sken.horn(plus(plus(p, e, x * a), f, y * b), n, x, y, c, [jul, Math.abs(n[1]) > 0.9 ? 1 : 0, 0, 0])
   l.sken.i.push(i, i + 1, i + 2, i, i + 2, i + 3)
+}
+/** Ljusfläck som följer marken (mark = höjden i lagrets ram), a gånger b meter åt varje håll från p. En plan ruta svävar där tomten sluttar, och skär då genom dem som går där. */
+export function marksken(l: Lager, p: V3, a: number, b: number, c: V3, mark: (x: number, z: number) => number) {
+  const n = 8, i = l.sken.p.length / 3
+  for (let v = 0; v <= n; v++) for (let u = 0; u <= n; u++) { const s = (u / n) * 2 - 1, t = (v / n) * 2 - 1, x = p[0] + s * a, z = p[2] - t * b; l.sken.horn([x, mark(x, z), z], Y, s, t, c, [0, 1, 0, 0]) }
+  for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) { const k = i + v * (n + 1) + u; l.sken.i.push(k, k + 1, k + n + 2, k, k + n + 2, k + n + 1) }
 }
 
 /** Vita hus har ofta foder i en annan ton. */

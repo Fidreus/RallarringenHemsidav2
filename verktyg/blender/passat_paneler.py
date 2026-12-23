@@ -5,7 +5,7 @@ import passat_grund as g
 from passat_grund import BD, FD, FODER, HD, LD, UNDER, ned  # noqa: F401
 from yta import steg
 
-RULLAR, SNORUTA, SKUGGA = True, .095, 700
+RULLAR, SNORUTA, SKUGGA = True, .082, 700
 YTOR = dict(g.YTOR, lamprod=((.26, .006, .010), .08, 0, 0, 0), lampvit=((.46, .30, .30), .15, 0, 1, 0), skal=((.36, .36, .36), .45, 0, 0, .3), dimma=((.40, .41, .42), .16, .3, 1, 0))
 BB = (-1, .75, .08)
 
@@ -44,7 +44,7 @@ def hjul(D, R, b, Rf, rs): return g.hjul(D, R, b, Rf, rs, g.falg_par, 'silver_in
 def hjulen(D): return dict(fram=(M.AXEL, .785, .334, .230, None, .2286, .160), bak=(-M.AXEL, .775, .334, .230, None, .2286, .150), ok='ok_gra')
 
 
-SNOFRITT = dict(lykta=(.02, .07), huv_fram=(.02, .07), vinge=(.04, .10), lucka_sida=(.02, .07))
+SNOFRITT = dict(lykta=(.02, .07), huv_fram=(.02, .07), vinge=(.04, .10), lucka_sida=(.02, .07), list=(.03, .08))
 SPEGLAR = [(.050, .000, .017)]
 
 

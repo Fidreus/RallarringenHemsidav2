@@ -322,10 +322,11 @@ function takdelar(g: Bygge, f: Form, rnd: () => number) {
   }
 }
 
-/** Husnummer, vägglampor och det som bara ett hus har. */
+/** Husnummer, vägglampor och det som bara ett hus har. Siffrorna sitter så långt från dörren att stolpen inte skymmer dem i husets vy. */
 function detaljer(g: Bygge, f: Form, hemma: boolean) {
-  const nr = f.nr, c = g.f, { l } = g, spegel = f.h.plats.s < 0, sido = f.op.find((o) => o.vagg === 'fram' && o.slag !== 'dorr' && o.b < 0.6), nx = Math.max(6.24, (sido ? sido.p[0] + sido.b / 2 + sido.Fh : 0) + 0.26), ljus = ljushet(c.fasad)
-  siffror(g, String(nr), [nx, 1.58, 0.028], 0.17, ljus > 0.25 ? farg('#17191b') : farg('#e8e7e2'), spegel)
+  const nr = f.nr, c = g.f, { l } = g, spegel = f.h.plats.s < 0, sido = f.op.find((o) => o.vagg === 'fram' && o.slag !== 'dorr' && o.b < 0.6), nx = Math.max(6.5, (sido ? sido.p[0] + sido.b / 2 + sido.Fh : 0) + 0.26), ljus = ljushet(c.fasad)
+  // Framför lampans sken på väggen (0,045), annars bleknar siffrorna när den lyser
+  siffror(g, String(nr), [nx, 1.58, 0.055], 0.17, ljus > 0.25 ? farg('#17191b') : farg('#e8e7e2'), spegel)
   // Lampan vid dörren: sockel, arm och glas under en skärm
   const vagglampa = (p: V3, n: V3, styrka: number, stor = 1.5) => {
     const e = kryss(Y, n), D: V4 = [0, 0.25, 0.95, 0.4], k = nr % 2 ? SVART : farg('#9da1a2')

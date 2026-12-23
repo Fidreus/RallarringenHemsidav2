@@ -2,7 +2,7 @@
  * Allt som hör till banan: startbåge, mållinje, halmbalar, pilskyltar, vimplar, ramper, turboplattor, paket, gömda bullar
  * och det som kastas eller läggs ut. Läser läget ur Bana och Lopp. Se docs/SPEL.md.
  */
-import { BufferGeometry, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Vector3, Vector4, type Material } from 'three/webgpu'
+import { BufferGeometry, Euler, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Vector3, Vector4, type Material } from 'three/webgpu'
 import { T, brus, type Nod } from '../../../varld/mark/brus'
 import { skapaGlod } from '../../../varld/jul/lampor'
 import { uNatt, uSno, uVind, uTid } from '../../../varld/miljo'
@@ -98,7 +98,6 @@ export class Flackar {
   constructor(antal: number, dag = 0.3) {
     const g = new PlaneGeometry(2, 2).rotateX(-PI / 2), m = markfarg(new MeshBasicNodeMaterial(), 1) as MeshBasicNodeMaterial
     this.#a = new InstancedBufferAttribute(new Float32Array(antal * 3), 3)
-    this.#a.setUsage(DynamicDrawUsage)
     g.setAttribute('flack', this.#a)
     const a = T.varying(T.attribute('flack', 'vec3')), r = T.length(T.uv().sub(0.5)).mul(2).toVar()
     const ring = T.smoothstep(0.1, 0.03, T.abs(r.sub(0.86))).mul(0.9).add(T.smoothstep(0.72, 0.8, r).mul(T.smoothstep(0.84, 0.8, r)).mul(0.25)).add(T.smoothstep(0.86, 0.2, r).mul(0.14)).mul(a.x).toVar(), skugga = T.pow(T.smoothstep(1, 0.05, r), 1.5).mul(a.y).mul(uNatt.mul(0.62 - dag).add(dag))
@@ -106,7 +105,6 @@ export class Flackar {
     m.colorNode = ljus.mul(ring.div(ring.add(skugga).max(1e-3)))
     m.opacityNode = T.max(ring.mul(uNatt.mul(0.1).add(0.55)), skugga)
     this.mesh = new InstancedMesh(g, m, antal)
-    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = 2
     this.mesh.name = 'fläckar'
@@ -390,7 +388,7 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
   stad.push(halm, mFast, mSak, mHalm, mMal, mVimpel, mPol)
   const lagg = <O extends Mesh>(namn: string, o: O, skugga: boolean) => { o.name = namn; o.castShadow = skugga; o.receiveShadow = true; o.matrixAutoUpdate = false; grupp.add(o); return o }
   /** Rörliga saker: skuggar bara när skuggkartan ritas om varje bild. */
-  const rorlig = (namn: string, g: BufferGeometry, m: Material, antal: number) => { const o = lagg(namn, new InstancedMesh(g, m, max(1, antal)), n > 0); o.instanceMatrix.setUsage(DynamicDrawUsage); o.frustumCulled = false; for (let k = 0; k < o.count; k++) o.setMatrixAt(k, EJ); stad.push(o); return o }
+  const rorlig = (namn: string, g: BufferGeometry, m: Material, antal: number) => { const o = lagg(namn, new InstancedMesh(g, m, max(1, antal)), n > 0); o.frustumCulled = false; for (let k = 0; k < o.count; k++) o.setMatrixAt(k, EJ); stad.push(o); return o }
 
   const { matt, ram: bagram } = bagplats(bana), fast = new Form(!n)
   const bf = new Form(!n)

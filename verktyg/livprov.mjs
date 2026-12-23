@@ -5,13 +5,13 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..'), lage = process.argv[2] ?? 'jul', sek = Number(process.argv[3] ?? 3600), kval = process.argv[4] ?? 'mellan', DT = 1 / Number(process.argv[5] ?? 30)
-const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } })
+const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: `${rot}/node_modules/.vite-prov` })
 const { Regi } = await server.ssrLoadModule('/src/varld/liv/regi.ts'), { vaggarOchStolpar } = await server.ssrLoadModule('/src/varld/gata/vaggar.ts'), { vinkel } = await server.ssrLoadModule('/src/varld/liv/vagar.ts')
 const { vaggar, stolpar, husytor } = vaggarOchStolpar(lage), fel = new Map(), jul = lage === 'jul'
 const felet = (slag, text) => { const f = fel.get(slag) ?? fel.set(slag, { n: 0, ex: [] }).get(slag); f.n++; if (f.ex.length < 4) f.ex.push(text) }
 // Fordonens riktiga mått, som i världen
 globalThis.self ??= globalThis; globalThis.window ??= globalThis
-const F = await server.ssrLoadModule('/src/varld/liv/fordon/index.ts'), ctx = { lage, kvalitet: 'lag' }, matt = { v70: F.skapaV70(ctx).matt, traktor: F.skapaTraktor(ctx).matt, ladcykel: F.skapaLadcykel(ctx).matt, besok: Array.from({ length: { lag: 2, mellan: 3, hog: 4 }[kval] }, (_, i) => F.skapaBesoksbil(ctx, i).matt) }
+const F = await server.ssrLoadModule('/src/varld/liv/fordon/index.ts'), { KORANDE } = await server.ssrLoadModule('/src/varld/bilar/platser.ts'), { fordonsmatt } = await server.ssrLoadModule('/src/varld/bilar/matt.ts'), ctx = { lage, kvalitet: 'lag' }, matt = { v70: F.skapaV70(ctx).matt, traktor: F.skapaTraktor(ctx).matt, ladcykel: F.skapaLadcykel(ctx).matt, besok: [...Array.from({ length: { lag: 2, mellan: 3, hog: 4 }[kval] }, (_, i) => F.skapaBesoksbil(ctx, i).matt), ...KORANDE[kval].map((g) => fordonsmatt(g.modell))] }
 let t0 = performance.now()
 const R = new Regi(lage, kval, matt), byggt = performance.now() - t0
 const klocka = () => `${Math.floor(R.tid / 60)}:${String(Math.floor(R.tid % 60)).padStart(2, '0')}`, vid = (o) => `${klocka()} vid ${o.x.toFixed(1)},${o.z.toFixed(1)}`
@@ -37,7 +37,7 @@ const lada = (b, x, z) => { const S = Math.sin(b.yaw), C = Math.cos(b.yaw), l = 
 const kanter = (b, f) => { const S = Math.sin(b.yaw), C = Math.cos(b.yaw); for (const l of [-1, -0.5, 0, 0.5, 1]) for (const h of [-1, 1]) f(b.x + S * l * b.matt.langd / 2 + C * h * b.matt.bredd / 2, b.z + C * l * b.matt.langd / 2 - S * h * b.matt.bredd / 2) }
 
 // Fönstren så som husen är byggda, för nissarna som hoppar upp och hänger i blecket. 64, 66 och 68 ritas för sig (grannar/nara.ts) med öppningarnas egna matriser
-const rutorna = [], { formerna } = await server.ssrLoadModule('/src/varld/gata/husA/form.ts'), { punkt, riktning } = await server.ssrLoadModule('/src/varld/gata/husA/fasten.ts'), { oppningsfasten } = await server.ssrLoadModule('/src/varld/gata/husB/fasten.ts'), { hojd } = await server.ssrLoadModule('/src/varld/gata/hojd.ts')
+const rutorna = [], { snodjup } = await server.ssrLoadModule('/src/spel/gokart/bild/snodjup.ts'), { formerna } = await server.ssrLoadModule('/src/varld/gata/husA/form.ts'), { punkt, riktning } = await server.ssrLoadModule('/src/varld/gata/husA/fasten.ts'), { oppningsfasten } = await server.ssrLoadModule('/src/varld/gata/husB/fasten.ts'), { hojd } = await server.ssrLoadModule('/src/varld/gata/hojd.ts')
 for (const { h, op } of formerna()) for (const o of op) { const n = riktning(h, o.n); rutorna.push({ nr: h.nr, slag: o.form || o.fylld ? 'annat' : o.slag, p: punkt(h, o.p), n: [n[0], n[2]], b: o.b }) }
 for (const o of oppningsfasten()) rutorna.push({ nr: o.nr, slag: o.form ? 'annat' : o.slag, p: o.underkant, n: o.normal, b: o.bredd })
 {
@@ -52,12 +52,12 @@ const hang = new Map(), hangt = { alla: 0, hus: new Set(), fonster: new Set(), a
 /** Kollar en nisse i ett fönster: rätt sorts öppning, vantarna på blecket, ensam om det, och på marken innan den springer. */
 function provaHang(v) {
   const h = v.hang, f = hang.get(v)
-  if (!h?.igang) { if (f) { hang.delete(v); if (f.y > 0.12) felet('landade aldrig', `${v.namn} ${f.y.toFixed(2)} m upp ${vid(v)}`); if (f.f > 0.12) felet('landade för nära väggen', `${v.namn} ${f.f.toFixed(2)} m ${vid(v)}`) } return }
+  if (!h?.igang) { if (f) { hang.delete(v); if (f.y > 0.12) felet('landade aldrig', `${v.namn} ${f.y.toFixed(2)} m upp ${vid(v)}`); if (f.f > 0.12 && f.f / (R.tid - f.nar) > 3) felet('landade för nära väggen', `${v.namn} ${f.f.toFixed(2)} m ${vid(v)}`) } return } // de som är långt bort räknas var fjärde bild: då är steget tillbaka från väggen inte klart i förra mätningen
   if (v.ror.fart > 0.001 || v.ror.hallning !== 'hanga') felet('springer i luften', `${v.namn} ${v.ror.hallning} ${v.ror.fart.toFixed(1)} m/s, ${h.y.toFixed(2)} m upp ${vid(v)}`)
   if (f && Math.hypot(v.x - f.x, v.z - f.z) > 0.001) felet('glider i fönstret', `${v.namn} ${vid(v)}`)
   if (f && Math.abs(h.y - f.y) > 5.5 * DT * 4.2) felet('rycker i fönstret', `${v.namn} ${(h.y - f.y).toFixed(2)} m ${vid(v)}`)
   if (!f) {
-    const sx = Math.sin(h.yaw), sz = Math.cos(h.yaw), x = v.x + sx * (h.vagg - h.handD), z = v.z + sz * (h.vagg - h.handD), y = hojd(v.x, v.z) + h.handY
+    const sx = Math.sin(h.yaw), sz = Math.cos(h.yaw), x = v.x + sx * (h.vagg - h.handD), z = v.z + sz * (h.vagg - h.handD), y = hojd(v.x, v.z) + snodjup(v.x, v.z) + h.handY
     hangt.alla++; hangt.lagst = Math.min(hangt.lagst, h.hojd); hangt.hogst = Math.max(hangt.hogst, h.hojd); if (h.miss) hangt.missar++
     let bast = null, d = 9
     for (const o of rutorna) { const dx = x - o.p[0], dz = z - o.p[2], ut = dx * o.n[0] + dz * o.n[1], langs = Math.abs(dx * o.n[1] - dz * o.n[0]), e = Math.abs(ut - h.handD) + Math.abs(y - o.p[1]) + Math.max(0, langs + 0.1 - o.b / 2); if (e < d) { d = e; bast = o } }
@@ -69,7 +69,7 @@ function provaHang(v) {
     if (h.hojd < 0.5 || h.hojd > 1.55) felet('fel höjd', `${v.namn} ${h.hojd.toFixed(2)} m ${vid(v)}`)
     for (const [o] of hang) if (o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 0.7) felet('två i samma fönster', `${v.namn} och ${o.namn} ${vid(v)}`)
   } else if (h.radd && !f.radd) hangt.avbrutna++
-  hang.set(v, { x: v.x, z: v.z, y: h.y, f: h.f, radd: h.radd })
+  hang.set(v, { x: v.x, z: v.z, y: h.y, f: h.f, radd: h.radd, nar: f && f.f === h.f && f.y === h.y ? f.nar : R.tid })
 }
 
 // Kameran går runt som en besökare: högt upp, nere på gatan, och bredvid nissarna
@@ -97,7 +97,7 @@ for (; R.tid < sek; steg++) {
       const d = fritt(v.x, v.z)
       if (d < minst.vagg) minst.vagg = d
       if (d < v.k.r * 0.75) felet('i väggen', `${v.namn} ${d.toFixed(2)} m ${vid(v)} (${v.gor})`)
-      for (const o of R.alla) if (o !== v && o.syns && o.y === null) { const e = Math.hypot(o.x - v.x, o.z - v.z) - o.k.r - v.k.r; if (e < minst.varandra) minst.varandra = e; if (e < -0.15) felet('i varandra', `${v.namn} och ${o.namn} ${e.toFixed(2)} m ${vid(v)}`) }
+      for (const o of R.alla) if (o !== v && o.syns && o.y === null) { const h = o.hang, f = h?.igang ? h.f : 0, e = Math.min(Math.hypot(o.x - v.x, o.z - v.z), f ? Math.hypot(o.x + Math.sin(h.yaw) * f - v.x, o.z + Math.cos(h.yaw) * f - v.z) : 9) - o.k.r - v.k.r; if (e < minst.varandra) minst.varandra = e; if (e < -0.15) felet('i varandra', `${v.namn} och ${o.namn} ${e.toFixed(2)} m ${vid(v)}`) }
     }
     for (const q of R.bilar) if (q.syns) { const e = lada(q, v.x, v.z) - v.k.r * 0.6; if (q.v > 0.3) { if (e < minst.bildjur) { minst.bildjur = e; kort.bildjur = `${v.namn} (${v.gor}) och ${q.namn} ${q.v.toFixed(1)} m/s ${vid(v)}` } if (e < 0.05) felet('påkörd', `${v.namn} (${v.gor}) av ${q.namn} ${q.v.toFixed(1)} m/s ${vid(v)}`) } else if (e < -0.12) felet('i bilen', `${v.namn} i ${q.namn} ${e.toFixed(2)} ${vid(v)}`) }
     // Fastnat: ska någonstans men kommer ingenstans

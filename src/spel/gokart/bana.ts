@@ -417,7 +417,7 @@ function bygg(arstid: Lage, lage: Spellage): Bana {
     p.vanster = (35 - bast[0]) * 0.2
     p.hoger = (bast[1] - 35) * 0.2
   })
-  bastaSpar(punkter, ds, GREPP * greppPa('dag'), (s) => (delad(s) ? -1.35 : 9))
+  bastaSpar(punkter, GREPP * greppPa('dag'), (s) => (delad(s) ? -1.35 : 9))
 
   // --- Rutnät för krockar: varje ruta har allt inom 1,9 m, så att en kart bara slår upp en lista --------------------------
   const RN = 4, W = Math.ceil((NX * RUTA) / RN), HH = Math.ceil((NZ * RUTA) / RN), VV: Vagg[][] = [], SS: Stolpe[][] = [], TOMV: Vagg[] = [], TOMS: Stolpe[] = [], RACK = 1.9
@@ -534,7 +534,7 @@ function losaSaker(punkt: Bana['punkt'], los: (slag: Losdel['slag'], x: number, 
  * Bästa spåret, det som ger kortast tid: utsida, insida, utsida. Först den jämnaste linjen mellan kanterna, sedan knuffas den bit för bit
  * åt det håll som sänker tiden. Farten är vad greppet tål i varje punkt, sänkt bakåt för bromsen och framåt för gasen.
  */
-function bastaSpar(p: Banpunkt[], ds: number, grepp: number, hogst: (s: number) => number) {
+function bastaSpar(p: Banpunkt[], grepp: number, hogst: (s: number) => number) {
   const n = p.length, nx = p.map((q) => -q.tz), nz = p.map((q) => q.tx), marg = 0.75, v = (i: number) => (i >= 0 && i < n ? i : ((i % n) + n) % n)
   const lo = p.map((q) => Math.min(marg - q.vanster, (q.hoger - q.vanster) / 2)), hi = p.map((q) => Math.min(hogst(q.s), Math.max(q.hoger - marg, (q.hoger - q.vanster) / 2)))
   const e = new Float64Array(n), X = new Float64Array(n), Z = new Float64Array(n), F = new Float64Array(n), L = new Float64Array(n)

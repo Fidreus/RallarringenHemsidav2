@@ -1,5 +1,5 @@
 /** De lösa sakerna: koner, kartonger, bollar, sopkärl och snögubbar som flyger, tumlar och går i bitar. */
-import { DynamicDrawUsage, Euler, Group, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three/webgpu'
+import { Euler, Group, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three/webgpu'
 import { slump } from '../../../varld/slump'
 import type { Sammanhang } from '../../../varld/typer'
 import type { Bana, Bilddel, Handelse, Losdel, Lopp } from '../typer'
@@ -27,7 +27,6 @@ export function skapaLossaker(bana: Bana, ctx: Sammanhang): Bilddel & { grupp: G
   const ny = (namn: string, g: BufferGeometry, m: Material, antal: number) => {
     const o = new InstancedMesh(g, m, antal)
     o.name = namn
-    o.instanceMatrix.setUsage(DynamicDrawUsage)
     o.castShadow = n > 0; o.receiveShadow = true; o.frustumCulled = false; o.matrixAutoUpdate = false
     for (let k = 0; k < antal; k++) o.setMatrixAt(k, EJ)
     grupp.add(o)

@@ -1,6 +1,6 @@
 """Växer fram träden: grenverk som rör, kvistar som kort. Bara numpy.
   python verktyg/vaxter/trad.py   ->  public/tillgangar/vaxter/trad.bin + src/varld/vaxter/trad.json
-trad(namn) används också av skog.py, som fotograferar träden till kort för avståndet."""
+bygg(namn) används också av skog.py, som fotograferar träden till kort för avståndet. Björkarna behövs bara där."""
 import json, math, os, sys
 import numpy as np
 ROT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
@@ -89,7 +89,7 @@ if __name__ == '__main__':
     def lagg(a):
         while len(buf) % 4: buf.append(0)
         o = len(buf); buf.extend(a.tobytes()); return o
-    for namn in SORTER:
+    for namn in ['rund']:
         s, k = bygg(namn); v = np.concatenate(s.v); n = np.concatenate(s.n); uv = np.concatenate(s.uv); r = np.concatenate(s.rad); nivaer = [np.concatenate(i) if i else np.zeros(0, int) for i in s.i]; i = np.concatenate(nivaer)
         sk = float(np.abs(v).max()); q = lambda a, m: np.round(np.clip(a / m, -1, 1) * 32767).astype('<i2')
         Q = np.stack([k['x'], k['y'], np.cross(k['x'], k['y'])], -1); w = np.sqrt(np.maximum(0, 1 + Q[:, 0, 0] + Q[:, 1, 1] + Q[:, 2, 2])) / 2

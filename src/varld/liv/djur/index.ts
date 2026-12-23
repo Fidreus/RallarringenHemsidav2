@@ -14,14 +14,17 @@ export interface Djur extends Figur { /** Ställer djuret i en hållning direkt,
 
 /** Pälslager på olika håll: nära, 3 till 8 m, 8 till 20 m, och bortom det. Det grova nätet tar över från det tredje. */
 const LAGER: Record<Kvalitet, [number, number, number, number]> = { lag: [6, 4, 3, 2], mellan: [11, 8, 4, 2], hog: [14, 11, 6, 3] }
-const GRANS = [3, 8, 20], BORTA = 150
-let delat: { m: MeshStandardNodeMaterial; antal: number } | null = null
+const GRANS = [3, 8, 20]
+/** Ett material per kvalitet: världen kan byggas om i en ny medan Sigge på banan håller kvar det gamla. */
+const delat = new Map<Kvalitet, { m: MeshStandardNodeMaterial; antal: number }>()
+const lin = (s: string) => [1, 3, 5].map((i) => (parseInt(s.slice(i, i + 2), 16) / 255) ** 2.2) as [number, number, number]
 
 export function skapaDjur(ctx: Sammanhang, u: Utseende, fro: number): Djur {
   const nat = byggDjur(u, ctx.kvalitet), g = nat.geometri, spel = new Spel(u, nat.leder, fro), nivaer = LAGER[ctx.kvalitet]
-  delat ??= { m: palsmaterial(ctx.kvalitet), antal: 0 }
-  delat.antal++
-  const mesh = new SkinnedMesh(g, delat.m), skelett = new Skeleton(Array.from({ length: B.antal }, () => new Bone()))
+  let mat = delat.get(ctx.kvalitet)
+  if (!mat) delat.set(ctx.kvalitet, (mat = { m: palsmaterial(ctx.kvalitet), antal: 0 }))
+  mat.antal++
+  const mitt = nat.leder.huvudmitt, mesh = new SkinnedMesh(g, mat.m), skelett = new Skeleton(Array.from({ length: B.antal }, () => new Bone()))
   // Benens matriser räknas färdiga i rorelse.ts, så skelettet behöver bara skicka dem vidare
   skelett.computeBoneTexture()
   skelett.update = () => { skelett.boneMatrices!.set(spel.mat); skelett.boneTexture!.needsUpdate = true }
@@ -31,7 +34,7 @@ export function skapaDjur(ctx: Sammanhang, u: Utseende, fro: number): Djur {
   mesh.renderOrder = 5
   mesh.receiveShadow = true
   mesh.boundingSphere = new Sphere(new Vector3(0, u.matt.ben, 0), nat.radie)
-  const p = u.pals.kropp, data: Djurdata = { a: new Vector4(0, 0.62, 0.22, 1), b: new Vector4(1 / (0.0014 + p * 0.055), 1 / (0.008 + p * 0.55), u.glans, 0), c: new Vector4() }
+  const p = u.pals.kropp, data: Djurdata = { a: new Vector4(0, 0.62, 0.22, 1), b: new Vector4(1 / (0.0014 + p * 0.055), 1 / (0.008 + p * 0.55), u.glans, 0), c: new Vector4(), d: new Vector4(mitt[1], mitt[2], 1 / u.matt.huvud, u.strak ?? 0), e: new Vector4(...lin(u.farg.mask), 1) }
   mesh.userData.djur = data
   const satt = (n: number) => { const lager = nivaer[n], [s, l] = n > 1 ? nat.grov : nat.fin; g.instanceCount = lager; data.a.x = 1 / (lager - 1); if (g.drawRange.start !== s) g.setDrawRange(s, l) }
   g.setDrawRange(...nat.fin)
@@ -40,13 +43,11 @@ export function skapaDjur(ctx: Sammanhang, u: Utseende, fro: number): Djur {
   return {
     grupp: mesh,
     uppdatera(dt, r, avstand) {
-      mesh.visible = avstand < BORTA
-      if (!mesh.visible) return
       // Lite spelrum i gränserna, så att det inte hoppar fram och tillbaka
       let n = 0
       while (n < 3 && avstand > GRANS[n] * (n < niva ? 0.9 : 1)) n++
       if (n !== niva) satt((niva = n))
-      data.a.w = Math.min(1, Math.max(0, (4.5 - avstand) / 2.5))
+      data.a.w = Math.min(1, Math.max(0, (4.2 - avstand) / 2.2))
       // Kommer den rakt mot den som tittar?
       if (dt > 0) { narmar += ((r.fart > 0.1 && avstand < 14 ? (forr - avstand) / (dt * r.fart) : 0) - narmar) * Math.min(1, dt * 3); forr = avstand }
       spel.hej = u.gang.hej && narmar > (spel.hej ? 0.35 : 0.65)
@@ -56,7 +57,7 @@ export function skapaDjur(ctx: Sammanhang, u: Utseende, fro: number): Djur {
     hoppa(r, sekunder) { spel.hoppa(r, sekunder) },
     kasta() {
       mesh.removeFromParent(); g.dispose(); skelett.dispose()
-      if (delat && !--delat.antal) { delat.m.dispose(); delat = null }
+      if (!--mat.antal) { mat.m.dispose(); delat.delete(ctx.kvalitet) }
     }
   }
 }

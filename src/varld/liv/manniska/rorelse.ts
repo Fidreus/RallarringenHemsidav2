@@ -297,9 +297,9 @@ export class Rorelser {
     handmot(_c.set(-0.05 + e, 1, 0.05), _e.set(0, 0, 1), 1, _q); _q.toArray(P, o + 3); P[o + 10] = 0.05; P[o + 11] = 0
   }
 
-  /** Ett tag = 1,1 s vid takt 1. */
+  /** Ett tag = 2,3 s vid takt 1: ner, lyft och kast, som en människa orkar. Han på 7 har takt 2. */
   private skotta(dt: number, P: Pose, takt: number) {
-    const f = this.tag, n = f + (dt * takt) / 1.1
+    const f = this.tag, n = f + (dt * takt) / 2.3
     this.tag = rest(n)
     const k = TAG.las(this.tag, _t)
     for (let i = 0; i < 9; i++) P[i] += k[i]
@@ -309,7 +309,7 @@ export class Rorelser {
   }
   private skottatak(dt: number, P: Pose, r: Readonly<Rorelse>) {
     const takt = r.takt ?? 1, lut = Math.tan(r.tak?.lutning ?? 0.45)
-    this.tag = rest(this.tag + (dt * takt) / 1.7)
+    this.tag = rest(this.tag + (dt * takt) / 2.9)
     const k = TAKTAG.las(this.tag, _t), gz = k[10], gy = 0.05 - 0.483 * k[9] + sqrt(max(0.1, 1.44 - (k[9] - gz) * (k[9] - gz)))
     // Handtaget är där armarna vill ha det. Bladet ligger mot taket 1,2 m bort, vilken lutning taket än har.
     const c = 0.05 - gy, A = 1 + lut * lut, H = gz + lut * c, bz = (H + sqrt(max(0, H * H - A * (gz * gz + c * c - 1.44)))) / A, by = 0.05 - lut * bz

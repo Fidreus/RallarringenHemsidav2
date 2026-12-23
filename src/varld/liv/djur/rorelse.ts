@@ -31,7 +31,7 @@ type Slag = 'sta' | 'ga' | 'spring' | 'smyg' | 'sitt' | 'ligg' | 'tvatta' | 'boj
 
 function hallningar(u: Utseende): Record<Slag, Float32Array> {
   const lagsvans = u.pals.svans > 0.03, tung = mjuk(0.055, 0.09, u.matt.tjock) // en tjock katt kan inte sjunka lika djupt
-  const s = { ...S0, svans: lagsvans ? -0.98 : -0.7, skrok: lagsvans ? 0.17 : 0.26 }, sitt = { ...s, hojd: 0.5 + tung * 0.04, fram: -0.05, lut: 0.76, kort: 0.8, bakv: 0.22, brostv: -0.12, krok: 0.05, hals: 1.05, ff: -0.36, fi: 0.8, bf: 0.34, bi: 1.3, has: 0.16, svans: -0.9, skrok: 0.05, ssida: 0.52, kna: 0.55 }
+  const s = { ...S0, svans: lagsvans ? -1.2 : -0.7, skrok: lagsvans ? 0.2 : 0.26 }, sitt = { ...s, hojd: 0.5 + tung * 0.04, fram: -0.05, lut: 0.76, kort: 0.8, bakv: 0.22, brostv: -0.12, krok: 0.05, hals: 1.05, ff: -0.36, fi: 0.8, bf: 0.34, bi: 1.3, has: 0.16, svans: -0.9, skrok: 0.05, ssida: 0.52, kna: 0.55 }
   return {
     sta: rad(s), ga: rad(s, { hojd: 0.97, hals: u.gang.huvud, nick: -0.06, fi: 0.75, bi: 0.8 }), spring: rad(s, { hojd: 0.93, hals: 0.32, svans: 0.05, skrok: 0.02, ora: 0.35, fi: 0.8, bi: 0.8 }), smyg: rad(s, { hojd: 0.74, lut: -0.05, hals: 0.12, nick: 0.03, svans: -0.45, skrok: 0.1, ora: 0.15, armb: 0.3, fi: 0.8 }),
     sitt: rad(sitt), ligg: rad(s, { hojd: 0.31 + tung * 0.25, lut: -0.02, krok: 0.06, hals: 0.85, ff: 0.4, fi: 0.8, bf: 0.42, bi: 1.45, has: 0.12, svans: -0.75, skrok: 0.06, ssida: 0.5, lock: 0.3, armb: 0.35, kna: 0.7 }), tvatta: rad(sitt, { hals: 0.75, nick: -0.5, lock: 0.5 }),

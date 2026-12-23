@@ -1,20 +1,22 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { useSpel } from '../spel/gokart/lager'
+import { useEffect, useRef, useState } from 'react'
+import { spel, useSpel } from '../spel/gokart/lager'
 import type { Lage } from '../varld/typer'
-import { adress, type Kvalitetsval } from './adress'
+import { adress } from './adress'
+import { useBakat } from './bakat'
 import { Foljlista } from './Foljlista'
 import { Gatukarta } from './Gatukarta'
 import { Guide } from './Guide'
-import { useLager, type Fas } from './lager'
+import { Kvalitet, slapp } from './Kvalitet'
+import { satt, useLager, type Fas } from './lager'
 import { Om } from './Om'
 import { Ritning } from './Ritning'
-import { forsokIgen, gaPaGatan, hamtaRutor, hamtaSpel, oppnaSpel, starta, stoppa, valjHus, valjKvalitet, valjLage, valjVy } from './styr'
+import { Spelram } from './Spelram'
+import { foljHash, forsokIgen, forsokSpelet, gaPaGatan, hamtaSpel, oppnaSpel, starta, stoppa, valjHus, valjLage, valjVy } from './styr'
 import { vyerFor } from './titta/vyer'
 
-const Spelrutor = lazy(() => hamtaRutor().then((m) => ({ default: m.Spelrutor })))
-const smal = () => matchMedia('(max-width: 720px)').matches
+/** Telefon, på höjden eller tvären: kartan och listorna täcker hela bilden. */
+const smal = () => matchMedia('(max-width: 720px), (max-height: 480px)').matches
 
-const NIVAER: [Kvalitetsval, string][] = [['lag', 'Låg'], ['mellan', 'Mellan'], ['hog', 'Hög']]
 const FEL: Partial<Record<Fas, { text: string; knapp?: string }>> = {
   saknas: { text: 'Den här webbläsaren kan inte visa bilden. Uppdatera den, eller prova Chrome, Edge, Firefox eller Safari.', knapp: 'Försök igen' },
   forlorad: { text: 'Datorns grafik stannade och bilden försvann. Det går oftast bra att starta den igen.', knapp: 'Visa bilden igen' },
@@ -56,12 +58,9 @@ function useBlink(pa: boolean) {
   return blinkar || undefined
 }
 
-/** Efter ett val med mus eller finger ska tangenterna styra kameran igen, inte reglaget. Den som valde med tangentbordet är kvar i det. */
-const slapp = (e: HTMLElement) => { if (!e.matches(':focus-visible')) e.blur() }
-
 export function App() {
   const bild = useRef<HTMLDivElement>(null)
-  const { fas, andel, vad, lage, vy, hus, liv, folj, handelse, laget, kvalitet, niva, byter, bygger, besked } = useLager()
+  const { fas, andel, vad, lage, vy, hus, liv, folj, laget, byter, bygger, besked, spelfel } = useLager()
   const spelar = useSpel((s) => s.oppet), skede = useSpel((s) => s.skede)
   const [om, sattOm] = useState(false), [karta, sattKarta] = useState(false), [lista, sattLista] = useState(false)
   const skarm = useHelskarm(), harKort = useRef(false)
@@ -73,7 +72,8 @@ export function App() {
       const f = (window as never as { __foto?: { klar: boolean; fel?: string } }).__foto
       if (f) { f.fel = String(e?.stack ?? e); f.klar = true }
     })
-    return stoppa
+    addEventListener('hashchange', foljHash)
+    return () => { removeEventListener('hashchange', foljHash); stoppa() }
   }, [])
   useEffect(() => {
     document.documentElement.dataset.lage = lage
@@ -82,6 +82,14 @@ export function App() {
 
   useEffect(() => { if (spelar) { sattKarta(false); sattLista(false) } }, [spelar])
   useEffect(() => { if (!liv.length) sattLista(false) }, [liv])
+  // I pausen räknas inget nytt steg: den kan ha börjat med bakåtknappen
+  useBakat(!spelar ? +om + +(karta || lista) : skede === 'paus' ? null : skede === 'meny' ? 1 : 2, (till) => {
+    if (om) sattOm(false)
+    else if (!spelar) { sattKarta(false); sattLista(false) }
+    else if (skede === 'kor') spel.paus()
+    else if (till) spel.tillMenyn()
+    else spel.avsluta()
+  })
   useEffect(() => { document.querySelector('.vyer [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [vy, folj, spelar])
 
   const fel = FEL[fas]
@@ -91,11 +99,16 @@ export function App() {
     <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || undefined} data-spel={spelar ? (skede === 'meny' ? 'meny' : 'kor') : undefined}>
       <main className="bild">
         <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spelar ? 'Gokartspelet Rallarrallyt' : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${lage === 'jul' ? 'i juletid' : 'på dagen'}. ${laget === 'gar' ? 'Pil upp och ner går, pil åt sidan vrider. Escape tar dig upp över gatan igen.' : 'Piltangenterna tar dig ner på gatan. Zooma med plus och minus.'}`} />
-        {spelar && fas === 'klar' && <Suspense><Spelrutor /></Suspense>}
+        {spelar && fas === 'klar' && <Spelram />}
+        {spelfel && !spelar && fas === 'klar' && (
+          <div className="fel spelfel" role="alert">
+            <p>Spelet gick inte att visa. Kontrollera att du har internet och försök igen.</p>
+            <div><button type="button" className="knapp" onClick={forsokSpelet}>Försök igen</button><button type="button" className="knapp" onClick={() => satt({ spelfel: false })}>Stäng</button></div>
+          </div>
+        )}
         {karta && fas === 'klar' && <Gatukarta valt={hus} valj={(nr) => { valjHus(nr); if (smal()) sattKarta(false) }} stang={() => sattKarta(false)} />}
         {!spelar && fas === 'klar' && adress.ui && <Guide gomd={karta || (lista && smal())} />}
         {lista && !spelar && fas === 'klar' && <Foljlista stang={() => sattLista(false)} />}
-        {handelse && !lista && !spelar && fas === 'klar' && adress.ui && <p className="dold" data-handelse>{handelse}</p>}
         <div className="vantan" data-klar={fas === 'klar' || undefined} aria-hidden={fas === 'klar'}>
           <div className="vantan-inne">
             <Ritning andel={fel ? 1 : 0.13 + 0.87 * andel} />
@@ -138,13 +151,7 @@ export function App() {
           <button type="button" className="knapp kor" data-blinkar={blinkar} disabled={fas !== 'klar'} onPointerEnter={hamtaSpel} onFocus={hamtaSpel} onClick={oppnaSpel}>Kör gokart</button>
         </div>}
         {!spelar && <div className="verktyg">
-          <label className="kvalitet">
-            <span>Bildkvalitet</span>
-            <select value={kvalitet} disabled={fas !== 'klar'} onChange={(e) => { void valjKvalitet(e.target.value as Kvalitetsval); slapp(e.target) }}>
-              <option value="auto">Automatisk{niva && kvalitet === 'auto' ? ` (${NIVAER.find(([v]) => v === niva)![1].toLowerCase()})` : ''}</option>
-              {NIVAER.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-            </select>
-          </label>
+          <Kvalitet />
           {document.fullscreenEnabled && <button type="button" onClick={skarm.vaxla}>{skarm.pa ? 'Avsluta helskärm' : 'Helskärm'}</button>}
           <button type="button" onClick={() => sattOm(true)}>Om sidan</button>
         </div>}

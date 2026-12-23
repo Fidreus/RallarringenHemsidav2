@@ -10,7 +10,7 @@ Världen består av delar i `src/varld/<del>/`. Varje del är ren Three.js, bygg
 - Snö, mörker, vind och tid läses från `miljo.ts` (`uSno`, `uNatt`, `uTid`, `uVind`). Uppåtvända ytor får snö med `medSno`. Lägesbyten ska inte bygga om material.
 - Material: `MeshStandardNodeMaterial` eller `MeshPhysicalNodeMaterial` från `three/webgpu`, noder från `three/tsl`. Koden ska fungera i både WebGL 2 och WebGPU: inga `ShaderMaterial`, ingen GLSL, inga compute-shaders.
 - Högst 16 texturer per material i WebGL 2, och skuggor och omgivningsljus tar upp till fem av dem.
-- Texturer hämtas från Poly Haven (CC0) via `tillgangar/<del>.json` och `npm run tillgangar`. UV i meter, `textur(fil)` och `pbr(namn, meter)` i `texturer.ts`. De försöker en gång till om nätet krånglar och halverar bilderna i `lag`.
+- Texturer hämtas från Poly Haven (CC0) via `tillgangar/<del>.json` och `npm run tillgangar`. UV i meter, `textur(fil)` i `texturer.ts`. Den försöker en gång till om nätet krånglar, och på dagen väntar den med julens bilder till efter den första bilden. I `lag` hämtas halvstora bilder ur `public/tillgangar/halv`: kör `python3 verktyg/halva.py` när en bild har ändrats eller kommit till.
 - Varje bild ritas i ett enda pass. Budgeten för trianglar per del står i `src/app/budget.ts`, och `serie.mjs` larmar när den spräcks.
 - Ett material som far förbi (snö, gnistor, rök) sätter `mrtNode = mrt({ velocity: vec2(9, 9) })`. Då lämnar det inga spår i utjämningen i `hog`. Ett som rör sig på egen hand räknar ut sin egen `velocity`. Allt annat ska räknas som stilla.
 - Slump görs med `slump(frö)` så att världen ser likadan ut varje gång.

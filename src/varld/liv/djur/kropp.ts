@@ -151,7 +151,7 @@ export interface Djurnat { geometri: InstancedBufferGeometry; leder: Leder; /** 
 
 export function byggDjur(u: Utseende, kval: Kvalitet): Djurnat {
   const [su, sv, bu, bv, hu, hv, tu, tv] = TATHET[kval], L = leder(u), m = u.matt, { ben: b, kropp: k, tjock: t, huvud: hs, grov: g } = m, nat = new Nat(), J = L.ben, C = L.huvudmitt, Q = u.pals
-  const F = Object.fromEntries(Object.entries(u.farg).map(([n, v]) => [n, v ? farg(v) : null])) as Record<string, P3>, rnd = slump(977)
+  const F = Object.fromEntries(Object.entries(u.farg).map(([n, v]) => [n, v ? farg(v) : null])) as Record<string, P3>, rnd = slump(977), yvig = mjuk(0.02, 0.045, Q.svans), strak = u.strak ?? 0
 
   // Kroppen: bäcken, mage, bringa och hals
   const magy = b + max(0, 1 - m.mage) * 0.9 * t + (m.mage > 1 ? 0.12 : -0.04) * t, bringa: P3 = [0, b - 0.02 * t, 0.36 * k]
@@ -188,8 +188,10 @@ export function byggDjur(u: Utseende, kval: Kvalitet): Djurnat {
   /** Färgen på kroppen. Benens fästen får samma, så att skarven inte syns. */
   const kroppsyta = (p: P3, n: P3) => {
     const fram = mjuk(0.16 * k, 0.36 * k + 0.45 * t, p[2] + (n[2] * 0.3 - n[1] * 0.12) * t), under = mjuk(0.15, -0.75, n[1]), bakat = mjuk(-0.1, 0.75, -n[2]) * mjuk(0.5, -0.4, n[1])
-    const krage = fram * (u.rander ? mjuk(0.75, 0.05, n[1] - n[2] * 0.25) : 1), sid = mjuk(0.75, 0.1, n[1])
-    return { fram, under, bakat, krage, sid, farg: mix3(mix3(mix3(F.rygg, F.sida, sid), F.mage, under), F.krage, krage) }
+    const krage = fram * (u.rander ? mjuk(0.75, 0.05, n[1] - n[2] * 0.25) : 1), sid = mjuk(0.75, 0.1, n[1]), S = J[B.svans]
+    // Svansens färg tonar in över rumpan
+    const rumpa = yvig * 0.8 * mjuk(1.05 * t, 0.22 * t, hypot(p[0], (p[1] - S[1]) * 0.8, p[2] - S[2]))
+    return { fram, under, bakat, krage, sid, farg: mix3(mix3(mix3(mix3(F.rygg, F.sida, sid), F.mage, under), F.krage, krage), F.svans, rumpa) }
   }
 
   /** Vilka leder en punkt på kroppen följer: längs ryggen, magen får gunga, halsen följer huvudet. */
@@ -238,17 +240,19 @@ export function byggDjur(u: Utseende, kval: Kvalitet): Djurnat {
       const w: Vikt = bak
         ? x < 3.3 ? [[B.bak, mjuk(1.2, 0, x) * 0.7], [b0, 1 - mjuk(2.5, 3.5, x) - mjuk(1.2, 0, x) * 0.7], [b0 + 1, mjuk(2.5, 3.5, x)]] : x < 6 ? [[b0, 1 - mjuk(2.5, 3.5, x)], [b0 + 1, min(mjuk(2.5, 3.5, x), 1 - mjuk(4.5, 5.4, x))], [b0 + 2, mjuk(4.5, 5.4, x)]] : [[b0 + 2, 1 - mjuk(6.5, 7.5, x)], [b0 + 3, mjuk(6.5, 7.5, x)]]
         : x < 4 ? [[B.brost, mjuk(1.1, 0, x) * 0.6], [b0, 1 - mjuk(2.5, 3.5, x) - mjuk(1.1, 0, x) * 0.6], [b0 + 1, mjuk(2.5, 3.5, x)]] : [[b0 + 1, 1 - mjuk(4.4, 5.6, x)], [b0 + 2, mjuk(4.4, 5.6, x)]]
-      return { farg: mix3(c0, F.tass, tass), rand: x > 6.3 ? tar * 0.42 : u.rander * (1 - tass) * (1 - kr.krage * faste), langd: mix(mix(mix(Q.ben, mix(Q.kropp, Q.krage, kr.fram * faste), pals), Q.byxor, byx), Q.ansikte * 0.9, tass), yta: u.tofs.kropp * pals, fas: x > 6.3 ? ((p[0] - mitt) / (0.0168 * g)) * 1.7 + 0.25 : p[1] / 0.021, ao: mix(mix(1, 0.72, mjuk(0, -0.6, n[0] * s)), oppet(p, n, nr), 0.45), kam: kamma(plus(ned, [0, 0, bak ? -0.4 : -0.25]), n), vikt: w }
+      return { farg: mix3(c0, F.tass, tass), rand: x > 6.3 ? tar * 0.2 : u.rander * (1 - tass) * (1 - kr.krage * faste), langd: mix(mix(mix(Q.ben, mix(Q.kropp, Q.krage, kr.fram * faste), pals), Q.byxor, byx), Q.ansikte * 0.9, tass), yta: u.tofs.kropp * pals, fas: x > 6.3 ? ((p[0] - mitt) / (0.0168 * g)) * 1.7 + 0.25 : p[1] / 0.021, ao: mix(mix(1, 0.72, mjuk(0, -0.6, n[0] * s)), oppet(p, n, nr), 0.45), kam: kamma(plus(ned, [0, 0, bak ? -0.4 : -0.25]), n), vikt: w }
     }, { normal: (p, n) => mot(p, n, hudKropp, 0.032 * g) })
   })
 
   // Svansen, rakt bakåt i vila
   {
-    const l = m.svans, z0 = J[B.svans][2], y0 = J[B.svans][1], r = (a: number) => (0.0105 + Q.svans * 0.06) * sqrt(g) * mix(1.25, 0.75, a) * sqrt(max(0.03, 1 - max(0, (a - 0.86) / 0.145) ** 2))
+    const l = m.svans, z0 = J[B.svans][2], y0 = J[B.svans][1], r = (a: number) => (0.0105 + Q.svans * 0.06) * sqrt(g) * mix(mix(1.25, 0.95, yvig), 0.75, a) * sqrt(max(0.03, 1 - max(0, (a - 0.86) / 0.145) ** 2))
     const lage = (j: number) => { const a = -0.06 + 1.06 * (1 - (1 - j / tv) ** 1.5); return { a: max(0, a), z: z0 - a * l } }
     nat.rutnat(tu, tv, true, (i, j) => { const { a, z } = lage(j), f = (i / tu) * 2 * PI; return [sin(f) * r(a), y0 + cos(f) * r(a), z] }, (p) => [p[0], p[1] - y0, 0], (p, n, _, j) => {
       const { a } = lage(j), x = a * SVANSLED, i = klamp(Math.floor(x - 0.5), 0, SVANSLED - 2), w = mjuk(0, 1, klamp(x - 0.5 - i)), rot = mjuk(0.09, 0, a) * 0.6
-      return { farg: mix3(F.svans, F.svanstopp, mjuk(0.6, 0.85, a)), rand: u.rander * mjuk(0, 0.2, a), langd: Q.svans * mix(0.55, 1, mjuk(0, 0.45, a)) * mix(1, 0.8, mjuk(0.85, 1, a)), yta: u.tofs.kropp * 0.7, fas: p[2] / 0.034, ao: mix(0.7, 1, mjuk(0, 0.2, a)), kam: kamma([0, 0, -1], n), vikt: [[B.bak, rot], [B.svans + i, (1 - w) * (1 - rot)], [B.svans + i + 1, w * (1 - rot)]] }
+      // En yvig svans är smal vid fästet, tjockast på mitten och har längst päls på undersidan
+      const lang = Q.svans * mix(mix(0.55, 0.34, yvig), 1, mjuk(0, mix(0.45, 0.6, yvig), a)) * mix(1, mix(0.8, 0.62, yvig), mjuk(0.8, 1, a)) * (1 + yvig * (0.12 - 0.3 * n[1]) * mjuk(0.05, 0.4, a))
+      return { farg: mix3(mix3(F.rygg, F.svans, mix(1, mix(0.45, 1, mjuk(0, 0.3, a)), yvig)), F.svanstopp, mjuk(0.55, 0.9, a)), rand: u.rander * mjuk(0, 0.2, a), langd: lang, yta: mix(u.tofs.kropp * 0.7, 0.7, yvig), fas: p[2] / 0.034, ao: mix(0.7, 1, mjuk(0, 0.2, a)), kam: kamma([0, 0, -1], n), vikt: [[B.bak, rot], [B.svans + i, (1 - w) * (1 - rot)], [B.svans + i + 1, w * (1 - rot)]] }
     }, { normal: (p, _, __, j) => (j === tv ? enhet([p[0] * 20, (p[1] - y0) * 20, -0.3]) : enhet([p[0], p[1] - y0, 0])) })
   }
 
@@ -261,13 +265,13 @@ export function byggDjur(u: Utseende, kval: Kvalitet): Djurnat {
       const [x, y, z] = plus(p, C, -1).map((v) => v / hs), ax = abs(x), oga = hypot(ax - L.oga[0] / hs, y - L.oga[1] / hs, z - L.oga[2] / hs) * hs, bakre = mjuk(0.022, -0.02, z + y * 0.42 - max(0, ax - 0.02) * 0.3)
       let c: P3, langd = Q.ansikte
       const topp = mjuk(-0.016, 0.008, z) * mjuk(-0.004, 0.014, y), mask = mjuk(1.3, 0.5, hypot(x / 0.034, (y - 0.002) / 0.025)) * mjuk(0.012, 0.026, z), nospartie = mjuk(-0.008, -0.0135, y + max(0, 0.012 - ax) * 0.25)
-      c = mix3(mix3(F.kind, F.hjassa, topp), F.mask, mask * (1 - nospartie * 0.85))
+      c = mix3(mix3(F.kind, F.hjassa, topp), F.mask, mask * (1 - nospartie * 0.85) * (1 - strak * 0.9)) // stråken är för smala för nätet, de ritas i pals.ts
       // Mörkare streck från pannan bakåt
-      c = mix3(c, F.mask, topp * 0.42 * mjuk(0.35, 0.85, sin(x * 640) * 0.5 + 0.5) * mjuk(0.03, 0.01, ax))
+      c = mix3(c, F.mask, topp * 0.42 * (1 - strak) * mjuk(0.35, 0.85, sin(x * 640) * 0.5 + 0.5) * mjuk(0.03, 0.01, ax))
       langd *= mix(1, 0.55, mjuk(0.03, 0.042, z)) * mix(0.1, 1, mjuk(0.005, 0.0105, hypot(x, y + 0.0085, z - 0.0478)))
       c = mix3(c, F.krage, bakre * (u.rander ? mjuk(0.012, -0.012, y) : 1))
       const runt = mjuk(ogar * 1.55, ogar * 1.12, oga)
-      c = mix3(c, mix3(F.mask, [0.01, 0.008, 0.008], 0.75), runt * 0.8)
+      c = mix3(c, mix3(F.mask, [0.01, 0.008, 0.008], 0.75), runt * 0.8 * (1 - strak * 0.55))
       langd = mix(mix(langd, Q.krage * 0.72, bakre * mjuk(0.036, 0.012, y)), Q.ansikte * 0.25, runt)
       return { farg: c, rand: u.rander * (1 - bakre) * mjuk(-0.012, 0.004, y) * 0.75, langd, yta: u.tofs.krage * bakre, fas: ax / 0.0105 + 0.25 + bakre, ao: mix(1, oppet(p, n, 9), 0.55), kam: kamma([x * 14, (y - 0.016) * 11, -0.55], n), vikt: [[B.huvud, 1]] }
     }, { normal: (p) => lutning(hudHuvud, p, 0.0012) })
@@ -281,8 +285,8 @@ export function byggDjur(u: Utseende, kval: Kvalitet): Djurnat {
       const n = kval === 'hog' ? 6 : 4, a = (i / n) * 2 - 1, v = j / n, w = bred * (1 - v * 0.98) ** 0.72 * (1 - 0.12 * (1 - v)), skal = (1 - a * a) * (1 - v * 0.8) * h * 0.34
       return plus(plus(plus(bas, upp, v * h), tv2, a * w), fram, -skal + (inne ? 0.0012 : -0.0012 * (1 - a * a)) + abs(a) * 0.1 * h * (1 - v))
     }, () => (inne ? fram : plus([0, 0, 0], fram, -1)), (_, n, i, j) => {
-      const m2 = kval === 'hog' ? 6 : 4, a = abs((i / m2) * 2 - 1), v = j / m2, c = inne ? mix3(F.orainne, F.ora, max(mjuk(0.5, 1, a), mjuk(0.6, 1, v))) : mix3(mix3(F.ora, F.hjassa, mjuk(0.5, 0, v) * 0.5), [0.02, 0.017, 0.015], v * 0.25)
-      return { farg: c, rand: 0, langd: inne ? Q.ansikte * mix(2.4, 0.4, v) * mix(1.2, 0.5, a) : Q.ansikte * 0.8, yta: inne ? 0.8 : 0.1, fas: 0, ao: inne ? mix(0.45, 0.95, max(v, a)) : 1, kam: kamma(upp, n), vikt: [[led, 1]] }
+      const m2 = kval === 'hog' ? 6 : 4, a = abs((i / m2) * 2 - 1), v = j / m2, c = inne ? mix3(mix3(F.orainne, F.ora, max(mjuk(0.5, 1, a), mjuk(0.6, 1, v))), F.krage, strak * 0.75 * mjuk(0.55, 0.1, v)) : mix3(mix3(F.ora, F.hjassa, mjuk(0.5, 0, v) * 0.5), [0.02, 0.017, 0.015], v * mix(0.25, 0.08, strak))
+      return { farg: c, rand: 0, langd: inne ? Q.ansikte * mix(2.4 + strak, 0.4, v) * mix(1.2, 0.5, a) : Q.ansikte * 0.8, yta: inne ? 0.8 : 0.1, fas: 0, ao: inne ? mix(0.45, 0.95, max(v, a)) : 1, kam: kamma(upp, n), vikt: [[led, 1]] }
     })
 
     // Ögat: en kupa med iris i shadern (kam = platsen på kupan), och två ögonlock
@@ -291,12 +295,12 @@ export function byggDjur(u: Utseende, kval: Kvalitet): Djurnat {
     for (const over of [true, false]) nat.rutnat(6, 4, false, (i, j) => {
       const a = ((i / 6) * 2 - 1) * 1.3, sned = a * s * u.strang, e0 = (over ? 0.6 : -0.66) + sned, e = e0 + ((over ? 1 : -1) * j * 1.15) / 4, r = ogar * (1.06 - (j / 4) ** 2 * 0.04 + (j ? 0 : 0.03)), w = cos(a)
       return plus(plus(plus(o, ov, sin(a) * r), [0, 1, 0], sin(e) * w * r), enhet([ox[0], 0, ox[2]]), cos(e) * w * r)
-    }, (p) => plus(p, o, -1), (_, __, ___, j) => hud(j ? mix3(F.mask, F.hjassa, over ? j * 0.12 : 0) : [0.012, 0.01, 0.01], YTA.hud, [[over ? B.lock : B.huvud, 1]], { ao: 0.8 }), { normal: (p) => enhet(plus(p, o, -1)), barafin: true })
+    }, (p) => plus(p, o, -1), (_, __, ___, j) => hud(j ? mix3(F.mask, F.hjassa, max(strak * 0.35, over ? j * 0.12 : 0)) : [0.012, 0.01, 0.01], YTA.hud, [[over ? B.lock : B.huvud, 1]], { ao: 0.8 }), { normal: (p) => enhet(plus(p, o, -1)), barafin: true })
 
     // Morrhår
     if (kval !== 'lag') for (let i = 0; i < (kval === 'hog' ? 9 : 6); i++) {
       const y = -0.0125 - (i % 3) * 0.0032, z = 0.0445 - Math.floor(i / 3) * 0.0035, rot = plus(C, q(s * 0.0165, y - 0.0015, z)), l = 0.052 * hs * (0.75 + rnd() * 0.4), r = enhet([s, 0.12 - (i % 3) * 0.2 + rnd() * 0.12, 0.28 - rnd() * 0.45]), bredd = 0.0003
-      nat.rutnat(1, 3, false, (a, j) => { const v = j / 3; return plus(plus(rot, r, v * l), [0, (a - 0.5) * 2 * bredd * (1 - v * 0.85) - v * v * l * 0.34, 0]) }, () => [0, 0, 1], () => hud([0.85, 0.83, 0.8], YTA.har, [[B.huvud, 1]]), { normal: () => [0, 0.4, 0.9], barafin: true })
+      nat.rutnat(1, 3, false, (a, j) => { const v = j / 3; return plus(plus(rot, r, v * l), [0, (a - 0.5) * 2 * bredd * (1 - v * 0.85) - v * v * l * 0.34, 0]) }, () => [0, 0, 1], (_, __, a, j) => hud([0.85, 0.83, 0.8], YTA.har, [[B.huvud, 1]], { langd: (a - 0.5) * 2 * (1 - (j / 3) * 0.85) }), { normal: () => [0, 0.4, 0.9], barafin: true })
     }
   }
   // Nosen: rundad trekant, bredast upptill
@@ -308,9 +312,9 @@ export function byggDjur(u: Utseende, kval: Kvalitet): Djurnat {
       const a = plus(C, q(...P[j])), n = lutning(hudHuvud, a); let p = a
       for (let k2 = 0; k2 < 3; k2++) p = plus(p, n, -hudHuvud(...p) * 0.9)
       return plus(plus(p, n, Q.ansikte * 0.62), P[j][0] === 0 ? [(i - 0.5) * bredd, 0, 0] : [0, (i - 0.5) * bredd, 0])
-    }, () => [0, 0, 1], () => hud(mix3(F.nos, [0, 0, 0], 0.94), YTA.hud, [[B.huvud, 1]]), { barafin: true })
+    }, () => [0, 0, 1], () => hud(mix3(F.nos, [0, 0, 0], mix(0.94, 0.72, strak)), YTA.hud, [[B.huvud, 1]]), { barafin: true })
     const b2 = 0.0014 * hs
-    strimma([[0, -0.0118, 0.049], [0, -0.0172, 0.048]], b2 * 0.8); for (const s of [1, -1]) strimma([[0.0001 * s, -0.0172, 0.048], [s * 0.0045, -0.0212, 0.0465], [s * 0.0088, -0.0238, 0.0425]], b2 * 0.7)
+    strimma([[0, -0.0118, 0.049], [0, -0.0172, 0.048]], b2 * 0.8); for (const s of [1, -1]) strimma([[0.0001 * s, -0.0172, 0.048], [s * 0.0036, -0.0198, 0.047], [s * mix(0.0078, 0.0064, strak), -0.0208, 0.0445]], b2 * mix(0.7, 0.6, strak))
   }
   // Halsbandet ligger nere i pälsen och skymtar där den delar sig. Under hakan sitter en gps-dosa eller hänger en bricka
   if (u.farg.halsband) {

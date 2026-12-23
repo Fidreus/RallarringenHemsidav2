@@ -75,6 +75,8 @@ export function skapaFjarrskog(k: Karta, kval: Kvalitet) {
 
   // --- Träden ---
   const avst = { lag: 11, mellan: 10, hog: 9 }[kval], P: number[] = [], C: number[] = [], V: number[] = [], L: number[] = []
+  /** Öppen mark intill en tät kant utan övergång, som där en äng möter skogen vid en väg. Utan träd framför syns krontaket som en slät vägg. */
+  const framfor = (X: number, Z: number) => { const a = Math.round((X - MITT[0]) / fin), b = Math.round((Z - MITT[1]) / fin); return Math.max(tathet(a - 1, b), tathet(a + 1, b), tathet(a, b - 1), tathet(a, b + 1)) > 0.5 && avstVag(X, Z) > 4 && !hart(X, Z) }
   /** Sätter träd med `glest` meter emellan där skogen är så tät som `min`..`max`. */
   const plantera = (glest: number, min: number, max: number, hojd: number, unga: boolean) => {
     const N = Math.floor(RADIE / glest)
@@ -82,7 +84,7 @@ export function skapaFjarrskog(k: Karta, kval: Kvalitet) {
       const X = MITT[0] + (i + (j & 1) * 0.5 + (r() - 0.5) * 0.8) * glest, Z = MITT[1] + (j + (r() - 0.5) * 0.8) * glest, v = r(), s = r()
       if (Math.hypot(X - MITT[0], Z - MITT[1]) > RADIE - 8) continue
       const q = skog(X, Z)
-      if (q < min || q > max) continue
+      if ((q < min || q > max) && !(unga && q < min && framfor(X, Z))) continue
       const lovskog = mjuk(0.42, 0.6, brusCpu(0, X, Z, SORT)), slag = TRAD[v < 0.12 + lovskog * 0.76 + (unga ? 0.2 : 0) ? (s < (unga ? 0.45 : 0.75) ? 'bjork' : 'rund') : s < 0.62 ? 'gran' : 'tall'], [so, vi] = slag.kort[Math.floor(r() * slag.kort.length)].map((q) => KORT[q]), w = urRam(X, Z), t = 0.72 + r() * 0.45
       P.push(w[0], hojdRam(X, Z) - 0.2, w[1], (slag.h[0] + (slag.h[1] - slag.h[0]) * r()) * hojd * (unga ? 0.75 + r() * 0.5 : 1))
       C.push(so.x, 1 - so.y - so.h, so.b, so.h); V.push(vi.x, 1 - vi.y - vi.h, vi.b, vi.h); L.push(t, (r() < 0.5 ? -1 : 1) * (0.9 + r() * 0.25))

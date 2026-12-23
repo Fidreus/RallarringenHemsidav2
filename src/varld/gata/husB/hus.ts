@@ -142,7 +142,7 @@ export function byggHus(l: Lager, f: Husform, kvalitet: Grad) {
       let fran = 0.13
       for (const [m, halv] of [...hal, [v.s1 - v.s0 - 0.13, 0]]) { const fri = m - halv - fran; if (fri > 0.42) { s = horn + at * (fran + Math.min(fri / 2, 0.45)); break } fran = m + halv }
     }
-    husnummer(r.l.vagg, h.nr, (x, y, ut) => { const p = w.P(s, 1.72 + y, ut + 0.016); return [p[0] + w.R[0] * x, p[1], p[2] + w.R[2] * x] }, w.N, w.R, SVART)
+    husnummer(r.l.vagg, h.nr, (x, y, ut) => { const p = w.P(s, 1.72 + y, ut + 0.05); return [p[0] + w.R[0] * x, p[1], p[2] + w.R[2] * x] }, w.N, w.R, SVART)
   }
   r.klar()
 }
