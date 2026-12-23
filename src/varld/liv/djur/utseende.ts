@@ -1,6 +1,6 @@
 /**
  * Hur djuren ser ut. Ändra siffrorna och färgerna här, resten räknas ut. Alla längder i meter, alla färger som i en bild (sRGB).
- * Sigge och Vegas är gjorda efter film och foto, och den andra katten på 14 efter beställarens ord.
+ * Sigge och Vegas är gjorda efter film och foto, och den andra katten på 12 efter beställarens ord.
  */
 export interface Utseende {
   namn: string
@@ -68,8 +68,8 @@ export const SIGGE: Utseende = {
   glans: 0, rander: 0, kisar: 0.3, strang: 0
 }
 
-/** Den andra katten på 14 ser ut precis som Sigge (sagt av beställaren), men har inget halsband med gps. */
-export const KATT14: Utseende = { ...SIGGE, namn: 'katt14', hange: undefined, matt: { ...SIGGE.matt, tjock: 0.094, mage: 1.02, huvud: 1.32 }, farg: { ...SIGGE.farg, halsband: null } }
+/** Den andra katten på 12 ser ut precis som Sigge (sagt av beställaren), men har inget halsband med gps. */
+export const KATT12: Utseende = { ...SIGGE, namn: 'katt12', hange: undefined, matt: { ...SIGGE.matt, tjock: 0.094, mage: 1.02, huvud: 1.32 }, farg: { ...SIGGE.farg, halsband: null } }
 
 /** Vegas på 66 är en katt, efter foto och film: stor, muskulös och korthårig, enfärgat grå (varm inne, blå i skuggan ute) med silverglans, brett huvud, höga öron och ljust gulgröna ögon. Tunt halsband med en avlång ljusgrön bricka. */
 export const VEGAS: Utseende = {

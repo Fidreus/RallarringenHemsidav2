@@ -481,6 +481,10 @@ export const husram = (nr: number) => { const h = HUSA.find((q) => q.nr === nr);
 /** Riktningen rakt ut från framsidan, 0 = +z. */
 export const husut = (nr: number) => { const h = HUSA.find((q) => q.nr === nr)!; return Math.atan2(h.plats.ez[0], h.plats.ez[1]) }
 
+/** Nr 12 är av typ B och saknar ram i data. Här räknat från ytterdörren: X längs fasaden mot nr 10, Z ut mot gatan. */
+const RAM12: Plats = { o: [-29.51, 42.89], ex: [-0.5057, 0.8627], ez: [-0.8627, -0.5057], s: 1 }
+export const ur12 = (X: number, Z: number): P2 => iVarlden(RAM12, X, Z), UTE12 = Math.atan2(RAM12.ez[0], RAM12.ez[1])
+
 export interface Fonsterplats {
   nr: number; x: number; z: number
   /** Dit man tittar. */

@@ -160,7 +160,7 @@ for (; R.tid < sek; steg++) {
   }
 }
 const n = R.rakning, h = sek / 3600, krav = (namn, minst) => { if ((n[namn] ?? 0) < minst * h) felet('för sällan', `${namn}: ${n[namn] ?? 0}, ska vara minst ${Math.ceil(minst * h)}`) }
-for (const [k, m] of [['sigge på vägen', 20], ['sigge stoppar', 5], ['sigge hälsar på', 6], ['sigge hemma', 3], ['katt14 på trappan', 8], ['katt14 smyger', 6], ['vegas vaktar', 15], ['vegas går rundan', 2], ['vegas utflykter', 12], ['v70 hem', 3], ['lastaren fikat', 3], ['lådcykeln en runda', 3], ['besöksbil', 18], ['besök parkerar', 2]]) krav(k, m)
+for (const [k, m] of [['sigge på vägen', 20], ['sigge stoppar', 5], ['sigge hälsar på', 6], ['sigge hemma', 3], ['katt12 på trappan', 8], ['katt12 smyger', 6], ['vegas vaktar', 15], ['vegas går rundan', 2], ['vegas utflykter', 12], ['v70 hem', 3], ['lastaren fikat', 3], ['lådcykeln en runda', 3], ['besöksbil', 18], ['besök parkerar', 2]]) krav(k, m)
 if (jul) for (const [k, m] of [['lastaren plogat uppfarten', 3], ['nisse hänger', kval === 'lag' ? 80 : 120], ['nisse antecknar vad den såg', kval === 'lag' ? 60 : 90], ['nisse framme', 200], ['nisse gömmer sig', 20], ['nisse antecknar', 100], ['nisse vinkar', 40], ['7 uppfarten', 8], ['7 taket', 8]]) krav(k, m)
 if ((n['vegas till 64'] ?? 0) * 2 < (n['vegas utflykter'] ?? 0)) felet('vegas', `bara ${n['vegas till 64']} av ${n['vegas utflykter']} utflykter till 64`)
 for (const k of ['sigge', 'vegas', 'lastare', ...(jul ? ['skottare', 'nissar'] : [])]) if (!forsta[k]) felet('första minuten', `${k} saknas`)

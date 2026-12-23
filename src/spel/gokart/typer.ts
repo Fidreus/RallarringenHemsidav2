@@ -172,7 +172,7 @@ export interface Foremal {
 }
 export interface LosdelLage { id: number; x: number; y: number; z: number; rx: number; ry: number; rz: number; hel: boolean }
 
-/** Sigge, katten på nr 14. Han går att köra förbi men aldrig på. */
+/** Sigge, katten på nr 12. Han går att köra förbi men aldrig på. */
 export interface SiggeLage {
   x: number
   z: number

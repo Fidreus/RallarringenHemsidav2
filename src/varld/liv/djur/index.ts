@@ -1,5 +1,5 @@
 /**
- * Djuren på gatan: Sigge och den andra katten på nr 14, och Vegas på nr 66. Utseendet står i utseende.ts, kroppen byggs i kropp.ts,
+ * Djuren på gatan: Sigge och den andra katten på nr 12, och Vegas på nr 66. Utseendet står i utseende.ts, kroppen byggs i kropp.ts,
  * pälsen är pals.ts och rörelserna rorelse.ts. Ett ritanrop per djur, med skuggfläcken, och alla delar ett material.
  */
 import { Bone, Skeleton, SkinnedMesh, Sphere, Vector3, Vector4, type MeshStandardNodeMaterial } from 'three/webgpu'
@@ -8,7 +8,7 @@ import type { Figur, Rorelse, Skapa } from '../typer'
 import { B, byggDjur } from './kropp'
 import { palsmaterial, type Djurdata } from './pals'
 import { Spel } from './rorelse'
-import { KATT14, SIGGE, VEGAS, type Utseende } from './utseende'
+import { KATT12, SIGGE, VEGAS, type Utseende } from './utseende'
 
 export interface Djur extends Figur { /** Ställer djuret i en hållning direkt, som om det redan stått så en stund. */ hoppa(r: Readonly<Rorelse>, sekunder?: number): void }
 
@@ -62,9 +62,9 @@ export function skapaDjur(ctx: Sammanhang, u: Utseende, fro: number): Djur {
   }
 }
 
-/** Sigge, den stora vita långhåriga på nr 14. */
+/** Sigge, den stora vita långhåriga på nr 12. */
 export const skapaSigge: Skapa = (ctx) => skapaDjur(ctx, SIGGE, 141)
-/** Den andra katten på nr 14. */
-export const skapaKatt14: Skapa = (ctx) => skapaDjur(ctx, KATT14, 142)
+/** Den andra katten på nr 12. */
+export const skapaKatt12: Skapa = (ctx) => skapaDjur(ctx, KATT12, 142)
 /** Vegas på nr 66, som vaktar. */
 export const skapaVegas: Skapa = (ctx) => skapaDjur(ctx, VEGAS, 663)

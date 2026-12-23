@@ -105,7 +105,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   const hamtas = grannar ? KORANDE[kval].map((g) => grannar.laddaGrannbil(g.modell, ctx, g.lack).catch(ned(`bilen på ${g.nr}`))) : []
   // En i taget, med ett andetag emellan, så att bilden inte står still medan de byggs
   const bygg = async <T>(namn: string, f: () => T | Promise<T>): Promise<T | null> => { await new Promise((r) => setTimeout(r)); try { return await f() } catch (e) { return ned(namn)(e) } }
-  const sigge = djur && (await bygg('Sigge', () => djur.skapaSigge(ctx))), katt14 = djur && (await bygg('katten på 14', () => djur.skapaKatt14(ctx))), vegas = djur && (await bygg('Vegas', () => djur.skapaVegas(ctx)))
+  const sigge = djur && (await bygg('Sigge', () => djur.skapaSigge(ctx))), katt12 = djur && (await bygg('katten på 12', () => djur.skapaKatt12(ctx))), vegas = djur && (await bygg('Vegas', () => djur.skapaVegas(ctx)))
   let flock: Flock | null = nissmapp && (await bygg('nissarna', () => nissmapp.skapaNissar(ctx, N))), tomte: Tomte | null = nissmapp && (await bygg('tomten', () => nissmapp.skapaTomte(ctx)))
   const v70 = fordon && (await bygg('V70:n', () => fordon.skapaV70(ctx))), lastare = fordon && (await bygg('hjullastaren', () => fordon.skapaLastare(ctx))), cykel = fordon && (await bygg('lådcykeln', () => fordon.skapaLadcykel(ctx)))
   const besok: Fordon[] = []
@@ -122,7 +122,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   let kastad = false
   let lage: Lage = ctx.lage, regi = new Regi(lage, kval, matt), gangare: Gangare[] = [], vagnar: Vagn[] = [], besoksvagnar: Vagn[] = []
   const figurer: (Figur | Fordon)[] = [], lagg = <T extends Figur | Fordon>(f: T | null) => { if (f) { grupp.add(f.grupp); figurer.push(f) } }
-  for (const f of [sigge, katt14, vegas, v70, lastare, cykel, ...besok, skottare, forare, cyklist]) lagg(f)
+  for (const f of [sigge, katt12, vegas, v70, lastare, cykel, ...besok, skottare, forare, cyklist]) lagg(f)
   if (flock) grupp.add(flock.grupp)
   if (tomte) grupp.add(tomte.grupp)
   if (stege) {
@@ -141,7 +141,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   const knyt = () => {
     regi.farKora = (i) => { const g = korande.get(i); return i < egna || (!!g && grannar!.kanAka(g)) }
     const g = (v: Varelse, f: Figur | null, s: number) => (f ? [new Gangare(v, f, s)] : []), b = (q: Bil, f: Fordon | null) => (f ? [new Vagn(q, f, sBil, GLAS[kval], q === regi.ladcykel)] : [])
-    gangare = [...g(regi.sigge, sigge, sDjur), ...g(regi.katt14, katt14, sDjur), ...g(regi.vegas, vegas, sDjur), ...g(regi.skottare, skottare, sFolk), ...g(regi.forare, forare, sFolk), ...g(regi.cyklist, cyklist, sFolk)]
+    gangare = [...g(regi.sigge, sigge, sDjur), ...g(regi.katt12, katt12, sDjur), ...g(regi.vegas, vegas, sDjur), ...g(regi.skottare, skottare, sFolk), ...g(regi.forare, forare, sFolk), ...g(regi.cyklist, cyklist, sFolk)]
     vagnar = [...b(regi.v70, v70), ...b(regi.lastare, lastare), ...b(regi.ladcykel, cykel)]
     knytBesok()
   }
@@ -159,7 +159,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   type Plats = { x: number; y: number; z: number; yaw: number }
   const punkt = (): Plats => ({ x: 0, y: 0, z: 0, yaw: 0 }), jul = () => lage === 'jul'
   const pa = (p: Plats, o: { x: number; z: number; yaw: number }, y: number) => { p.x = o.x; p.y = y; p.z = o.z; p.yaw = o.yaw }
-  const P = { sigge: punkt(), vegas: punkt(), katt14: punkt(), nisse: punkt(), skottare: punkt(), lastare: punkt(), v70: punkt(), ladcykel: punkt() }
+  const P = { sigge: punkt(), vegas: punkt(), katt12: punkt(), nisse: punkt(), skottare: punkt(), lastare: punkt(), v70: punkt(), ladcykel: punkt() }
   const vantar = (b: Bil) => b.igang && b.v < 0.3 && b.stoppadAv === regi.sigge
   const gar = (v: Varelse) => !v.framme && v.ror.fart > 0.2
   const foljbara: Foljbar[] = []
@@ -173,7 +173,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
       if (gar(v)) return regi.falt.gata(v.x, v.z) < 0 ? 'Sigge går över gatan' : 'Sigge är ute på en runda'
       if (v.gor === 'vagen') return v.ror.hallning === 'tvatta' ? 'Sigge tvättar sig mitt på vägen' : v.ror.hallning === 'ligg' ? 'Sigge har lagt sig mitt på vägen' : 'Sigge har satt sig mitt på vägen'
       if (v.gor.startsWith('hos')) return `Sigge hälsar på ${v.gor}`
-      return 'Sigge är hemma på 14'
+      return 'Sigge är hemma på 12'
     },
     intresse() { const v = regi.sigge; return v.gor === 'bil' ? 1 : v.gor === 'hälsar' ? 0.8 : v.gor === 'vagen' ? (regi.bilar.some((b) => b.igang && v.avst(b) < 45) ? 0.85 : 0.6) : gar(v) ? 0.5 : 0.3 }
   })
@@ -186,16 +186,16 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
     },
     intresse() { const g = regi.vegas.gor; return g.startsWith('till ') ? 0.7 : g === 'häcken' || g === 'stirrar' ? 0.8 : g === 'fika' ? 0.75 : g === 'rundan' || g === 'hem' ? 0.55 : 0.35 }
   })
-  till(katt14, {
-    id: 'katt14', namn: 'Katten på 14', plats: P.katt14, hojd: 0.36, finns: () => regi.katt14.syns,
+  till(katt12, {
+    id: 'katt12', namn: 'Katten på 12', plats: P.katt12, hojd: 0.36, finns: () => regi.katt12.syns,
     gor() {
-      const v = regi.katt14, h = v.ror.hallning
-      if (v.gor === 'hälsar') return 'Katterna på 14 hälsar på varandra'
-      if (v.snurr) return 'Katten på 14 jagar sin egen svans'
-      if (gar(v)) return h === 'smyg' ? 'Katten på 14 smyger längs huset' : h === 'spring' ? 'Katten på 14 jagar något' : 'Katten på 14 går en sväng på tomten'
-      return h === 'ligg' ? 'Katten på 14 ligger och vilar' : h === 'tvatta' ? 'Katten på 14 tvättar sig' : 'Katten på 14 håller koll på tomten'
+      const v = regi.katt12, h = v.ror.hallning
+      if (v.gor === 'hälsar') return 'Katterna på 12 hälsar på varandra'
+      if (v.snurr) return 'Katten på 12 jagar sin egen svans'
+      if (gar(v)) return h === 'smyg' ? 'Katten på 12 smyger längs huset' : h === 'spring' ? 'Katten på 12 jagar något' : 'Katten på 12 går en sväng på tomten'
+      return h === 'ligg' ? 'Katten på 12 ligger och vilar' : h === 'tvatta' ? 'Katten på 12 tvättar sig' : 'Katten på 12 håller koll på tomten'
     },
-    intresse() { const v = regi.katt14; return v.gor === 'hälsar' ? 0.75 : v.snurr || v.ror.hallning === 'spring' ? 0.7 : v.ror.hallning === 'smyg' ? 0.45 : v.ror.hallning === 'ligg' ? 0.15 : 0.25 }
+    intresse() { const v = regi.katt12; return v.gor === 'hälsar' ? 0.75 : v.snurr || v.ror.hallning === 'spring' ? 0.7 : v.ror.hallning === 'smyg' ? 0.45 : v.ror.hallning === 'ligg' ? 0.15 : 0.25 }
   })
   let nisse: Varelse | null = null, hos = 0 // så långt siktpunkten har gått från hjullastaren till han som kliver ur den
   const sist = { x: 0, y: 0, z: 0 }
@@ -287,7 +287,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
     }
     if (tomte && jul()) tomte.uppdatera(dt, tid, k, regi.foljs === 'tomte')
     const yta = (v: Varelse) => v.y ?? mark(v.x, v.z)
-    pa(P.sigge, regi.sigge, yta(regi.sigge) + 0.2); pa(P.katt14, regi.katt14, yta(regi.katt14) + 0.18); pa(P.vegas, regi.vegas, yta(regi.vegas) + 0.2); pa(P.skottare, regi.skottare, yta(regi.skottare) + 0.95)
+    pa(P.sigge, regi.sigge, yta(regi.sigge) + 0.2); pa(P.katt12, regi.katt12, yta(regi.katt12) + 0.18); pa(P.vegas, regi.vegas, yta(regi.vegas) + 0.2); pa(P.skottare, regi.skottare, yta(regi.skottare) + 0.95)
     // Under kaffepausen följer man honom som kör hjullastaren, inte den tomma hytten
     {
       const a = regi.lastare, o = regi.forare, m = P.lastare

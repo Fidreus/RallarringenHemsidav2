@@ -6,7 +6,7 @@ import { hittaVy, VYER, type VyId } from './titta/vyer'
 
 export type Kvalitetsval = Kvalitet | 'auto'
 export type FoljId = Foljbar['id']
-const FOLJ: FoljId[] = ['sigge', 'vegas', 'katt14', 'nisse', 'tomte', 'skottare', 'lastare', 'v70', 'ladcykel']
+const FOLJ: FoljId[] = ['sigge', 'vegas', 'katt12', 'nisse', 'tomte', 'skottare', 'lastare', 'v70', 'ladcykel']
 /** Hjullastaren var en traktor förut: gamla länkar leder rätt ändå. */
 const hittaFolj = (o: string | null) => FOLJ.find((f) => f === (o === 'traktor' ? 'lastare' : o)) ?? null
 const q = new URLSearchParams(location.search)

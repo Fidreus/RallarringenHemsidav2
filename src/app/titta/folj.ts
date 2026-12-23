@@ -11,7 +11,7 @@ import type { Gang } from './ga'
 
 /** Avstånd i meter och vinkel över marken i radianer när man börjar följa. */
 const AVSTAND: Record<Foljbar['id'], [avstand: number, over: number]> = {
-  sigge: [2.7, 0.24], katt14: [2.7, 0.24], vegas: [3.4, 0.24], nisse: [3.8, 0.2], tomte: [17, 0.16], skottare: [6.5, 0.24], lastare: [14.5, 0.25], v70: [8.5, 0.22], ladcykel: [6, 0.22]
+  sigge: [2.7, 0.24], katt12: [2.7, 0.24], vegas: [3.4, 0.24], nisse: [3.8, 0.2], tomte: [17, 0.16], skottare: [6.5, 0.24], lastare: [14.5, 0.25], v70: [8.5, 0.22], ladcykel: [6, 0.22]
 }
 /** Så lugnt vrider sig kameran när ingen rör den. Radianer per sekund. */
 const DRIV = 0.035

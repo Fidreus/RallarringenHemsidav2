@@ -1,6 +1,6 @@
 /**
  * Djuren i studion. studio.html?modul=liv/djur&ram=66&kam=… (husramen: djuren står på rad längs x med nosen mot +x)
- * djur=sigge,katt14,vegas   vilka som visas (standard alla tre). Med ett enda djur och flera gor läggs de i rad
+ * djur=sigge,katt12,vegas   vilka som visas (standard alla tre). Med ett enda djur och flera gor läggs de i rad
  * gor=sta,ga,spring,smyg,sitt,ligg,tvatta,stracka,spana   en per plats. gang=8 ställer samma djur i gångens åtta faser, spring=8 likadant i språng
  * vid=x,y,z   mitten av raden i husramen, för att ställa dem vid huset (modul=hus,jul,mark,liv/djur)
  * vrid=grader, avst=meter mellan dem, fart=m/s, blick=vänster;upp
@@ -10,9 +10,9 @@ import { placera66 } from '../../plats'
 import type { Sammanhang, StudioScen } from '../../typer'
 import type { Hallning, Rorelse } from '../typer'
 import { skapaDjur, type Djur } from './index'
-import { KATT14, SIGGE, VEGAS } from './utseende'
+import { KATT12, SIGGE, VEGAS } from './utseende'
 
-const ALLA = { sigge: SIGGE, katt14: KATT14, vegas: VEGAS }
+const ALLA = { sigge: SIGGE, katt12: KATT12, vegas: VEGAS }
 
 export default (ctx: Sammanhang): StudioScen => {
   const q = new URLSearchParams(location.search), namn = (q.get('djur')?.split(',') ?? Object.keys(ALLA)) as (keyof typeof ALLA)[], gang = Number(q.get('gang') ?? q.get('spring') ?? 0), gor = (q.get('gor')?.split(',') ?? ['sta']) as Hallning[]

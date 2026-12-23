@@ -1,5 +1,5 @@
 /**
- * Livet på gatan: katterna på 14, Vegas på 66, nissarna och tomten, V70:n och lådcykeln på 62, hjullastaren från 64 som plogar gatan,
+ * Livet på gatan: katterna på 12, Vegas på 66, nissarna och tomten, V70:n och lådcykeln på 62, hjullastaren från 64 som plogar gatan,
  * han på 7 som skottar allt, och andra bilar som kör förbi.
  * Figurerna (djur, nissar, fordon, manniska) vet hur de ser ut och rör sig. Regin (regi.ts) vet var de är och vad de vill, utan three.
  * index.ts sätter ihop dem till en del av världen.
@@ -99,7 +99,7 @@ export interface Tomte {
 
 /** Något som kameran kan följa. */
 export interface Foljbar {
-  id: 'sigge' | 'katt14' | 'vegas' | 'nisse' | 'tomte' | 'lastare' | 'skottare' | 'v70' | 'ladcykel'
+  id: 'sigge' | 'katt12' | 'vegas' | 'nisse' | 'tomte' | 'lastare' | 'skottare' | 'v70' | 'ladcykel'
   namn: string
   /** Mitten av kroppen i världen, och dit den är vänd. Samma objekt varje gång, uppdateras varje bild. */
   readonly plats: { x: number; y: number; z: number; yaw: number }
