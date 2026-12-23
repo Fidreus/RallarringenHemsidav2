@@ -77,14 +77,15 @@ const utifran = (h: Hal, p: Nod): Nod => T.max(T.max(T.float(h.x0).sub(p.x), p.x
 /** Asfaltens kant mot gräs är ojämn, mot sten och kantsten rak. Samma brus som i mark/ytor.ts vid skarven, lugnare längre bort. */
 const kantbrus = (p: Nod, sten: Nod, ute: Nod, id: Nod): Nod => { const b = brus(p, 0.8); return brus(p, 2.7).x.sub(0.5).mul(0.2).add(b.x.sub(0.5).mul(0.1)).add(b.w.sub(0.5).mul(0.08)).mul(T.smoothstep(1, 9, ute).mul(-0.45).add(1)).mul(T.smoothstep(-0.12, -0.4, sten)).add(T.smoothstep(-0.4, -0.12, sten).mul(0.06)).mul(T.step(id.z, 0.998)) }
 
-/** 1 på plattorna som ligger tvärs över gatan och i asfalten närmast dem: snön och hjulspåren går rakt över skarven. */
+/** 1 på plattorna som ligger tvärs över gatan och i asfalten närmast dem: snön och hjulspåren går rakt över skarven, och inget gräs växer i den. */
 const iGatan = (k: Kartnoder, I: Nod, A: Nod): Nod => T.step(2.5, k.bit(I.y, 1).w).mul(T.smoothstep(-0.6, -0.35, A.z)).toVar()
 
 const ASFALT = [0.254, 0.267, 0.27], ASFALTMORK = [0.075, 0.077, 0.076], JORD = [0.09, 0.068, 0.048]
 export function gatumaterial(k: Kartnoder, kval: Kvalitet) {
   const m = new MeshPhysicalNodeMaterial({ metalness: 0 }), p = P(), stort = brus(p, 9.3).toVar(), litet = brus(p, 1.35).toVar(), A = k.a(p).toVar(), B = k.b(p).toVar(), G = k.gata(p).toVar()
   const sten = T.max(A.y, A.z).toVar(), kant = A.x.negate(), intill = T.clamp(sten.negate().div(0.8), 0, 1).toVar(), kn = kant.add(litet.y.sub(0.5).mul(0.35)).add(stort.x.sub(0.5).mul(0.3)).toVar(), gata = G.y, utanfor = utifran(k.hal, p).toVar()
-  m.maskNode = A.x.add(kantbrus(p, sten, utanfor, k.id(p))).greaterThan(0.03)
+  const I = k.id(p).toVar(), tvars = iGatan(k, I, A)
+  m.maskNode = A.x.add(kantbrus(p, sten, utanfor, I)).add(tvars.mul(0.06)).greaterThan(0.03)
   const a = tvalager(markTextur('asfalt'), p, 1.15, brus(p, 3.1).y, 1.15 * 1.37, kval === 'lag'), d = storlek(p).toVar()
   // Skarven mellan de två läggen, och en svagare i mitten. Lite krokiga, och borta här och där
   const vandr = stort.z.sub(0.5).mul(0.16).add(litet.z.sub(0.5).mul(0.03)), skarv = (l0: number, bredd: number) => T.smoothstep(d.mul(0.6).add(bredd), d.mul(0.1).add(bredd * 0.35), G.x.sub(l0).add(vandr).abs()).mul(T.clamp(T.float(bredd * 1.6).div(d), 0, 1))
@@ -126,7 +127,7 @@ export function gatumaterial(k: Kartnoder, kval: Kvalitet) {
   f = f.mul(fukt.mul(0.5).oneMinus())
   const styrka = T.smoothstep(0.02, 0.002, d).mul(0.75).add(0.3)
   const l = a.l.mul(styrka).add(litet.zw.sub(0.5).mul(0.05)).add(T.vec2(0, spricka.mul(0.5).mul(T.smoothstep(0.02, 0.004, d))))
-  const s = snolager(p, { V: T.mix(kant, -1, iGatan(k, k.id(p), A)), S: B.z.negate(), E: B.w.negate(), lage: G.x, spar: gata }, kval !== 'lag')
+  const s = snolager(p, { V: T.mix(kant, -1, tvars), S: B.z.negate(), E: B.w.negate(), lage: G.x, spar: gata }, kval !== 'lag')
   laggSno(m, s, p, f, T.float(0.93).sub(strak.mul(0.06)).sub(fukt.mul(0.34)).add(jord.mul(0.05)), l, { vat: 0.36, glans: 0.62 })
   return medLyktsken(m)
 }
@@ -180,7 +181,7 @@ export function stenmaterial(k: Kartnoder, kval: Kvalitet) {
 /** Gräsmark, grus och rabatter, och ängen och skogsmarken längre bort. */
 export function gronmaterial(k: Kartnoder, kval: Kvalitet) {
   const m = new MeshStandardNodeMaterial({ metalness: 0 }), p = P(), A = k.a(p).toVar(), B = k.b(p).toVar(), I = k.id(p).toVar(), lag = kval === 'lag', stort = brus(p, 23).toVar(), litet = brus(p, 3.7).toVar(), b = brus(p, 0.8).toVar(), d = storlek(p).toVar(), skott = T.attribute('sno', 'vec4').w, vild = T.smoothstep(0.42, 1, skott).mul(T.smoothstep(4, 45, utifran(k.hal, p))).toVar(), bort = T.smoothstep(0.05, 0.38, skott).toVar()
-  const stenar = T.max(A.y, A.z).toVar(), utanfor = utifran(k.hal, p).toVar(), kantv = A.x.add(kantbrus(p, stenar, utanfor, I)).toVar(), hard = T.max(kantv, T.max(stenar, A.w)).toVar()
+  const stenar = T.max(A.y, A.z).toVar(), utanfor = utifran(k.hal, p).toVar(), kantv = A.x.add(kantbrus(p, stenar, utanfor, I)).add(iGatan(k, I, A).mul(0.1)).toVar(), hard = T.max(kantv, T.max(stenar, A.w)).toVar()
   // Går några centimeter in under det hårda, som ritas överst
   m.maskNode = hard.lessThan(0.07)
   const g = tvalager(markTextur('gras'), p, 1.2, litet.y, 1.9, lag), torrt = T.smoothstep(0.45, 0.85, stort.y.mul(0.55).add(litet.x.mul(0.5)))

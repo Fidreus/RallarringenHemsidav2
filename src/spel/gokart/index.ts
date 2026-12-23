@@ -222,17 +222,17 @@ export class Gokart implements Upplevelse {
   }
 
   /**
-   * Lägger nya saker i scenen så att deras shaders är färdiga innan någon kör. Kan världen bygga dem i bakgrunden (`varm`) görs det,
-   * annars visas några material i taget bakom rutan.
+   * Lägger nya saker i scenen så att deras shaders är färdiga innan någon kör. Först byggs de
+   * i bakgrunden, sedan visas några material i taget bakom rutan.
    */
   async #varm(nya: Object3D[], galler: () => boolean, forlopp: (andel: number) => void) {
-    const v = this.#v as Varld & { varm?(o: Object3D[]): Promise<void> }, alla: Mesh[] = []
+    const v = this.#v, alla: Mesh[] = []
     for (const g of nya) g.traverse((o) => { if ((o as Mesh).material) alla.push(o as Mesh) })
     if (!alla.length) return forlopp(1)
     nya.forEach((g) => { g.visible = false })
     v.scen.add(...nya)
-    if (v.varm) await v.varm(nya).catch((e) => console.error(e))
-    const spar = alla.map((o) => [o.layers.mask, o.frustumCulled] as const), material = [...new Set(alla.map((o) => o.material))], taget = v.varm ? 8 : 3
+    await v.varm(nya).catch((e) => console.error(e))
+    const spar = alla.map((o) => [o.layers.mask, o.frustumCulled] as const), material = [...new Set(alla.map((o) => o.material))], taget = 8
     alla.forEach((o) => { o.layers.mask = 0; o.frustumCulled = false })
     nya.forEach((g) => { g.visible = true })
     try {
@@ -284,7 +284,7 @@ export class Gokart implements Upplevelse {
   }
 
   /** Säger till världens automatik att inte byta kvalitet av sig själv under ett lopp. Byts den ändå blir det paus, se `#vaka`. */
-  #lasNiva(pa: boolean) { (this.#v as Varld & { lasNiva?: boolean }).lasNiva = pa }
+  #lasNiva(pa: boolean) { this.#v.lasNiva = pa }
 
   /** Går fyra gånger i sekunden, även när inga bilder ritas. */
   #vaka() {

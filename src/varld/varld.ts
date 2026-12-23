@@ -94,6 +94,8 @@ export class Varld {
   readonly tider: Record<string, number> = {}
   lage: Lage
   kvalitet: Kvalitet
+  /** Sant medan något pågår som inte får avbrytas, till exempel ett lopp. Då sänker automatiken bara tätheten. */
+  lasNiva = false
 
   #r: WebGPURenderer
   #val: VarldVal
@@ -303,22 +305,32 @@ export class Varld {
     return (this.#resten ??= this.#iBakgrunden().catch((e) => this.#notera('shaders', e)))
   }
 
-  async #iBakgrunden() {
-    const nr = this.#bygge, kedja = this.#kedja, grupper = this.#foremal(true), matning = this.#matning
-    if (!kedja) return
-    this.#matning = null // det här hackar lite, och ska inte räknas
-    this.#skymd?.visa()
-    const gomda = new Set(grupper.flat())
+  /** Bygger shaders för några föremål i scenen utan att visa dem. */
+  #kompilera(bara: Set<Object3D>): Promise<void> {
+    if (!this.#kedja) return Promise.resolve()
     // Listan över vad som ska byggas görs direkt i anropet. Allt kan därför återställas innan nästa bild ritas.
     const spar: [Object3D, boolean, number, boolean][] = []
     this.scen.traverse((o) => { spar.push([o, o.visible, o.layers.mask, o.frustumCulled]) })
     for (const [o] of spar) {
       if (!(o as unknown as Light).isLight) o.visible = true
-      if ((o as Mesh).material) { o.frustumCulled = false; if (!gomda.has(o)) o.layers.mask = 0 }
+      if ((o as Mesh).material) { o.frustumCulled = false; if (!bara.has(o)) o.layers.mask = 0 }
     }
-    let klart: Promise<void>
-    try { klart = kedja.kompilera() } finally { for (const [o, syns, mask, gallra] of spar) { o.visible = syns; o.layers.mask = mask; o.frustumCulled = gallra } }
-    await klart
+    try { return this.#kedja.kompilera() } finally { for (const [o, syns, mask, gallra] of spar) { o.visible = syns; o.layers.mask = mask; o.frustumCulled = gallra } }
+  }
+
+  /** Bygger shaders i förväg för nya, dolda föremål som redan ligger i scenen, så att bilden inte hackar när de visas. */
+  varm(nya: Object3D[]) {
+    const bara = new Set<Object3D>()
+    for (const g of nya) g.traverse((o) => { if ((o as Mesh).material) bara.add(o) })
+    return this.#kompilera(bara)
+  }
+
+  async #iBakgrunden() {
+    const nr = this.#bygge, kedja = this.#kedja, grupper = this.#foremal(true), matning = this.#matning
+    if (!kedja) return
+    this.#matning = null // det här hackar lite, och ska inte räknas
+    this.#skymd?.visa()
+    await this.#kompilera(new Set(grupper.flat()))
     // I skymningen ritas inga skuggkartor, så deras shaders är inte byggda än.
     const kastare = this.lage === 'jul' ? this.#foremal(false).map((g) => g.filter((o) => o.castShadow)).filter((g) => g.length) : []
     for (let i = 0; i < kastare.length && nr === this.#bygge && !this.#borta; i += 4) {
@@ -591,7 +603,7 @@ export class Varld {
     const { hogst, lagst } = this.#granser()
     if (this.#tathet > lagst + 0.01) {
       this.#sattAndel(Math.max(lagst / hogst, this.#andel * Math.max(0.5, Math.min(0.85, Math.sqrt(16 / mitt)))))
-    } else if (this.kvalitet !== 'lag') {
+    } else if (this.kvalitet !== 'lag' && !this.lasNiva) {
       this.#matning = null
       const k: Kvalitet = this.kvalitet === 'hog' && mitt < VALDIGT_SEG ? 'mellan' : 'lag'
       void this.#iTur(async () => {

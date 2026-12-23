@@ -142,6 +142,8 @@ export interface Karta {
   /** Gatans egen karta på 0,5 m: läge i sidled från mitten, hur mycket hjulspår, avstånd till nyare asfalt, avstånd till kanten på remsan mot tomterna. */
   G: { d: Uint8Array; b: number; h: number; x0: number; z0: number; s: number }
   bitar: Bitslag[]
+  /** Mitten på plattorna som ligger tvärs över gatan. */
+  tvars: P2[]
   /** Kantstenens framkant mot gatan, jämnad, med rutan bakåt mot tomten till vänster eller höger (sida = 1 eller -1). */
   kanter: { p: P2[]; h: number; sida: number }[]
   /** Avståndet till kanten på en sort, i meter. */
@@ -281,8 +283,6 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
     // Den ljusa kanten runt triangeln är gammal marksten med jord och mossa i fogarna. Plattorna över gatan vid infarten är gulare
     const p = y.poly, mz = p.reduce((s, q) => s + q[1], 0) / p.length, mx = p.reduce((s, q) => s + q[0], 0) / p.length
     const q = bit(p, y.slag, y.farg, 0, y.slag === 'sten' ? (mx < -80 && mz > 60 ? 'overgang' : 'armerad') : 'vanlig')
-    // Runt plattorna tvärs över gatan är det asfalt hela vägen fram, annars sticker det upp gräs i deras sneda hörn
-    if (y.slag === 'sten' && mx < -80 && mz > 60) mala(q.p, F.asfalt, 0, 0.6)
     mala(q.p, y.slag === 'gras' ? -1 : F[y.slag], q.id)
     // Den slutar tvärt vid den färdiga ytan, där den är övervuxen: gräset kryper in från båda håll
     if (y.slag === 'sten') for (let j = ruta.j0; j <= ruta.j1; j++) for (let i = ruta.i0; i <= ruta.i1; i++) {
@@ -459,6 +459,8 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
     yield* fyll(0)
   }
   yield
+  // Gatans kanter och remsor har målats över ändarna på plattorna som ligger tvärs över den: de ska nå hela vägen, och sluta där stenläggningen tar vid
+  for (const y of bitar) if (y.typ === 'overgang') mala(y.poly, F.sten, y.id)
   // Skottat på vintern: uppfarterna och gångarna fram till gatan, och en gång från varje dörr
   for (const y of bitar) {
     // Plattorna tvärs över gatan plogas med den, annars räknas de som gräs och får en vall på sig
@@ -533,7 +535,7 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = (j * gb + i) * 4 + 3; g[k] = Math.max(g[k], kod(hornfri(p, INRE.x0 + (i + 0.5) * s, INRE.z0 + (j + 0.5) * s))) }
   }
   yield
-  return (senaste = { kx: ax.k, ux: ax.u, kz: az.k, uz: az.u, b, h, X, Z, A, B, I, G: { d: g, b: gb, h: gh, x0: INRE.x0, z0: INRE.z0, s }, bitar, kanter, prov, gatkant, hal, grov: kval === 'hog' ? 1 : kval === 'mellan' ? 1.5 : 2.1 })
+  return (senaste = { kx: ax.k, ux: ax.u, kz: az.k, uz: az.u, b, h, X, Z, A, B, I, G: { d: g, b: gb, h: gh, x0: INRE.x0, z0: INRE.z0, s }, bitar, tvars: bitar.filter((y) => y.typ === 'overgang').map((y): P2 => [y.poly.reduce((s, q) => s + q[0], 0) / y.poly.length, y.poly.reduce((s, q) => s + q[1], 0) / y.poly.length]), kanter, prov, gatkant, hal, grov: kval === 'hog' ? 1 : kval === 'mellan' ? 1.5 : 2.1 })
 }
 
 export interface Dorrgang { nr: number; dorr: P2; mitt: P2; ut: P2 }
@@ -563,5 +565,6 @@ export function gronska(x: number, z: number): number {
   const k = nu(), [X, Z] = tillRam(x, z)
   let d = -9
   for (let f = 0; f < 6; f++) d = Math.max(d, k.prov(f, X, Z))
+  if (d > -0.1 && d < 0.06 && k.tvars.some(([x0, z0]) => Math.hypot(X - x0, Z - z0) < 4)) return 0 // inga strån i skarven där alla kör
   return mjuk(0.06, -0.06, d) * mjuk(0.2, -0.1, k.prov(F.tak, X, Z))
 }
