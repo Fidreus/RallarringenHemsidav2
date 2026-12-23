@@ -24,7 +24,7 @@ export async function skapaGatuvaxter(ctx: Sammanhang): Promise<Del> {
   const kv = ctx.kvalitet, grupp = new Group(), paus = () => new Promise((r) => setTimeout(r)), tider: number[] = []
   let t = performance.now()
   const klocka = async () => { tider.push(Math.round(performance.now() - t)); await paus(); t = performance.now() }
-  const buf = await (await fetch(`${import.meta.env.BASE_URL}tillgangar/vaxter/gatutrad.bin`)).arrayBuffer()
+  const buf = await (await fetch(`${import.meta.env.BASE_URL}tillgangar/vaxter/gatutrad.bin`, { cache: 'no-cache' })).arrayBuffer()
   t = performance.now()
   const plan = planera(kv); await klocka()
   const kort = kortmaterial(kv), ved = vedmaterial(), karna = karnmaterial(kv), flock = new Flock(kort, ved, kv === 'lag' ? 40 : 75, kv === 'lag' ? 1 : 0), skog = skapaSkog(kv, plan.fjarran); await klocka()

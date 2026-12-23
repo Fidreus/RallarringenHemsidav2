@@ -27,7 +27,7 @@ function vedmaterial() {
 /** Ett nytt försök om nätet hackar till. En felsida räknas inte som svar. */
 async function hamta(url: string, forsok = 2): Promise<ArrayBuffer> {
   try {
-    const svar = await fetch(url)
+    const svar = await fetch(url, { cache: 'no-cache' }) // filen och måtten i trad.json hör ihop: fråga alltid efter den nya
     if (!svar.ok) throw new Error(`${svar.status} ${url}`)
     return await svar.arrayBuffer()
   } catch (e) {
