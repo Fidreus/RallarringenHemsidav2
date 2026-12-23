@@ -109,11 +109,11 @@ try {
     const a = await kamera(s)
     await s.locator('.duk').focus()
     await s.keyboard.down('ArrowUp'); await s.waitForTimeout(5000)
-    const lyser = await s.locator('.kors [data-k=fram][data-ned]').count()
+    const lyser = await s.locator('.kors [data-k=fram][data-ned]').count(), guide = await s.getByRole('heading', { name: 'Du går på gatan' }).isVisible() // den stänger sig efter en stund
     await s.keyboard.up('ArrowUp')
     const b = await stilla(s)
     await bild(s, '3-gar')
-    const guide = await s.getByRole('heading', { name: 'Du går på gatan' }).isVisible(), svar = `gick ${avstand(a, b).toFixed(1)} m, höjd ${b[1].toFixed(1)}, pilen lyser: ${lyser === 1}, guiden: ${guide}`
+    const svar = `gick ${avstand(a, b).toFixed(1)} m, höjd ${b[1].toFixed(1)}, pilen lyser: ${lyser === 1}, guiden: ${guide}`
     if (lyser !== 1 || avstand(a, b) < 1 || b[1] > 4 || !guide) throw new Error(svar)
     return svar
   })
