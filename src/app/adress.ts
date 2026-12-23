@@ -14,7 +14,7 @@ const tal = (namn: string) => (q.has(namn) && q.get(namn) !== '' ? Number(q.get(
 const ord = location.hash.slice(1).toLowerCase().split('-'), nr = tal('hus') ?? Number(/^nr(\d+)$/.exec(ord.find((o) => o.startsWith('nr')) ?? '')?.[1] ?? 0)
 
 const lage = ettAv<Lage>('lage', ['dag', 'jul'], ord.includes('jul') ? 'jul' : 'dag')
-const vy = ettAv<VyId>('vy', VYER.map((v) => v.id), 'gatan')
+const vy = ettAv<VyId>('vy', VYER.map((v) => v.id), 'hela')
 export const adress = {
   lage,
   /** Husnumret som kameran står framför. */
@@ -42,7 +42,7 @@ export function skrivAdress(v: { lage: Lage; vy: VyId | null; hus: number | null
   const n = new URLSearchParams(location.search)
   const satt = (namn: string, varde: string | null, standard: string) => (varde === null || varde === standard ? n.delete(namn) : n.set(namn, varde))
   satt('lage', v.lage, 'dag')
-  satt('vy', v.vy, 'gatan')
+  satt('vy', v.vy, 'hela')
   satt('spel', v.spel ? 'gokart' : null, '')
   satt('hus', v.hus ? String(v.hus) : null, '')
   satt('kvalitet', v.kvalitet, 'auto')

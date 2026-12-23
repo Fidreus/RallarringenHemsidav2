@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { Kvalitet, Lage } from '../varld/typer'
 import { adress, type Kvalitetsval } from './adress'
+import type { Knapp, Laget } from './titta/titta'
 import type { VyId } from './titta/vyer'
 
 export type Fas = 'laddar' | 'klar' | 'saknas' | 'forlorad' | 'fel'
@@ -13,6 +14,10 @@ export interface Lager {
   vy: VyId | null
   /** Huset som valts på kartan. */
   hus: number | null
+  /** Åker kameran själv, styr användaren den, eller går användaren på gatan? */
+  laget: Laget
+  /** Styrknapparna som hålls ner, på tangentbordet eller skärmen. */
+  nedtryckt: ReadonlySet<Knapp>
   kvalitet: Kvalitetsval
   /** Nivån som visas just nu, när valet är automatiskt. */
   niva: Kvalitet | null
@@ -24,7 +29,7 @@ export interface Lager {
   besked: string
 }
 export const useLager = create<Lager>(() => ({
-  fas: 'laddar', andel: 0, vad: 'Startar', lage: adress.lage, vy: adress.hus ? null : adress.vy, hus: adress.hus, kvalitet: adress.kvalitet, niva: null, byter: false, bygger: false, besked: ''
+  fas: 'laddar', andel: 0, vad: 'Startar', lage: adress.lage, vy: adress.hus ? null : adress.vy, hus: adress.hus, laget: 'tur', nedtryckt: new Set(), kvalitet: adress.kvalitet, niva: null, byter: false, bygger: false, besked: ''
 }))
 export const satt = useLager.setState
 export const las = useLager.getState

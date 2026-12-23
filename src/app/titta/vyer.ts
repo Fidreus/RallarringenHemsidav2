@@ -1,5 +1,8 @@
+import { Vector3 } from 'three/webgpu'
+import { hojd } from '../../varld/gata/hojd'
 import { tillVarld } from '../../varld/plats'
 import type { Lage } from '../../varld/typer'
+import { HELA } from './tur'
 
 export type VyId = 'gatan' | 'entre' | 'uppfarten' | 'baksidan' | 'ovan' | 'hela' | 'granen'
 /** Kamera i husramen (plats.ts), meter: varifrån, mot vad, och lodrät bildvinkel i en bild på 16:9. */
@@ -9,15 +12,23 @@ export interface Vy extends Lagebild {
   namn: string
   /** Finns bara i ett av lägena. */
   bara?: Lage
+  /** Punkterna är i världen i stället för i husramen. */
+  varld?: boolean
   /** Egen kamera för höga, smala skärmar. */
   hog: Lagebild
 }
 
 export const VYER: Vy[] = [
   {
+    // Hela gatan från nordost. Härifrån börjar kameraturen (tur.ts), och det är här sidan startar.
+    id: 'hela', namn: 'Hela gatan', varld: true,
+    fran: [...HELA.fran], mot: [...HELA.mot], fov: 48,
+    hog: { fran: [...HELA.fran], mot: [...HELA.mot], fov: 62 }
+  },
+  {
     id: 'gatan', namn: 'Från gatan',
-    fran: [1.2, 1.75, 18], mot: [3.6, 2.5, 1.5], fov: 43,
-    hog: { fran: [-5.5, 5.2, 17.5], mot: [1.6, 2.2, 2], fov: 56 }
+    fran: [8.2, 1.65, 14.2], mot: [3, 2.4, 0.5], fov: 46,
+    hog: { fran: [10.8, 1.8, 16.3], mot: [4.3, 2.7, 0.5], fov: 65 }
   },
   {
     id: 'entre', namn: 'Entrén',
@@ -32,19 +43,13 @@ export const VYER: Vy[] = [
   {
     id: 'baksidan', namn: 'Baksidan',
     fran: [9.6, 4.6, -31], mot: [4.4, 2.2, -10], fov: 42,
-    hog: { fran: [8.6, 4.6, -31], mot: [4.2, 2.5, -10], fov: 55 }
+    hog: { fran: [3.4, 4.2, -31], mot: [4.2, 2.5, -10], fov: 55 }
   },
   {
     // Samma ställe som drönarfotot är taget från.
     id: 'ovan', namn: 'Från ovan',
     fran: [-11.96, 16.85, 18.19], mot: [-0.4, 2.9, 2], fov: 38.7,
     hog: { fran: [-12.5, 20.5, 22.5], mot: [1.2, 2, 1.2], fov: 55 }
-  },
-  {
-    // Hela trekanten med gatan rakt in i bilden, sedd från nordost.
-    id: 'hela', namn: 'Hela gatan',
-    fran: [72, 38, 94], mot: [-8, 1, -26], fov: 50,
-    hog: { fran: [84, 66, 112], mot: [6, 1, 6], fov: 62 }
   },
   {
     // Den stora granen på grönytan mitt emot, med huset bakom.
@@ -54,7 +59,10 @@ export const VYER: Vy[] = [
   }
 ]
 
-/** En lägesbilds två punkter i världen. */
-export const punkter = (l: Lagebild) => [tillVarld(...l.fran), tillVarld(...l.mot)]
+/** Kamerans och målets punkt i världen. I världen räknas höjden från marken. */
+export function punkter(v: Vy, l: Lagebild) {
+  if (!v.varld) return [tillVarld(...l.fran), tillVarld(...l.mot)]
+  return [l.fran, l.mot].map(([x, y, z]) => new Vector3(x, y + hojd(x, z), z))
+}
 export const vyerFor = (lage: Lage) => VYER.filter((v) => !v.bara || v.bara === lage)
 export const hittaVy = (id: string | null | undefined, lage: Lage) => vyerFor(lage).find((v) => v.id === id) ?? VYER[0]

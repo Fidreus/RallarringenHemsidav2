@@ -1,0 +1,118 @@
+// Provar gränssnittet i nio skärmstorlekar med en enfärgad bild i stället för 3D-världen. Klart på en halv minut.
+// node verktyg/ytprov.mjs [mapp för bilder]     Standard: .foto/yta
+// Letar efter rutor som krockar, text som kapas, saker utanför skärmen och knappar som är för små för ett finger,
+// och kontrollerar att tangentbord, pilar och skärmläsartext gör det de säger.
+import { mkdirSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { build } from 'vite'
+const require = createRequire(import.meta.url), rot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+let pw
+try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
+const mapp = resolve(process.argv[2] ?? `${rot}/.foto/yta`), ut = `${mapp}/bygge`
+mkdirSync(mapp, { recursive: true })
+
+/** Det av Varld som sidan använder, utan något att rita. */
+const VARLD = `import { PerspectiveCamera, Scene } from 'three/webgpu'
+export const harWebGL2 = () => true
+export class Varld {
+  scen = new Scene(); kamera = new PerspectiveCamera(45, 1, 0.1, 600); duk = document.createElement('canvas'); takt = 60; fel = []; u = null
+  static async skapa(val) {
+    const v = new Varld(); v.lage = val.lage; v.kvalitet = val.kvalitet; window.__varld = v
+    v.duk.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;background:' + (val.lage === 'jul' ? '#1c2a40' : '#7f8f6c')
+    val.behallare.append(v.duk); val.stallKamera(v.kamera)
+    return v
+  }
+  sattUpplevelse(u) { this.u?.stoppa(); this.u = u; this.form(); u.starta(this) }
+  form() { this.kamera.aspect = this.duk.clientWidth / this.duk.clientHeight; this.kamera.updateProjectionMatrix() }
+  start() { let f = performance.now(); const g = (t) => { const dt = Math.max(0, Math.min(0.1, (t - f) / 1000)); f = t; this.form(); this.u?.uppdatera(dt, t / 1000); this.kamera.updateMatrixWorld(); requestAnimationFrame(g) }; requestAnimationFrame(g) }
+  async sattLage(l) { this.lage = l }
+  async sattKvalitet(k) { this.kvalitet = k }
+  async overtona(gor) { gor() }
+  async varm() {}
+  kasta() { this.duk.remove() }
+}`
+await build({
+  root: rot, logLevel: 'error', build: { outDir: ut, emptyOutDir: true, minify: false },
+  plugins: [{ name: 'latsasvarld', enforce: 'pre', resolveId: (s) => (/varld\/varld$/.test(s) ? `${rot}/src/varld/latsasvarld.js` : null), load: (id) => (id.endsWith('/latsasvarld.js') ? VARLD : null) }]
+})
+
+const SLAG = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', json: 'application/json' }
+const las = await pw.chromium.launch(), fel = []
+let prov = 0
+const ok = (villkor, text) => { prov++; if (!villkor) { fel.push(text); console.log('FEL', text) } }
+async function oppna({ vag = '', ...o }) {
+  const s = await (await las.newContext({ locale: 'sv-SE', ...o })).newPage()
+  s.setDefaultTimeout(8000)
+  s.on('pageerror', (e) => ok(false, `kod: ${e.message}`))
+  await s.route('**/*', (r) => {
+    const p = new URL(r.request().url()).pathname, f = p === '/' ? '/index.html' : p
+    try { return r.fulfill({ contentType: SLAG[f.split('.').pop()] ?? 'application/octet-stream', body: readFileSync(ut + f) }) } catch { return r.fulfill({ status: 404 }) }
+  })
+  await s.goto('http://prov.local/' + vag)
+  await s.waitForSelector('.vantan[data-klar]', { state: 'attached' })
+  await s.evaluate(() => document.fonts.ready)
+  await s.waitForTimeout(1200)
+  return s
+}
+const matt = (s) => s.evaluate(() => {
+  const r = (e) => { const b = e?.getBoundingClientRect(); return b && b.width ? [b.left, b.top, b.right, b.bottom] : null }
+  const rutor = Object.fromEntries(['.bild', '.rad', '.guide', '.guide-knapp', '.kors', '.bygger', '.karta'].map((q) => [q, r(document.querySelector(q))]))
+  const text = (e) => (e.ariaLabel || e.textContent).trim().slice(0, 24)
+  return {
+    rutor,
+    // Dag och Jul har en osynlig kant runt om att trycka på
+    sma: [...document.querySelectorAll('.rad button, .rad select, .hjalp button, .karta .knapp')].filter((e) => { const b = r(e); return b && b[3] - b[1] < 43.5 }).map(text),
+    kapat: [...document.querySelectorAll('.rad button, .guide li span, .guide h2')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map(text),
+    ute: [...document.querySelectorAll('.rad *, .hjalp *')].filter((e) => !e.closest('.vyer') || e.matches('.vyer')).filter((e) => { const b = r(e); return b && (b[2] > innerWidth + 1 || b[0] < -1 || b[3] > innerHeight + 1 || b[1] < -1) }).map(text)
+  }
+})
+const krockar = (a, b) => a && b && Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1
+async function granska(s, namn) {
+  const m = await matt(s), q = m.rutor
+  for (const [a, b] of [['.guide', '.kors'], ['.guide-knapp', '.kors'], ['.guide', '.bygger'], ['.guide-knapp', '.bygger'], ['.kors', '.bygger'], ['.guide', '.rad'], ['.kors', '.rad']]) ok(!krockar(q[a], q[b]), `${namn}: ${a} ligger på ${b}`)
+  for (const [vad, l] of Object.entries({ 'för låg': m.sma, kapad: m.kapat, 'utanför skärmen': m.ute })) ok(!l.length, `${namn}: ${vad}: ${l.join(', ')}`)
+  await s.screenshot({ path: `${mapp}/${namn.replaceAll(' ', '-')}.png` })
+}
+const laget = (s) => s.evaluate(() => ({ lage: document.documentElement.dataset.lage, gar: !!document.querySelector('.kors'), x: window.__varld.kamera.position.x, y: window.__varld.kamera.position.y, z: window.__varld.kamera.position.z, sagt: document.querySelector('[aria-live], [role=status]')?.textContent ?? '' }))
+const fokus = (s) => s.evaluate(() => document.activeElement?.ariaLabel || document.activeElement?.textContent.trim().slice(0, 20))
+
+for (const [w, h, finger] of [[1920, 1080, 0], [1440, 900, 0], [1280, 720, 0], [1024, 768, 0], [844, 390, 1], [667, 375, 1], [390, 844, 1], [360, 640, 1], [320, 568, 1]]) {
+  const s = await oppna({ viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h}`, tryck = (namn) => s.getByRole('button', { name: namn })[finger ? 'tap' : 'click']()
+  await granska(s, `${n} titta`)
+  await tryck('Gå på gatan'); await s.waitForTimeout(400)
+  await granska(s, `${n} går`)
+  await tryck('Stäng guiden'); await s.waitForTimeout(100)
+  await granska(s, `${n} stängd`)
+  // Förloppet "Anpassar bilden" kommer upp medan kvaliteten byts
+  await s.evaluate(() => { const p = document.createElement('p'); p.className = 'bygger'; p.innerHTML = '<span>Anpassar bilden till din dator</span><span>45 %</span>'; document.querySelector('.bild').append(p) })
+  await granska(s, `${n} bygger`)
+  await s.context().close()
+}
+{
+  const s = await oppna({ viewport: { width: 1280, height: 720 } })
+  await s.getByRole('button', { name: 'Stäng guiden' }).focus(); await s.keyboard.press('Enter'); await s.waitForTimeout(80)
+  ok((await fokus(s)) === 'Så styr du', 'fokus försvinner när guiden stängs')
+  await s.keyboard.press('Enter'); await s.waitForTimeout(80)
+  ok((await fokus(s)) === 'Stäng guiden', 'fokus försvinner när guiden öppnas')
+  await s.locator('.vaxel label', { hasText: 'Jul' }).click(); await s.waitForTimeout(150)
+  await s.keyboard.press('ArrowUp'); await s.waitForTimeout(250)
+  const a = await laget(s)
+  ok(a.lage === 'jul' && a.gar, `pil upp efter ett klick på Jul: ${JSON.stringify(a)}`)
+  await s.waitForTimeout(5000); await s.mouse.click(640, 80); await s.keyboard.press('Escape'); await s.waitForTimeout(200)
+  ok(!(await laget(s)).gar, 'Esc slutar inte gå')
+  await s.context().close()
+}
+{
+  const s = await oppna({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  await s.getByRole('button', { name: 'Gå på gatan' }).tap(); await s.waitForTimeout(5500)
+  const a = await laget(s), k = await s.locator('.kors [data-k=fram]').boundingBox()
+  await s.touchscreen.tap(k.x + 30, k.y + 30); await s.waitForTimeout(1200)
+  const b = await laget(s), l = Math.hypot(a.x - b.x, a.z - b.z)
+  ok(l > 0.5 && l < 1.5, `ett kort tryck på pilen går ${l.toFixed(2)} m`)
+  await s.context().close()
+}
+await las.close()
+console.log(fel.length ? `${fel.length} av ${prov} prov fel.` : `Inga fel. ${prov} prov. Bilderna ligger i ${mapp}.`)
+process.exit(fel.length ? 1 : 0)

@@ -71,6 +71,8 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
 
 .vaxel { display: flex; border: 0; padding: 0; min-width: 0; }
 .vaxel label { position: relative; display: flex; align-items: center; cursor: pointer; }
+/* Större att trycka på än det ser ut */
+.vaxel label::before { content: ''; position: absolute; inset: -5px 0; }
 .vaxel input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .vaxel span {
   display: grid; place-items: center; min-width: 58px; min-height: 34px; padding: 0 14px 1px;
@@ -100,14 +102,75 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
 /* De två stora sakerna att göra */
 .gor { display: flex; gap: 10px; }
 .gor .knapp { white-space: nowrap; min-height: 44px; }
+/* Tre knappar i rad: "Gå på gatan" är fylld medan man går */
+.gor [data-pa] { background: var(--text); color: var(--panel); }
 .gor .kor { background: var(--markor); border-color: var(--markor); color: var(--yta); }
 @media (hover: hover) { .gor .kor:not(:disabled):hover { background: var(--text); border-color: var(--text); color: var(--panel); } }
+
+/* Knappguiden och tangenterna man går med -------------------------------------- */
+.hjalp { position: absolute; left: 16px; bottom: 16px; right: 16px; z-index: 1; display: flex; align-items: flex-end; gap: 14px; pointer-events: none; }
+/* Medan man går hålls mitten av bilden fri: tangenterna till vänster, guiden till höger. */
+.hjalp[data-del='ga'] { justify-content: space-between; }
+/* Mellan tangenterna och bredvid dem ska det gå att dra i bilden. */
+.guide, .guide-knapp, .kors button { pointer-events: auto; }
+.guide { width: min(348px, 100%); padding: 12px 16px 14px; background: var(--yta); border: 3px solid var(--foder); box-shadow: 0 3px 5px rgb(0 0 0 / 0.2); animation: fram 0.5s 0.3s both; }
+.guide-topp { display: flex; justify-content: space-between; align-items: center; min-height: 36px; }
+.guide h2 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+.guide ul { list-style: none; padding: 0; display: grid; gap: 9px; margin-top: 6px; }
+.guide li { display: grid; grid-template-columns: 62px 1fr; gap: 14px; align-items: center; font-size: 16px; line-height: 1.3; }
+.guide b { font-weight: 600; }
+.guide-bild { display: grid; place-items: center; }
+.guide svg { display: block; width: 44px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.stang { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; }
+.guide .stang svg { width: 24px; height: 24px; }
+.tangenter { display: grid; grid-template-columns: repeat(3, 19px); gap: 2px; justify-content: center; }
+.tangenter kbd:first-child { grid-column: 2; }
+.tangenter kbd:nth-child(2) { grid-column: 1; }
+kbd { display: grid; place-items: center; height: 19px; min-width: 19px; border: 1.5px solid currentColor; font: inherit; font-size: 12px; font-weight: 600; line-height: 1; }
+kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
+.guide-knapp { background: var(--yta); }
+.kors { display: grid; grid-template-columns: repeat(3, 52px); grid-auto-rows: 52px; gap: 5px; flex: none; align-self: flex-end; }
+.kors button { display: grid; place-items: center; background: var(--yta); border: 1.5px solid var(--text); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.kors [data-k='fram'] { grid-column: 2; }
+.kors [data-k='vanster'] { grid-column: 1; }
+.kors [data-ned] { background: var(--text); color: var(--yta); }
+/* Inne i knappen, där ramen syns lika bra mot asfalt som mot gräs */
+.kors :focus-visible, .guide-knapp:focus-visible { outline-offset: -6px; }
+.kors svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) { .stang:hover { color: var(--markor); } .kors button:not([data-ned]):hover { border-color: var(--markor); color: var(--markor); } }
+@media (max-width: 720px) {
+  .hjalp { left: 10px; right: 10px; bottom: 10px; }
+  /* Tangenterna behöver tummen nere till vänster, så guiden läggs överst. */
+  .hjalp[data-del='ga'] { top: 10px; bottom: 10px; flex-direction: column-reverse; justify-content: space-between; align-items: stretch; }
+  .hjalp[data-del='ga'] .guide-knapp { align-self: flex-start; }
+  .guide { width: 100%; padding: 8px 12px 12px; }
+  .guide li { font-size: 15px; gap: 10px; }
+  .guide ul { gap: 6px; }
+  .kors { grid-template-columns: repeat(3, 60px); grid-auto-rows: 60px; }
+  .hjalp[data-del='ga'] .kors { align-self: flex-start; }
+  .bild:has(.bygger) .hjalp[data-del='ga'] { top: 50px; }
+}
+@media (max-height: 480px) and (min-width: 600px) {
+  .hjalp { left: 10px; bottom: 10px; }
+  .guide { width: min(348px, 100%); }
+  .hjalp[data-del='ga'] { top: auto; flex-direction: row; align-items: flex-end; }
+  .hjalp[data-del='ga'] .kors { align-self: flex-end; grid-template-columns: repeat(3, 52px); grid-auto-rows: 52px; }
+  .guide ul { gap: 3px; }
+  .guide li { font-size: 14px; }
+}
+.ram[data-ui='nej'] .hjalp { display: none; }
+/* I helskärm kommer raden upp när pekaren rör sig. Pilarna står alltid ovanför den, så att de inte flyttar sig under fingret. */
+.ram[data-helskarm] .hjalp { bottom: 82px; }
+@media (max-width: 1860px) { .ram[data-helskarm] .hjalp { bottom: 120px; } }
+@media (max-width: 1080px) { .ram[data-helskarm] .hjalp { bottom: 164px; } }
+@media (max-width: 720px) { .ram[data-helskarm] .hjalp { bottom: 214px; } }
+@media (max-height: 480px) and (min-width: 600px) { .ram[data-helskarm] .hjalp { bottom: 62px; } }
 
 /* Hitta ditt hus -------------------------------------------------------------- */
 .karta { position: absolute; inset: 0 auto 0 0; z-index: 2; display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(430px, 100%); padding: 16px 18px 18px; background: var(--yta); border-right: 4px solid var(--foder); transition: background-color var(--ton), border-color var(--ton); }
 .karta-topp { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 10px; }
 .karta h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; }
-.karta .knapp { min-height: 38px; padding: 0 16px 1px; }
+.karta .knapp { min-height: 44px; padding: 0 16px 1px; }
 .karta svg { width: 100%; height: 100%; min-height: 0; }
 .karta-vag path { fill: none; stroke: color-mix(in srgb, var(--text) 22%, var(--yta)); stroke-width: 6.5; stroke-linejoin: round; stroke-linecap: round; }
 .hus { cursor: pointer; outline: none; }
@@ -137,7 +200,7 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
 .byter[data-pa] { animation: glid 1.6s 0.7s ease-in-out infinite alternate; }
 @keyframes glid { from { opacity: 1; transform: none; } to { opacity: 1; transform: translateX(233%); } }
 
-.bygger { position: absolute; left: 0; bottom: 0; display: flex; gap: 14px; padding: 9px 16px 11px; background: var(--panel); font-variant-numeric: tabular-nums; animation: fram 0.3s 0.4s both; }
+.bygger { position: absolute; right: 0; top: 0; display: flex; gap: 14px; padding: 9px 16px 11px; background: var(--panel); font-variant-numeric: tabular-nums; animation: fram 0.3s 0.4s both; }
 @keyframes fram { from { opacity: 0; } }
 .dold { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -152,10 +215,10 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
 .om dd { margin: 0; }
 .om a { color: inherit; text-decoration-color: var(--markor); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
 .om-topp { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px; }
-.om .knapp { min-height: 38px; padding: 0 16px 1px; }
+.om .knapp { min-height: 44px; padding: 0 16px 1px; }
 
 /* Smalare skärmar ------------------------------------------------------------- */
-@media (max-width: 1500px) {
+@media (max-width: 1860px) {
   .rad { grid-template-columns: auto 1fr auto; row-gap: 0; padding-top: 12px; }
   .vaxel { justify-self: start; }
   .vyer { grid-row: 2; grid-column: 1 / 3; justify-content: flex-start; }
@@ -171,21 +234,26 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
   h1 { font-size: 25px; }
   .vaxel { justify-self: end; }
   .gor { grid-row: 2; grid-column: 1 / -1; padding-top: 12px; }
-  .gor .knapp { flex: 1; padding-inline: 10px; }
+  .gor { gap: 7px; }
+  .gor .knapp { flex: 1 1 auto; padding-inline: 6px; font-size: 15px; }
   /* En rad som går att dra i sidled. Den tonar ut där det finns mer. */
   .vyer { grid-row: 3; gap: 20px; padding: 4px 28px 0 0; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); }
   .vyer button { font-size: 16px; }
   .verktyg { grid-row: 4; justify-content: space-between; gap: 14px; }
+  .verktyg button { white-space: nowrap; }
+  .kvalitet, .kvalitet select { min-width: 0; }
+  .kvalitet select { text-overflow: ellipsis; }
   .om-inne { padding: 22px 20px 24px; }
   .om dl div { grid-template-columns: 1fr; gap: 0; }
 }
 /* Telefon på tvären: låt bilden få höjden. */
 @media (max-height: 480px) and (min-width: 600px) {
   :root { --kant: 8px; }
-  .rad { grid-template-columns: auto 1fr auto auto; column-gap: 16px; min-height: 46px; padding: 2px; }
-  .vyer { grid-row: auto; grid-column: auto; gap: 14px; padding: 0; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
-  .gor { grid-row: auto; grid-column: auto; padding: 0; }
-  .gor .knapp { font-size: 14px; padding-inline: 12px; }
+  .rad { grid-template-columns: auto 1fr auto auto; column-gap: 10px; min-height: 46px; padding: 2px; }
+  .vyer { grid-row: auto; grid-column: auto; gap: 14px; padding: 0 28px 0 0; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); }
+  .vaxel span { min-width: 44px; padding-inline: 9px; }
+  .gor { grid-row: auto; grid-column: auto; padding: 0; gap: 6px; }
+  .gor .knapp { font-size: 14px; padding-inline: 8px; }
   .vyer button, .verktyg { font-size: 14px; }
   h1, .kvalitet { display: none; }
   .verktyg { grid-row: auto; grid-column: auto; gap: 14px; }

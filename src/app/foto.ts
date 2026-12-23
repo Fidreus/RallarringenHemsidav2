@@ -36,7 +36,7 @@ function stall(v: Varld, namn: string) {
     k.lookAt(hus.mot)
     k.fov = hus.fov
   } else if (l) {
-    const [fran, mot] = punkter(l)
+    const [fran, mot] = punkter(vy!, l)
     k.position.copy(fran)
     k.lookAt(mot)
     k.fov = l.fov

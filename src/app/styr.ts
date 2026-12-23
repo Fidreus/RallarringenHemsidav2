@@ -5,7 +5,7 @@ import type { Kvalitet, Lage } from '../varld/typer'
 import { adress, skrivAdress, type Kvalitetsval } from './adress'
 import { gissaNiva } from './gissa'
 import { las, satt } from './lager'
-import type { Titta } from './titta/titta'
+import type { Knapp, Titta } from './titta/titta'
 import { hittaVy, vyerFor, type VyId } from './titta/vyer'
 
 let varld: Varld | null = null
@@ -42,7 +42,16 @@ const gissaKvalitet = (): Kvalitet => forut() ?? gissaNiva({
   pekskarm: matchMedia('(pointer: coarse)').matches
 })
 
-const nyTitta = (inledning = false) => new Titta_!({ vy: las().hus ? null : las().vy ?? 'gatan', hus: las().hus, inledning, rord: () => { satt({ vy: null, hus: null }); spara() } })
+const nyTitta = () => {
+  const { vy, hus } = las()
+  satt({ vy: hus ? null : vy ?? 'hela', nedtryckt: new Set() })
+  return new Titta_!({
+    vy: las().vy, hus,
+    rord: () => { satt({ vy: null, hus: null }); spara() },
+    andrat: (laget) => satt(laget === 'gar' ? { laget, besked: 'Nu går du på gatan' } : { laget }),
+    knappar: (nedtryckt) => satt({ nedtryckt })
+  })
+}
 
 export async function starta(el: HTMLElement) {
   hallare = el
@@ -78,7 +87,7 @@ export async function starta(el: HTMLElement) {
     if (nr !== omgang) return v.kasta()
     varld = v
     if (adress.prov) (window as never as { __varld: Varld }).__varld = v
-    v.sattUpplevelse((titta = nyTitta(!foto && nr === 1 && !adress.spel)))
+    v.sattUpplevelse((titta = nyTitta()))
     if (foto) return await (await import('./foto')).fotografera(v)
     v.start()
     satt({ fas: 'klar', besked: 'Bilden är klar' })
@@ -127,6 +136,14 @@ export function valjVy(vy: VyId) {
   spara()
   titta?.gaTill(vy)
 }
+
+/** Ner på gatan, eller upp till vyn över hela gatan igen. */
+export function gaPaGatan() {
+  if (las().fas !== 'klar') return
+  if (las().laget === 'gar') return valjVy('hela')
+  titta?.gaPaGatan()
+}
+export const tryck = (knapp: Knapp, pa: boolean) => titta?.tryck(knapp, pa)
 
 export function valjHus(hus: number) {
   satt({ hus, vy: null, besked: `Nummer ${hus}` })

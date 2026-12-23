@@ -1,0 +1,192 @@
+/** Att gå på gatan: ögonhöjd, blicken med mus eller finger, och väggar, häckar och bilar som man inte går igenom. */
+import type { PerspectiveCamera, Vector3 } from 'three/webgpu'
+import karta from '../../../data/gatukarta.json'
+import { hojd } from '../../varld/gata/hojd'
+import type { Stolpe, Vagg } from '../../varld/gata/vaggar'
+import type { Lage } from '../../varld/typer'
+
+export const OGON = 1.68
+export const GAFOV = 62
+const GANG = 2.6, SPRING = 6.5, VRID = 1.7, KROPP = 0.32
+/** Halva tjockleken när väggen inte själv anger den. */
+const TJOCK: Record<Vagg['slag'], number> = { hus: 0.05, hack: 0.45, mur: 0.15, staket: 0.05 }
+/** Så långt utanför husen går det att gå. */
+const UT = 22, RUTA = 4, KANT = (() => { const p = karta.hus.flatMap((h) => h.form), x = p.map((q) => q[0]), z = p.map((q) => q[1]); return { x0: Math.min(...x) - UT, x1: Math.max(...x) + UT, z0: Math.min(...z) - UT, z1: Math.max(...z) + UT } })()
+type Ruta = { vaggar: Vagg[]; stolpar: Stolpe[] }
+const TOM: Ruta = { vaggar: [], stolpar: [] }
+const klam = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+type P = { x: number; z: number }
+const nyckel = (i: number, j: number) => i * 4096 + j
+
+function narmastPa(ax: number, az: number, bx: number, bz: number, x: number, z: number): P {
+  const dx = bx - ax, dz = bz - az, t = klam(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1)
+  return { x: ax + t * dx, z: az + t * dz }
+}
+/** Närmaste punkt mitt på gatan, och gatans riktning där. */
+export function narmasteGata(x: number, z: number): P & { yaw: number } {
+  let bast = { x, z, yaw: 0 }, minst = Infinity
+  for (const v of karta.vagar) for (let i = 1; i < v.length; i++) {
+    const [ax, az] = v[i - 1], [bx, bz] = v[i], p = narmastPa(ax, az, bx, bz, x, z), d = Math.hypot(p.x - x, p.z - z)
+    if (d < minst) { minst = d; bast = { ...p, yaw: Math.atan2(bx - ax, bz - az) } }
+  }
+  return bast
+}
+
+const inne = (k: number[][], x: number, z: number) => {
+  let i = false
+  for (let a = 0, b = k.length - 1; a < k.length; b = a++) if (k[a][1] > z !== k[b][1] > z && x < ((k[b][0] - k[a][0]) * (z - k[a][1])) / (k[b][1] - k[a][1]) + k[a][0]) i = !i
+  return i
+}
+/** Husens höjd, ungefär. */
+const TAK = 7
+/** Var en blick från o i riktning d (längd 1) träffar gatan eller ett hus. */
+export function traffa(o: Vector3, d: Vector3, langst = 420): (P & { hus: number | null; langd: number }) | null {
+  // Den som står under ett entrétak är redan innanför husets kontur: huset räknas först när blicken varit utanför det
+  let under = o.y - hojd(o.x, o.z) < 3 ? karta.hus.find((h) => inne(h.form, o.x, o.z)) : undefined
+  for (let t = 0.5, steg = 0.25; t < langst; t += steg) {
+    const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t, over = y - hojd(x, z)
+    if (over <= 0) return { x, z, hus: null, langd: t }
+    if (under && !inne(under.form, x, z)) under = undefined
+    if (over < TAK) for (const h of karta.hus) if (h !== under && Math.abs(h.text[0] - x) < 18 && Math.abs(h.text[1] - z) < 18 && inne(h.form, x, z)) return { x, z, hus: h.nr, langd: t }
+    steg = klam(over * 0.12, 0.12, 2)
+  }
+  return null
+}
+
+/** Var den som går är på väg: framåt, i sidled och vridning, -1 till 1. */
+export interface Vilja { fram: number; sida: number; vrid: number; spring: boolean }
+
+export class Gang {
+  x = 0
+  z = 0
+  /** 0 = söderut (z), växer åt öster (x). */
+  yaw = 0
+  pitch = 0
+  mal: P | null = null
+  #y = 0
+  #vx = 0
+  #vz = 0
+  #vrid = 0
+  #kast: [number, number] = [0, 0]
+  #fast = 0
+  /** Hindren sorterade i rutor om fyra meter. */
+  #rutor: Map<number, Ruta> | null = null
+  /** Slutna rum. Husen utanför gatan går inte att peka på, så ett klick på dem hamnar härinne. */
+  #rum: number[][][] = []
+  #lage: Lage | null = null
+  #vantaTill = 0
+
+  /** Hämtar husen, häckarna och allt annat som står i vägen. Tills det kommit går det att gå överallt. */
+  async laddaVaggar(lage: Lage) {
+    if (this.#lage === lage || performance.now() < this.#vantaTill) return
+    this.#lage = lage
+    try {
+      const { vaggarOchStolpar } = await import('../../varld/gata/vaggar')
+      if (this.#lage !== lage) return
+      const { vaggar, stolpar, husytor } = vaggarOchStolpar(lage), rutor = new Map<number, Ruta>()
+      const lagg = (x0: number, x1: number, z0: number, z1: number, gor: (r: Ruta) => void) => {
+        for (let i = Math.floor((x0 - 1) / RUTA); i <= (x1 + 1) / RUTA; i++) for (let j = Math.floor((z0 - 1) / RUTA); j <= (z1 + 1) / RUTA; j++) {
+          const n = nyckel(i, j), r = rutor.get(n) ?? { vaggar: [], stolpar: [] }
+          rutor.set(n, r); gor(r)
+        }
+      }
+      for (const w of vaggar) { const t = w.tjock ?? TJOCK[w.slag]; lagg(Math.min(w.a[0], w.b[0]) - t, Math.max(w.a[0], w.b[0]) + t, Math.min(w.a[1], w.b[1]) - t, Math.max(w.a[1], w.b[1]) + t, (r) => r.vaggar.push(w)) }
+      for (const s of stolpar) lagg(s.x - s.r, s.x + s.r, s.z - s.r, s.z + s.r, (r) => r.stolpar.push(s))
+      this.#rutor = rutor
+      this.#rum = husytor
+      const p = this.#plats(this.x, this.z)
+      this.x = p.x; this.z = p.z
+    } catch { if (this.#lage === lage) { this.#lage = null; this.#vantaTill = performance.now() + 5000 } }
+  }
+
+  borja(x: number, z: number, yaw: number) {
+    const p = this.#plats(x, z)
+    this.x = p.x; this.z = p.z; this.yaw = yaw; this.pitch = -0.03
+    this.#vx = this.#vz = this.#vrid = 0
+    this.#kast = [0, 0]
+    this.mal = null
+    this.#y = hojd(p.x, p.z) + OGON
+  }
+  /** Var ögonen är och vart de ser. */
+  blick(fran: Vector3, mot: Vector3) {
+    fran.set(this.x, this.#y, this.z)
+    const c = Math.cos(this.pitch) * 6
+    mot.set(this.x + Math.sin(this.yaw) * c, this.#y + Math.sin(this.pitch) * 6, this.z + Math.cos(this.yaw) * c)
+  }
+  /** Drar bilden: det man tar tag i följer med fingret. */
+  dra(dx: number, dy: number, dt: number) {
+    this.yaw += dx
+    this.pitch = klam(this.pitch + dy, -1.2, 1.2)
+    if (dt > 0) this.#kast = [klam(dx / dt, -3, 3), klam(dy / dt, -2, 2)]
+  }
+  stanna() { this.#kast = [0, 0]; this.mal = null }
+  gaTill(p: P) { this.mal = { x: p.x, z: p.z }; this.#fast = 0 }
+
+  stega(dt: number, v: Vilja, k: PerspectiveCamera, drar: boolean) {
+    dt = Math.min(dt, 0.25)
+    if (!dt) return this.#stall(k)
+    // Blicken glider ut en kort stund när man släpper
+    if (!drar) {
+      this.yaw += this.#kast[0] * dt
+      this.pitch = klam(this.pitch + this.#kast[1] * dt, -1.2, 1.2)
+      const ner = Math.exp(-dt * 7)
+      this.#kast = [this.#kast[0] * ner, this.#kast[1] * ner]
+    } else this.#kast = [this.#kast[0] * Math.exp(-dt * 20), this.#kast[1] * Math.exp(-dt * 20)]
+    this.#vrid += (v.vrid * VRID - this.#vrid) * (1 - Math.exp(-dt * 10))
+    this.yaw -= this.#vrid * dt
+
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), l = Math.max(1, Math.hypot(v.fram, v.sida)), fart = v.spring ? SPRING : GANG
+    let mx = ((v.fram * s - v.sida * c) / l) * fart, mz = ((v.fram * c + v.sida * s) / l) * fart
+    if (v.fram || v.sida) this.mal = null
+    if (this.mal) {
+      const dx = this.mal.x - this.x, dz = this.mal.z - this.z, d = Math.hypot(dx, dz), f = Math.min(d * 2.2, klam(d * 0.55, GANG, SPRING))
+      if (d < 0.12) this.mal = null
+      else { mx = (dx / d) * f; mz = (dz / d) * f }
+    }
+    const mjuk = 1 - Math.exp(-dt * (mx || mz ? 9 : 12)), x0 = this.x, z0 = this.z
+    this.#vx += (mx - this.#vx) * mjuk
+    this.#vz += (mz - this.#vz) * mjuk
+    // Korta steg, så att ingen vägg hinner hoppas över
+    const steg = Math.ceil((Math.hypot(this.#vx, this.#vz) * dt) / 0.12) || 1
+    for (let i = 0; i < steg; i++) {
+      const p = this.#fri(this.x + (this.#vx * dt) / steg, this.z + (this.#vz * dt) / steg)
+      this.x = p.x; this.z = p.z
+    }
+    // Står man stilla mot en häck på väg till ett mål är det lika bra att stanna
+    if (this.mal) { this.#fast = Math.hypot(this.x - x0, this.z - z0) < dt * 0.5 ? this.#fast + dt : 0; if (this.#fast > 0.5) this.mal = null }
+    this.#stall(k, 1 - Math.exp(-dt * 9))
+  }
+
+  #stall(k: PerspectiveCamera, mjuk = 1) {
+    this.#y += (hojd(this.x, this.z) + OGON - this.#y) * mjuk
+    k.position.set(this.x, this.#y, this.z)
+    k.rotation.set(this.pitch, this.yaw + Math.PI, 0, 'YXZ')
+  }
+
+  /** Var man hamnar om man vill stå på en viss plats: ute, och på gatan om platsen är inne i ett hus. */
+  #plats(x: number, z: number): P {
+    const p = this.#fri(x, z)
+    if (!this.#rum.some((r) => inne(r, p.x, p.z))) return p
+    const n = narmasteGata(p.x, p.z)
+    return this.#fri(n.x, n.z)
+  }
+  /** Närmaste plats där en människa får plats. */
+  #fri(x: number, z: number): P {
+    const rutor = this.#rutor
+    x = klam(x, KANT.x0, KANT.x1); z = klam(z, KANT.z0, KANT.z1)
+    if (!rutor) return { x, z }
+    for (let varv = 0; varv < 4; varv++) {
+      let flyttad = false
+      const { vaggar, stolpar } = rutor.get(nyckel(Math.floor(x / RUTA), Math.floor(z / RUTA))) ?? TOM
+      const ut = (nx: number, nz: number, r: number) => {
+        const dx = x - nx, dz = z - nz, d = Math.hypot(dx, dz)
+        if (d >= r || d < 1e-6) return
+        x = nx + (dx / d) * r; z = nz + (dz / d) * r; flyttad = true
+      }
+      for (const w of vaggar) { const p = narmastPa(w.a[0], w.a[1], w.b[0], w.b[1], x, z); ut(p.x, p.z, KROPP + (w.tjock ?? TJOCK[w.slag])) }
+      for (const o of stolpar) ut(o.x, o.z, KROPP + o.r)
+      if (!flyttad) break
+    }
+    return { x, z }
+  }
+}

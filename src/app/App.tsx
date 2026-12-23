@@ -3,10 +3,11 @@ import { useSpel } from '../spel/gokart/lager'
 import type { Lage } from '../varld/typer'
 import { adress, type Kvalitetsval } from './adress'
 import { Gatukarta } from './Gatukarta'
+import { Guide } from './Guide'
 import { useLager, type Fas } from './lager'
 import { Om } from './Om'
 import { Ritning } from './Ritning'
-import { forsokIgen, hamtaRutor, hamtaSpel, oppnaSpel, starta, stoppa, valjHus, valjKvalitet, valjLage, valjVy } from './styr'
+import { forsokIgen, gaPaGatan, hamtaRutor, hamtaSpel, oppnaSpel, starta, stoppa, valjHus, valjKvalitet, valjLage, valjVy } from './styr'
 import { vyerFor } from './titta/vyer'
 
 const Spelrutor = lazy(() => hamtaRutor().then((m) => ({ default: m.Spelrutor })))
@@ -40,9 +41,12 @@ function useHelskarm() {
   return { pa, framme, vaxla }
 }
 
+/** Efter ett val med mus eller finger ska tangenterna styra kameran igen, inte reglaget. Den som valde med tangentbordet är kvar i det. */
+const slapp = (e: HTMLElement) => { if (!e.matches(':focus-visible')) e.blur() }
+
 export function App() {
   const bild = useRef<HTMLDivElement>(null)
-  const { fas, andel, vad, lage, vy, hus, kvalitet, niva, byter, bygger, besked } = useLager()
+  const { fas, andel, vad, lage, vy, hus, laget, kvalitet, niva, byter, bygger, besked } = useLager()
   const spelar = useSpel((s) => s.oppet), skede = useSpel((s) => s.skede)
   const [om, sattOm] = useState(false), [karta, sattKarta] = useState(false)
   const skarm = useHelskarm()
@@ -67,9 +71,10 @@ export function App() {
   return (
     <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || undefined} data-spel={spelar ? (skede === 'meny' ? 'meny' : 'kor') : undefined}>
       <main className="bild">
-        <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spelar ? 'Gokartspelet Rallarrallyt' : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${lage === 'jul' ? 'i juletid' : 'på dagen'}. Vrid med piltangenterna, zooma med plus och minus.`} />
+        <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spelar ? 'Gokartspelet Rallarrallyt' : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${lage === 'jul' ? 'i juletid' : 'på dagen'}. ${laget === 'gar' ? 'Pil upp och ner går, pil åt sidan vrider. Escape tar dig upp över gatan igen.' : 'Piltangenterna tar dig ner på gatan. Zooma med plus och minus.'}`} />
         {spelar && fas === 'klar' && <Suspense><Spelrutor /></Suspense>}
         {karta && fas === 'klar' && <Gatukarta valt={hus} valj={(nr) => { valjHus(nr); if (smal()) sattKarta(false) }} stang={() => sattKarta(false)} />}
+        {!spelar && fas === 'klar' && adress.ui && <Guide gomd={karta} />}
         <div className="vantan" data-klar={fas === 'klar' || undefined} aria-hidden={fas === 'klar'}>
           <div className="vantan-inne">
             <Ritning andel={fel ? 1 : 0.13 + 0.87 * andel} />
@@ -95,7 +100,7 @@ export function App() {
         <fieldset className="vaxel" role="radiogroup" aria-label="Dag eller jul">
           {(['dag', 'jul'] as Lage[]).map((l) => (
             <label key={l}>
-              <input type="radio" name="lage" value={l} checked={lage === l} onChange={() => void valjLage(l)} />
+              <input type="radio" name="lage" value={l} checked={lage === l} onChange={(e) => { void valjLage(l); slapp(e.target) }} />
               <span>{l === 'dag' ? 'Dag' : 'Jul'}</span>
             </label>
           ))}
@@ -106,13 +111,14 @@ export function App() {
           ))}
         </nav>}
         {!spelar && <div className="gor">
+          <button type="button" className="knapp" disabled={fas !== 'klar'} data-pa={laget === 'gar' || undefined} onClick={(e) => { sattKarta(false); gaPaGatan(); slapp(e.currentTarget) }}>{laget === 'gar' ? 'Sluta gå' : 'Gå på gatan'}</button>
           <button type="button" className="knapp" disabled={fas !== 'klar'} aria-expanded={karta} onClick={() => sattKarta(!karta)}>{hus ? `Hus nr ${hus}` : 'Hitta ditt hus'}</button>
           <button type="button" className="knapp kor" disabled={fas !== 'klar'} onPointerEnter={hamtaSpel} onFocus={hamtaSpel} onClick={oppnaSpel}>Kör gokart</button>
         </div>}
         {!spelar && <div className="verktyg">
           <label className="kvalitet">
             <span>Bildkvalitet</span>
-            <select value={kvalitet} disabled={fas !== 'klar'} onChange={(e) => void valjKvalitet(e.target.value as Kvalitetsval)}>
+            <select value={kvalitet} disabled={fas !== 'klar'} onChange={(e) => { void valjKvalitet(e.target.value as Kvalitetsval); slapp(e.target) }}>
               <option value="auto">Automatisk{niva && kvalitet === 'auto' ? ` (${NIVAER.find(([v]) => v === niva)![1].toLowerCase()})` : ''}</option>
               {NIVAER.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
             </select>

@@ -1,5 +1,6 @@
 // Klickar igenom hela sidan i headless Chromium och rapporterar konsolfel.
-// node verktyg/provkor.mjs [adress] [mapp för bilder]     Standard: http://localhost:5173/index.html och .foto/provkor
+// node verktyg/provkor.mjs [adress] [mapp för bilder] [dator|mobil]     Standard: http://localhost:5173/index.html, .foto/provkor och båda delarna
+// Delarna går att köra samtidigt i var sin mapp.
 // PROV_TOM=1 byter ut de tunga delarna mot tomma, för att snabbt prova bara gränssnittet (kräver dev-servern).
 // Använder samma lås som foto.mjs, så att högst två webbläsare körs samtidigt.
 import { createRequire } from 'node:module'
@@ -8,7 +9,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeSync } f
 const require = createRequire(import.meta.url)
 let pw
 try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
-const [adress = 'http://localhost:5173/index.html', mapp = new URL('../.foto/provkor', import.meta.url).pathname] = process.argv.slice(2)
+const [adress = 'http://localhost:5173/index.html', mapp = new URL('../.foto/provkor', import.meta.url).pathname, bara] = process.argv.slice(2)
 const lasmapp = new URL('../.foto/', import.meta.url).pathname
 mkdirSync(mapp, { recursive: true })
 mkdirSync(lasmapp, { recursive: true })
@@ -71,6 +72,7 @@ async function steg(namn, gor) {
 const bild = (s, n) => s.screenshot({ path: `${mapp}/${n}.png` })
 
 try {
+  if (bara !== 'mobil') {
   const s = await oppna({ vag: '?prov' })
   await steg('laddskärmen visar förlopp', async () => {
     await s.waitForFunction(() => Number(document.querySelector('.forlopp')?.getAttribute('aria-valuenow')) > 12)
@@ -78,8 +80,12 @@ try {
     return s.textContent('.forlopp')
   })
   await steg('världen blir klar', async () => { await klar(s); return JSON.stringify(await s.evaluate(() => window.__varld.info)) })
-  await steg('inledande åkning rör kameran', async () => { const a = await kamera(s); await s.waitForTimeout(1500); return avstand(a, await kamera(s)) > 0.02 })
-  await steg('åkningen avbryts när man drar', async () => {
+  await steg('sidan börjar med en kameratur över hela gatan', async () => {
+    const a = await kamera(s)
+    await s.waitForTimeout(3000)
+    return avstand(a, await kamera(s)) > 0.1 && a[1] > 30 && (await s.locator('.vyer [aria-pressed=true]').textContent()) === 'Hela gatan' && (await s.getByRole('heading', { name: 'Så tittar du runt' }).isVisible())
+  })
+  await steg('turen stannar när man drar', async () => {
     const r = await s.locator('.duk').boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2
     await s.mouse.move(x, y); await s.mouse.down(); await s.mouse.move(x + 40, y + 5, { steps: 3 }); await s.mouse.up()
     await stilla(s)
@@ -94,14 +100,54 @@ try {
       return avstand(a, b) > 1 && (await s.locator('.vyer [aria-pressed=true]').textContent()) === namn ? `flyttad ${avstand(a, b).toFixed(1)} m` : false
     })
   }
-  await steg('piltangent vrider', async () => {
+  await steg('piltangenterna går framåt, i ögonhöjd', async () => {
     const a = await kamera(s)
     await s.locator('.duk').focus()
-    await s.keyboard.down('ArrowRight'); await s.waitForTimeout(900); await s.keyboard.up('ArrowRight')
-    return avstand(a, await stilla(s)) > 0.3
+    await s.keyboard.down('ArrowUp'); await s.waitForTimeout(5000)
+    const lyser = await s.locator('.kors [data-k=fram][data-ned]').count()
+    await s.keyboard.up('ArrowUp')
+    const b = await stilla(s)
+    await bild(s, '3-gar')
+    const guide = await s.getByRole('heading', { name: 'Du går på gatan' }).isVisible(), svar = `gick ${avstand(a, b).toFixed(1)} m, höjd ${b[1].toFixed(1)}, pilen lyser: ${lyser === 1}, guiden: ${guide}`
+    if (lyser !== 1 || avstand(a, b) < 1 || b[1] > 4 || !guide) throw new Error(svar)
+    return svar
+  })
+  await steg('klick på marken går dit', async () => {
+    const r = await s.locator('.duk').boundingBox(), a = await kamera(s)
+    await s.mouse.click(r.x + r.width * 0.6, r.y + r.height * 0.8)
+    await s.waitForTimeout(1500)
+    const b = await stilla(s)
+    return avstand(a, b) > 0.8 ? `gick ${avstand(a, b).toFixed(1)} m` : false
+  })
+  await steg('tangenterna går vidare efter ett klick på Jul', async () => {
+    await s.locator('.vaxel label', { hasText: 'Jul' }).click(); await lugn(s)
+    const a = await kamera(s)
+    await s.keyboard.down('KeyS'); await s.waitForTimeout(3000); await s.keyboard.up('KeyS')
+    const b = await stilla(s), jul = await s.evaluate(() => document.documentElement.dataset.lage)
+    await s.locator('.vaxel label', { hasText: 'Dag' }).click(); await lugn(s)
+    if (jul !== 'jul' || avstand(a, b) < 0.5) throw new Error(`läget är ${jul}, gick ${avstand(a, b).toFixed(1)} m`)
+    return `gick ${avstand(a, b).toFixed(1)} m`
+  })
+  await steg('Esc går upp till hela gatan', async () => {
+    await s.keyboard.press('Escape')
+    await s.waitForFunction(() => window.__varld.kamera.position.y > 45)
+    return (await s.locator('.vyer [aria-pressed=true]').textContent()) === 'Hela gatan'
+  })
+  await steg('Gå på gatan och Sluta gå', async () => {
+    await s.getByRole('button', { name: 'Gå på gatan' }).click()
+    await s.waitForFunction(() => window.__varld.kamera.position.y < 6)
+    await stilla(s)
+    await bild(s, '3-gatan')
+    await s.getByRole('button', { name: 'Sluta gå' }).click()
+    await s.waitForFunction(() => window.__varld.kamera.position.y > 45)
+    return s.getByRole('button', { name: 'Gå på gatan' }).isVisible()
   })
   await steg('kameran går aldrig under marken eller in i huset', async () => {
-    await s.keyboard.down('ArrowDown'); await s.keyboard.down('+'); await s.waitForTimeout(3500); await s.keyboard.up('ArrowDown'); await s.keyboard.up('+')
+    await s.getByRole('button', { name: 'Entrén' }).click()
+    await stilla(s)
+    const r = await s.locator('.duk').boundingBox()
+    await s.mouse.move(r.x + r.width / 2, r.y + r.height / 2)
+    for (let i = 0; i < 14; i++) { await s.mouse.wheel(0, -240); await s.waitForTimeout(120) }
     const p = await stilla(s)
     await bild(s, '3-narmast')
     return p[1] >= 0.5 ? `höjd ${p[1].toFixed(2)} m` : false
@@ -192,7 +238,9 @@ try {
     return s.evaluate(() => !!window.__varld)
   })
   await s.context().close()
+  }
 
+  if (bara !== 'dator') {
   const m = await oppna({ vag: '?lage=jul&vy=entre&prov', viewport: { width: 375, height: 740 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })
   await steg('mobil: länk till jul och entrén, utan inledande åkning', async () => {
     await klar(m)
@@ -207,12 +255,30 @@ try {
     const laga = [...document.querySelectorAll('.rad button')].filter((e) => e.getBoundingClientRect().height < 43.5)
     return !ute.length && !laga.length
   }))
+  await steg('mobil: tryck på gatan går dit, och pilen går framåt', async () => {
+    await m.getByRole('button', { name: 'Hela gatan' }).tap()
+    await m.waitForFunction(() => window.__varld.kamera.position.y > 45)
+    await m.waitForTimeout(1500)
+    const r = await m.locator('.duk').boundingBox()
+    await m.touchscreen.tap(r.x + r.width * 0.5, r.y + r.height * 0.6)
+    await m.waitForFunction(() => window.__varld.kamera.position.y < 6)
+    const a = await stilla(m), k = await m.locator('.kors [data-k=fram]').boundingBox(), c = await m.context().newCDPSession(m)
+    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: k.x + 20, y: k.y + 20 }] })
+    await m.waitForTimeout(3000)
+    await bild(m, '11-mobil-gar')
+    await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    const b = await stilla(m)
+    await m.getByRole('button', { name: 'Entrén' }).tap()
+    await stilla(m)
+    return avstand(a, b) > 0.8 ? `gick ${avstand(a, b).toFixed(1)} m` : false
+  })
   await steg('mobil: dra med ett finger vrider', async () => {
     const a = await kamera(m), c = await m.context().newCDPSession(m), t = (type, x) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 300 }] })
     await t('touchStart', 180); for (let x = 180; x > 90; x -= 15) await t('touchMove', x); await t('touchEnd', 90)
     return avstand(a, await stilla(m)) > 0.2
   })
   await m.context().close()
+  }
 } catch (e) { console.log('AVBRÖTS', e.message.slice(0, 400)); fel.push(e.message) } finally { await lasare.close(); slapp() }
 const daliga = prov.filter((p) => !p.ok).length
 console.log(`\n${prov.length - daliga} av ${prov.length} steg fungerade. ${fel.length ? `Konsolen:\n${[...new Set(fel)].join('\n')}` : 'Inga fel eller varningar i konsolen.'}`)
