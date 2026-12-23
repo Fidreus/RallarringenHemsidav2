@@ -167,7 +167,8 @@ export function sakmaterial(karta: Texture, o: { sno?: number; /** x, y, z = lam
   let glod: Nod = farg.mul(y.z.max(0).mul(T.step(y.z, 9)).mul(uNatt).add(y.z.negate().max(0)))
   if (o.lampor) {
     const nr = (n: number) => T.step(y.z.sub(10 + n).abs(), 0.1)
-    glod = glod.add(T.mix(T.vec3(7, 0.35, 0.12), T.vec3(0.35, 6, 0.9), o.lampor.w).mul(nr(0).mul(o.lampor.x).add(nr(1).mul(o.lampor.y)).add(nr(2).mul(o.lampor.z))))
+    // Starkast mitt i glaset. Ljusare än så här blir rött och grönt vitt i tonkurvan
+    glod = glod.add(T.mix(T.vec3(2.1, 0.02, 0.01), T.vec3(0.02, 1.5, 0.2), o.lampor.w).mul(T.normalViewGeometry.z.max(0).pow(6).mul(1.1).add(0.5)).mul(nr(0).mul(o.lampor.x).add(nr(1).mul(o.lampor.y)).add(nr(2).mul(o.lampor.z))))
   }
   m.emissiveNode = glod
   if (o.sno) sno(m, T.step(-0.5, y.y).mul(o.sno))

@@ -61,7 +61,7 @@ export async function skapaTrad(kvalitet: Kvalitet) {
   const grupp = new Group(), buf = await hamta(`${import.meta.env.BASE_URL}tillgangar/vaxter/trad.bin`), lag = kvalitet === 'lag', trad = lag ? NARA.slice(0, 6) : NARA
   const o = new Object3D(), q = new Quaternion(), q0 = new Quaternion(), p = new Vector3(), a = new Vector3(), b = new Vector3(), c = new Vector3(), r = slump(3030)
   const matris = (t: Trad) => { o.position.set(t.x, 0, t.z); o.rotation.set(0, t.v, 0); o.scale.setScalar(t.s); o.updateMatrix(); return new Matrix4().copy(o.matrix) }
-  const kort = new Kortsats(PLAN, bladMaterial({ ro: 0.8, genom: 0.6, sno: [0.1, 0.62], vinterton: [0.95, 0.95, 0.95], nara: 18, finblad: true, kvalitet }))
+  const kort = new Kortsats(PLAN, bladMaterial({ ro: 0.8, genom: 0.6, sno: [0.1, 0.62], vinterton: [0.95, 0.95, 0.95], nara: 18, finblad: 1, kvalitet }))
   const ved = { b: vedmaterial(true), r: vedmaterial(false) }
   for (const sort of ['bjork1', 'bjork2', 'rund'] as Sort[]) {
     const hit = trad.filter((t) => t.sort === sort), m = META[sort]

@@ -10,7 +10,7 @@
  */
 import { slump } from '../../varld/slump'
 import type { Lage } from '../../varld/typer'
-import { GREPP, greppPa, ratt, vinkel } from './fysik'
+import { GREPP, greppPa, maxGir, ratt, vinkel } from './fysik'
 import { POLR } from './saker'
 import { FORARE, STEG, TOPPFART, type Bana, type Banpunkt, type Foremal, type ForarId, type Kart, type P2, type Styrning, type Svarighet } from './typer'
 
@@ -57,9 +57,9 @@ interface Niva {
   girig: number
 }
 const NIVA: Record<Svarighet, Niva> = {
-  lugn: { fart: 0.69, kurva: 0.78, form: 0.02, sladd: 0, genvag: 0, snodd: 0.15, mitt: -44, bredd: 40, slarv: 0.5, tanka: 3.5, skona: 25, girig: 0.35 },
-  lagom: { fart: 0.76, kurva: 0.86, form: 0.02, sladd: 0.15, genvag: 0.15, snodd: 0.11, mitt: -38, bredd: 42, slarv: 0.25, tanka: 1.8, skona: 11, girig: 0.6 },
-  vild: { fart: 0.852, kurva: 0.95, form: 0.02, sladd: 0.45, genvag: 0.5, snodd: 0.09, mitt: -36, bredd: 42, slarv: 0.08, tanka: 0.7, skona: 4, girig: 0.9 }
+  lugn: { fart: 0.69, kurva: 0.78, form: 0.02, sladd: 0, genvag: 0, snodd: 0.15, mitt: -46, bredd: 55, slarv: 0.5, tanka: 3.5, skona: 25, girig: 0.35 },
+  lagom: { fart: 0.825, kurva: 0.86, form: 0.02, sladd: 0.15, genvag: 0.15, snodd: 0.11, mitt: -32, bredd: 58, slarv: 0.25, tanka: 1.8, skona: 11, girig: 0.6 },
+  vild: { fart: 0.935, kurva: 0.97, form: 0.02, sladd: 0.45, genvag: 0.5, snodd: 0.09, mitt: -30, bredd: 55, slarv: 0.08, tanka: 0.7, skona: 4, girig: 0.9 }
 }
 
 /** Så är de. Skillnaderna ska märkas i hur de kör, inte i vem som vinner: `fart` jämnar ut det som resten ger. */
@@ -76,11 +76,11 @@ interface Lynne {
 }
 const LYNNE: Record<ForarId, Lynne> = {
   rav: { linje: 0, vandrar: 0.3, sladd: 1, vajer: 1, kastar: 1, genvag: 1, fart: 1 }, //              slug, kör rent
-  alg: { linje: -0.45, vandrar: 0.25, sladd: 0.75, vajer: 0.35, kastar: 0.7, genvag: 0.5, fart: 1 }, // breda svängar, viker inte
-  igelkott: { linje: 0.35, vandrar: 0.15, sladd: 0.6, vajer: 1, kastar: 0.8, genvag: 0.3, fart: 1 }, // tätt i innerkurvan
-  skata: { linje: -0.1, vandrar: 0.5, sladd: 1.2, vajer: 0.8, kastar: 1.2, genvag: 0.8, fart: 1 }, //  sladdar jämt
-  ekorre: { linje: 0.1, vandrar: 0.95, sladd: 1, vajer: 1, kastar: 1.3, genvag: 1.6, fart: 1 }, //     far omkring, älskar rampen
-  gravling: { linje: 0.15, vandrar: 0.2, sladd: 0.85, vajer: 0.15, kastar: 1, genvag: 0.6, fart: 1 } // rak i ryggen, knuffas
+  alg: { linje: -0.45, vandrar: 0.25, sladd: 0.75, vajer: 0.35, kastar: 0.7, genvag: 0.5, fart: 1.017 }, // breda svängar, viker inte
+  igelkott: { linje: 0.35, vandrar: 0.15, sladd: 0.85, vajer: 1, kastar: 0.8, genvag: 0.3, fart: 1.008 }, // tätt i innerkurvan
+  skata: { linje: -0.1, vandrar: 0.5, sladd: 1.2, vajer: 0.8, kastar: 1.2, genvag: 0.8, fart: 0.995 }, //  sladdar jämt
+  ekorre: { linje: 0.1, vandrar: 0.95, sladd: 1, vajer: 1, kastar: 1.3, genvag: 1.6, fart: 1.006 }, //     far omkring, älskar rampen
+  gravling: { linje: 0.15, vandrar: 0.2, sladd: 0.85, vajer: 0.15, kastar: 1, genvag: 0.6, fart: 0.991 } // rak i ryggen, knuffas
 }
 
 /** Genvägen över den stora rampen: rakt fram på östra skänkeln, en båge upp på rampens linje, hoppet och ut på västra skänkeln. En punkt per meter. */
@@ -104,6 +104,7 @@ function genvagen(bana: Bana): Genvag | null {
 }
 
 const MARGINAL = 0.85 // från kartens mitt till asfaltens kant eller balarna
+const TRANGT = 2.5 // smalare än så går inte två i bredd
 const TANKTAKT = 8 // steg mellan besluten
 const LUGNFART = 8.5 // efter målgången
 
@@ -123,6 +124,8 @@ interface Sinne {
   /** Avvikelse från bästa spåret nu och vart den är på väg. */
   avv: number
   avvMal: number
+  /** Extra utslag direkt när någon är för nära i sidled. */
+  undan: number
   /** Vandringen: två svängningar i egen takt. */
   fas: number
   takt: number
@@ -130,6 +133,8 @@ interface Sinne {
   kurva: boolean
   tak: number
   kurvtak: number
+  /** Hur fort det går att köra för de andra. */
+  hinder: number
   still: number
   /** Hur länge den varit utanför gatan. */
   vilse: number
@@ -154,7 +159,7 @@ interface Sinne {
 export interface Forarval { arstid: Lage; svarighet: Svarighet; fro: number }
 
 export function skapaForare(bana: Bana, val: Forarval): Forare {
-  const niva = NIVA[val.svarighet], n = bana.punkter.length, L = bana.langd, ds = L / n, sinnen: Sinne[] = [], P = { x: 0, z: 0, rikt: 0 }, vinter = val.arstid === 'jul' ? 0.88 : 1
+  const niva = NIVA[val.svarighet], n = bana.punkter.length, L = bana.langd, ds = L / n, sinnen: Sinne[] = [], P = { x: 0, z: 0, rikt: 0 }, vinter = val.arstid === 'jul' ? 0.94 : 1
   const varv = (d: number) => { d %= L; return d > L / 2 ? d - L : d < -L / 2 ? d + L : d }
   const vid = (s: number): Banpunkt => bana.punkter[Math.floor((((s % L) + L) % L) / ds) % n]
   const paket = bana.paket.map((p) => bana.narmast(p.x, p.z))
@@ -163,21 +168,36 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
   /** Så långt fram siktar man. */
   const sikt = (fart: number) => 2.4 + 0.36 * fart
 
+  // Var i fältet var och en hör hemma just i dag. Jämnt spritt, annars klumpar de ihop sig
+  const blanda = slump(val.fro + 77), ordning = [0, 1, 2, 3, 4, 5]
+  for (let i = 5; i > 0; i--) { const j = Math.floor(blanda() * (i + 1)), t = ordning[i]; ordning[i] = ordning[j]; ordning[j] = t }
+
   const sinne = (k: Kart) => (sinnen[k.id] ??= (() => {
     const rnd = slump(val.fro + 7919 * (k.id + 1))
     rnd()
     return {
-      rnd, form: (rnd() + rnd() - 1) * niva.form, snodd: niva.mitt + (rnd() * 2 - 1) * niva.bredd, seg: rnd() * 0.2 - 0.03, tank: k.id, avv: k.sida - vid(k.s).spar, avvMal: 0, fas: rnd() * 6.28, takt: 0.5 + rnd() * 0.5, sladd: 0, kurva: false, tak: 99, kurvtak: 99,
+      rnd, form: (rnd() + rnd() - 1) * niva.form, snodd: niva.mitt + ((2 * (ordning.indexOf(k.id) + rnd())) / ordning.length - 1) * niva.bredd, seg: rnd() * 0.2 - 0.03, tank: k.id, avv: k.sida - vid(k.s).spar, avvMal: 0, undan: 0, fas: rnd() * 6.28, takt: 0.5 + rnd() * 0.5, sladd: 0, kurva: false, tak: 99, kurvtak: 99, hinder: 99,
       still: 0, vilse: 0, back: 0, ggr: 0, rattat: 0, vanta: 0, haft: false, sedan: 0, genvag: -1, villGenvag: false, genvagstid: 0, platta: -1, fil: false, sida: 0, sidtid: 0,
       ut: { styr: 0, gas: 0, broms: 0, sladd: false, sak: false, bakat: false, tillbaka: false }
     }
   })())
 
+  /** Spelaren får alltid lite extra plats. */
+  const hansyn = (o: Kart, vajer: number) => o.manniska ? Math.max(0.8, vajer) + 0.25 : vajer
+
   const kant = { lo: 0, hi: 0 }
-  /** Hur långt åt vänster och höger man kan sikta i en punkt, om man ska hinna undan för nästa halmbal. */
-  function kanter(s: number) {
+  /** Balar mitt i gatan: från och till. Där går det att köra på båda sidor. */
+  const mitt = bana.vaggar.filter((w) => w.slag === 'halm').map((w) => [bana.narmast(...w.a), bana.narmast(...w.b)]).filter((q) => q.every((e) => Math.abs(e.sida) < 0.7)).flat().map((e) => e.s)
+  const mitt0 = Math.min(...mitt), mitt1 = Math.max(...mitt), BAL = 0.42
+
+  /** Hur långt åt vänster och höger man kan sikta i en punkt, om man ska hinna undan för det som smalnar av längre fram. */
+  function kanter(s: number, sida: number) {
     kant.lo = -9; kant.hi = 9
-    for (let d = -2; d < 5; d += ds) { const q = vid(s + d); kant.lo = Math.max(kant.lo, MARGINAL - q.vanster); kant.hi = Math.min(kant.hi, q.hoger - MARGINAL) }
+    for (let d = -2; d < 13; d += ds) {
+      const q = vid(s + d), hinner = Math.max(0, d - 4) * 0.28, delad = (((s + d) % L) + L) % L
+      kant.lo = Math.max(kant.lo, MARGINAL - q.vanster - hinner); kant.hi = Math.min(kant.hi, q.hoger - MARGINAL + hinner)
+      if (delad > mitt0 - 1 && delad < mitt1 + 0.5) { if (sida < 0) kant.hi = Math.min(kant.hi, hinner - BAL - MARGINAL); else kant.lo = Math.max(kant.lo, BAL + MARGINAL - hinner) }
+    }
     if (kant.lo > kant.hi) kant.lo = kant.hi = (kant.lo + kant.hi) / 2
   }
 
@@ -186,12 +206,24 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
     const lynne = LYNNE[k.forare], fart = Math.max(0, k.fart), dar = vid(k.s + sikt(fart)).spar, jag = k.sida - vid(k.s).spar
     let vill = lynne.linje + lynne.vandrar * Math.sin(v.tid * m.takt + m.fas) * Math.sin(v.tid * m.takt * 0.37 + m.fas * 2)
 
+    // Så fort vill den köra just nu
+    let topp = TOPPFART * (0.6 + 0.4 * FORARE[k.forare].topp) * niva.fart * lynne.fart * (1 + m.form)
+    // Alla kommer inte iväg lika bra. Det drar ut fältet innan första kurvan
+    topp *= 1 - m.seg * klamp(1 - v.tid / 22, 0, 1)
+    if (v.manniska && k.mal === null) {
+      const fore = k.strack - v.manniska.strack - m.snodd * klamp(k.strack / (0.6 * L), 0, 1)
+      // Den som är utom synhåll får vänta in, eller skynda på, lite till
+      topp *= 1 - niva.snodd * (klamp(fore / 30, -1, 1) + klamp((fore - 30) / 45, 0, 1) - klamp((-fore - 40) / 60, 0, 0.7))
+    }
+
     // Hur brett är det där framme, och hur fort bär nästa kurva?
     let tak = 99
     const fram = 4 + 0.5 * fart, modig = niva.kurva * vinter * (1 + m.form)
-    for (let d = 0; d < fram; d += ds) tak = Math.min(tak, vid(k.s + d).fart * modig + 0.5 + d * 0.12)
-    kanter(k.s + sikt(fart))
+    for (let d = 0; d < fram; d += ds) tak = Math.min(tak, vid(k.s + d).fart * modig + d * 0.12)
+    kanter(k.s + sikt(fart), k.sida)
     let lo = kant.lo - dar, hi = kant.hi - dar
+    const trangt = hi - lo < TRANGT, kurvtak = tak
+    tak = 99 // härifrån gäller det de andra kartarna
 
     if (k.mal !== null) vill = 1.6 // rullar vidare till höger och lämnar plats
     else if (!k.sak && k.lottar <= 0) {
@@ -230,36 +262,42 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
     }
     for (const o of v.karts) {
       if (o === k || Math.abs(o.sida) > 7) continue
-      // Spelaren får alltid lite extra plats
-      const d = varv(o.s - k.s), fortare = k.fart - o.fart, avv = o.sida - vid(o.s).spar, isar = jag - avv, vajer = o.manniska ? Math.max(0.8, lynne.vajer) + 0.25 : lynne.vajer
-      if (d > 1.7 && d < 4.5 + Math.max(0, fortare) * 1.6 && fortare > -0.6) {
-        undvik(avv, 1 + 0.65 * vajer, false)
-        // Ut i sidled först och förbi sedan, inte rakt in i stötfångaren
-        if (Math.abs(isar) < 1.15) tak = Math.min(tak, Math.max(4, o.fart + (d - 1.6 - 0.9 * vajer) * 1.6))
-      } else if (d > -1.9 && d <= 1.7) {
-        // Bredvid varandra: glid isär. Räcker inte gatan till två får den som är bakom släppa
-        const plats = 1.5 + 0.7 * vajer
-        if (Math.abs(isar) < plats) vill = isar < 0 ? Math.min(vill, avv - plats) : Math.max(vill, avv + plats)
-        if (d > 0.2 && Math.abs(isar) < 1.35 && (isar < 0 ? avv - 1.3 < lo : avv + 1.3 > hi)) tak = Math.min(tak, o.fart - 0.8)
-      }
+      const d = varv(o.s - k.s), fortare = k.fart - o.fart, avv = o.sida - vid(o.s).spar
+      // Går inte två i bredd där framme får den som är efter vänta på sin tur
+      if (trangt && d > 0 && d < 4.5 && k.turbo <= 0) { tak = Math.min(tak, Math.max(4, o.fart + (d - 3) * 0.9)); if (d > 1.7) continue }
+      if (d <= 1.7 || d >= 4.5 + Math.max(0, fortare) * 1.6 || fortare <= -0.6) continue
+      // Med turbo eller i suget är man snart förbi: ut ordentligt åt sidan
+      const vajer = Math.max(hansyn(o, lynne.vajer), k.turbo > 0 || k.sug > 0.4 ? 0.9 : 0)
+      // Är den lika snabb är det ingen idé att tränga sig förbi. Ligg kvar en bit bakom
+      if (o.fart + 0.35 > topp && k.turbo <= 0 && k.sug < 0.4 && Math.abs(jag - avv) < 2) { tak = Math.min(tak, Math.max(4, o.fart + (d - 3.6) * 0.8)); if (Math.abs(jag - avv) < 1.2) continue }
+      undvik(avv, 1 + 0.65 * vajer, false)
+      // Ut i sidled först och förbi sedan, inte rakt in i stötfångaren
+      if (Math.abs(jag - avv) < 1.15) tak = Math.min(tak, Math.max(4, o.fart + (d - 1.6 - 0.9 * vajer) * 1.6))
     }
     for (const f of v.foremal) {
       if (f.slag !== 'pol' || (f.id * 7919 + k.id * 3571) % 100 < niva.slarv * 100 || Math.hypot(f.x - k.x, f.z - k.z) > 22) continue
       const q = bana.narmast(f.x, f.z), d = varv(q.s - k.s)
       if (d > 0.5 && d < 7 + fart * 0.8) undvik(q.sida - vid(q.s).spar, POLR + 0.75, true)
     }
-    m.avvMal = klamp(vill, lo, hi)
-    m.kurvtak = tak
-
-    let topp = TOPPFART * (0.6 + 0.4 * FORARE[k.forare].topp) * niva.fart * lynne.fart * (1 + m.form)
-    // Alla kommer inte iväg lika bra. Det drar ut fältet innan första kurvan
-    topp *= 1 - m.seg * klamp(1 - v.tid / 22, 0, 1)
-    if (v.manniska && k.mal === null) {
-      const fore = k.strack - v.manniska.strack - m.snodd * klamp(k.strack / (1.5 * L), 0, 1)
-      // Den som är utom synhåll framför får vänta in lite till
-      topp *= 1 - niva.snodd * (klamp(fore / 45, -1, 1) + klamp((fore - 60) / 80, 0, 0.8))
+    // Bredvid varandra: glid isär, och den som är lite bakom släpper av. Då blir det en knuff och inte en hel raksträcka hjul mot hjul.
+    // Räknas sist, så att ingen väjer för den framför rakt in i den som ligger bredvid
+    let golv = -99, over = 99
+    m.undan = 0
+    for (const o of v.karts) {
+      if (o === k || Math.abs(o.sida) > 7) continue
+      const d = varv(o.s - k.s)
+      if (d <= -1.9 || d > 1.7) continue
+      const avv = o.sida - vid(o.s).spar, isar = jag - avv, vajer = hansyn(o, lynne.vajer), plats = 1.5 + 0.7 * vajer
+      if (Math.abs(isar) < plats + 0.8) { if (isar < 0) over = Math.min(over, avv - plats); else golv = Math.max(golv, avv + plats) }
+      m.undan += klamp(plats - Math.abs(isar), 0, 1) * tecken(isar) * (o.manniska ? 1.2 : 0.8)
+      if (d > (o.manniska ? -0.4 : 0.2) && Math.abs(isar) < (o.manniska ? 1.5 : 1.3)) tak = Math.min(tak, o.fart - (o.manniska ? 1.2 : 0.7 * vajer))
     }
-    m.tak = k.mal !== null ? LUGNFART : Math.min(topp, tak)
+    vill = golv > over ? (golv + over) / 2 : klamp(vill, golv, over)
+    m.avvMal = klamp(vill, lo, hi)
+    m.kurvtak = kurvtak
+    m.hinder = tak
+
+    m.tak = k.mal !== null ? LUGNFART : Math.min(topp, tak, kurvtak)
   }
 
   /** Är det läge? Ger true när knappen ska tryckas. */
@@ -274,6 +312,7 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
       if (genvag && m.villGenvag && lange < 16 && varv(genvag.s - k.s) > -4 && varv(genvag.s - k.s) < 130 && k.sak === 'bulle') return false
       for (let d = 0; d < 26; d += 2) if (Math.abs(vid(k.s + d).krok) > 0.035) return false
       if (Math.abs(k.sida - vid(k.s).spar) > 3.5) return false
+      if (lange < 9) for (const o of v.karts) { const d = varv(o.s - k.s); if (o !== k && d > 0 && d < 9 && Math.abs(o.sida - k.sida) < 1.4) return false } // inte rakt in i någon
       m.vanta = v.tid + 1.4 + m.rnd()
       return true
     }
@@ -344,17 +383,21 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
 
       m.avv = mot(m.avv, m.avvMal, (k.sladd ? 1.2 : 3) * STEG)
       const fram = sikt(Math.max(0, k.fart)), q = vid(k.s + fram)
-      if (!m.fil) kanter(k.s + fram)
-      bana.punkt(k.s + fram, m.fil ? q.spar + m.avv : klamp(q.spar + m.avv, kant.lo, kant.hi), P)
+      if (!m.fil) kanter(k.s + fram, k.sida)
+      bana.punkt(k.s + fram, m.fil ? q.spar + m.avv : klamp(q.spar + m.avv + m.undan, kant.lo, kant.hi), P)
       // I en sladd går karten snett: sikta med farten, inte med nosen
       const dx = P.x - k.x, dz = P.z - k.z, d = Math.hypot(dx, dz) || 1, fel = vinkel(Math.atan2(-dx, -dz) - (k.sladd ? Math.atan2(-k.vx, -k.vz) : k.rikt))
       u.styr = ratt(k, ((-2 * Math.sin(fel)) / d) * Math.max(3, k.fart) * 1.05, val.arstid)
       m.rattat = u.styr
 
       // Med turbo får det gå undan på raksträckan, men inte in i nästa kurva
-      const tak = k.turbo > 0 ? m.kurvtak + 1 : m.tak
+      const tak = k.turbo > 0 ? Math.min(m.kurvtak + 1, m.hinder) : m.tak
       if (k.fart > tak + 0.1) u.gas = 0
       if (k.fart > tak + 2 && !k.sladd) u.broms = klamp((k.fart - tak - 2) / 2, 0.2, 1)
+      if (k.fart > m.hinder + 0.8 && !k.sladd) u.broms = Math.max(u.broms, klamp((k.fart - m.hinder) / 3, 0.2, 0.8))
+      // Räcker inte ratten till så går det för fort
+      const over = Math.abs(u.styr) > 0.96 && k.fart > 5 && !k.sladd ? Math.abs((2 * Math.sin(fel)) / d) * k.fart / maxGir(k.fart, vinter) : 0
+      if (over > 1.15) { u.gas = 0; u.broms = Math.max(u.broms, klamp(over - 1.15, 0, 0.8)) }
 
       // Sladden: in i kurvan i god tid, ut när den rätar ut sig. Varje kurva bestäms en gång
       let krok = 0, kvar = 0

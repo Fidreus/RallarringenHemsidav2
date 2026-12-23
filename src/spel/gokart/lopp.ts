@@ -26,14 +26,15 @@ const LANGST = 420 //            ett lopp tar slut även om någon bara åker i 
 
 /** Rivstarten: gasen ska ner lite efter ettan. Sekunder före startskottet: tidigast, bäst, senast. */
 const RIVSTART = [1.15, 0.6, 0.08] as const
-const RIVTURBO = [0.45, 1.05] as const
+const RIVTURBO = [0.2, 0.6] as const
 const SPINNTID = 0.9
 
 const HITTR = 1.35 // så nära en gömd bulle ska man komma
 const INSPELNING = 6 // steg mellan lägena i ett spöke, 20 per sekund
 /** Sekunder innan man lyfts tillbaka: står fast med gasen nere, kör åt fel håll, kommer ingen vart. */
-const FAST = 2.8, BAKVAND = 3.5, INGENVART = 9
+const FAST = 2.2, BAKVAND = 3.5, INGENVART = 7
 const FREDAD = 1.5
+const GENVAGEN = 50 // meter: rampen över triangeln sparar 43. Längre kliv längs banan räknas inte förrän man är tillbaka där man var
 
 export interface Extra {
   /** Även kart 0 körs av datorn: för provkörningar, eller ett lopp att titta på bakom menyn. */
@@ -166,6 +167,7 @@ export function skapaLopp(val: Loppval, bana: Bana = skapaBana(val.arstid, val.l
   // --- Varven och placeringen ---------------------------------------------------------------------------------------------
   function rakna(k: Kart) {
     const m = minnen[k.id], d = varv(k.s - m.s)
+    if (Math.abs(d) > GENVAGEN) return
     m.s = k.s
     k.strack += d
     if (fri) return

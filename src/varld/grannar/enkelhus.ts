@@ -30,7 +30,8 @@ export interface Farger { fasad: V3; tak: V3; vind: V3; foder: V3; ranna: V3 }
 /** Ett hus egen ram med ritverktyg. X åt höger sett från gatan (åt vänster om huset är speglat), Z mot gatan. */
 export class Hus {
   readonly rnd: () => number
-  constructor(readonly l: Lager, readonly plats: Plats, readonly fin: boolean, readonly f: Farger, fro: number) { this.rnd = slump(fro) }
+  /** `langt`: huset står så långt bort att undersidor och runda rännor inte syns. */
+  constructor(readonly l: Lager, readonly plats: Plats, readonly fin: boolean, readonly f: Farger, fro: number, readonly langt = false) { this.rnd = slump(fro) }
 
   W = (p: V3): V3 => { const { o, ex, ez, s } = this.plats, x = p[0] * s; return [o[0] + ex[0] * x + ez[0] * p[2], p[1], o[1] + ex[1] * x + ez[1] * p[2]] }
   D = (d: V3): V3 => { const { ex, ez, s } = this.plats, x = d[0] * s; return [ex[0] * x + ez[0] * d[2], d[1], ex[1] * x + ez[1] * d[2]] }
@@ -58,7 +59,7 @@ export class Hus {
   }
 
   sadeltak(t: Takval) {
-    const { fin, l, f } = this, langsX = t.langs === 'x', a0 = langsX ? t.r.x0 : t.r.z0, a1 = langsX ? t.r.x1 : t.r.z1, c0 = langsX ? t.r.z0 : t.r.x0, c1 = langsX ? t.r.z1 : t.r.x1
+    const { fin, l, f, langt } = this, langsX = t.langs === 'x', a0 = langsX ? t.r.x0 : t.r.z0, a1 = langsX ? t.r.x1 : t.r.z1, c0 = langsX ? t.r.z0 : t.r.x0, c1 = langsX ? t.r.z1 : t.r.x1
     const halv = (c1 - c0) / 2, tan = Math.tan(t.lutning * RAD), cos = Math.cos(t.lutning * RAD), L = halv / cos, nock = t.fot + halv * tan, gavel = t.gavel ?? [true, true], TJ = 0.17
     const P = (a: number, c: number, y: number): V3 => (langsX ? [a, y, c] : [c, y, a]), ea: V3 = langsX ? [1, 0, 0] : [0, 0, 1]
     ;[-1, 1].forEach((s, k) => {
@@ -82,7 +83,8 @@ export class Hus {
         const [r0, r1] = rn, y = t.fot
         l.vagg.yta([P(r0, kant - s * 0.08, y - 0.1), P(r1, kant - s * 0.08, y - 0.1), P(r1, kant - s * 0.08, y + 0.03), P(r0, kant - s * 0.08, y + 0.03)].map(this.W), u, uw, Y, f.foder, [0, 0.3, 0.75, 0.6])
         l.vagg.yta([P(r0, kant - s * 0.08, y - 0.1), P(r1, kant - s * 0.08, y - 0.1), P(r1, kant - s * 0.95, y - 0.1), P(r0, kant - s * 0.95, y - 0.1)].map(this.W), [0, -1, 0], uw, u, f.foder, [0, 0.3, 0.6, 0.7])
-        l.vagg.ror([P(r0, kant + s * 0.02, y - 0.06), P(r1, kant + s * 0.02, y - 0.06)].map(this.W), 0.062, fin ? 6 : 4, f.ranna, [0, 0.4, 0.95, 0.4], fin)
+        if (langt) l.vagg.yta([P(r0, kant + s * 0.07, y - 0.12), P(r1, kant + s * 0.07, y - 0.12), P(r1, kant + s * 0.07, y), P(r0, kant + s * 0.07, y)].map(this.W), u, uw, Y, f.ranna, [0, 0.4, 0.95, 0.4])
+        else l.vagg.ror([P(r0, kant + s * 0.02, y - 0.06), P(r1, kant + s * 0.02, y - 0.06)].map(this.W), 0.062, fin ? 6 : 4, f.ranna, [0, 0.4, 0.95, 0.4], fin)
       }
       // Vindskivor
       ;[[a0, -1, gavel[0]], [a1, 1, gavel[1]]].forEach(([a, e, finns]) => {
@@ -91,6 +93,7 @@ export class Hus {
           const q = (x_: number, y_: number, z_: number) => this.W(plus(plus(plus(A, g, x_), v, y_), n, z_)), D: V4 = [0, 0.5, 0.95, 0.55], gw = this.D(g)
           l.vagg.yta([q(x, -0.04, z0), q(x, L + z0 * tan, z0), q(x, L + z1 * tan, z1), q(x, -0.04, z1)], gw, vw, nw, f.vind, D)
           l.vagg.yta([q(x, -0.04, z1), q(x, L + z1 * tan, z1), q(x - tj, L + z1 * tan, z1), q(x - tj, -0.04, z1)], nw, vw, gw, f.vind, D)
+          if (langt) return
           l.vagg.yta([q(x, -0.04, z0), q(x, L + z0 * tan, z0), q(x - tj, L + z0 * tan, z0), q(x - tj, -0.04, z0)], neg(nw), vw, gw, f.vind, [0, 0.5, 0.7, 0.55])
           l.vagg.yta([q(x, -0.04, z0), q(x, -0.04, z1), q(x - tj, -0.04, z1), q(x - tj, -0.04, z0)], neg(vw), gw, nw, f.vind, D)
         }
@@ -267,9 +270,9 @@ const SARDRAG: Record<number, { garage?: 'carport'; dorr?: string; foder?: strin
 }
 
 /** Hus typ A i förenklad form, med samma mått och öppningar som nr 66. `bart` = takfärg för ett hus utan slumpade tillägg. */
-export function husA(l: Lager, h: HusA, fin: boolean, bart?: string) {
+export function husA(l: Lager, h: HusA, fin: boolean, bart?: string, langt = false) {
   const r = slump(h.nr * 131 + 7), egen = SARDRAG[h.nr] ?? {}, fasad = fasadfarg(h.hex, h.nr), f: Farger = { fasad, tak: bart ? farg(bart) : taket(r, h.nr), vind: VIT, foder: VIT, ranna: bart || r() < 0.7 ? VIT : farg('#5b3a34') }
-  const hus = new Hus(l, h.plats, fin, f, h.nr * 77 + 3), tan = Math.tan(M.lutning * RAD), cos = Math.cos(M.lutning * RAD), X: V3 = [1, 0, 0], NX: V3 = [-1, 0, 0], Z: V3 = [0, 0, 1], NZ: V3 = [0, 0, -1]
+  const hus = new Hus(l, h.plats, fin, f, h.nr * 77 + 3, langt), tan = Math.tan(M.lutning * RAD), cos = Math.cos(M.lutning * RAD), X: V3 = [1, 0, 0], NX: V3 = [-1, 0, 0], Z: V3 = [0, 0, 1], NZ: V3 = [0, 0, -1]
   const topp = (z: number) => H + tan * Math.min(UT - z, DJ + UT + z) - 0.15 / cos, FZ = UB.djup + FR.utsprang, s = S + 0.06, GT = Math.tan(G.lutning * RAD), gk = -10, gt = (z: number) => G.takfot + GT * Math.min(0.4 - z, z - gk) - 0.15
   // Väggar
   hus.vagg([[UB.bredd, 0, 0], [B, 0, 0], [B, s, 0], [UB.bredd, s, 0]], Z, fasad, { takfot: S })
@@ -372,10 +375,10 @@ function solceller(hus: Hus, langs: 'x' | 'z', [a, b]: [number, number], fot: nu
 const inne = (p: P2, r: Rekt, m = 0) => p[0] > r.x0 - m && p[0] < r.x1 + m && p[1] > r.z0 - m && p[1] < r.z1 + m
 
 /** Övriga hus: en eller flera rektanglar med egna tak som skär in i varandra. */
-export function husR(l: Lager, h: HusR, fin: boolean) {
+export function husR(l: Lager, h: HusR, fin: boolean, langt = false) {
   const r = slump(h.id % 100003), dov = ['#8e2f25', '#c9a552', '#e2ddcf', '#8a8f8d', '#b9a88a', '#7d2c26', '#d9c48c', '#5d6a6c']
   const hex = h.hex ?? (h.slag === 'radhus' ? '#26272b' : h.slag === 'bod' || h.slag === 'garage' ? ['#8e2f25', '#cfcabd', '#3a3d40', '#b5ac9b'][Math.floor(r() * 4)] : dov[Math.floor(r() * dov.length)])
-  const fasad = fasadfarg(hex, h.nr ?? h.id), f: Farger = { fasad, tak: h.slag === 'villa' && r() < 0.25 ? farg('#4c4746') : taket(r, h.id), vind: VIT, foder: foderfarg(fasad, r()), ranna: r() < 0.6 ? VIT : farg('#4a3a36') }, hus = new Hus(l, h.plats, fin, f, h.id % 90001)
+  const fasad = fasadfarg(hex, h.nr ?? h.id), f: Farger = { fasad, tak: h.slag === 'villa' && r() < 0.25 ? farg('#4c4746') : taket(r, h.id), vind: VIT, foder: foderfarg(fasad, r()), ranna: r() < 0.6 ? VIT : farg('#4a3a36') }, hus = new Hus(l, h.plats, fin, f, h.id % 90001, langt)
   const smatt = h.slag === 'bod' || h.slag === 'garage', U = smatt ? 0.3 : 0.55, alla = h.delar.map((d) => ({ x0: d.x0 + U, x1: d.x1 - U, z0: d.z0 + U, z1: d.z1 - U }))
   if (h.slag === 'radhus') { radhus(hus, h, r); return }
   const dorrvagg = h.entre, spr: [number, number] | undefined = r() < 0.35 ? [1, 2] : undefined

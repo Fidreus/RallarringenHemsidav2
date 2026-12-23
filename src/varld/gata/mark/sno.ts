@@ -1,4 +1,5 @@
 // Snön på gatan: samma former som runt nr 66 (mark/sno.ts), men räknade ur avståndsfälten i stället för ur en färdig karta. Tjockleken lyfter nätet, det tunna (spår, sopade ytor) avgörs i materialet.
+import { MeshPhysicalNodeMaterial } from 'three/webgpu'
 import { uSno } from '../../miljo'
 import { textur } from '../../texturer'
 import { T, brus, brusCpu, brusTextur, lut, type Nod } from '../../mark/brus'
@@ -20,9 +21,9 @@ export function snotjocklek(k: Karta, x: number, z: number): number {
   if (v0 < 3) t += (0.12 + 0.15 * (b2 - 0.4)) * Math.exp(-v0 * v0) * mjuk(-0.1, 0.3, V) * mjuk(-0.05, 0.05, s)
   const kv = 1 - mjuk(-0.35, 0.02, V + 0.12 * (b2 - 0.5))
   if (kv > 0) t = t * (1 - kv) + Math.min(0.016, 0.01 + 0.012 * b1 * b1) * kv
-  // Plogvall, bruten vid infarterna. Längs gångvägarna är den låg
+  // Plogvall, bruten vid infarterna. Längs gångvägarna är den låg. Den får inte nå in i körbanan: där kör spelet
   const p = (V + (b1 - 0.5) * 0.25 + 0.02 - 0.3 * (grov - 1)) / (0.27 * grov)
-  if (p > -2.6 && p < 2.6) t += Math.exp(-p * p) * (0.11 + 0.2 * Math.min(1, Math.max(0, b2 * 1.5 - 0.25)) + 0.012 * b3) * mjuk(0.15, 0.75, S) * (k.gatkant(x, z) ? 1 : 0.35)
+  if (p > -2.6 && p < 2.6) t += Math.exp(-p * p) * (0.11 + 0.2 * Math.min(1, Math.max(0, b2 * 1.5 - 0.25)) + 0.012 * b3) * mjuk(0.15, 0.75, S) * mjuk(-0.5, -0.12, V) * (k.gatkant(x, z) ? 1 : 0.35)
   if (E < 0.4) t *= 0.03 + 0.97 * mjuk(-0.35, 0.2, E + 0.35 * (b2 - 0.5))
   return t * mjuk(0, 1.4, utanfor)
 }
@@ -92,6 +93,8 @@ export function laggSno(mat: Nod, s: Nod, p: Nod, f: Nod, ra: Nod, l: Nod, o: { 
   mat.colorNode = T.mix(f.mul(T.mix(1, vat, blot)), snofarg(s.y, b), s.x)
   mat.roughnessNode = T.mix(T.mix(ra, glans, blot.mul(0.8)), 0.82, s.x)
   mat.positionNode = T.positionGeometry.add(T.vec3(0, g.x.mul(uSno), 0))
+  // Våt mark i flack vinkel ska inte spegla det varma stråket vid horisonten (se snoPaMark i mark/sno.ts)
+  if (mat instanceof MeshPhysicalNodeMaterial) mat.specularIntensityNode = T.mix(1, 0.22, blot.mul(s.x.oneMinus()))
   // Markens lutning + ytans egen + snöns form och korn
   const lutn = T.normalGeometry.xz.div(T.normalGeometry.y).add(l.mul(s.x.mul(0.75).oneMinus())).add(s.zw.mul(s.x)).add(g.yz.mul(uSno))
   mat.normalNode = T.transformNormalToView(T.normalize(T.vec3(lutn.x, 1, lutn.y)))

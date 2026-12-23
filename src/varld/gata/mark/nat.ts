@@ -19,7 +19,7 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
   // --- Hur fint varje kvadratmeter behöver delas, och vilka ytor som finns där (bitar: 1 gata, 2 sten och trä, 4 grönt) ---
   const x0 = Math.ceil(k.X[0]) + 1, x1 = Math.floor(k.X[k.b - 1]) - 1, z0 = Math.ceil(k.Z[0]) + 1, z1 = Math.floor(k.Z[k.h - 1]) - 1, nx = x1 - x0, nz = z1 - z0
   const vill = new Float32Array(nx * nz).fill(32), slag = new Uint8Array(nx * nz), vagnara = new Float32Array(nx * nz).fill(99)
-  const inre = { x0: k.kx[1], x1: k.kx[2], z0: k.kz[1], z1: k.kz[2] }, fin = hog ? 0.25 : kval === 'mellan' ? 0.5 : 1, trad = hog ? 0.85 : 0.6
+  const inre = { x0: k.kx[1], x1: k.kx[2], z0: k.kz[1], z1: k.kz[2] }, fin = hog ? 0.25 : kval === 'mellan' ? 0.5 : 1, trad = hog ? 0.7 : 0.5
   for (let j = 0; j < nz; j++) {
     if (j % 24 === 0) await paus()
     for (let i = 0; i < nx; i++) {
@@ -27,12 +27,12 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
       // Utanför tomterna är kartan grövre: där räcker var fjärde punkt
       if (ute && (i & 1 || j & 1)) { const m = (j & ~1) * nx + (i & ~1); slag[n] = slag[m]; vagnara[n] = vagnara[m]; continue }
       const r = ute ? 1.8 : 0.9, v = k.prov(F.asfalt, X, Z), h = Math.max(k.prov(F.marksten, X, Z), k.prov(F.sten, X, Z), k.prov(F.tra, X, Z))
-      slag[n] = ute ? (v > -1.27 ? 1 : 0) | (h > -1.27 ? 2 : 0) | (Math.max(v, h) < 1.26 ? 4 : 0) : (v > -r ? 1 : 0) | (h > -r ? 2 : 0) | (Math.max(v, h) < r ? 4 : 0)
+      slag[n] = ute ? (v > -1.27 ? 1 : 0) | (h > -1.27 ? 2 : 0) | (Math.max(v, h) < 1.26 ? 4 : 0) : (v > -r ? 1 : 0) | (h > -0.76 ? 2 : 0) | (v < r && h < 0.8 ? 4 : 0) // stenens kant är rak, asfaltens krokig
       if (v > -0.8) vagnara[n] = 0
       if (ute) continue
       const kant = v < 0 ? -v : v
       if (kant < trad + 0.2) vill[n] = k.gatkant(X, Z) ? (kant < trad ? fin : 2 * fin) : hog ? 1 : 2
-      if (v < 0.6 && Math.abs(k.prov(F.skottat, X, Z)) < (hog ? trad : 0.32)) vill[n] = Math.min(vill[n], hog ? 0.5 : 1)
+      if (v < 0.6 && Math.abs(k.prov(F.skottat, X, Z)) < (hog ? trad : 0.2)) vill[n] = Math.min(vill[n], hog ? 0.5 : 1)
       if (avstRekt(X, Z, hal) < 1.5) vill[n] = Math.min(vill[n], 1) // hålets kant ligger på hela meter
     }
   }
@@ -42,7 +42,7 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
   await paus()
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const n = j * nx + i, d = vagnara[n], ytter = avstRekt(x0 + i, z0 + j, inre) > 0
-    vill[n] = Math.min(vill[n], ytter ? (d < 1 ? (hog ? 8 : 16) : 32) : d < 9 ? (hog ? 2 : 4) : d < 24 ? 4 : 8)
+    vill[n] = Math.min(vill[n], ytter ? (d < 1 ? (hog ? 8 : 16) : 32) : d < 9 ? (hog ? 2 : 4) : d < (hog ? 24 : 14) ? 4 : 8)
   }
   /** Minsta önskade ruta och alla ytslag inom en stor ruta. */
   const samla = (X: number, Z: number, s: number): [number, number] => {
@@ -66,7 +66,7 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
     if (s <= FIN) return false
     if (s > (s >= 1 ? samla(X, Z, s)[0] : vill[(Math.floor(Z) - z0) * nx + Math.floor(X) - x0])) return true
     // Husen, häckarna och stolparna står på hojd(x, z): nätet får inte avvika så att de svävar eller sjunker
-    return s > 1 && fel(X, Z, s) > (hog ? 0.018 : 0.045) * (avstRekt(X + s / 2, Z + s / 2, inre) > 0 ? 6 : 1)
+    return s > 1 && fel(X, Z, s) > (hog ? 0.02 : 0.06) * (avstRekt(X + s / 2, Z + s / 2, inre) > 0 ? 6 : 1)
   }
   const inuti = (L: number, i: number, j: number) => { const s = sida(L), X = i * s - HALV, Z = j * s - HALV; return X >= hal.x0 && X + s <= hal.x1 && Z >= hal.z0 && Z + s <= hal.z1 }
   const ko: [number, number, number][] = []
@@ -97,8 +97,8 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
   await paus()
 
   // --- Hörn och trianglar ---
-  const RUTOR = hog ? 2 : 1 // delar per led, så att det som ligger bakom kameran inte ritas
-  const hornId = new Map<number, number>(), PX: number[] = [], idx: number[][] = Array.from({ length: 3 * RUTOR * RUTOR }, () => []), N4 = (2 * HALV) / FIN + 1
+  const DEL = hog ? [[1, 2], [1, 2], [2, 2]] : [[1, 1], [1, 1], [1, 1]] // delar i x och z för gata, sten och grönt, så att det som ligger bakom kameran inte ritas
+  const hornId = new Map<number, number>(), PX: number[] = [], idx: number[][] = Array.from({ length: 12 }, () => []), N4 = (2 * HALV) / FIN + 1
   const horn = (X: number, Z: number) => {
     const n = Math.round((Z + HALV) / FIN) * N4 + Math.round((X + HALV) / FIN)
     let v = hornId.get(n)
@@ -120,8 +120,8 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
     const fin = (a: number, b: number) => lov.get(key(L, i + a, j + b)) === -1, ring: number[] = [], mitt: number[] = []
     const kant = (X0: number, Z0: number, X1: number, Z1: number, a: number, b: number) => { ring.push(horn(X0, Z0)); if (fin(a, b)) { mitt.push(ring.length); ring.push(horn((X0 + X1) / 2, (Z0 + Z1) / 2)) } }
     kant(X, Z, X, Z + s, -1, 0); kant(X, Z + s, X + s, Z + s, 0, 1); kant(X + s, Z + s, X + s, Z, 1, 0); kant(X + s, Z, X, Z, 0, -1)
-    const start = mitt.length ? mitt[0] : (i + j) & 1, q = klampRuta(X + s / 2, k, RUTOR) + klampRuta(Z + s / 2, k, RUTOR, true) * RUTOR
-    for (let t = 1; t + 1 < ring.length; t++) for (let b = 0; b < 3; b++) if (bits & (1 << b)) idx[b * RUTOR * RUTOR + q].push(ring[start], ring[(start + t) % ring.length], ring[(start + t + 1) % ring.length])
+    const start = mitt.length ? mitt[0] : (i + j) & 1
+    for (let b = 0; b < 3; b++) if (bits & (1 << b)) { const ut = idx[b * 4 + klampRuta(X + s / 2, k, DEL[b][0]) + klampRuta(Z + s / 2, k, DEL[b][1], true) * 2]; for (let t = 1; t + 1 < ring.length; t++) ut.push(ring[start], ring[(start + t) % ring.length], ring[(start + t + 1) % ring.length]) }
   }
   await paus()
 
@@ -137,7 +137,7 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
     sno[v * 4 + 3] = vildmark(k, X, Z)
   }
   const P = new BufferAttribute(pos, 3), Nn = new BufferAttribute(nor, 3), Sn = new BufferAttribute(sno, 4)
-  const gor = (b: number) => Array.from({ length: RUTOR * RUTOR }, (_, q) => idx[b * RUTOR * RUTOR + q]).filter((i) => i.length).map((i) => {
+  const gor = (b: number) => idx.slice(b * 4, b * 4 + 4).filter((i) => i.length).map((i) => {
     const g = new BufferGeometry()
     g.setAttribute('position', P); g.setAttribute('normal', Nn); g.setAttribute('sno', Sn)
     g.setIndex(n > 65535 ? new BufferAttribute(new Uint32Array(i), 1) : new BufferAttribute(new Uint16Array(i), 1))

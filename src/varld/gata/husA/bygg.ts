@@ -1,6 +1,6 @@
 // Ett hus av typ A ur data: stomme, tak, garage, kupa, utbyggnader, öppningar och smådetaljer. Allt i husramen med marken på 0.
 import { lampa, MORK, sken, type Lager } from '../../grannar/enkelhus'
-import { enhet, farg, kryss, minus, plus, ton, type V3, type V4 } from '../../hus/geo'
+import { enhet, farg, kryss, minus, type Nat, plus, ton, type V3, type V4 } from '../../hus/geo'
 import { MATT as M } from '../../hus/matt'
 import { avluftning, parabol, ventilhuv } from '../../hus/tillbehor'
 import { slump } from '../../slump'
@@ -24,7 +24,8 @@ function pannfarg(hex: string, nr: number): V3 {
   return farg(bas, Math.min(1.25, Math.max(0.78, k ** 0.7)))
 }
 
-export function byggHus(f: Form, fin: boolean): Lager {
+export type Huslager = Lager & { lakt: Nat }
+export function byggHus(f: Form, fin: boolean): Huslager {
   const { h, U, F: Fr, G, K, Bu } = f, nr = f.nr, fg = h.farger, rnd = slump(nr * 131 + 7), vit = farg('#eceae4'), mork = ['#3B3F45', '#4B5157'].includes(fg.vindskiva)
   const c: Kulorer = { fasad: malad(fg.fasad, nr), tak: pannfarg(h.tak.farg, nr), vind: malad(fg.vindskiva, nr + 100), foder: malad(fg.foder, nr + 200), ranna: fg.stupror ? farg(fg.stupror) : mork ? SVART : malad('#EFEEE9', nr + 300), sockel: farg(fg.sockel ?? '#8E8B86', 0.9), vit, plat: nr === 16 || nr === 56 ? farg('#4a2b28') : farg('#74403a') }
   const g = new Bygge(f.op, fin, c, nr * 77 + 3), { l } = g, bandfarg = (q: Farg): V3 => ({ vagg: ton(c.fasad, 1.06), foder: c.foder, mork: ton(c.fasad, 0.8), vit })[q]
@@ -99,7 +100,7 @@ export function byggHus(f: Form, fin: boolean): Lager {
   if (G) st(G.x0 + 0.42, G.z1 + 0.01, G.xv + 0.12, G.zf + 0.052, Z, G.fot - 0.06)
   takdelar(g, f, rnd)
   detaljer(g, f, hemma)
-  return l
+  return Object.assign(l, { lakt: g.lakt })
 }
 
 /** Delar en vågrät list vid öppningarna på väggen. */
@@ -126,17 +127,23 @@ function stolpe(g: Bygge, s: Form['stolpe'][number], topp: number) {
 
 /** Nr 14: köket är en karnap med tre väggar och eget valmat tak under den släta gaveln. */
 function karnap(g: Bygge, f: Form) {
-  const c = g.f, y = 2.42, w: [number, number][] = [[0, 0], [0, 2.3], [0.7, 3], [3.5, 3], [4.2, 2.3], [4.2, 0]], u: [number, number][] = [[-0.25, 1.6], [-0.25, 2.4], [0.6, 3.25], [3.6, 3.25], [4.45, 2.4], [4.45, 1.6]]
+  const c = g.f, y = 2.42, w: [number, number][] = [[0, 0], [0, 2.3], [0.7, 3], [3.5, 3], [4.2, 2.3], [4.2, 0]]
   for (let i = 0; i < 5; i++) { const [a, b] = [w[i], w[i + 1]], n = enhet([-(b[1] - a[1]), 0, b[0] - a[0]]); g.vagg([[a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], y, b[1]], [a[0], y, a[1]]], n, c.fasad, { takfot: 2.4, lakt: true }); if (i) g.lada([a[0], 0, a[1]], enhet([1, 0, a[0] < 2 ? 1 : -1]), Y, enhet([a[0] < 2 ? -1 : 1, 0, 1]), [-0.06, 0.06, 0.12, y, -0.05, 0.035], c.foder) }
-  // Taket: fem fall upp mot gavelväggen
-  const zt = f.F.zv + 0.03, T: [number, number][] = [[0.55, zt - 0.7], [0.55, zt], [1.05, zt], [3.15, zt], [3.65, zt], [3.65, zt - 0.7]], yt = 2.98
-  for (let i = 0; i < 5; i++) {
-    const a: V3 = [u[i][0], 2.44, u[i][1]], b: V3 = [u[i + 1][0], 2.44, u[i + 1][1]], cc: V3 = [T[i + 1][0], yt, T[i + 1][1]], d: V3 = [T[i][0], yt, T[i][1]], e = enhet(minus(b, a)), n = enhet(kryss(e, minus(i < 2 ? cc : d, a))), nn = n[1] < 0 ? neg(n) : n, v = kryss(nn, kryss(Y, enhet([nn[0], 0, nn[2]]))), eu = kryss(Y, enhet([nn[0], 0, nn[2]]))
-    g.l.tak.yta([a, b, cc, d], nn, eu, v, c.tak, [1, 0.12, 0.95, 0.86], [0, -(a[0] * v[0] + a[1] * v[1] + a[2] * v[2])])
-    g.lada(a, e, Y, kryss(e, Y), [0, Math.hypot(b[0] - a[0], b[2] - a[2]), -0.12, 0.01, -0.02, 0.012], c.vind); g.l.vagg.yta([a, b, [w[i + 1][0], 2.33, w[i + 1][1]], [w[i][0], 2.33, w[i][1]]].map((p) => [p[0], 2.33, p[2]] as V3), [0, -1, 0], X, Z, c.vind, [0, 0.3, 0.6, 0.6])
-    if (i === 1 || i === 2 || i === 3) g.nock(a, d, enhet([e[0], 0, e[2]]), ton(c.tak, 1.02))
-    g.hus.snotacke(a, b, v, nn, Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]) * 0.8, 0.6, [false, false])
+  // Taket: ett fall mot gatan och ett över varje snett hörn, som möts i valmar och slutar mot gavelväggen
+  const yf = 2.44, yt = 2.98, zt = f.F.zv + 0.03, L = Math.hypot(yt - yf, 3.25 - zt), W = Math.hypot(0.85, 0.85), val = (3.25 - zt) * Math.tan(Math.PI / 8), sn = (yt - yf) / L, cs = (3.25 - zt) / L
+  const fall = (a: V3, b: V3, ut: V3, va: number, vb: number) => {
+    const v: V3 = [-ut[0] * cs, sn, -ut[2] * cs], n: V3 = [ut[0] * sn, cs, ut[2] * sn], e = kryss(Y, ut), w = Math.hypot(b[0] - a[0], b[2] - a[2])
+    g.tegel({ A: a, B: b, v, n, L, e, W: w, tan: sn / cs }, c.tak, { patina: 0.12, slut: (u) => Math.min(L, (u / va) * L, ((w - u) / vb) * L) })
+    g.snoyta([a, b, plus(plus(b, e, -vb), v, L), plus(plus(a, e, va), v, L)].filter((p, i, q) => i === 0 || Math.hypot(...minus(p, q[i - 1])) > 0.05), n)
+    g.lada(a, e, Y, ut, [-0.01, w + 0.01, -0.12, 0.012, -0.02, 0.012], c.vind)
   }
+  const h: V3[] = [[-0.25, yf, 2.4], [0.6, yf, 3.25], [3.6, yf, 3.25], [4.45, yf, 2.4]], T0: V3 = [0.6 + val, yt, zt], T1: V3 = [3.6 - val, yt, zt], q = Math.SQRT1_2
+  fall(h[0], h[1], [-q, 0, q], W - val, val); fall(h[1], h[2], Z, val, val); fall(h[2], h[3], [q, 0, q], val, W - val)
+  for (const [a, t] of [[h[1], T0], [h[2], T1]]) { const d = enhet([t[0] - a[0], 0, t[2] - a[2]]); g.nock(plus(plus(a, enhet(minus(t, a)), 0.07), Y, 0.02), plus(t, Y, 0.02), kryss(Y, d), ton(c.tak, 1.02)) }
+  // Plåt mot gavelväggen, slutet inklätt takfotsbräde och undersida
+  for (const [a, b] of [[h[0], T0], [T0, T1], [T1, h[3]]]) { const v = enhet(minus(b, a)); g.lada([a[0], a[1], f.F.zv + 0.022], v, kryss(Z, v), Z, [0, Math.hypot(...minus([b[0], b[1], 0], [a[0], a[1], 0])), -0.02, 0.1, 0, 0.012], c.plat, [0, 0.35, 0.9, 0.45], 'z') }
+  for (const [x, s] of [[-0.25, 1], [4.45, -1]]) g.block([Math.min(x, x + s * 0.27), Math.max(x, x + s * 0.27), yf - 0.12, yf + 0.01, 2.36, 2.39], c.vind)
+  for (let i = 1; i < 4; i++) g.l.vagg.yta([h[i - 1], h[i], [w[i + 1][0], 0, w[i + 1][1]], [w[i][0], 0, w[i][1]]].map((p) => [p[0], yf - 0.11, p[2]] as V3), [0, -1, 0], X, Z, c.vind, [0, 0.3, 0.6, 0.6])
 }
 
 function garage(g: Bygge, f: Form, G: NonNullable<Form['G']>, rnd: () => number) {

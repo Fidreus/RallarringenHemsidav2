@@ -2,7 +2,7 @@
 import numpy as np
 from gokart_kart import B, BYT, FARG, FARG2, G, RATT_C, RATT_N, RATT_R, RATT_U, S, _ring, lin, steg3
 from mjukform import *
-from mjukform import _stil, _till
+from mjukform import _stil, _till, _vikter
 
 ORDNING = 'rav alg igelkott skata ekorre gravling'.split()
 P_ = lambda c, ra=.78, **k: dict(farg=c if isinstance(c, (int, tuple)) else lin(c), ra=ra, monster=3, **k)  # päls
@@ -11,12 +11,12 @@ SVART, VIT = lin('#1a1614'), lin('#f3ece0')
 NOS = dict(farg=(.010, .008, .008), ra=.16)
 KLO = dict(farg=(.012, .012, .014), ra=.55, monster=4)  # handskar
 FORARE = dict(
-    rav=dict(pals='#d4581c', bredd=1., huvud=1., drakt=T_(FARG2), ok=T_(FARG), byx=T_(lin('#34495e')), sko=T_(lin('#2b2b30'))),
+    rav=dict(pals='#d4581c', hals='#f7efe2', bredd=1., huvud=1., drakt=T_(FARG2), ok=T_(FARG), byx=T_(lin('#34495e')), sko=T_(lin('#2b2b30'))),
     alg=dict(pals='#6b4426', bredd=1.17, huvud=1.08, drakt=T_(FARG2), ok=T_(FARG), byx=T_(lin('#4a5a3c')), sko=T_(lin('#3a2a1c'))),
     igelkott=dict(pals='#d9bd92', bredd=1.06, huvud=.97, drakt=T_(FARG), ok=T_(FARG2), byx=T_(lin('#5b4632')), sko=T_(lin('#8c2f23'))),
     skata=dict(pals='#14161c', bredd=.92, huvud=.96, drakt=T_(FARG2), ok=T_(FARG), byx=T_(FARG), sko=T_(lin('#25272e'))),
-    ekorre=dict(pals='#a8441c', bredd=.90, huvud=.96, drakt=T_(FARG2), ok=T_(FARG), byx=T_(lin('#3f5e58')), sko=T_(lin('#f0e6d6'))),
-    gravling=dict(pals='#f1ede4', bredd=1.14, huvud=1.04, drakt=T_(FARG), ok=T_(FARG2), byx=T_(lin('#23262c')), sko=T_(lin('#6a2a24'))))
+    ekorre=dict(pals='#a8441c', hals='#f8e9d4', bredd=.90, huvud=.96, drakt=T_(FARG2), ok=T_(FARG), byx=T_(lin('#3f5e58')), sko=T_(lin('#f0e6d6'))),
+    gravling=dict(pals='#f1ede4', hals='#2a2a2d', bredd=1.14, huvud=1.04, drakt=T_(FARG), ok=T_(FARG2), byx=T_(lin('#23262c')), sko=T_(lin('#6a2a24'))))
 
 
 class Matt:
@@ -60,6 +60,8 @@ def kropp_(m, N):
     l.append(pa_yta(f, [(0, .30, .0), (0, .42, .05), (0, .52, .08), (0, .655, .12)], .016, dict(farg=G(.45), ra=.35, metall=.8), B['bal'], N(7, 4), .002, False))  # dragkedja
     # krage
     l.append(svarv([(.098 * b, -.045), (.100, -.01), (.094, .030, d['ok']), (.074, .034)], N(12, 7), d['ok'], (0, .682, .258), (0, 1, -.06), B['bal'], vinkel=50))
+    # halsen följer huvudet upptill och bålen nertill
+    l.append(ror([(0, .655, .262), (0, .700, .258), (0, .745, .252), (0, .805, .245)], [.076 * b ** .5, .070 * b ** .5, .072 * b ** .5, .096], N(10, 6), P_(d.get('hals', d['pals'])), ben=lambda P: [(B['bal'], 1 - steg3(.69, .77, P[:, 1])), (B['huvud'], steg3(.69, .77, P[:, 1]))], lock=False))
     # armar
     S0, E, H = ax, m.armbage, m.handled; u, v = (E - S0) / np.linalg.norm(E - S0), (H - E) / np.linalg.norm(H - E); q = u + v; q /= np.linalg.norm(q); r = .055 * (.5 + .5 * b)
     fa = ihop(kapsel(S0, E, r * 1.06, r * .90), kapsel(E, H - v * .012, r * .90, r * .74), k=.03); vk = lambda P: [(B['arm_h'], 1 - steg3(-.05, .05, (P - E) @ q)), (B['under_h'], steg3(-.05, .05, (P - E) @ q))]
@@ -121,16 +123,37 @@ def ora(m, N, pkt, radier, platt, stil, falt, tri, n, sida='ora_h'):
     b = kropp(f, lo, hi, .0075, N(int(tri * .55), int(tri * .30)), stil, falt(p, n) if callable(falt) else falt, ben=B[sida]); return [b, b.spegla(BYT)]
 
 
-def svans(N, pkt, radier, tri, stil, falt=(), h_=.0125, vagig=0., platt=None):  # platt = så mycket bredare än djup
-    p = np.array(pkt, float); f0 = bana(p, radier, 22); q = kurva(p, 60); from scipy.spatial import cKDTree; tr = cKDTree(q)
-    langs = lambda P: tr.query(P)[1] / 60
-    def f(P):
-        d = f0(P if platt is None else np.c_[p[0, 0] + (P[:, 0] - p[0, 0]) / platt, P[:, 1:]])
-        if vagig:  # tofsar längs svansen
-            t = langs(P); r = P - q[(t * 60).astype(int)]; w = np.arctan2(r[:, 0], r[:, 2]); d = d - vagig * np.sin(w * 5 + t * 21) * np.sin(t * np.pi) ** .5
-        return d * .8
-    vk = lambda P: (lambda t: [(B['svans1'], 1 - steg3(.18, .48, t)), (B['svans2'], steg3(.18, .48, t) * (1 - steg3(.50, .80, t))), (B['svans3'], steg3(.50, .80, t))])(langs(P))
-    R = max(radier) + .03; return [kropp(f, p.min(0) - R, p.max(0) + R, h_, N(int(tri * .75), int(tri * .46)), stil, [(g(langs), s) for g, s in falt], ben=vk, ngrad=.004)], [q[0], q[20], q[40]]
+def _ben3(t): return [(B['svans1'], 1 - steg3(.18, .48, t)), (B['svans2'], steg3(.18, .48, t) * (1 - steg3(.50, .80, t))), (B['svans3'], steg3(.50, .80, t))]
+
+
+def svans(N, pkt, radier, tri, stil):
+    """Kort slät svansstump."""
+    p = np.array(pkt, float); f = bana(p, radier, 22); q = kurva(p, 60); from scipy.spatial import cKDTree; tr = cKDTree(q); R = max(radier) + .03
+    return [kropp(f, p.min(0) - R, p.max(0) + R, .0125, N(int(tri * .75), int(tri * .46)), stil, ben=lambda P: _ben3(tr.query(P)[1] / 60), ngrad=.004)], [q[0], q[20], q[40]]
+
+
+def yvig(pkt, radier, varv, sidor, stil, topp, grans, tofsar, tofsstil, platt=1.15, rafflor=.05, flik=.05):
+    """Yvig svans: en slang med mjuka räfflor, en ljusare spets som börjar i flikar vid t = grans, och pälstofsar som bryter konturen. tofsar = [(t, vinkel i grader, längd)]."""
+    p = np.array(pkt, float); q = kurva(p, 120); T = np.gradient(q, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); from scipy.interpolate import PchipInterpolator, CubicSpline
+    Q, TT, R = CubicSpline(np.linspace(0, 1, 121), q), CubicSpline(np.linspace(0, 1, 121), T), PchipInterpolator(np.linspace(0, 1, len(radier)), radier)
+
+    def yta_(t, w, k=1.):
+        d = TT(t); d = d / np.linalg.norm(d, axis=-1, keepdims=True); x = A(1, 0, 0) - d[..., :1] * d; x = x / np.linalg.norm(x, axis=-1, keepdims=True); u = np.cross(x, d)
+        r = R(t) * (1 + k * rafflor * np.cos(w * sidor / 2) * np.sin(np.pi * np.clip(t, 0, 1)) ** .5); return Q(t) + (x * np.cos(w)[..., None] * platt + u * np.sin(w)[..., None]) * r[..., None]
+    def normal(t, w, e=.004): n = np.cross(yta_(np.minimum(t + e, 1), w, .4) - yta_(np.maximum(t - e, 0), w, .4), yta_(t, w + e, .4) - yta_(t, w - e, .4)); return n / np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-12)
+    g = int(round(grans * varv)); ti = np.r_[np.linspace(0, grans, g + 1), np.linspace(grans, 1, varv - g + 1)[1:]]; j = np.arange(sidor); w = j * 2 * np.pi / sidor; l = []
+    t = np.repeat(ti[:, None], sidor, 1); t[g] += flik * np.where(j % 2, 1, -.6)
+    for a, b, st in ((0, g, stil), (g, varv, topp)):
+        tt = t[a:b + 1].ravel(); ww = np.tile(w, b - a + 1); v = yta_(tt, ww); n = normal(tt, ww); i, k = (x.ravel() for x in np.meshgrid(np.arange(b - a), j, indexing='ij')); m = (k + 1) % sidor; c = i * sidor
+        # delar varje ruta längs räfflans rygg, så att konturen blir jämn
+        tri = np.where((k % 2 == 0)[:, None, None], np.stack([np.c_[c + k, c + m, c + sidor + k], np.c_[c + m, c + sidor + m, c + sidor + k]], 1), np.stack([np.c_[c + k, c + m, c + sidor + m], np.c_[c + k, c + sidor + m, c + sidor + k]], 1)).reshape(-1, 3)
+        fn = np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]]); fel = (fn * n[tri].sum(1)).sum(1) < 0; tri[fel] = tri[fel][:, ::-1]; ar = np.linalg.norm(fn, axis=1) > 1e-10; l.append(Bit(v, n, tri[ar], _stil(st, len(v)), *_vikter(lambda P: _ben3(tt), v)))
+    for t0, gr, langd in tofsar:
+        t0, w0 = np.array([t0]), np.array([np.radians(gr)]); p0 = yta_(t0, w0)[0]; n0 = normal(t0, w0)[0]; d = TT(t0)[0]; d /= np.linalg.norm(d); s0 = np.cross(n0, d); c = p0 - n0 * langd * .16; spets_ = p0 + d * langd + n0 * langd * .34; mitt = p0 + d * langd * .5 + n0 * langd * .22; r0 = langd * .30
+        ring = np.array([c + s0 * r0, c + n0 * r0 * .9 + d * r0 * .2, c - s0 * r0, c - n0 * r0 * .3 - d * r0 * .5]); r2 = np.array([mitt + s0 * r0 * .62, mitt + n0 * r0 * .5, mitt - s0 * r0 * .62, mitt - n0 * r0 * .45]); v = np.r_[ring, r2, [spets_]]; m = np.arange(4); k = (m + 1) % 4
+        tri = np.r_[np.c_[m, k, 4 + k], np.c_[m, 4 + k, 4 + m], np.c_[4 + m, 4 + k, np.full(4, 8)]]; nn = v - np.r_[np.tile(c, (4, 1)), np.tile(mitt, (4, 1)), [mitt]]; nn /= np.linalg.norm(nn, axis=1, keepdims=True); nn = nn * .45 + n0 * .75; nn /= np.linalg.norm(nn, axis=1, keepdims=True)
+        fn = np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]]); ut = v[tri].mean(1) - (c + mitt) / 2; fel = (fn * (ut - (ut @ d)[:, None] * d)).sum(1) < 0; tri[fel] = tri[fel][:, ::-1]; l.append(Bit(v, nn, tri, _stil(tofsstil if t0[0] < grans else topp, 9), *_vikter(lambda P: _ben3(np.full(len(P), t0[0])), v)))
+    return l, [q[0], q[40], q[80]]
 
 
 def tomteluva(m, N, y=.100, topp=(.0, .335, .03), slut=(-.225, .165, .125), r=.226):
@@ -154,7 +177,7 @@ def rav(m, N):
     l += _mun(m, f, [(-.066, -.098, -.235), (-.030, -.121, -.275), (0, -.108, -.310), (.030, -.121, -.275), (.066, -.098, -.235)], N)
     e = oga(m, .078, .022, -.168, .046, '#7a3b10', N); l += [e, e.spegla(BYT), *lock(m, .078, .022, -.168, .046, P_('#b9481a'), N)]
     l += ora(m, N, [(.118, .14, .02), (.150, .24, .03), (.178, .345, .045)], [.072, .055, .006], 2.6, O, lambda p, n: [(lambda P: np.maximum(np.linalg.norm((P - (p[0] + p[1]) / 2 - A(.005, .01, 0)) * A(1.5, .8, .3), axis=1) - .062, (p[0] - P) @ n + .004), V), (lambda P: m.huvud[1] + .275 * m.hs - P[:, 1], Sv)], 150, (.18, 0, -1)); m.orafot = h(m, .125, .17, .02)
-    t, m.svans = svans(N, [(.02, .19, .50), (.07, .22, .655), (.15, .42, .74), (.19, .68, .70), (.17, .90, .70), (.10, 1.06, .78)], [.030, .070, .118, .125, .085, .008], 400, O, [(lambda s: lambda P: .66 + .045 * np.sin(np.arctan2(P[:, 0] - .17, P[:, 2] - .70) * 5) - s(P), V)], vagig=N(.010, .003)); l += t
+    t, m.svans = yvig([(.02, .19, .50), (.07, .23, .665), (.15, .42, .75), (.19, .67, .70), (.18, .88, .69), (.13, 1.07, .80)], [.030, .078, .122, .128, .092, .004], N(13, 8), N(12, 8), O, V, .66, [(.30, 2, .13), (.38, 178, .13), (.50, -4, .13), (.57, 184, .13), (.74, 6, .11), (.80, 174, .10)][:N(6, 4)], O); l += t
     return l
 
 
@@ -259,7 +282,7 @@ def ekorre(m, N):
     e = oga(m, .080, .024, -.170, .050, '#1c0e06', N, vita=.88); l += [e, e.spegla(BYT), *lock(m, .080, .024, -.170, .050, P_('#8f3a18'), N, ner_=.62, lut=-.08)]
     l += ora(m, N, [(.120, .15, .02), (.140, .235, .025), (.150, .30, .035)], [.050, .046, .020], 2.0, O, lambda p, n: [(lambda P: np.maximum(np.linalg.norm((P - p[1] + (0, .012, 0)) * A(1.3, .72, .3), axis=1) - .034, (p[1] - P) @ n + .003), V)], 90, (.18, 0, -1)); m.orafot = h(m, .122, .17, .02)
     for dx, dy, dz in [(.012, .135, .03), (-.018, .115, .02), (.040, .105, .045)]: b = ror([h(m, .149, .285, .034), h(m, .149 + dx * .5, .285 + dy * .55, .034 + dz * .4), h(m, .149 + dx, .285 + dy, .034 + dz)], [.020 * m.hs, .013 * m.hs, .002], N(5, 3), Sv, N(4, 2), ben=B['ora_h'], lock=False); l += [b, b.spegla(BYT)]
-    t, m.svans = svans(N, [(0, .20, .50), (.03, .25, .64), (.11, .47, .77), (.17, .76, .74), (.19, 1.02, .68), (.20, 1.21, .75), (.20, 1.26, .91), (.19, 1.15, 1.02)], [.035, .092, .128, .135, .146, .140, .106, .045], 500, O, [(lambda s: lambda P: .78 + .035 * np.sin(P[:, 0] * 55) - s(P), P_('#e08a48'))], h_=.015, vagig=N(.014, .005), platt=1.2); l += t
+    Lj = P_('#dd8440'); t, m.svans = yvig([(0, .20, .50), (.03, .25, .65), (.11, .46, .78), (.17, .74, .745), (.19, 1.00, .67), (.20, 1.24, .72), (.20, 1.37, .88), (.19, 1.30, 1.05), (.18, 1.16, 1.09)], [.030, .074, .116, .142, .150, .150, .128, .088, .004], N(18, 10), N(12, 8), O, Lj, .74, [(.22, 178, .13), (.27, 2, .14), (.36, 172, .16), (.42, 8, .16), (.50, 184, .16), (.55, -4, .16), (.62, 176, .15), (.66, 4, .15), (.80, 24, .12), (.85, 156, .12)][:N(10, 7)], P_('#b4501e')); l += t
     return l
 
 
@@ -271,7 +294,7 @@ def gravling(m, N):
     l.append(ansikte(m, N, f, 460, V, [(lambda P: np.maximum(rand(P), -L(P)[:, 1] - .055 - .15 * (L(P)[:, 2] + .3)), Sv), (lambda P: L(P)[:, 1] + .125 + .05 * np.abs(L(P)[:, 0]), Sv)], lo=(-.24, -.24, -.44))); l.append(kropp(ellipsoid(h(m, 0, -.052, -.350), A(.038, .029, .024) * m.hs), h(m, -.06, -.1, -.39), h(m, .06, -.01, -.31), .007, N(44, 20), NOS, ben=B['huvud']))
     l += _mun(m, f, [(-.070, -.088, -.250), (-.038, -.106, -.295), (0, -.113, -.335), (.038, -.106, -.295), (.070, -.088, -.250)], N); e = oga(m, .082, .026, -.168, .044, '#5a3a1c', N, vita=.92); l += [e, e.spegla(BYT), *lock(m, .082, .026, -.168, .044, P_('#2c2c31'), N, ner_=.34, lut=-.26)]
     l += ora(m, N, [(.165, .135, .02), (.198, .185, .02), (.212, .212, .02)], [.044, .046, .026], 2.0, Sv, lambda p, n: [(lambda P: p[1][1] + .010 * m.hs + .3 * (p[1][0] - P[:, 0]) - P[:, 1], V)], 70, (.25, 0, -1)); m.orafot = h(m, .170, .14, .02)
-    t, m.svans = svans(N, [(.01, .20, .49), (.03, .23, .60), (.06, .36, .69), (.07, .52, .70), (.06, .62, .74)], [.035, .062, .078, .062, .010], 170, Gr, [(lambda s: lambda P: .70 + .04 * np.sin(np.arctan2(P[:, 0] - .06, P[:, 2] - .7) * 4) - s(P), V)], vagig=N(.005, 0)); l += t
+    t, m.svans = yvig([(.01, .20, .49), (.03, .23, .60), (.06, .36, .69), (.07, .52, .70), (.05, .66, .77)], [.035, .066, .082, .066, .004], N(8, 5), N(10, 6), Gr, V, .66, [(.40, 4, .09), (.47, 176, .09)][:N(2, 0)], Gr); l += t
     return l
 
 

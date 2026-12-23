@@ -1,8 +1,11 @@
 // Ritar husen av typ B och C ur formen: väggar med hål, takfall som möts i ränndalar, takfötter, vindskivor, nockar, öppningar och snö.
 import { brus2, enhet, farg, kryss, mjuk, plus, prick, ton, type V3, type V4 } from '../../hus/geo'
 import { kupa } from '../../hus/pannor'
-import { BETONG, lampa, MJOLK, MORK, RUM, sken, SVART, type Lager } from '../../grannar/enkelhus'
+import { BETONG, lampa, sken, SVART, type Lager } from '../../grannar/enkelhus'
 import { slump } from '../../slump'
+import type { Op } from '../husA/form'
+import { dorr, fonster, port, type Dorrstil, type Rum } from '../husA/oppning'
+import { Bygge } from '../husA/verktyg'
 import type { P2 } from '../data'
 import { takkanter, type Kant } from './fasten'
 import { BALK, dela, fria, inom, iPolygon, paVagg, ruta, takY, TJ, utanfor, type Del, type Fack, type Husform, type Oppn, type Plan, type Ram, type Rekt, type Sida, type Vagg } from './form'
@@ -13,6 +16,8 @@ export interface Kulor { fasad: V3; foder: V3; vind: V3; kapa: V3; sockel: V3; t
 type R6 = [number, number, number, number, number, number]
 const Y: V3 = [0, 1, 0], NER: V3 = [0, -1, 0], neg = (a: V3): V3 => [-a[0], -a[1], -a[2]]
 const VARM: V3 = [1, 0.8, 0.56], INNERTAK = 2.42, SOCKEL = 0.2
+/** Läktens halva bredd och tjocklek, och listernas. Listerna täcker läkten. */
+const LB = 0.0225, LT = 0.024, LIST = 0.036
 export const N3: Record<Sida, V3> = { x0: [-1, 0, 0], x1: [1, 0, 0], z0: [0, 0, -1], z1: [0, 0, 1] }
 
 /** Takdelar med plåt eller papp i stället för tegel. */
@@ -24,9 +29,31 @@ export class Rit {
   readonly rnd: () => number
   /** Hur många av husets rum som är tända ikväll. */
   readonly hemma: number
-  constructor(readonly l: Lager, readonly ram: Ram, readonly niva: number, readonly grad: Grad, readonly k: Kulor, fro: number) { this.rnd = slump(fro); this.hemma = 0.35 + this.rnd() * 0.55 }
+  /** Öppningarna ritas med samma verktyg som husen av typ A. */
+  private readonly g: Bygge
+  /** Husets egna nät med golvets marknivå på noll. `klar` lägger dem i gruppens. */
+  readonly l: Lager
+  /** Lockläkt och tegelkupor av geometri. Bakgrunden nöjer sig med materialets. */
+  lakt: 'alla' | 'fram' | 'inga'; kupor: 'alla' | 'fram' | 'inga'
+  dorrstil: Dorrstil = 'rektangel'
+  /** Glesare kupor och nockpannor, för hus en bit från gatan. */
+  grov = false
+  constructor(private readonly till: Lager, readonly ram: Ram, readonly niva: number, readonly grad: Grad, readonly k: Kulor, fro: number) {
+    this.rnd = slump(fro); this.hemma = 0.35 + this.rnd() * 0.55; this.lakt = this.kupor = grad ? 'alla' : 'fram'
+    this.g = new Bygge([], grad > 1, { fasad: k.fasad, tak: k.tak, vind: k.vind, foder: k.foder, ranna: k.ranna, sockel: k.sockel, vit: k.bage, plat: k.kapa }, fro + 1)
+    this.l = this.g.l
+  }
+  klar() {
+    for (const n of ['vagg', 'tak', 'glas', 'lampa', 'sken', 'sno'] as const) {
+      const q = this.l[n]
+      for (let i = 1; i < q.p.length; i += 3) q.p[i] += this.niva
+      // Rummens slumptal hålls litet: glaset gör stora tal av det, och då syns avrundningen mellan bildpunkterna som prickar i gardinerna
+      if (n === 'glas') for (let i = 2; i < q.d.length; i += 4) q.d[i] *= 0.02
+      this.till[n].fogaTill(q)
+    }
+  }
 
-  W = (p: V3): V3 => { const { o, ex, ez } = this.ram; return [o[0] + ex[0] * p[0] + ez[0] * p[2], p[1] + this.niva, o[1] + ex[1] * p[0] + ez[1] * p[2]] }
+  W = (p: V3): V3 => { const { o, ex, ez } = this.ram; return [o[0] + ex[0] * p[0] + ez[0] * p[2], p[1], o[1] + ex[1] * p[0] + ez[1] * p[2]] }
   D = (d: V3): V3 => { const { ex, ez } = this.ram; return [ex[0] * d[0] + ez[0] * d[2], d[1], ex[1] * d[0] + ez[1] * d[2]] }
   /** Låda i husramen, vriden som huset. */
   block(r: R6, c: V3, d: V4 = [0, 0.4, 0.9, 0.6], utan = 'y') { this.l.vagg.lada(this.W([0, 0, 0]), this.D([1, 0, 0]), Y, this.D([0, 0, 1]), r, c, d, { utan }) }
@@ -37,8 +64,8 @@ export class Rit {
 
   /** Panelyta ur konvexa bitar i (s, y), mörkare upp under takfoten och nere vid marken. */
   panelyta(w: Vaggram, bitar: P2[][], c: V3, o: { takfot?: number; panel?: number; sockel?: boolean; ut?: number; ao?: number } = {}) {
-    const { grad, l } = this, t = o.takfot ?? 99, panel = o.panel ?? 1, ao = o.ao ?? 1, y0 = this.niva
-    const d = (q: V3): V4 => { const y = q[1] - y0; return [panel, Math.min(1, Math.max(0, y / 8)), ao * (0.74 + 0.26 * mjuk(0, 0.5, y)) * (1 - 0.42 * mjuk(t - 0.8, t, y)), 0.78] }
+    const { grad, l } = this, t = o.takfot ?? 99, panel = o.panel ?? 1, ao = o.ao ?? 1
+    const d = (q: V3): V4 => { const y = q[1]; return [panel, Math.min(1, Math.max(0, y / 8)), ao * (0.74 + 0.26 * mjuk(0, 0.5, y)) * (1 - 0.42 * mjuk(t - 0.8, t, y)), 0.78] }
     const lagg = (b: P2[], ut: number, fg: V3, dd: V4 | ((q: V3) => V4)) => { if (b.length > 2) l.vagg.yta(b.map((p) => w.P(p[0], p[1], ut)), w.N, panel === 0.5 ? Y : w.R, panel === 0.5 ? w.R : Y, fg, dd) }
     for (const b of bitar) {
       let rest = b
@@ -49,7 +76,7 @@ export class Rit {
   }
 
   /** Vågrät list i en eller flera bitar där väggen finns på höjden y. */
-  list(w: Vaggram, bitar: P2[][], y: number, h = 0.14, tj = 0.03) {
+  list(w: Vaggram, bitar: P2[][], y: number, h = 0.14, tj = LIST) {
     let sp: P2[] = []
     for (const b of bitar) {
       const S: number[] = []
@@ -76,12 +103,40 @@ export class Rit {
     let bitar = v.bitar
     for (const h of v.hal) { const omr = this.hal(h); bitar = bitar.flatMap((b) => utanfor(b, omr)) }
     this.panelyta(w, bitar, d.anv === 'uterum' ? this.k.foder : this.k.fasad, { takfot: gavel ? undefined : d.fot - 0.1, panel: d.anv === 'uterum' ? 0 : 1 })
+    if (d.anv !== 'uterum' && (this.lakt === 'alla' || (this.lakt === 'fram' && v.sida === 'z1'))) this.laktar(w, v.bitar, v.hal, gavel ? undefined : d.fot - 0.1)
     if (gavel && d.anv !== 'uterum') this.list(w, v.bitar, d.fot + 0.06)
-    for (const h of v.hal) this.oppning(w, h, d)
+    for (const h of v.hal) this.oppning(w, h, v, d, f)
+  }
+  /** Lockläkten som geometri, i fas med väggens textur: en var 0,15 m. Den går runt fodren och in bakom listerna. */
+  private laktar(w: Vaggram, bitar: P2[][], hal: Oppn[], takfot = 99, sockel = SOCKEL) {
+    const nat = this.l.vagg, u0 = prick(w.P(0, 0), w.R), S = bitar.flat().map((p) => p[0]), a0 = Math.min(...S), a1 = Math.max(...S), c = this.k.fasad, A = neg(w.R)
+    const spann = (s: number) => {
+      const ut: P2[] = []
+      for (const b of bitar) { const y: number[] = []; b.forEach((p, i) => { const q = b[(i + 1) % b.length]; if (p[0] > s !== q[0] > s) y.push(p[1] + ((q[1] - p[1]) * (s - p[0])) / (q[0] - p[0])) }); if (y.length > 1) ut.push([Math.min(...y), Math.max(...y)]) }
+      return ut.sort((a, b) => a[0] - b[0]).reduce((u: P2[], q) => { const z = u[u.length - 1]; if (z && q[0] - z[1] < 0.02) z[1] = Math.max(z[1], q[1]); else u.push([...q]); return u }, [])
+    }
+    const uu = [u0 + a0 * w.h, u0 + a1 * w.h].sort((a, b) => a - b), D = (q: V3): V4 => [0, Math.min(1, Math.max(0, q[1] / 8)), (0.74 + 0.26 * mjuk(0, 0.5, q[1])) * (1 - 0.42 * mjuk(takfot - 0.8, takfot, q[1])), 0.78]
+    for (let k = Math.ceil((uu[0] + 0.06) / 0.15); k * 0.15 < uu[1] - 0.06; k++) {
+      const s = (k * 0.15 - u0) * w.h, v1 = spann(s - LB * w.h), v2 = spann(s + LB * w.h)
+      let bit = v1.flatMap((p) => v2.map((q): P2 => [Math.max(p[0], q[0], sockel - 0.02), Math.min(p[1], q[1])]))
+      for (const h of hal) {
+        const F = (h.foderbredd ?? (h.b < 0.45 ? 0.08 : 0.115)) - 0.01, dx = Math.abs(s - h.s)
+        if (dx > h.b / 2 + F + LB) continue
+        const r = h.b / 2 + F, m = h.y + h.h / 2, z = h.form === 'rund' ? Math.sqrt(Math.max(0, r * r - dx * dx)) : 0, under = z ? m - z : h.y < 0.25 ? -9 : h.y - F, over = z ? m + z : h.y + h.h + F
+        bit = bit.flatMap(([a, b]): P2[] => [[a, Math.min(b, under)], [Math.max(a, over), b]])
+      }
+      const fg = ton(c, 0.97 + 0.1 * Math.abs(Math.sin(k * 7.3)))
+      for (const [y0, y1] of bit) if (y1 - y0 > 0.04) {
+        const q = (x: number, y: number, z: number) => plus(w.P(s, y, z), w.R, x)
+        nat.yta([q(-LB, y0, LT), q(LB, y0, LT), q(LB, y1, LT), q(-LB, y1, LT)], w.N, w.R, Y, fg, D)
+        nat.yta([q(LB, y0, 0), q(LB, y0, LT), q(LB, y1, LT), q(LB, y1, 0)], w.R, w.N, Y, fg, D)
+        nat.yta([q(-LB, y0, 0), q(-LB, y0, LT), q(-LB, y1, LT), q(-LB, y1, 0)], A, w.N, Y, fg, D)
+      }
+    }
   }
   private hal(h: Oppn): ((p: P2) => number)[] {
     const x0 = h.s - h.b / 2, y1 = h.y + h.h
-    if (h.form === 'rund' || (h.slag === 'fonster' && h.b === h.h && h.b < 0.8 && h.nr === 5)) { const n = this.grad ? 20 : 12, r = h.b / 2, my = h.y + r; return Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); return (p: P2) => r - (p[0] - h.s) * c - (p[1] - my) * s }) }
+    if (h.form === 'rund') { const n = this.grad > 1 ? 24 : 14, r = h.b / 2, my = h.y + r; return Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); return (p: P2) => r - (p[0] - h.s) * c - (p[1] - my) * s }) }
     return [(p) => p[0] - x0, (p) => x0 + h.b - p[0], (p) => p[1] - h.y, (p) => y1 - p[1]]
   }
 
@@ -94,7 +149,8 @@ export class Rit {
       if (!finns(sx, x, z - j * 0.12) || !finns(sz, z, x - i * 0.12) || gjort.some((p) => Math.hypot(p[0] - x, p[1] - z) < 0.2)) continue
       if (f.delar.some((q) => q.rum.some((o) => o !== r && x + i * 0.06 > o.x0 && x + i * 0.06 < o.x1 && z + j * 0.06 > o.z0 && z + j * 0.06 < o.z1))) continue
       gjort.push([x, z])
-      const y1 = takY(d, x, z) - TJ, b = f.hus.typ === 'C' ? 0.17 : 0.15, t = 0.03, c = this.k.foder, D: V4 = [0, 0.4, 0.9, 0.55], P = this.W([x, 0, z]), X = this.D([i, 0, 0]), Z = this.D([0, 0, j]), utan = this.grad ? 'zyY' : 'zyYxX'
+      // Knuten vid den indragna entrén slutar vid gavelns vågräta list
+      const y1 = Math.min(takY(d, x, z) - TJ, d.fot + 0.02 + (d.valmad ? 9 : 0)), b = f.hus.typ === 'C' ? 0.17 : 0.15, t = 0.034, c = this.k.foder, D: V4 = [0, 0.4, 0.9, 0.55], P = this.W([x, 0, z]), X = this.D([i, 0, 0]), Z = this.D([0, 0, j]), utan = this.grad ? 'zyY' : 'zyYxX'
       this.l.vagg.lada(P, X, Y, Z, [-b, t, 0.12, y1, 0, t], c, D, { utan }); this.l.vagg.lada(P, Z, Y, X, [-b, t, 0.12, y1, 0, t], c, D, { utan })
     }
   }
@@ -104,7 +160,7 @@ export class Rit {
 
   /** Takfallen, klippta mot de andra delarna. `slat` = delar med plåttak. */
   tak(f: Husform, plat: Platar = {}) {
-    const { l, k, grad } = this
+    const { l, k } = this
     for (const d of f.delar) d.plan.forEach((p, i) => {
       let bitar = [inom(ruta(d.r), d.plan.filter((_, j) => j !== i).map((q) => (z: P2) => (q.a - p.a) * z[0] + (q.b - p.b) * z[1] + q.c - p.c))]
       for (const o of f.delar) {
@@ -116,17 +172,41 @@ export class Rit {
       }
       const g = Math.hypot(p.a, p.b) || 1, n = this.D(enhet([-p.a, 1, -p.b])), v = this.D(enhet([p.a, g * g, p.b])), u = kryss(Y, enhet([n[0], 0, n[2]])), pl = plat[d.i]
       const fot = this.W([((d.fot - p.c) * p.a) / (g * g), d.fot, ((d.fot - p.c) * p.b) / (g * g)]), v0 = -prick(fot, v)
-      const D = (q: V3): V4 => { const h = (q[1] - this.niva - d.fot) / Math.max(0.1, d.nock - d.fot); return [1, 0.08 + 0.34 * mjuk(0.7, 1, h), 0.95, 0.86] }
+      const D = (q: V3): V4 => { const h = (q[1] - d.fot) / Math.max(0.1, d.nock - d.fot); return [1, 0.08 + 0.34 * mjuk(0.7, 1, h), 0.95, 0.86] }
       for (const b of bitar) if (b.length > 2) {
         if (pl) l.vagg.yta(this.planyta(p, b), n, u, v, pl.c, [0, 0.6, 0.95, pl.fals ? 0.35 : 0.93])
+        else if (this.kupor === 'alla' || (this.kupor === 'fram' && p.b < 0.05)) this.tegel(this.planyta(p, b), n, u, v, v0, D)
         else {
-          const h = d.fot + (d.nock - d.fot) * 0.72, [upp, ner] = grad ? dela(b, (q) => p.a * q[0] + p.b * q[1] + p.c - h) : [b, []]
-          for (const q of [upp, ner]) if (q.length) l.tak.yta(this.planyta(p, q), n, u, v, k.tak, D, [0, v0])
+          const q = this.planyta(p, b)
+          l.tak.yta(q, n, u, v, k.tak, D, [0, v0])
+          q.forEach((A, i) => { const B = q[(i + 1) % q.length]; if (Math.max(A[1], B[1]) < d.fot + 0.005) l.tak.yta([A, B, plus(B, n, -0.05), plus(A, n, -0.05)], neg(v), u, n, ton(k.tak, 0.45), [0, 0.1, 0.7, 0.9]) })
         }
         l.vagg.yta(this.planyta(p, b, pl ? 0.06 : TJ), neg(n), u, v, ton(k.vind, 0.9), [0, 0.4, 0.62, 0.7]) // undertaket kastar skuggan
       }
       if (pl?.fals) this.falsar(d, p, pl.c)
     })
+  }
+  /** Tegel på en konvex bit av ett takfall: kuporna är geometri, pannraderna ligger i materialet. Vid takfoten syns pannornas vågiga framkant. */
+  private tegel(b: V3[], n: V3, u: V3, v: V3, v0: number, D: (q: V3) => V4) {
+    const nat = this.l.tak, c = this.k.tak, q = b.map((p) => [prick(p, u), prick(p, v)] as P2), o = b[0], [U0, V0] = q[0], A = q.map((p) => p[0]), a0 = Math.min(...A), a1 = Math.max(...A)
+    if (a1 - a0 < 0.01) return
+    const S = [a0, a1, ...A]
+    for (let i = Math.floor(a0 / 0.15); i * 0.15 < a1; i++) for (const e of this.grad && !this.grov ? [0, 0.27, 0.73] : [0, 0.5]) { const a = (i + e) * 0.15; if (a > a0 + 0.004 && a < a1 - 0.004) S.push(a) }
+    const us = S.sort((x, y) => x - y).filter((x, i, l) => !i || x - l[i - 1] > 0.003), i0 = nat.p.length / 3, rand: [number, number][] = []
+    const P = (a: number, e: number, h: number) => plus(plus(plus(o, u, a - U0), v, e - V0), n, h), hoj = (a: number) => kupa(((a % 0.3) + 0.3) % 0.3)
+    for (const a of us) {
+      const m = Math.min(a1 - 1e-4, Math.max(a0 + 1e-4, a)), y: number[] = []
+      q.forEach((p, i) => { const r = q[(i + 1) % q.length]; if (p[0] > m !== r[0] > m) y.push(p[1] + ((r[1] - p[1]) * (m - p[0])) / (r[0] - p[0])) })
+      const lo = Math.min(...y), hi = Math.max(...y), h = hoj(a)
+      rand.push([lo, h])
+      for (const e of [lo, hi]) { const r = P(a, e, 0); nat.horn(P(a, e, h), n, a, e + v0, c, D(r)) }
+    }
+    for (let i = 0; i < us.length - 1; i++) { const k = i0 + i * 2; nat.i.push(k, k + 2, k + 3, k, k + 3, k + 1) }
+    // Framkanten: ljusast upptill, mörkret under pannan nertill
+    const F = neg(v), ljus = ton(c, 0.66), mork = ton(c, 0.26), j0 = nat.p.length / 3
+    if (!rand.some(([lo]) => lo + v0 < 0.004)) return
+    us.forEach((a, i) => { const [lo, h] = rand[i]; nat.horn(P(a, lo, h), F, a, 0, ljus, [0, 0.1, 0.9, 0.9]); nat.horn(P(a, lo + 0.006, -0.05), F, a, 0.05, mork, [0, 0.1, 0.5, 0.9]) })
+    for (let i = 0; i < us.length - 1; i++) if (rand[i][0] + v0 < 0.004 && rand[i + 1][0] + v0 < 0.004) { const k = j0 + i * 2; nat.i.push(k, k + 1, k + 3, k, k + 3, k + 2) }
   }
   /** Ståndfalsar på plåttak. */
   private falsar(d: Del, p: Plan, c: V3) {
@@ -140,7 +220,7 @@ export class Rit {
 
   /** Nockpannor längs en linje i husramen. */
   nock(A: V3, B: V3) {
-    const seg = [2, 4, 6][this.grad], R = 0.13, a = this.W(A), b = this.W(B), d = enhet([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), cr = enhet(kryss(d, Y)), up = kryss(cr, d), L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), t = this.l.tak, c = ton(this.k.tak, 0.94)
+    const seg = this.grov && this.grad ? 3 : [2, 4, 6][this.grad], R = 0.13, a = this.W(A), b = this.W(B), d = enhet([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), cr = enhet(kryss(d, Y)), up = kryss(cr, d), L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), t = this.l.tak, c = ton(this.k.tak, 0.94)
     if (L < 0.2) return
     const rygg = Array.from({ length: seg + 1 }, (_, i) => { const w = -1.45 + (2.9 * i) / seg; return { n: plus([up[0] * Math.cos(w), up[1] * Math.cos(w), up[2] * Math.cos(w)], cr, Math.sin(w)), y: Math.cos(w) * R * 0.95 - 0.02, c: Math.sin(w) * R } })
     const Q = (s: number, r: (typeof rygg)[0], e = 1) => plus(plus(plus(a, d, s), cr, r.c * e), up, (r.y + 0.02) * e - 0.02)
@@ -173,7 +253,7 @@ export class Rit {
       if (hi - lo < 0.3) continue
       const y = (z: P2) => p.a * z[0] + p.b * z[1] + p.c, m = T((lo + hi) / 2)
       if (f.delar.some((d) => d !== a && d !== b && m[0] > d.r.x0 && m[0] < d.r.x1 && m[1] > d.r.z0 && m[1] < d.r.z1 && takY(d, m[0], m[1]) > y(m) + 0.02)) continue
-      const n: P2 = [A / g, B / g], w = 0.06, e = 0.012, K = (z: P2, s: number): V3 => { const c: P2 = [z[0] + n[0] * s * w, z[1] + n[1] * s * w]; return this.W([c[0], Math.max(y(c), q.a * c[0] + q.b * c[1] + q.c) + e, c[1]]) }, E = T(lo), F = T(hi), up = Y, c = ton(this.k.tak, 0.16)
+      const n: P2 = [A / g, B / g], w = 0.055, e = 0.02, K = (z: P2, s: number): V3 => { const c: P2 = [z[0] + n[0] * s * w, z[1] + n[1] * s * w]; return this.W([c[0], Math.max(y(c), q.a * c[0] + q.b * c[1] + q.c) + e, c[1]]) }, E = T(lo), F = T(hi), up = Y, c = ton(this.k.tak, 0.16)
       for (const s of [-1, 1]) this.l.vagg.yta([K(E, 0), K(F, 0), K(F, s), K(E, s)], up, this.D([r[0], 0, r[1]]), this.D([n[0], 0, n[1]]), c, [0, 0.6, 0.6, 0.7])
     }
   }
@@ -189,8 +269,6 @@ export class Rit {
         const q = (p: V3, ut: number, h: number) => this.W([p[0] + n[0] * ut, p[1] + h, p[2] + n[2] * ut]), v = l.vagg
         v.yta([q(A, -0.07, -0.13 + y), q(B, -0.07, -0.13 + y), q(B, -0.07, 0.02), q(A, -0.07, 0.02)], N, R, Y, k.vind, [0, 0.3, 0.75, 0.6])
         if (sida > 0.2) v.yta([q(A, -0.07, -0.13 + y), q(B, -0.07, -0.13 + y), q(B, -sida, -0.13 + y), q(A, -sida, -0.13 + y)], NER, R, N, k.vind, [0, 0.3, 0.6, 0.7])
-        const p = d.plan.find((z) => Math.abs(z.a * e.a[0] + z.b * e.a[1] + z.c - e.ya) < 0.01 && -(z.a * n[0] + z.b * n[2]) > 0.02)
-        if (!pl && p) this.framkant(A, B, n, p)
         // Halvrund ränna med öppningen uppåt
         const r = 0.062, m = grad ? 6 : 3, c = (P: V3, i: number, ra: number): V3 => { const w = Math.PI * (i / m); return this.W([P[0] + n[0] * (0.03 - Math.cos(w) * ra), P[1] - 0.045 - Math.sin(w) * ra + y * 0.4, P[2] + n[2] * (0.03 - Math.cos(w) * ra)]) }
         for (let i = 0; i < m; i++) { const w = Math.PI * ((i + 0.5) / m), nn = this.D([-n[0] * Math.cos(w), -Math.sin(w), -n[2] * Math.cos(w)]); v.yta([c(A, i, r), c(B, i, r), c(B, i + 1, r), c(A, i + 1, r)], nn, R, Y, k.ranna, [0, 0.4, 0.95, 0.4]) }
@@ -199,32 +277,18 @@ export class Rit {
       } else {
         const v: V3 = [(B[0] - A[0]) / L, (B[1] - A[1]) / L, (B[2] - A[2]) / L]; let nn = kryss(v, n); if (nn[1] < 0) nn = neg(nn)
         const tan = Math.abs(e.yb - d.nock) < 0.02 && d.slag === 'sadel' ? d.tan : 0, vw = this.D(v), nw = this.D(nn), P = (x: number, y: number, z: number): V3 => this.W(plus(plus(plus(A, n, x), v, y), nn, z)), D: V4 = [0, 0.5, 0.95, 0.55]
-        const b = (x: number, z0: number, z1: number, tj: number, c: V3, under = true) => {
+        const b = (x: number, z0: number, z1: number, tj: number, c: V3) => {
           l.vagg.yta([P(x, -0.05, z0), P(x, L + z0 * tan, z0), P(x, L + z1 * tan, z1), P(x, -0.05, z1)], N, vw, nw, c, D)
           l.vagg.yta([P(x, -0.05, z1), P(x, L + z1 * tan, z1), P(x - tj, L + z1 * tan, z1), P(x - tj, -0.05, z1)], nw, vw, N, c, D)
-          if (under && grad) l.vagg.yta([P(x, -0.05, z0), P(x, L + z0 * tan, z0), P(x - tj, L + z0 * tan, z0), P(x - tj, -0.05, z0)], neg(nw), vw, N, c, [0, 0.5, 0.7, 0.55])
+          if (grad || c === k.kapa) l.vagg.yta([P(x, -0.05, z0), P(x, L + z0 * tan, z0), P(x - tj, L + z0 * tan, z0), P(x - tj, -0.05, z0)], neg(nw), vw, N, c, [0, 0.5, 0.7, 0.55])
           l.vagg.yta([P(x, -0.05, z0), P(x, -0.05, z1), P(x - tj, -0.05, z1), P(x - tj, -0.05, z0)], neg(vw), N, nw, c, D)
+          if (!tan) l.vagg.yta([P(x, L, z0), P(x, L, z1), P(x - tj, L, z1), P(x - tj, L, z0)], vw, N, nw, c, D)
         }
         if (pl) b(0.03, -0.12, 0.03, 0.1, k.vind)
-        else { b(0.022, -0.23, -0.02, 0.035, k.vind); b(0.045, -0.06, 0.045, 0.15, k.kapa) }
+        else { b(0.022, -0.23, -0.02, 0.035, k.vind); if (grad) b(0.036, -0.1, -0.02, 0.02, k.vind); b(0.06, -0.02, 0.045, 0.17, k.kapa) }
       }
     }
   }
-  /** Första pannradens vågiga framkant, och i hög kvalitet själva raden. */
-  private framkant(A: V3, B: V3, n: V3, p: Plan) {
-    const { l, k, grad } = this, N = this.D(n), nn = enhet([-p.a, 1, -p.b]), g = Math.hypot(p.a, p.b), v = enhet([p.a, g * g, p.b]), nw = this.D(nn), vw = this.D(v), uw = kryss(Y, N), a = this.W(A), b = this.W(B), t = l.tak
-    if (grad < 2) { t.yta([a, b, plus(b, nw, -0.05), plus(a, nw, -0.05)], neg(vw), uw, nw, ton(k.tak, 0.55), [0, 0.1, 0.8, 0.9]); return }
-    const L = Math.hypot(b[0] - a[0], b[2] - a[2]), e: V3 = [(b[0] - a[0]) / L, 0, (b[2] - a[2]) / L], u0 = prick(a, uw), S: number[] = [0], stopp = [0, 0.045, 0.1, 0.15], v0 = -prick(a, vw)
-    for (let c = Math.floor(u0 / 0.15); c * 0.15 < u0 + L; c++) for (const q of stopp.slice(1)) { const s = c * 0.15 + q - u0; if (s > 0.01 && s < L - 0.01) S.push(s) }
-    S.push(L)
-    const h = (s: number) => kupa((((s + u0) % 0.3) + 0.3) % 0.3) + 0.03, i0 = t.p.length / 3, c = k.tak, uv = (P: V3) => [prick(P, uw), prick(P, vw) + v0] as P2
-    S.forEach((s) => {
-      const f = plus(a, e, s), H = h(s), dh = (h(s + 0.004) - h(s - 0.004)) / 0.008, nr = enhet(plus(plus(nw, uw, -dh * 0.4), vw, -0.08)), top = plus(f, nw, H), bak = plus(plus(f, vw, 0.36), nw, 0.002), [x, y] = uv(f)
-      t.horn(top, nr, x, y + 0.03, c, [0.25, 0.1, 0.95, 0.86]); t.horn(bak, nr, x, y + 0.36, c, [1, 0.1, 0.95, 0.86]); t.horn(plus(f, nw, -0.045), neg(vw), x, y, ton(c, 0.45), [0, 0.05, 0.6, 0.9]); t.horn(top, neg(vw), x, y, ton(c, 0.7), [0, 0.05, 0.85, 0.9])
-    })
-    for (let i = 0; i < S.length - 1; i++) { const q = i0 + i * 4, r = q + 4; t.i.push(q, r, r + 1, q, r + 1, q + 1, q + 2, r + 2, r + 3, q + 2, r + 3, q + 3) }
-  }
-
   /** Stuprör vid fria hörn: ut ur rännan, in till väggen och ner. */
   stupror(f: Husform, antal = 6) {
     let n = 0
@@ -260,6 +324,7 @@ export class Rit {
       const yta = inom([[a, BALK], [b, BALK], [b, 12], [a, 12]], d.plan.map((q) => (p: P2) => (x ? q.a * r[s] + q.b * p[0] : q.a * p[0] + q.b * r[s]) + q.c - TJ - p[1]))
       if (!yta.length) continue
       this.panelyta(w, [yta], gavel ? this.k.fasad : this.k.vind, { panel: gavel ? 1 : 0, sockel: false, takfot: gavel ? undefined : d.fot })
+      if (gavel && this.lakt !== 'inga') this.laktar(w, [yta], [])
       if (gavel) { this.list(w, [yta], d.fot + 0.06); this.brada(w, a, b, BALK - 0.02, BALK + 0.13, 0.025) }
       // Balkens insida och undersida
       l.vagg.yta([w.P(a, BALK, -0.1), w.P(b, BALK, -0.1), w.P(b, INNERTAK, -0.1), w.P(a, INNERTAK, -0.1)], neg(w.N), w.R, Y, this.k.vind, [0, 0.4, 0.7, 0.6])
@@ -275,99 +340,22 @@ export class Rit {
 
   // ---- Öppningar ----
   private ljus() { const r = this.rnd; return r() < this.hemma ? 0.45 + r() * 0.55 : r() < 0.4 ? 0.13 : 0 }
-  oppning(w: Vaggram, o: Oppn, d: Del) {
-    const forrad = d.anv === 'carport' || d.anv === 'garage', P = w.P(o.s, o.y)
-    if (o.slag === 'fack') return this.oppetrum(w, o, P)
-    if (o.slag === 'port') return this.port(w, o, P)
-    if (o.slag === 'dorr') return this.dorr(w, o, P)
-    if (o.b === o.h && o.nr === 5) return this.rundfonster(w, o, P)
-    this.fonster(w, o, P, d, forrad)
-  }
-  private ruta(P: V3, w: Vaggram, x0: number, x1: number, y0: number, y1: number, z: number, val: { b: number; h: number; ned: number; rum: number; slag: number; ljus: number; gardin: number }) {
-    const g = this.l.glas, i0 = g.p.length / 3, f: V3 = [val.ljus, val.gardin, this.rnd()], D: V4 = [val.b, val.h - val.ned, val.rum, val.slag]
-    for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) g.horn(plus(plus(plus(P, w.R, x), Y, y), w.N, z), w.N, x + val.b / 2, y - val.ned, f, D)
-    g.i.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3)
-  }
-  /** Foder runt en öppning och smygen in till karmen. */
-  private foder(w: Vaggram, P: V3, b: number, h: number, F: number, c: V3, djup: number, dorr: boolean, smyg = c) {
-    const { grad } = this, v = this.l.vagg, D: V4 = [0, Math.min(1, (P[1] - this.niva) / 8 + 0.05), 0.95, 0.5], z = 0.03
-    const L = (r: R6, utan: string) => v.lada(P, w.R, Y, w.N, r, c, D, { utan, fas: grad > 1 ? 0.005 : 0 })
-    const u = grad ? 'zy' : 'zyxX'
-    L([-b / 2 - F, -b / 2, dorr ? -P[1] + this.niva + 0.06 : -0.02, h, 0, z], grad ? 'zyY' : 'zyYX'); L([b / 2, b / 2 + F, dorr ? -P[1] + this.niva + 0.06 : -0.02, h, 0, z], grad ? 'zyY' : 'zyYx')
-    L([-b / 2 - F - 0.015, b / 2 + F + 0.015, h, h + F * 1.1, 0, z + 0.01], grad ? 'z' : 'zxX')
-    if (!dorr) L([-b / 2 - F, b / 2 + F, -0.02 - F * 0.85, -0.02, 0, z], u + (grad ? '' : 'Y'))
-    const q = (x: number, y: number, a: number) => plus(plus(plus(P, w.R, x), Y, y), w.N, a), S: V4 = [0, 0.3, 0.72, 0.55]
-    v.yta([q(-b / 2, 0, z), q(-b / 2, 0, -djup), q(-b / 2, h, -djup), q(-b / 2, h, z)], w.R, w.N, Y, smyg, S)
-    v.yta([q(b / 2, 0, z), q(b / 2, 0, -djup), q(b / 2, h, -djup), q(b / 2, h, z)], neg(w.R), w.N, Y, smyg, S)
-    v.yta([q(-b / 2, h, z), q(b / 2, h, z), q(b / 2, h, -djup), q(-b / 2, h, -djup)], NER, w.R, w.N, smyg, [0, 0.3, 0.6, 0.55])
-    if (dorr) v.yta([q(-b / 2, 0, z + 0.03), q(b / 2, 0, z + 0.03), q(b / 2, 0.02, -djup), q(-b / 2, 0.02, -djup)], Y, w.R, w.N, BETONG, [0, 0.05, 0.75, 0.8])
-    else {
-      const bl = this.k.vind
-      v.yta([q(-b / 2 - 0.02, -0.015, z + 0.032), q(b / 2 + 0.02, -0.015, z + 0.032), q(b / 2 + 0.02, 0.022, -djup), q(-b / 2 - 0.02, 0.022, -djup)], enhet(plus(Y, w.N, 0.3)), w.R, w.N, bl, [0, 0.3, 0.92, 0.35])
-      if (grad) v.yta([q(-b / 2 - 0.02, -0.035, z + 0.03), q(b / 2 + 0.02, -0.035, z + 0.03), q(b / 2 + 0.02, -0.015, z + 0.032), q(-b / 2 - 0.02, -0.015, z + 0.032)], w.N, w.R, Y, bl, [0, 0.3, 0.9, 0.35])
-    }
-  }
-  private fonster(w: Vaggram, o: Oppn, P: V3, d: Del, forrad: boolean) {
-    const { grad } = this, v = this.l.vagg, { b, h } = o, dorr = o.slag === 'altandorr' || (o.slag === 'glasparti' && o.y < 0.3), uterum = d.anv === 'uterum', smal = b < 0.45, F = o.foderbredd ?? (uterum ? 0.07 : smal ? 0.08 : 0.115), c = o.foder ? farg(o.foder) : this.k.foder, bage = o.karm ? farg(o.karm) : this.k.bage, dj = 0.055
-    this.foder(w, P, b, h, F, c, dj + 0.02, dorr)
-    const r = this.rnd, rum = r(), ljus = forrad ? 0 : uterum ? this.hemma * 0.5 : this.ljus(), gardin = dorr || smal ? (r() < 0.4 ? 0.3 : 0) : r() < 0.8 ? 0.35 + r() * 0.65 : 0, slag = forrad ? MORK : RUM
-    const n = Math.max(1, o.luft), g = b / n, KA = smal ? 0.03 : 0.05, BA = uterum ? 0.05 : smal ? 0.045 : 0.062, D: V4 = [0, Math.min(1, o.y / 8 + 0.1), 0.92, 0.45]
-    const L = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, utan = 'z') => (x1 - x0 > 0.005 ? v.lada(P, w.R, Y, w.N, [x0, x1, y0, y1, z0, z1], bage, D, { utan }) : 0)
-    const zg = -dj - 0.022, zb = -dj + 0.004, sp = o.sprojs ?? [1, 1], sida = grad ? 'zyY' : 'zyYxX', li = grad ? 'zxX' : 'zyYxX'
-    for (let i = 0; i < n; i++) {
-      const x0 = -b / 2 + i * g, x1 = x0 + g, a = x0 + (i ? 0.012 : KA * 0.5), e = x1 - (i < n - 1 ? 0.012 : KA * 0.5), nb = dorr && o.slag === 'altandorr' ? 0.2 : BA + 0.02
-      const B = i ? BA : BA + KA * 0.5, E = i < n - 1 ? BA : BA + KA * 0.5
-      L(a, a + B, 0.02, h - 0.01, zg, zb, sida); L(e - E, e, 0.02, h - 0.01, zg, zb, sida); L(a + B, e - E, 0.02, 0.02 + nb, zg, zb, li); L(a + B, e - E, h - 0.01 - BA - 0.02, h - 0.01, zg, zb, li)
-      const gx0 = a + B, gx1 = e - E, gy0 = 0.02 + nb, gy1 = h - 0.03 - BA
-      for (let c_ = 1; c_ < sp[0]; c_++) { const x = gx0 + ((gx1 - gx0) * c_) / sp[0]; L(x - 0.013, x + 0.013, gy0, gy1, zg, zg + 0.016, sida) }
-      for (let c_ = 1; c_ < sp[1]; c_++) { const y = gy0 + ((gy1 - gy0) * c_) / sp[1]; L(gx0, gx1, y - 0.013, y + 0.013, zg, zg + 0.015, li) }
-      this.ruta(P, w, gx0, gx1, gy0, gy1, zg + 0.001, { b, h, ned: dorr ? 0.8 : 0, rum, slag, ljus, gardin })
-      // Mörk springa mellan bågarna
-      if (i && grad) v.lada(P, w.R, Y, w.N, [x0 - 0.012, x0 + 0.012, 0.02, h - 0.01, zg, zg + 0.008], SVART, D, { utan: 'zyYxX' })
-      if (o.slag === 'altandorr' && grad && i === n - 1) v.lada(P, w.R, Y, w.N, [e - 0.075, e - 0.05, 0.96, 1.08, zb, zb + 0.045], farg('#a5a7a8'), [0, 0.2, 0.9, 0.3], { utan: 'z' })
-    }
-  }
-  private rundfonster(w: Vaggram, o: Oppn, P: V3) {
-    const n = this.grad ? 20 : 12, R = o.b / 2, v = this.l.vagg, q = (a: number, r: number, z: number) => plus(plus(plus(P, w.R, Math.cos(a) * r), Y, R + Math.sin(a) * r), w.N, z), D: V4 = [0, 0.25, 0.93, 0.5], g = this.l.glas, rum = this.rnd(), f: V3 = [this.ljus(), 0, 0.5]
-    const ring = (r0: number, r1: number, z0: number, z1: number, c: V3) => { for (let i = 0; i < n; i++) { const a = ((i - 0.5) / n) * Math.PI * 2, b = ((i + 0.5) / n) * Math.PI * 2, m = (a + b) / 2, ut: V3 = [w.R[0] * Math.cos(m), Math.sin(m), w.R[2] * Math.cos(m)]; v.yta([q(a, r0, z0), q(b, r0, z0), q(b, r1, z1), q(a, r1, z1)], z0 === z1 ? w.N : r0 > r1 - 1e-6 && z0 > z1 ? neg(ut) : ut, w.R, Y, c, D) } }
-    const k = 1 / Math.cos(Math.PI / n)
-    ring(R * k, R * k + 0.11, 0.032, 0.032, this.k.foder); ring(R * k + 0.11, R * k + 0.11, 0, 0.032, this.k.foder); ring(R * k, R * k, 0.032, -0.06, this.k.foder); ring(R * k - 0.06, R * k, -0.045, -0.045, this.k.bage)
-    const i0 = g.p.length / 3
-    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, p = q(a, R * k - 0.05, -0.06); g.horn(p, w.N, R + Math.cos(a) * R, R + Math.sin(a) * R, f, [o.b, o.h, rum, RUM]) }
-    for (let i = 1; i < n - 1; i++) g.i.push(i0, i0 + i, i0 + i + 1)
-  }
-  private dorr(w: Vaggram, o: Oppn, P: V3) {
-    const { grad } = this, v = this.l.vagg, { b, h } = o, c = o.farg ? farg(o.farg, 0.92) : this.k.dorr, dj = 0.07, D: V4 = [0, 0.15, 0.86, 0.42]
-    this.foder(w, P, b, h, 0.115, this.k.foder, dj, true)
-    const L = (r: R6, q: V3, utan = 'zy', dd = D) => v.lada(P, w.R, Y, w.N, r, q, dd, { utan }), ka = 0.045
-    L([-b / 2, -b / 2 + ka, 0.02, h, -dj, -dj + 0.03], this.k.bage, 'zyYx'); L([b / 2 - ka, b / 2, 0.02, h, -dj, -dj + 0.03], this.k.bage, 'zyYX'); L([-b / 2 + ka, b / 2 - ka, h - ka, h, -dj, -dj + 0.03], this.k.bage, 'zxXY')
-    v.yta([[-b / 2 + ka, 0.03], [b / 2 - ka, 0.03], [b / 2 - ka, h - ka], [-b / 2 + ka, h - ka]].map(([x, y]) => plus(plus(plus(P, w.R, x), Y, y), w.N, -dj + 0.008)), w.N, w.R, Y, c, D)
-    const gb = 0.3, y0 = 1.28, y1 = h - 0.24
-    if (grad) {
-      // Tre fyllningar under rutan
-      for (const y of [0.17, 0.52, 0.87]) L([-b / 2 + 0.17, b / 2 - 0.17, y, y + 0.27, -dj + 0.008, -dj + 0.02], ton(c, 1.05), 'zy')
-      for (const [x0, x1, a, e] of [[-gb / 2 - 0.035, -gb / 2, y0 - 0.035, y1 + 0.035], [gb / 2, gb / 2 + 0.035, y0 - 0.035, y1 + 0.035], [-gb / 2, gb / 2, y0 - 0.035, y0], [-gb / 2, gb / 2, y1, y1 + 0.035]]) L([x0, x1, a, e, -dj + 0.008, -dj + 0.024], this.k.bage, 'z')
-      const st = farg('#9a9c9e'), hx = b / 2 - ka - 0.075
-      L([hx - 0.02, hx + 0.02, 0.96, 1.16, -dj, -dj + 0.018], st, 'z', [0, 0.2, 0.9, 0.28]); L([hx - 0.11, hx + 0.012, 1.05, 1.07, -dj + 0.045, -dj + 0.065], st, '', [0, 0.2, 0.9, 0.28]); L([hx - 0.01, hx + 0.01, 1.05, 1.07, -dj, -dj + 0.05], st, 'z', [0, 0.2, 0.9, 0.28])
-    }
-    this.ruta(P, w, -gb / 2, gb / 2, y0, y1, -dj + 0.014, { b: gb, h: y1, ned: y0, rum: this.rnd(), slag: MJOLK, ljus: 0.75, gardin: 0 })
-  }
-  private port(w: Vaggram, o: Oppn, P: V3) {
-    const v = this.l.vagg, { b, h } = o, dj = 0.12, c = this.k.port, D: V4 = [0, 0.14, 0.88, 0.42], q = (x: number, y: number, z: number) => plus(plus(plus(P, w.R, x), Y, y), w.N, z), fyra = 4, sh = h / fyra
-    this.foder(w, P, b, h, 0.12, this.k.foder, dj, true)
-    for (let i = 0; i < fyra; i++) {
-      const y0 = i * sh + 0.004, y1 = (i + 1) * sh - 0.004
-      v.yta([q(-b / 2, y0 + 0.012, -dj + 0.012), q(b / 2, y0 + 0.012, -dj + 0.012), q(b / 2, y1 - 0.012, -dj + 0.012), q(-b / 2, y1 - 0.012, -dj + 0.012)], w.N, w.R, Y, c, D)
-      v.yta([q(-b / 2, y1 - 0.012, -dj + 0.012), q(b / 2, y1 - 0.012, -dj + 0.012), q(b / 2, y1 + 0.004, -dj - 0.004), q(-b / 2, y1 + 0.004, -dj - 0.004)], enhet(plus(w.N, Y)), w.R, Y, c, [0, 0.14, 0.6, 0.45])
-      v.yta([q(-b / 2, y0 + 0.012, -dj + 0.012), q(b / 2, y0 + 0.012, -dj + 0.012), q(b / 2, y0 - 0.004, -dj - 0.004), q(-b / 2, y0 - 0.004, -dj - 0.004)], enhet(plus(w.N, NER)), w.R, Y, ton(c, 0.55), [0, 0.14, 0.45, 0.45])
-      // Rutmönster i varje sektion
-      if (this.grad) for (let j = 0; j < 5; j++) { const x0 = -b / 2 + (b * j) / 5 + 0.06, x1 = -b / 2 + (b * (j + 1)) / 5 - 0.06; v.lada(P, w.R, Y, w.N, [x0, x1, y0 + 0.09, y1 - 0.09, -dj + 0.012, -dj + 0.02], ton(c, 1.02), D, { utan: 'z' }) }
-    }
+  oppning(w: Vaggram, o: Oppn, v: Vagg, d: Del, f: Husform) {
+    if (o.slag === 'fack') return this.oppetrum(w, o, w.P(o.s, o.y))
+    const { g, k } = this, r = this.rnd, uterum = d.anv === 'uterum', forrad = d.anv === 'carport' || d.anv === 'garage', smal = o.b < 0.45, F = o.foderbredd ?? (uterum ? 0.07 : smal ? 0.08 : 0.115)
+    // Fodren delar på utrymmet där två öppningar sitter tätt
+    const plats = (h: number) => Math.max(0.02, v.hal.reduce((m, q) => { const a = (q.s - o.s) * w.h * h; return q !== o && a > 0 && q.y < o.y + o.h && o.y < q.y + q.h ? Math.min(m, (a - (q.b + o.b) / 2) / 2) : m }, F))
+    const op: Op = { vagg: '', slag: o.slag, form: o.form, b: o.b, h: o.h, luft: o.luft, sprojs: o.sprojs, p: w.P(o.s, o.y), n: w.N, F, Fv: plats(-1), Fh: plats(1) }
+    const golv = o.y < 0.3, rum: Rum = { ljus: forrad ? 0 : uterum ? this.hemma * 0.5 : this.ljus(), gardin: golv || smal ? (r() < 0.4 ? 0.3 : 0) : r() < 0.8 ? 0.35 + r() * 0.65 : 0, fro: r() }
+    const foder = o.foder ? farg(o.foder) : k.foder, bage = o.karm ? farg(o.karm) : k.bage
+    if (o.slag === 'port') return port(g, op, { foder, farg: k.port, karm: foder }, 'kassett')
+    if (o.slag === 'dorr') return dorr(g, op, { ...rum, ljus: 0.5 }, { foder, karm: ton(bage, 0.98), farg: o.farg ? farg(o.farg, 0.92) : k.dorr, sockel: farg('#9a9890') }, o === f.entre || (f.hus.typ === 'C' && !forrad) ? this.dorrstil : 'slat', f.nisch?.del !== d.i && !iNisch(f, o))
+    fonster(g, op, rum, { foder, karm: bage, bleck: ton(k.vind, 0.97), smyg: bage })
   }
   /** Öppet biluppställningsrum i huset, utan port. */
   private oppetrum(w: Vaggram, o: Oppn, P: V3) {
     const v = this.l.vagg, { b, h } = o, dj = 5.4, q = (x: number, y: number, z: number) => plus(plus(plus(P, w.R, x), Y, y), w.N, z), c = ton(this.k.fasad, 0.5), H = h + 0.08
-    this.foder(w, P, b, h, 0.13, this.k.foder, 0.16, true)
+    { const L = (r: R6) => v.lada(P, w.R, Y, w.N, r, this.k.foder, [0, 0.15, 0.95, 0.5], { utan: 'z' }), F = 0.13; L([-b / 2 - F, -b / 2, 0.02, h, -0.16, LIST]); L([b / 2, b / 2 + F, 0.02, h, -0.16, LIST]); L([-b / 2 - F, b / 2 + F, h, h + F, -0.16, LIST + 0.008]) }
     const s = (p: V3[], n: V3, f: V3, a: number, pa = 1) => v.yta(p, n, Math.abs(n[1]) > 0.5 ? w.R : kryss(Y, n), Math.abs(n[1]) > 0.5 ? w.N : Y, f, (e) => { const djup = Math.max(0, prick([P[0] - e[0], P[1] - e[1], P[2] - e[2]], w.N)); return [pa, 0.2, a * (1 - 0.62 * Math.min(1, djup / dj)), 0.8] })
     for (const [z0, z1] of [[-0.16, -2], [-2, -dj]]) {
       s([q(-b / 2, 0, z0), q(-b / 2, 0, z1), q(-b / 2, H, z1), q(-b / 2, H, z0)], w.R, c, 0.7); s([q(b / 2, 0, z0), q(b / 2, 0, z1), q(b / 2, H, z1), q(b / 2, H, z0)], neg(w.R), c, 0.7)
@@ -376,12 +364,14 @@ export class Rit {
     s([q(-b / 2, 0, -dj), q(b / 2, 0, -dj), q(b / 2, H, -dj), q(-b / 2, H, -dj)], w.N, c, 0.8)
   }
 
-  /** Vägglampa med sken på väggen och marken. */
+  /** Vägglykta vid dörren: arm och glas under en skärm, med sken på väggen och marken. */
   vagglampa(w: Vaggram, s: number, y: number, styrka = 1) {
-    this.l.vagg.lada(w.P(s, y), w.R, Y, w.N, [-0.05, 0.05, -0.1, 0.1, 0, 0.09], SVART, [0, 0.3, 0.9, 0.4], { utan: 'z' })
-    lampa(this.l, w.P(s, y - 0.03, 0.13), 0.04, VARM, 0)
+    const p = w.P(s, y), v = this.l.vagg, D: V4 = [0, 0.25, 0.95, 0.4], c = this.ram.o[0] > 0 ? farg('#9da1a2') : SVART, n = this.grad ? 10 : 6
+    v.lada(p, w.R, Y, w.N, [-0.04, 0.04, -0.05, 0.08, 0.02, 0.045], c, D, { utan: 'z' }); v.lada(p, w.R, Y, w.N, [-0.012, 0.012, 0.045, 0.07, 0.04, 0.12], c, D, { utan: 'zZ' })
+    v.svarv(plus(p, w.N, 0.12), [[0.02, -0.11], [0.045, -0.1], [0.05, 0.03]], n, farg('#f1ead8'), [0, 0.25, 0.95, 0.35]); v.svarv(plus(p, w.N, 0.12), [[0.075, 0.025], [0.07, 0.045], [0.02, 0.085], [0, 0.09]], n, c, D)
+    lampa(this.l, w.P(s, y - 0.04, 0.2), 0.045, VARM, 0)
     const f = this.k.fasad.map((x, i) => Math.max(0.2, x) * Math.sqrt([1, 0.62, 0.3][i] * 0.3 * styrka)) as V3
-    sken(this.l, w.P(s, y, 0.045), w.N, 1.1, 1.5, f, 0)
+    sken(this.l, w.P(s, y - 0.15, 0.045), w.N, 1.4, 1.6, f, 0); sken(this.l, w.P(s, 0.06, 0.9), Y, 1.3, 1.1, farg('#8a7a5e', 0.35 * styrka), 0)
   }
 
   // ---- Snö ----
@@ -420,4 +410,6 @@ export class Rit {
     for (let i = 0; i < U.length - 1; i++) for (let j = 0; j < nj - 1; j++) { const p = b + i * nj + j, s = p + nj; hoger ? nat.i.push(p, s, s + 1, p, s + 1, p + 1) : nat.i.push(p, s + 1, s, p, p + 1, s + 1) }
   }
 }
+/** Sitter öppningen i den indragna entrén? Där finns redan ett golv. */
+const iNisch = (f: Husform, o: Oppn) => !!f.nisch && o.p[0] > f.nisch.x0 - 0.1 && o.p[0] < f.nisch.x1 + 0.1 && Math.abs(o.p[1] - f.nisch.z0) < 0.1 && o.n[1] > 0.5
 export type { Kant, Rekt }

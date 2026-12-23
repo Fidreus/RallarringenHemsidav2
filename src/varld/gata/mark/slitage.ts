@@ -19,6 +19,8 @@ const RUTOR = 4, ring = (d: number, r: number, b: number) => Math.exp(-(((d - r)
 const slinga = (u: number, v: number, fro: number, amp: number) => { const y = (brusCpu(0, u * 1.1 + fro * 7.3, fro * 3.1, 2.1) - 0.5) * amp + (brusCpu(2, u + fro * 5.7, fro * 1.7, 0.55) - 0.5) * amp * 0.45 + (brusCpu(3, u * 1.3 + fro, fro * 2.3, 0.21) - 0.5) * amp * 0.16; return Math.abs(v - y) }
 const spricka = (d: number, b: number, u: number): Prov => { const slut = mjuk(1, 0.7, Math.abs(u)), a = mjuk(b, b * 0.3, d) * slut; return [0.028, 0.026, 0.024, a * 0.9, -a * 0.006] }
 
+const malad = (u: number, v: number, streck: number): Prov => { const w = brusCpu(3, u, v * 0.3, 0.9), g = brusCpu(2, u, v * 0.3, 1.1), a = mjuk(0.52, 0.44, Math.abs(v) + (w - 0.5) * 0.12) * streck * mjuk(0.16, 0.42, w * 0.6 + g * 0.5); return [0.62, 0.62, 0.6, a * 0.86, a * 0.002] }
+
 /** En bild i atlasen: u, v i -1..1. Färgen är linjär, h = höjd i meter. */
 const BILDER: { halv: number; f(u: number, v: number): Prov }[] = [
   // 0 brunnslock i gjutjärn med rutmönster, ram och en skarv i asfalten runt om
@@ -70,7 +72,10 @@ const BILDER: { halv: number; f(u: number, v: number): Prov }[] = [
   // 9 däckspår längs u, tonas ut på tvären
   { halv: 1, f: (u, v) => { const i = mjuk(0.92, 0.72, Math.abs(v)), m = 0.72 + 0.28 * mjuk(-0.4, 0.4, Math.sin(u * 125.66 + Math.abs(v) * 7)) * mjuk(0.9, 0.2, Math.abs(v)), w = brusCpu(1, u, v * 0.3, 1.9); return [0.17, 0.175, 0.185, i * m * (0.42 + w * 0.5), -i * m * 0.01] } },
   // 10 löst grus som sopats ihop
-  { halv: 1, f: (u, v) => { const r = mjuk(1, 0.2, Math.hypot(u, v * 1.2) + (brusCpu(1, u, v, 1.3) - 0.5) * 0.9), g = brusCpu(3, u, v, 0.23), a = mjuk(0.62, 0.7, g * 0.7 + r * 0.35) * r, l = 0.24 + brusCpu(2, u, v, 0.27) * 0.16; return [l, l * 0.96, l * 0.89, a, a * 0.004] } }
+  { halv: 1, f: (u, v) => { const r = mjuk(1, 0.2, Math.hypot(u, v * 1.2) + (brusCpu(1, u, v, 1.3) - 0.5) * 0.9), g = brusCpu(3, u, v, 0.23), a = mjuk(0.62, 0.7, g * 0.7 + r * 0.35) * r, l = 0.24 + brusCpu(2, u, v, 0.27) * 0.16; return [l, l * 0.96, l * 0.89, a, a * 0.004] } },
+  // 11 målad heldragen linje, nött. 12 streckad: två streck per bild
+  { halv: 1, f: (u, v) => malad(u, v, 1) },
+  { halv: 1, f: (u, v) => malad(u, v, mjuk(0.27, 0.255, Math.abs(Math.abs(u) - 0.5))) }
 ]
 async function atlas(kval: Kvalitet, paus: () => Promise<void> | void) {
   const N = kval === 'lag' ? 768 : 1024, n = N / RUTOR, F1 = new Uint8Array(N * N * 4), F2 = new Uint8Array(N * N * 4).fill(128), h = new Float32Array(n * n)
@@ -100,7 +105,11 @@ interface Marke { x: number; z: number; v: number; l: number; b: number; bild: n
 
 /** Brunnar och lock i gatan och på gångvägarna, lästa ur flygfotot (världen). */
 const LOCK: P2[] = [[-80.4, 83.7], [-79.2, 84.8], [-84, 84.7], [-73.6, 85.5], [-63.1, 83], [-62.9, 84.4], [-75.2, 100.9], [-76.8, 100.5], [27.4, -69.3], [28.8, -70.1], [23, -59.5], [36.1, -71.8], [56.1, -80.2], [89, -118.4], [90.9, -118.9], [-72.2, -89.6], [0, -30.8]]
-const SMALOCK: P2[] = [[-42.1, -41.2], [-41.5, -41.7], [-49.1, 72.8], [-49.7, 72.9], [-62.2, 65.3], [-61.6, 65.2]]
+const SMALOCK: P2[] = [[-60, 76.9], [-47.5, -63.1], [-39.9, -75.3], [-33.4, 38], [-42.1, -41.2], [-41.5, -41.7], [-49.1, 72.8], [-49.7, 72.9], [-62.2, 65.3], [-61.6, 65.2]]
+
+/** Målade linjer (världen): gångvägens mittlinje och den större vägen i norr med streck i mitten och längs kanterna, spårade i flygfotot. [linje, i sidled, hel, styrka] */
+const GANGLINJE: P2[] = [[144.3, -147.5], [140.4, -140.5], [135.1, -129.8], [129.8, -120.6], [123.3, -110.5], [115.5, -96.9], [109.2, -87], [104.9, -80.3], [102.7, -76.9], [100.2, -74.3], [93.9, -70], [89.7, -67.1], [86.6, -65.2], [84.2, -63], [74.1, -45.7], [66.7, -33], [57, -16.5], [52.9, -9.7], [43.4, 7.9], [37.8, 17.6]]
+const NORRA: P2[] = [[-145.99, -133.96], [-133.36, -138.13], [-120.18, -138.27], [-105.56, -137.27], [-97.5, -137.94], [-76.33, -135.82], [-49.53, -134.66], [-29.12, -136.19], [-9.11, -139.38], [16.41, -145.69], [69.88, -158.94], [93.31, -163.83], [118.11, -168.06], [138.99, -169.46]]
 
 function marken(k: Karta): Marke[] {
   const ut: Marke[] = [], r = slump(6603), asf = (x: number, z: number) => k.prov(F.asfalt, x, z)
@@ -118,6 +127,19 @@ function marken(k: Karta): Marke[] {
   }
   for (const [x, z] of brunnar) { const d = asf(x, z), galler = d > 0 && d < 0.75; satt({ x, z, v: r() * 3, l: galler ? 0.36 : 0.46, b: galler ? 0.36 : 0.46, bild: galler ? 1 : 0, styrka: 1 }) }
   for (const p of SMALOCK) { const [x, z] = tillRam(...p); satt({ x, z, v: r() * 3, l: 0.2, b: 0.2, bild: 2, styrka: 1 }) }
+  // Målade linjer. Perioden i den streckade bilden är halva märket: tre meter i kanten och sex i mitten
+  const mala = (l: P2[], sidled: number, halv: number, bild: number, bredd: number, styrka: number) => {
+    let rest = 0
+    for (let i = 1; i < l.length; i++) {
+      const a = tillRam(...l[i - 1]), b = tillRam(...l[i]), n = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / n, uz = (b[1] - a[1]) / n
+      if (bild === 11) { const m = Math.ceil(n / 7); for (let q = 0; q < m; q++) { const s = ((q + 0.5) / m) * n; satt({ x: a[0] + ux * s - uz * sidled, z: a[1] + uz * s + ux * sidled, v: Math.atan2(uz, ux), l: n / m / 2 / 0.985, b: bredd, bild, styrka: styrka * (i > l.length - 3 ? 0.55 : 1) }) } continue }
+      let s = halv - rest
+      for (; s < n; s += halv * 2) satt({ x: a[0] + ux * s - uz * sidled, z: a[1] + uz * s + ux * sidled, v: Math.atan2(uz, ux), l: halv, b: bredd, bild, styrka })
+      rest = n - (s - halv)
+    }
+  }
+  mala(GANGLINJE, 0, 0, 11, 0.12, 1)
+  mala(NORRA, 0, 6, 12, 0.15, 1); mala(NORRA, 3.35, 3, 12, 0.15, 0.95); mala(NORRA, -3.35, 3, 12, 0.15, 0.95)
   // Slitage längs Rallarringen
   const upptaget = (x: number, z: number, d: number) => ut.some((m) => Math.hypot(m.x - x, m.z - z) < d)
   for (const g of GATLINJER) if (g.gata) for (let i = 1; i < g.linje.length; i++) {
@@ -167,12 +189,13 @@ export async function skapaSlitage(k: Karta, nat: Marknat, noder: Kartnoder, kva
     const ix = g.index!.array, P = g.attributes.position.array, N = g.attributes.normal.array, S = g.attributes.sno.array
     for (let t = 0; t < ix.length; t += 3) {
       const v = [ix[t] * 3, ix[t + 1] * 3, ix[t + 2] * 3], x0 = Math.min(P[v[0]], P[v[1]], P[v[2]]), x1 = Math.max(P[v[0]], P[v[1]], P[v[2]]), z0 = Math.min(P[v[0] + 2], P[v[1] + 2], P[v[2] + 2]), z1 = Math.max(P[v[0] + 2], P[v[1] + 2], P[v[2] + 2])
-      if (x1 - x0 > 9) continue
       tagna.clear()
       for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) for (const n of rutor.get(kn(i, j)) ?? []) {
         if (tagna.has(n)) continue
         tagna.add(n)
-        const m = lista[n], c = Math.cos(m.v), s = Math.sin(m.v), uv = v.map((q) => { const dx = P[q] - m.x, dz = P[q + 2] - m.z; return [(dx * c + dz * s) / m.l, (dz * c - dx * s) / m.b] })
+        const m = lista[n]
+        if (m.bild < 11 && x1 - x0 > 9) continue
+        const c = Math.cos(m.v), s = Math.sin(m.v), uv = v.map((q) => { const dx = P[q] - m.x, dz = P[q + 2] - m.z; return [(dx * c + dz * s) / m.l, (dz * c - dx * s) / m.b] })
         if (uv.every((q) => q[0] > 1) || uv.every((q) => q[0] < -1) || uv.every((q) => q[1] > 1) || uv.every((q) => q[1] < -1)) continue
         // Sprickor och lock hör till gatan. Samma triangel kan finnas i flera lager: ta den bara en gång
         if (!m.sno && m.bild !== 2 && slag !== 0) continue

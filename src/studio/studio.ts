@@ -5,6 +5,7 @@
  * kam = namn i data/kameror.json, hus40 (från gatan) eller bak40 (från baksidan), eller x,y,z,målX,målY,målZ,fov i VÄRLDEN. Med ram=66 tolkas talen i husramen.
  */
 import { CircleGeometry, Mesh, MeshStandardNodeMaterial, PerspectiveCamera, Quaternion, Scene, Vector3, WebGPURenderer } from 'three/webgpu'
+import { DynamicLighting } from 'three/addons/lighting/DynamicLighting.js'
 import kameror from '../../data/kameror.json'
 import { HUSA, HUSB, hojd, iVarlden, type P2 } from '../varld/gata/data'
 import { skapaBild, skapaLjus } from '../varld/ljus'
@@ -21,6 +22,7 @@ async function start() {
   const ctx: Sammanhang = { lage: (q.get('lage') as Lage) ?? 'dag', kvalitet: (q.get('kvalitet') as Kvalitet) ?? 'hog' }
   const r = new WebGPURenderer({ antialias: q.get('bild') !== '1', forceWebGL: !q.has('webgpu') })
   await r.init()
+  r.lighting = new DynamicLighting({ maxPointLights: 8, maxSpotLights: 8 }) // som i varld.ts
   r.setPixelRatio(1)
   r.setSize(innerWidth, innerHeight)
   document.body.append(r.domElement)
@@ -32,7 +34,9 @@ async function start() {
   for (const n of namn) {
     const m = moduler[`../varld/${n}/studio.ts`]
     if (!m) throw new Error(`Ingen modul "${n}". Finns: ${Object.keys(moduler).join(', ')}`)
-    scener.push(await (await m()).default(ctx))
+    const s = await (await m()).default(ctx)
+    scener.push(s)
+    if (n === 'hus') for (const d of [s.del].flat()) ljus.skuggaLampor(d.grupp)
   }
   const delar = scener.flatMap((s) => s.del)
   delar.forEach((d) => scen.add(d.grupp))

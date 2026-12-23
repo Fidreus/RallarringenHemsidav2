@@ -25,13 +25,13 @@ export interface Oppn {
   /** Mitt längs väggen, och samma punkt i husramen. */
   s: number; p: P2; n: P2
   y: number; b: number; h: number
-  luft: number; sprojs?: P2; foderbredd?: number; foder?: string; karm?: string; farg?: string
+  luft: number; sprojs?: P2; foderbredd?: number; foder?: string; karm?: string; farg?: string; slat?: boolean
   gissat: boolean
 }
 export interface Vagg { i: number; del: number; sida: Sida; k: number; n: P2; s0: number; s1: number; bitar: P2[][]; hal: Oppn[]; under: number }
 /** Yta under tak utan väggar: carport, indragen entré eller altanhörn. Tak i höjden y, balk mellan stolparna. */
 export interface Fack { r: Rekt; del: number; slag: 'carport' | 'entre' | 'altan'; stolpar: P2[]; /** Sidorna mot det fria, där balk och gavelspets sitter. */ sidor: Sida[] }
-export interface Husform { hus: HusB; ram: Ram; delar: Del[]; vaggar: Vagg[]; oppningar: Oppn[]; fack: Fack[]; nisch?: Nisch }
+export interface Husform { hus: HusB; ram: Ram; delar: Del[]; vaggar: Vagg[]; oppningar: Oppn[]; fack: Fack[]; nisch?: Nisch; /** Dörren vid husets avlästa entré. */ entre?: Oppn }
 
 /** Takets tjocklek i höjdled, och hur långt väggarna går ner under golvets marknivå. */
 export const TJ = 0.17, NER = -0.85
@@ -43,8 +43,9 @@ export function dela(p: P2[], d: Halvplan): [P2[], P2[]] {
   const inne: P2[] = [], ute: P2[] = []
   for (let i = 0; i < p.length; i++) {
     const a = p[i], b = p[(i + 1) % p.length], da = d(a), db = d(b)
-    if (da >= 0) inne.push(a)
-    if (da <= 0) ute.push(a)
+    // Hörn som ligger på linjen hör till båda sidor, även när räkningen hamnar en hårsmån bredvid
+    if (da >= -1e-9) inne.push(a)
+    if (da <= 1e-9) ute.push(a)
     if ((da > 1e-9 && db < -1e-9) || (da < -1e-9 && db > 1e-9)) { const t = da / (da - db), m: P2 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; inne.push(m); ute.push(m) }
   }
   return [yta(inne) > 1e-5 ? inne : [], yta(ute) > 1e-5 ? ute : []]
@@ -96,6 +97,8 @@ function planen(d: Del, nock?: number[]) {
 /** Entrégavelns slutna del och den indragna entrén, avlästa på nr 5, 12, 32 och 48. Huset är samma modell på de andra. */
 const SLUTEN = (nr: number) => (nr === 5 ? 4.1 : 3.45), STOLPE = (nr: number) => (nr === 5 ? 5.5 : 5.6)
 
+/** Norra flygelns vägg mot uterummet på nr 5, inmätt i filmen: takfoten sticker ut nästan en meter där. */
+const NORRVAGG = 1.86
 /** Altantak utan väggar: skärmtaket öster om nr 5 och plåttaket på nr 48:s baksida. */
 const OPPET = (nr: number, i: number) => (nr === 5 && i === 5) || (nr === 48 && i === 4)
 /** Öppna hörn under taket på vänstra flygelns baksida, sedda i filmen: [mått längs X, mått längs Z]. */
@@ -126,7 +129,14 @@ function delarna(h: HusB, ram: Ram): { delar: Del[]; nisch?: Nisch; fack: Fack[]
     }
     const x = d.langs === 'x', gx = d.slag === 'pulpet' ? 0.12 : x ? GA : UT, gz = d.slag === 'pulpet' ? 0.12 : x ? UT : GA
     d.v = { x0: d.r.x0 + gx, x1: d.r.x1 - gx, z0: d.r.z0 + gz, z1: d.r.z1 - gz }
+    if (h.nr === 5 && d.i === 2) d.v.z1 = NORRVAGG
     d.rum = [d.v]
+  }
+  if (C && H.valmad) {
+    // Taket mellan flyglarna går ut över en djup, öppen förstuga med två stolpar, sedd i filmen på nr 6. Nr 4 är samma husmodell.
+    const z = H.v.z1, r = { x0: Math.min(...D.filter((d) => d !== H).map((d) => d.v.x1)), x1: Math.max(...D.filter((d) => d !== H).map((d) => d.v.x0)), z0: z - 2.2, z1: z }
+    H.rum = [{ ...H.v, z1: z - 2.2 }]
+    fack.push({ r, del: 0, slag: 'entre', stolpar: [[-1.66, z - 0.08], [1.66, z - 0.08]], sidor: ['z1'] })
   }
   for (const d of D) {
     if (d.anv === 'carport') {
@@ -147,7 +157,7 @@ function delarna(h: HusB, ram: Ram): { delar: Del[]; nisch?: Nisch; fack: Fack[]
       fack.push({ r: { x0: nisch.x0, x1: nisch.x1, z0, z1: d.v.z1 }, del: d.i, slag: 'entre', stolpar: [[b - t * 0.07, d.v.z1 - 0.07]], sidor: ['z1', v ? 'x1' : 'x0'] })
     } else if (d.anv === 'uterum') {
       // Uterummen står dikt an mot huset
-      if (h.nr === 5) d.v = { x0: d.r.x0 + 0.1, x1: -4.65, z0: 2.28, z1: d.r.z1 - 0.12 }
+      if (h.nr === 5) d.v = { x0: d.r.x0 + 0.1, x1: -4.65, z0: NORRVAGG, z1: d.r.z1 - 0.12 }
       else d.v = { ...d.v, z1: H.v.z0 }
       d.rum = [d.v]
     }
@@ -169,7 +179,8 @@ function skymt(delar: Del[], v: Vagg): Halvplan[][] {
   const x = v.sida[0] === 'x', ut = v.k + (x ? v.n[0] : v.n[1]) * 0.02, omr: Halvplan[][] = []
   for (const d of delar) for (const r of d.rum) {
     const [a0, a1, b0, b1] = x ? [r.x0, r.x1, r.z0, r.z1] : [r.z0, r.z1, r.x0, r.x1]
-    if (ut <= a0 || ut >= a1) continue // väggens egen sida ligger alltid utanför det egna rummet
+    // Väggens egen sida ligger alltid utanför det egna rummet. Ligger två delars väggar i samma liv gäller den senare delens.
+    if ((ut <= a0 || ut >= a1) && !(d.i > v.del && Math.abs(r[v.sida] - v.k) < 0.021)) continue
     omr.push([(p) => p[0] - b0, (p) => b1 - p[0], ...d.plan.map((q): Halvplan => (p) => (x ? q.a * ut + q.b * p[0] : q.a * p[0] + q.b * ut) + q.c - TJ - p[1])])
   }
   return omr
@@ -182,7 +193,7 @@ function vaggarna(delar: Del[]): Vagg[] {
     if (s1 - s0 < 0.2) continue
     const hel = inom([[s0, NER], [s1, NER], [s1, 12], [s0, 12]], d.plan.map((q): Halvplan => (p) => (x ? q.a * k + q.b * p[0] : q.a * p[0] + q.b * k) + q.c - TJ - p[1]))
     if (!hel.length) continue
-    v.bitar = skymt(delar, v).reduce((b, o) => b.flatMap((p) => utanfor(p, o)), [hel])
+    v.bitar = skymt(delar, v).reduce((b, o) => b.flatMap((p) => utanfor(p, o)), [hel]).filter((b) => yta(b) > 0.002)
     if (v.bitar.length) ut.push(v)
   }
   ut.forEach((v, i) => (v.i = i))
@@ -193,34 +204,39 @@ export const syns = (v: Vagg, s: number, y: number) => v.bitar.some((b) => iPoly
 /** Får en öppning plats här, med fodret? */
 export const ryms = (v: Vagg, s: number, o: { y: number; b: number; h: number }, m = 0.1) => [-1, 0, 1].every((e) => [0.03, 0.5, 1].every((t) => syns(v, s + e * (o.b / 2 + m), Math.max(0.05, o.y) + o.h * t)))
 
-export interface Tillagg { del: number; sida: Sida; /** Läget längs väggen i husramen: X för z-sidor, Z för x-sidor. */ vid: number; slag: Oppn['slag']; y: number; b: number; h: number; luft?: number; sprojs?: P2; form?: OppningB['form']; foder?: string; karm?: string; farg?: string }
+export interface Tillagg { del: number; sida: Sida; /** Läget längs väggen i husramen: X för z-sidor, Z för x-sidor. */ vid: number; slag: Oppn['slag']; y: number; b: number; h: number; luft?: number; sprojs?: P2; form?: OppningB['form']; foder?: string; karm?: string; farg?: string; /** Dörr utan fönster. */ slat?: true; /** Avläst i drönarfilmen, inte gissad. */ sedd?: true }
 const F = (del: number, sida: Sida, vid: number, b = 1.05, h = 1.15, luft = 1, y = 0.9, sprojs?: P2): Tillagg => ({ del, sida, vid, slag: 'fonster', y, b, h, luft, sprojs })
 const A = (del: number, sida: Sida, vid: number, b = 1.6, luft = 2, sprojs?: P2): Tillagg => ({ del, sida, vid, slag: 'altandorr', y: 0.1, b, h: 2.02, luft, sprojs })
 const G = (del: number, sida: Sida, vid: number, b: number, luft: number, y = 0.1, h = 2.05): Tillagg => ({ del, sida, vid, slag: 'glasparti', y, b, h, luft })
 const E = (del: number, sida: Sida, vid: number, farg?: string, b = 0.95): Tillagg => ({ del, sida, vid, slag: 'dorr', y: 0.05, b, h: 2.05, luft: 1, farg })
 const K: P2 = [2, 2]
+const S = (...t: Tillagg[]): Tillagg[] => t.map((q) => ({ ...q, sedd: true }))
+const VITD = '#efeeea', D = (del: number, sida: Sida, vid: number, b = 0.95): Tillagg => ({ ...E(del, sida, vid, VITD, b), slat: true })
+/** Flyglarnas yttre långsida på nr 4 och 6: två uteplatser, var och en med fönster, och en glasdörr mellan två höga fönster. Och gaveln mot förstugan med två små fönster högt upp. */
+const FLYGEL = (del: number, sida: Sida): Tillagg[] => [F(del, sida, -6.55, 1, 1.15, 1, 0.98), F(del, sida, -4.12, 1.02, 1.45, 1, 0.68), A(del, sida, -2.93, 0.95, 1), F(del, sida, -1.75, 1, 1.45, 1, 0.68), F(del, sida, 0.5, 1, 1.15, 1, 0.98), F(del, sida, 3.22, 1.02, 1.45, 1, 0.68), A(del, sida, 4.42, 0.95, 1), F(del, sida, 5.6, 1, 1.45, 1, 0.68)]
+const GAVEL = (del: number, sida: Sida, a: number, b: number) => [a, b].map((s) => F(del, sida, s, 0.7, 0.62, 2, 1.6))
 
 /**
  * Öppningar som inte är avlästa i data, i samma stil som husets övriga. Del räknas som i data/gata.json, sidorna i husramen där z1 är entrésidan.
- * Sedda i ett flygfoto men med uppskattat läge: 5 östra gaveln (D0 och D2 z0), 12 baksidan (D0 z0, D4 z0), 44 altanhörnet, 46 altanhörnet, 48 östra flygelns gavel och baksida, 6 nordöstra långsidan (D1 x0).
+ * `sedd` är avläst i drönarfilmen med kamerans läge. Sedda i ett flygfoto men med uppskattat läge: 5 östra gaveln (D0 och D2 z0), 12 baksidan (D0 z0, D4 z0), 44 altanhörnet, 46 altanhörnet, 48 östra flygelns gavel och baksida.
  * Allt annat här är rena gissningar för väggar som inget foto visar.
  */
 export const GISSADE: Record<number, Tillagg[]> = {
   5: [F(2, 'z0', -5.3, 0.8, 1.6, 1, 0.45), F(2, 'z0', -4.15, 0.8, 1.6, 1, 0.45), F(2, 'z0', -3, 0.8, 1.6, 1, 0.45), A(2, 'z0', -1.2, 0.95, 1), F(0, 'z0', 1.3, 1, 1.2, 1, 0.85), F(0, 'z0', 3.4, 1, 1.2, 1, 0.85), F(1, 'x1', -4.2, 1.05), F(1, 'x1', -0.7, 1.7, 1.15, 2), F(1, 'x1', 2.6, 1.05), A(1, 'z0', 6.3, 1.5)],
-  12: [G(0, 'z0', 2.75, 3.1, 3, 0.3, 1.8), F(4, 'z0', -4, 0.5, 1.6, 1, 0.5), F(4, 'z0', -0.35, 0.5, 1.6, 1, 0.5), A(4, 'x1', -11.2, 0.95, 1), F(0, 'x0', -7.4), F(0, 'x0', -4, 1.05), F(0, 'x1', -7.6, 1.6, 1.15, 2), F(0, 'x1', -5), A(0, 'x1', -2, 1.6), F(0, 'x1', 7.6, 1.05), F(2, 'x1', 1.3), F(2, 'x1', 4.1), F(2, 'z0', 6.2)],
+  12: [{ ...G(0, 'z0', 2.7, 3.6, 3, 0.1, 2.1), sprojs: K }, F(4, 'z0', -4, 0.5, 1.6, 1, 0.5), F(4, 'z0', -0.35, 0.5, 1.6, 1, 0.5), A(4, 'x1', -11.2, 0.95, 1), F(0, 'x0', -7.4), F(0, 'x0', -4, 1.05), F(0, 'x1', -7.6, 1.6, 1.15, 2), F(0, 'x1', -5), A(0, 'x1', -2, 1.6), F(0, 'x1', 7.6, 1.05), F(2, 'x1', 1.3), F(2, 'x1', 4.1), F(2, 'z0', 6.2)],
   32: [F(0, 'z0', -3.4, 1.05, 1.1, 1, 1, K), A(0, 'z0', -1, 1.6, 2, K), F(1, 'z0', 2, 1.05, 1.1, 1, 1, K), F(1, 'z0', 5.8, 1.05, 1.1, 1, 1, K), A(1, 'x1', -3.5, 1.6, 2, K), F(1, 'x1', 0.5, 1.05, 1.1, 1, 1, K), F(1, 'z1', 6.1, 1.05, 1.1, 1, 1, K), F(0, 'x1', 4.2, 1.05, 1.1, 1, 1, K), E(2, 'z1', -5.6, '#efeeea')],
   36: [E(0, 'z1', 0.55, '#f1f0ec', 1), G(0, 'z1', -0.4, 0.3, 1, 0.15, 2), F(0, 'z1', -2.9, 1, 1, 1, 0.95), F(4, 'z1', 3, 1.35, 1.1, 2, 0.95), { del: 1, sida: 'z1', vid: 6.55, slag: 'port', y: 0.04, b: 2.4, h: 2.08 }, E(1, 'x1', 2.9, '#e8e7e2', 0.9), F(1, 'x1', -0.6, 1, 0.6, 1, 1.4), F(1, 'x1', -4.1), F(1, 'z0', 6.4), F(0, 'x0', -5, 1.05, 1.15, 1, 0.9, K), F(0, 'x0', 4.2, 1.6, 1.15, 2, 0.9, K), F(2, 'x0', -0.8, 1.6, 1.15, 2, 0.9), G(3, 'x0', -7.8, 2.2, 3, 0.4, 1.7), G(3, 'x1', -7.8, 2.2, 3, 0.4, 1.7)],
   44: [F(1, 'z1', -6.35, 1, 1, 1, 0.95), F(1, 'x0', -1, 1.05), A(1, 'x0', -5.6, 1.6), F(1, 'z0', -6.8, 1.05), F(0, 'x0', 4.5, 1.4, 1.1, 2, 0.95), E(2, 'z1', 6.1, '#efeeea', 0.9), F(2, 'z0', 6.2, 0.6, 0.6, 1, 1.4)],
   46: [F(1, 'z1', -6.1, 0.95, 1, 1, 0.95), F(1, 'x0', 2.1, 1.6, 1.15, 2), A(1, 'x0', -1.8, 1.6), F(1, 'z0', -6.2, 0.95), F(0, 'x0', -4.8, 1.05), F(0, 'x0', -7.7, 1.05), F(0, 'x0', 7, 1.05), F(0, 'x1', -7.7, 1.05), F(0, 'x1', -4.2, 1.05), A(0, 'z0', -0.6, 1.5), E(2, 'z1', 6.2, '#efeeea', 0.9)],
   48: [A(0, 'z0', -3.6, 1.6, 2, K), F(0, 'z0', -1.5, 1.2, 1.25, 1, 0.8, K), F(1, 'z0', 1.7, 1.2, 1.25, 1, 0.8, K), F(1, 'z0', 3.8, 1.2, 1.25, 1, 0.8, K), G(1, 'z0', 6.3, 2, 2), G(1, 'x1', -4.4, 2, 2), F(1, 'x1', -0.3, 1.15, 1.25, 1, 0.8, K), F(0, 'x1', 4.2, 1.15, 1.25, 2, 0.8, K), E(2, 'z1', -6.4, '#e9e8e3', 0.9)],
-  2: [{ del: 0, sida: 'z1', vid: -8, slag: 'fack', y: 0, b: 4.2, h: 2.3 }, F(0, 'z1', -11.5, 0.6, 0.6, 1, 1.45), F(0, 'z1', -4.4), F(0, 'z1', -2.1, 1.7, 1.2, 2), E(0, 'z1', 0.45, '#6d7a70'), F(0, 'z1', 2.5), F(0, 'z1', 4.6, 1.7, 1.2, 2), E(0, 'z1', 7, '#6d7a70'), F(0, 'z1', 8.9), F(0, 'z1', 11, 1.05), F(0, 'x0', -2.2), F(0, 'x0', 2.2), F(0, 'x1', -2.4, 1.6, 1.2, 2), F(0, 'x1', 2.4), F(0, 'z0', -11.2), A(0, 'z0', -8.8), F(0, 'z0', -6, 1.6, 1.2, 2), F(0, 'z0', 6.2, 1.6, 1.2, 2), A(0, 'z0', 8.8), F(0, 'z0', 11.2), F(1, 'z0', -1.5, 1.6, 1.2, 2), A(1, 'z0', 2.2), F(1, 'x0', -7), F(1, 'x1', -7)],
-  4: [E(0, 'z1', 0.35, '#7a3a30'), F(0, 'z1', -4), F(0, 'z1', -1.9, 1.6, 1.2, 2), F(0, 'z1', 2.5, 1.6, 1.2, 2), F(0, 'z1', 4.3), F(1, 'z1', 7.2), F(1, 'z1', 10.4, 1.6, 1.2, 2), F(2, 'z1', -7.2), F(2, 'z1', -10.4, 1.6, 1.2, 2), F(1, 'x1', 5.2), F(1, 'x1', 2.4), E(1, 'x1', 0, '#7a3a30'), F(1, 'x1', -2.6), F(1, 'x1', -5.8, 1.6, 1.2, 2), F(2, 'x0', 5.2), F(2, 'x0', 2.4), E(2, 'x0', 0, '#7a3a30'), F(2, 'x0', -2.6), F(2, 'x0', -5.8, 1.6, 1.2, 2), F(1, 'z0', 10.6), A(1, 'z0', 7.6), F(2, 'z0', -10.6), A(2, 'z0', -7.6), F(0, 'z0', -3.8, 1.6, 1.2, 2), A(0, 'z0', -1.2), A(0, 'z0', 1.4), F(0, 'z0', 4, 1.6, 1.2, 2)],
-  6: [E(0, 'z1', 0.05, '#7a3a30'), G(0, 'z1', -1.1, 0.5, 1, 0.15, 2), F(0, 'z1', -3.6, 1.6, 1.2, 2), F(0, 'z1', 2.4), F(0, 'z1', 4.3), F(1, 'z1', -10.6), F(1, 'z1', -7.3, 1.6, 1.2, 2), F(2, 'z1', 7.2, 1.6, 1.2, 2), F(2, 'z1', 10.6), F(1, 'x0', 5.4), F(1, 'x0', 3, 1.6, 1.2, 2), E(1, 'x0', 0.7, '#7a3a30'), F(1, 'x0', -1.7), F(1, 'x0', -4.2), F(1, 'x0', -6.7, 1.6, 1.2, 2), F(2, 'x1', 5), F(2, 'x1', 2.2, 1.6, 1.2, 2), A(2, 'x1', -0.8), F(2, 'x1', -3.6), F(2, 'x1', -6.4, 1.6, 1.2, 2), F(1, 'z0', -10.6), A(1, 'z0', -7.6), F(2, 'z0', 10.6), A(2, 'z0', 7.6), F(0, 'z0', -3.6, 1.6, 1.2, 2), A(0, 'z0', -0.9), F(0, 'z0', 1.6), F(0, 'z0', 4)]
+  2: [...S({ del: 0, sida: 'z1', vid: -8.2, slag: 'fack', y: 0, b: 3.9, h: 2.3 }, D(0, 'z1', -11.75, 1), D(0, 'z1', -5.2), D(0, 'z1', -2.55, 1.15), E(0, 'z1', 0.25, VITD), F(0, 'z1', 2.62, 0.95, 1.25, 1, 0.95), F(0, 'z1', 5.05, 0.95, 1.25, 1, 0.95), F(0, 'z1', 7, 0.95, 1.25, 1, 0.95), E(0, 'z1', 9.05, VITD), F(0, 'z1', 11.25, 0.95, 1.25, 1, 0.95), E(0, 'x0', -3, VITD), D(0, 'x0', 1.6)), F(0, 'x1', -2.4, 1.6, 1.2, 2), F(0, 'x1', 2.4), F(0, 'z0', -11.2), A(0, 'z0', -8.8), F(0, 'z0', -6, 1.6, 1.2, 2), F(0, 'z0', 6.2, 1.6, 1.2, 2), A(0, 'z0', 8.8), F(0, 'z0', 11.2), F(1, 'z0', -1.5, 1.6, 1.2, 2), A(1, 'z0', 2.2), F(1, 'x0', -7), F(1, 'x1', -7)],
+  4: [E(0, 'z1', 0.35, VITD), F(0, 'z1', -4), F(0, 'z1', -1.9, 1.6, 1.2, 2), F(0, 'z1', 2.5, 1.6, 1.2, 2), F(0, 'z1', 4.3), ...GAVEL(1, 'z1', 7.1, 9.6), ...GAVEL(2, 'z1', -9.2, -7), ...FLYGEL(1, 'x1'), ...FLYGEL(2, 'x0'), ...GAVEL(1, 'z0', 7.6, 10), ...GAVEL(2, 'z0', -10, -7.6), F(0, 'z0', -3.8, 1.6, 1.2, 2), A(0, 'z0', -1.2), A(0, 'z0', 1.4), F(0, 'z0', 4, 1.6, 1.2, 2)],
+  6: [E(0, 'z1', 0.05, VITD), G(0, 'z1', -1.1, 0.5, 1, 0.15, 2), F(0, 'z1', -3.6, 1.6, 1.2, 2), F(0, 'z1', 2.4), F(0, 'z1', 4.3), ...S(...GAVEL(1, 'z1', -9.2, -7), ...GAVEL(2, 'z1', 7.1, 9.6), ...FLYGEL(1, 'x0')), ...FLYGEL(2, 'x1'), ...GAVEL(1, 'z0', -10, -7.6), ...GAVEL(2, 'z0', 7.6, 10), F(0, 'z0', -3.6, 1.6, 1.2, 2), A(0, 'z0', -0.9), F(0, 'z0', 1.6), F(0, 'z0', 4)]
 }
 
 /** Rättade lägen: s = meter längs väggen i husramen, v = [del, sida], h = höjd. Entrédörren hamnar annars i stolpen eller på den slutna gaveln, och norrgaveln på nr 46 har flyttat ut sedan fotot togs. */
-const JUSTERA: Record<number, Record<number, { s?: number; v?: [number, Sida]; h?: number }>> = {
-  5: { 2: { s: -6.15 }, 3: { s: -5.12 }, 4: { s: -0.12 }, 6: { h: 1.98 } }, 32: { 1: { s: -0.45 } }, 44: { 1: { s: -0.42 }, 2: { s: 0.4 } },
+const JUSTERA: Record<number, Record<number, { s?: number; v?: [number, Sida]; y?: number; h?: number; form?: 'rund' }>> = {
+  5: { 2: { s: -6.15 }, 3: { s: -5.12 }, 4: { s: -0.12 }, 6: { h: 1.98 }, 7: { s: -3.75, y: 1.35, form: 'rund' }, 8: { s: -0.7, y: 0.33, h: 1.76 } }, 32: { 1: { s: -0.45 } }, 44: { 1: { s: -0.42 }, 2: { s: 0.4 } },
   46: { 1: { s: -0.13 }, 2: { s: 0.66 }, 4: { v: [0, 'z0'] }, 5: { v: [0, 'z0'] }, 6: { v: [0, 'z0'] } }
 }
 
@@ -234,11 +250,11 @@ function oppningarna(h: Pick<HusB, 'nr' | 'oppningar'>, ram: Ram, vaggar: Vagg[]
     return NaN
   }
   const lagg = (v: Vagg, s: number, o: Matt, gissat: boolean) => {
-    const q: Oppn = { nr: h.nr, slag: o.slag, form: o.form, vagg: v.i, s, p: paVagg(v, s), n: v.n, y: o.y, b: o.b, h: o.h, luft: o.luft ?? 1, sprojs: o.sprojs, foderbredd: o.foderbredd, foder: o.foder, karm: o.karm, farg: o.farg, gissat }
+    const q: Oppn = { nr: h.nr, slag: o.slag, form: o.form, vagg: v.i, s, p: paVagg(v, s), n: v.n, y: o.y, b: o.b, h: o.h, luft: o.luft ?? 1, sprojs: o.sprojs, foderbredd: o.foderbredd, foder: o.foder, karm: o.karm, farg: o.farg, slat: o.slat, gissat }
     v.hal.push(q); ut.push(q)
   }
   ;(h.oppningar ?? []).forEach((r, i) => {
-    const j = JUSTERA[h.nr]?.[i], o = { ...r, h: j?.h ?? r.h }
+    const j = JUSTERA[h.nr]?.[i], o = { ...r, y: j?.y ?? r.y, h: j?.h ?? r.h, form: j?.form ?? r.form }
     const [X, Z] = tillRam(ram, o.p), n: P2 = [o.n[0] * ram.ex[0] + o.n[1] * ram.ex[1], o.n[0] * ram.ez[0] + o.n[1] * ram.ez[1]], fast = j?.s
     let bast = Infinity, val: Vagg | null = null, var_ = 0
     for (const v of vaggar) {
@@ -251,14 +267,14 @@ function oppningarna(h: Pick<HusB, 'nr' | 'oppningar'>, ram: Ram, vaggar: Vagg[]
   for (const t of till) {
     let v: Vagg | undefined, s = NaN
     for (const q of vaggar) if (q.del === t.del && q.sida === t.sida) { const y = plats(q, t.vid, t); if (!isNaN(y) && Math.abs(y - t.vid) < Math.abs(s - t.vid || 9)) { v = q; s = y } }
-    if (v) lagg(v, s, t, true)
+    if (v) lagg(v, s, t, !t.sedd)
   }
   return ut
 }
 
 function form(h: HusB): Husform {
-  const ram = husram(h), { delar, nisch, fack } = delarna(h, ram), vaggar = vaggarna(delar)
-  return { hus: h, ram, delar, vaggar, nisch, fack, oppningar: oppningarna(h, ram, vaggar) }
+  const ram = husram(h), { delar, nisch, fack } = delarna(h, ram), vaggar = vaggarna(delar), oppningar = oppningarna(h, ram, vaggar), [x, z] = tillRam(ram, h.entre!.p!), avst = (o: Oppn) => Math.hypot(o.p[0] - x, o.p[1] - z)
+  return { hus: h, ram, delar, vaggar, nisch, fack, oppningar, entre: oppningar.filter((o) => o.slag === 'dorr' && o.n[1] > 0.5).sort((a, b) => avst(a) - avst(b))[0] }
 }
 /** Fristående småhus och hus i bakgrunden: rektanglar med egna tak i en given ram, med samma räkning som gatans hus. */
 export interface Lada { r: Rekt; langs: 'x' | 'z'; fot: number; nock: number; slag: Del['slag']; /** Taksprång vid långsida och gavel. */ ut: [number, number]; /** Pulpettakets höga sida. */ hog?: Sida; oppen?: { sida: Sida; djup: number }; valmad?: boolean }

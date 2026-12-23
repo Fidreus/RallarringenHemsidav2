@@ -2,6 +2,7 @@
  * Gokartarna i studion. studio.html?modul=<den här>&kam=… (världens mått, kartarna står runt origo med nosen mot -z)
  * forare=rav,alg   vilka som visas, annars alla sex
  * gor=stilla|kor|hoger|vanster|sladd|broms|turbo|fika|vast|traff|kast|mal|bakat|spoke   gäller alla, eller en per förare med komma
+ * rulla=1          kartarna rullar framåt medan bilden tas, och kam räknas från den första. Visar om något släpar efter i hög kvalitet
  * bana=40          står på startplatserna och kör så många meter framåt med den riktiga fysiken. Då är kam = från den första karten: höger, upp, bakåt, fov
  */
 import { Group, Vector3, type PerspectiveCamera } from 'three/webgpu'
@@ -17,7 +18,7 @@ const LAGEN: Record<string, Partial<Kart>> = {
 }
 
 export default async (ctx: Sammanhang): Promise<StudioScen> => {
-  const q = new URLSearchParams(location.search), forare = (q.get('forare')?.split(',') ?? FORARID) as ForarId[], gor = (q.get('gor') ?? 'stilla').split(','), avst = Number(q.get('avst') ?? 1.7), langd = Number(q.get('bana') ?? 0)
+  const q = new URLSearchParams(location.search), forare = (q.get('forare')?.split(',') ?? FORARID) as ForarId[], gor = (q.get('gor') ?? 'stilla').split(','), avst = Number(q.get('avst') ?? 1.7), langd = Number(q.get('bana') ?? 0), rulla = q.has('rulla')
   const vad = (i: number) => gor[i % gor.length], bana: Bana = langd ? skapaBana(ctx.lage) : ({ hojd: () => 0 } as unknown as Bana), spoke = gor.includes('spoke')
   const karts = forare.map((f, i): Kart => ({ ...nyKart(i, f, i === 0, langd ? bana.start[i] : { x: (i - (forare.length - 1) / 2) * avst, z: 0, rikt: (Number(q.get('rikt') ?? 0) * Math.PI) / 180 }), ...LAGEN[vad(i)] }))
   const k0 = karts[0], lopp = { karts, bana, tid: 0, val: { spoke: spoke ? { forare: k0.forare } : null }, spokeLage: spoke ? { x: k0.x, y: 0, z: k0.z - 2.6, rikt: k0.rikt } : null }, del = await skapaKarts(forare, ctx, { spoke: spoke ? forare[0] : null })
@@ -44,7 +45,8 @@ export default async (ctx: Sammanhang): Promise<StudioScen> => {
     del: {
       grupp, sattLage: del.sattLage, kasta: del.kasta,
       uppdatera(_, __, kamera) {
-        if (langd) {
+        if (rulla) for (const k of karts) { k.x -= (Math.sin(k.rikt) * k.fart) / 60; k.z -= (Math.cos(k.rikt) * k.fart) / 60 }
+        if (langd || rulla) {
           const linsen = kamera as PerspectiveCamera
           for (const k of karts) k.vx = k.vz = 0
           kamera.position.set(kam[0], kam[1], kam[2]).applyAxisAngle(upp, k0.rikt).add(k0 as unknown as Vector3)

@@ -146,9 +146,9 @@ export function stenar(kval: Kvalitet) {
   STENBUMLINGAR.forEach((s, i) => {
     const g = stenform(i ? 905 : 411, fin ? 11 : 6, i ? 9 : 7, i ? 1.05 : 0.8)
     g.applyMatrix4(M.compose(new Vector3(s.x, s.h * 0.3 - 0.06, s.z), q.setFromAxisAngle(Y, i ? 0.5 : -0.35), new Vector3(s.r * 1.06, s.h * 0.78, s.r * (i ? 0.8 : 0.86))))
-    ut.push(stenfarg(g, [0.14, 0.135, 0.118], i * 3.7))
+    ut.push(stenfarg(g, [0.115, 0.111, 0.098], i * 3.7))
     // Den lilla är tvåfärgad: brunröd åt vänster, ljus åt höger
-    if (i) { const p = g.attributes.position, t = g.attributes.ton; for (let k = 0; k < p.count; k++) { const v = Math.min(1, Math.max(0, (p.getX(k) - s.x + (p.getY(k) - 0.12) * 0.5 + (brusCpu(1, p.getX(k), p.getZ(k), 1.3) - 0.5) * 0.16) / 0.09 + 0.5)); t.setXYZ(k, 0.165 + 0.17 * v, 0.118 + 0.202 * v, 0.095 + 0.19 * v) } }
+    if (i) { const p = g.attributes.position, t = g.attributes.ton; for (let k = 0; k < p.count; k++) { const v = Math.min(1, Math.max(0, (p.getX(k) - s.x + (p.getY(k) - 0.12) * 0.5 + (brusCpu(1, p.getX(k), p.getZ(k), 1.3) - 0.5) * 0.16) / 0.09 + 0.5)); t.setXYZ(k, 0.16 + 0.165 * v, 0.13 + 0.18 * v, 0.105 + 0.17 * v) } }
   })
   // Kullerstenarna i rabatten (runt 3.1, 5.4) och de ljusa vid husväggen
   const lagg = (x: number, z: number, s: number, f: [number, number, number], d: number) => {
@@ -159,11 +159,12 @@ export function stenar(kval: Kvalitet) {
   }
   const gra = (): [number, number, number] => { const v = 0.13 + r() * 0.2, w = r() * 0.03; return [v + w, v, v - w * 0.7] }
   lagg(2.62, 5.25, 0.3, [0.2, 0.21, 0.225], 5 * fin + 1)
-  const mork = (): [number, number, number] => { const v = 0.06 + r() * 0.09; return [v * 1.03, v, v * 0.97] }
-  for (let i = 0; i < 26; i++) lagg(0.12 + r() * 4, 2.8 + r() * 0.3, 0.025 + r() * 0.035, r() < 0.2 ? [0.4 + r() * 0.1, 0.37, 0.33] : gra(), +(kval === 'hog') + 1)
+  const mork = (): [number, number, number] => { const v = 0.09 + r() * 0.12; return [v * 1.05, v, v * 0.95] }
+  for (let i = 0; i < 26; i++) lagg(0.12 + r() * 4, 2.8 + r() * 0.3, 0.025 + r() * 0.035, r() < 0.2 ? [0.4 + r() * 0.1, 0.37, 0.33] : gra(), 1)
+  for (let i = 0; i < 9; i++) lagg(0.1 + r() * 0.85, 2.82 + r() * 0.26, 0.045 + r() * 0.045, [0.36 + r() * 0.1, 0.34, 0.3], 2 * fin + 1)
   const antal = (n: number) => ut.slice(0, n).reduce((s, k) => s + (k.index?.count ?? k.attributes.position.count), 0), ovanSno = antal(ut.length)
   // De här ligger helt under snön i jul
-  for (let i = 0; i < 34; i++) lagg(2.72 + r() * 0.8, 5.18 + r() * 0.95, 0.03 + r() * r() * 0.1, r() < 0.08 ? [0.3, 0.28, 0.26] : mork(), kval === 'hog' ? 3 : fin + 1)
+  for (let i = 0; i < 30; i++) { const a = r() * 6.3, d = Math.sqrt(r()) * 0.46; lagg(3.02 + Math.cos(a) * d, 5.6 + Math.sin(a) * d, 0.05 + r() * 0.07, r() < 0.12 ? [0.34, 0.33, 0.3] : mork(), kval === 'hog' ? 3 : fin + 1) }
   const g = mergeGeometries(ut), m = new MeshStandardNodeMaterial({ metalness: 0 }), ton = T.attribute('ton', 'vec4'), P = T.positionGeometry, N = T.normalGeometry
   // Triplanar granit
   const t = markTextur('berg'), w0 = N.abs().pow(4), w = w0.div(w0.x.add(w0.y).add(w0.z)), S = P.div(0.75).add(ton.w)

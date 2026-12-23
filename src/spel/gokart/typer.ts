@@ -60,6 +60,8 @@ export interface Bana {
   paket: readonly Paketplats[]
   /** Gömda bullar i fri körning. */
   gomda: readonly P2[]
+  /** Startbågens ben, vänster och höger. Ska också finnas bland `stolpar` (r 0,2). Saknas de letar bild/bansaker.ts själv upp en plats. */
+  bage?: readonly [P2, P2]
   narmast(x: number, z: number, gissning?: number, ut?: Narmast): Narmast
   /** Punkt på banan: sträcka och förskjutning åt höger. Skicka med `ut` för att slippa ett nytt objekt per anrop. */
   punkt(s: number, sida?: number, ut?: { x: number; z: number; rikt: number }): { x: number; z: number; rikt: number }

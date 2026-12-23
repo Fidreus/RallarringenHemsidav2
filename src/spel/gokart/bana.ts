@@ -461,7 +461,8 @@ function bygghinder(punkt: Bana['punkt'], oppen: boolean, rad: (l: Pt[], slag: '
   if (!oppen) {
     // Ytterkurvorna stänger sidogatorna. Balarna buktar ut lite så att det finns plats att gå brett, och börjar snett utifrån
     // så att den som redan ligger utanför asfalten leds in igen i stället för att hamna bakom dem
-    rad([pt(64.5, -7), ...bage(68, 92, (t) => -(3.6 + 0.5 * buk(t)))], 'halm')
+    // Den första går vidare fram till staketet, annars fastnar man på uppfarten bakom den
+    rad([pt(64.5, -7), ...bage(68, 92, (t) => -(3.6 + 0.5 * buk(t))), pt(96, -3.7), pt(100.2, -3.95)], 'halm')
     rad([pt(142.5, -7), ...bage(146, 173, (t) => -(3.6 + 0.9 * buk(t)))], 'halm')
     // Hårnålen: en vid båge som slutar längs uppfarten på nr 66, så att den som går för brett glider ut på raksträckan i stället för in i bilarna
     rad([...Array.from({ length: 9 }, (_, i): Pt => { const a = ((42 + i * 9.6) * Math.PI) / 180; return [HARNAL.x + 12 * Math.cos(a), HARNAL.z + 12 * Math.sin(a)] }), ur66(-9.6, 5.2), ur66(-7.6, 6), ur66(-5, 6.45), ur66(-2, 6.6), ur66(0.3, 6.67)], 'halm')

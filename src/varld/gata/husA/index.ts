@@ -7,28 +7,31 @@ import { lamnaMaterial, lanaMaterial } from '../../hus/material'
 import { uNatt, uSno } from '../../miljo'
 import { byggPanorama, panoramasteg } from '../../oppningar/spegling'
 import type { Del, Sammanhang } from '../../typer'
-import type { HusA } from '../data'
-import { byggHus } from './bygg'
+import { iVarlden, type HusA } from '../data'
+import { byggHus, type Huslager } from './bygg'
 import { formerna } from './form'
 
 /** Grannar på rad ritas ihop. En ruta på 50 m med ett ensamt hus delar grupp med nästa, så att ritanropen räcker. */
 const GRUPPER = [[1, 7], [3, 24, 42], [8, 10, 70], [14, 16], [18, 20, 22], [26, 28], [30, 34], [38, 40], [50, 52], [54, 56, 58], [60, 62]]
 type Lagernamn = keyof Lager
-interface Byggt { h: HusA; l: Lager }
+interface Byggt { h: HusA; l: Huslager }
+/** Så nära, i meter, måste kameran vara ett av gruppens hus för att lockläkten ska ritas som geometri. */
+const LAKTAVSTAND = { lag: 38, mellan: 45, hog: 60 }
 
 /**
  * Skriver husens nät till en geometri i världen. Spegelvända hus får sina trianglar vända, och uv i sidled byter tecken eftersom materialen räknar ut
  * sidled ur normalen. På glaset räknas uv i stället från andra kanten. Lampornas brickor vänds mot kameran i skuggningen och ska inte vändas här.
  */
 function varlden(hus: Byggt[], namn: Lagernamn): BufferGeometry | null {
-  let antal = 0, hornen = 0
-  for (const { l } of hus) { antal += l[namn].i.length; hornen += l[namn].p.length / 3 }
-  if (!antal) return null
+  const delar: [HusA, Nat][] = hus.map(({ h, l }) => [h, l[namn]]), bas = delar.reduce((s, [, q]) => s + q.i.length, 0)
+  if (!bas) return null
+  if (namn === 'vagg') for (const { h, l } of hus) delar.push([h, l.lakt])
+  const antal = delar.reduce((s, [, q]) => s + q.i.length, 0), hornen = delar.reduce((s, [, q]) => s + q.p.length / 3, 0)
   const flyt = namn === 'glas' || namn === 'lampa' || namn === 'sno', P = new Float32Array(hornen * 3), N = new Float32Array(hornen * 3), T = new Float32Array(hornen * 2), C = new Uint8Array(hornen * 4), D = flyt ? new Float32Array(hornen * 4) : new Uint8Array(hornen * 4), I = hornen > 65535 ? new Uint32Array(antal) : new Uint16Array(antal)
   const u8 = (x: number) => Math.round(Math.min(1, Math.max(0, x)) * 255)
   let b = 0, j = 0
-  for (const { h, l } of hus) {
-    const q: Nat = l[namn], n = q.p.length / 3, { o, ex, ez, s } = h.plats, ax = ex[0] * s, az = ex[1] * s, bx = ez[0], bz = ez[1], vand = s < 0 && namn !== 'lampa'
+  for (const [h, q] of delar) {
+    const n = q.p.length / 3, { o, ex, ez, s } = h.plats, ax = ex[0] * s, az = ex[1] * s, bx = ez[0], bz = ez[1], vand = s < 0 && namn !== 'lampa'
     for (let k = 0; k < n; k++) {
       const v = b + k, k3 = k * 3, v3 = v * 3, k4 = k * 4, v4 = v * 4, x = q.p[k3], z = q.p[k3 + 2], nx = q.n[k3], nz = q.n[k3 + 2]
       P[v3] = o[0] + x * ax + z * bx; P[v3 + 1] = q.p[k3 + 1] + h.niva; P[v3 + 2] = o[1] + x * az + z * bz
@@ -49,13 +52,14 @@ function varlden(hus: Byggt[], namn: Lagernamn): BufferGeometry | null {
   g.setAttribute('farg', new BufferAttribute(C, 4, true)); g.setAttribute('data', new BufferAttribute(D, 4, !flyt))
   g.setIndex(new BufferAttribute(I, 1))
   g.computeBoundingSphere()
+  g.userData.bas = bas
   return g
 }
 
 export async function skapaHusA(ctx: Sammanhang): Promise<Del> {
   const grupp = new Group(), fin = ctx.kvalitet === 'hog', lag = ctx.kvalitet === 'lag', bredd = lag ? 256 : 512, bilder: Partial<Record<'dag' | 'jul', Texture>> = {}, nu = (): 'dag' | 'jul' => (uNatt.value > 0.5 ? 'jul' : 'dag')
   bilder[nu()] = byggPanorama(nu() === 'jul', bredd)
-  const mat = skapaMaterial(bilder[nu()]!, !lag), snomat = lanaMaterial().sno, geometrier: BufferGeometry[] = [], snonat: Mesh[] = [], lysnat: Mesh[] = []
+  const mat = skapaMaterial(bilder[nu()]!, !lag), snomat = lanaMaterial().sno, geometrier: BufferGeometry[] = [], snonat: Mesh[] = [], lysnat: Mesh[] = [], vaggar: { g: BufferGeometry; hus: [number, number][] }[] = []
   let t0 = performance.now()
   const paus = async (ms = 25) => { if (performance.now() - t0 > ms) { await new Promise((r) => setTimeout(r)); t0 = performance.now() } }
   const lagg = (hus: Byggt[], lager: Lagernamn, m: Material, namn: string, skugga = false, ordning = 0) => {
@@ -69,6 +73,7 @@ export async function skapaHusA(ctx: Sammanhang): Promise<Del> {
     mesh.matrixAutoUpdate = false
     geometrier.push(g)
     grupp.add(mesh)
+    if (lager === 'vagg') vaggar.push({ g, hus: hus.map(({ h }) => iVarlden(h.plats, 3, -4)) })
     if (lyser) lysnat.push(mesh); else if (lager === 'sno') snonat.push(mesh)
   }
   const alla: Byggt[] = []
@@ -83,7 +88,7 @@ export async function skapaHusA(ctx: Sammanhang): Promise<Del> {
     lagg(hus, 'sno', snomat, namn)
     await paus()
     // Bara lamporna behövs längre fram, släpp resten
-    for (const q of hus) { const { lampa, sken } = q.l; alla.push({ h: q.h, l: { lampa, sken } as Lager }) }
+    for (const q of hus) { const { lampa, sken } = q.l; alla.push({ h: q.h, l: { lampa, sken } as Huslager }) }
   }
   lagg(alla, 'lampa', mat.lampa, 'alla', false, 6)
   lagg(alla, 'sken', mat.sken, 'alla', false, 5)
@@ -93,7 +98,9 @@ export async function skapaHusA(ctx: Sammanhang): Promise<Del> {
   syns()
   return {
     grupp,
-    uppdatera() {
+    uppdatera(_dt, _t, kamera) {
+      const { x, y, z } = kamera.position
+      for (const { g, hus } of vaggar) g.setDrawRange(0, hus.some((p) => Math.hypot(p[0] - x, y, p[1] - z) < LAKTAVSTAND[ctx.kvalitet]) ? Infinity : g.userData.bas)
       // Speglingen i glaset byts mellan dag och kväll. Den andra bilden räknas fram lite i taget
       const n = nu(), b = bilder[n], annat = b ? (n === 'dag' ? 'jul' : 'dag') : n
       if (b && mat.spegel.value !== b) mat.spegel.value = b

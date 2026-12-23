@@ -76,9 +76,9 @@ export const vind = (p: N, mjuk: N): N => {
 const GLES = -0.6, MINST = 0.2, MJUK = 0.08, SKUGGDEL = 0.25
 const andel = (d: number, nara: number) => Math.max(MINST, Math.max(1, d / nara) ** GLES)
 
-/** `finblad` = många små blad per kort: de läses skarpare, annars flyter de ihop till stora flikiga sjok på håll. */
-interface BladVal { ro?: number; genom?: number; sno?: [number, number]; vinterton?: V3; nara?: number; finblad?: boolean; kvalitet: Kvalitet }
-export function bladMaterial({ ro = 0.55, genom = 0.5, sno = [0.25, 0.8], vinterton = [0.62, 0.66, 0.6], nara = 9, finblad = false, kvalitet }: BladVal) {
+/** `finblad` 0..1 = små blad som läses skarpare, annars flyter de ihop till stora flikiga sjok på håll. */
+interface BladVal { ro?: number; genom?: number; sno?: [number, number]; vinterton?: V3; nara?: number; finblad?: number; kvalitet: Kvalitet }
+export function bladMaterial({ ro = 0.55, genom = 0.5, sno = [0.25, 0.8], vinterton = [0.62, 0.66, 0.6], nara = 9, finblad = 0, kvalitet }: BladVal) {
   const m = new MeshStandardNodeMaterial({ side: DoubleSide, metalness: 0 })
   m.userData.nara = nara
   const A = (n: string, t: string): N => attribute(n, t as 'vec4')
@@ -99,7 +99,7 @@ export function bladMaterial({ ro = 0.55, genom = 0.5, sno = [0.25, 0.8], vinter
   const T = varld(vrid(q, vec3(1, 0, 0))), B = varld(vrid(q, vec3(0, 1, 0))), Nb = varld(iN.xyz.add(vrid(q, vec3(n0.xy, 0)).mul(0.8)))
   const kUv = varying(cell.xy.add((uv() as N).mul(cell.zw))) as N, ao = varying(iN.w) as N, ton = varying(iF.xyz) as N
   const kal = varying(step(0.001, iC.x.sub(iV.x).abs().add(iC.y.sub(iV.y).abs())).mul(uVinter)) as N
-  const tata = finblad ? { hog: -2.1, mellan: -1.4, lag: -0.9 }[kvalitet] : 0
+  const tata = { hog: -2.1, mellan: -1.4, lag: -0.9 }[kvalitet] * finblad
   const farg = (texture(textur('vaxter/blad.webp', { farg: true }), kUv) as N).bias(kal.mul(skarpa(kvalitet)).add(kal.oneMinus().mul(tata))) as N, nor = texture(textur('vaxter/blad_nor.webp'), kUv) as N
   const nx = nor.x.mul(2).sub(1), ny = nor.y.mul(2).sub(1)
   const nW = normalize(normalize(Nb).add(normalize(T).mul(nx.mul(0.75))).add(normalize(B).mul(ny.mul(0.75))))
@@ -110,7 +110,7 @@ export function bladMaterial({ ro = 0.55, genom = 0.5, sno = [0.25, 0.8], vinter
   const blad = farg.rgb.mul(ton).mul(2).mul(djup).mul(mix(vec3(1), vec3(...vinterton), uSno as N))
   const rgb = mix(blad, color(SNOFARG).mul(ao.mul(0.4).add(0.6)), s)
   const mip = mipniva(kUv, vec2(BREDD, HOJD))
-  sattAlfa(m, rgb, farg.a.mul(mip.add(tata).clamp(0, 4.5).mul(kal.oneMinus().mul(tack)).add(1)).mul(kal.oneMinus().mul(finblad ? -0.17 : 0).add(1)), mip, kal, kvalitet)
+  sattAlfa(m, rgb, farg.a.mul(mip.add(tata).clamp(0, 4.5).mul(kal.oneMinus().mul(tack)).add(1)).mul(kal.oneMinus().mul(-0.17 * finblad).add(1)), mip, kal, kvalitet)
   m.aoNode = ao.mul(nor.z)
   m.roughnessNode = mix(float(ro).add(nor.z.oneMinus().mul(0.3)), float(0.9), s)
   const g = blad.mul(vec3(1.15, 1.25, 0.45)).mul(genom / Math.PI).mul(ao).mul(s.oneMinus())

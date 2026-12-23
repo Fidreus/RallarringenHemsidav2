@@ -107,10 +107,10 @@ export function prylar(kval: Kvalitet) {
   SOPKARL.forEach((k, i) => karl(b, k.x, k.z, Math.PI / 2 - 0.12 + i * 0.2))
 
   // Lådan i rabatten: nästan svart med blå ton, grått lutande lock
-  const bla: Yta = { farg: [0.0145, 0.0195, 0.027], ra: 0.5 }, e = ELSKAP
+  const bla: Yta = { farg: [0.012, 0.032, 0.072], ra: 0.5 }, e = ELSKAP
   b.bas = matris([e.x - 0.22, 0, e.z + 0.02], [0, 0.12, 0])
   b.lada(0.27, e.h - 0.06, 0.2, bla, [0, (e.h - 0.06) / 2 + 0.02, 0], undefined, 0.008, 2)
-  b.lada(0.3, 0.035, 0.235, { farg: [0.2, 0.21, 0.215], ra: 0.5 }, [0, e.h - 0.015, 0.0], [0.07, 0, 0], 0.01, 2)
+  b.lada(0.3, 0.035, 0.235, { farg: [0.075, 0.15, 0.215], ra: 0.42 }, [0, e.h - 0.015, 0.0], [0.07, 0, 0], 0.01, 2)
   b.lada(0.23, 0.33, 0.006, bla, [0, 0.25, 0.102], undefined, 0.002); b.lada(0.018, 0.045, 0.012, SVART, [0.085, 0.27, 0.106], undefined, 0.003)
   b.lada(0.31, 0.06, 0.24, { farg: [0.2, 0.2, 0.2], ra: 0.9, slag: 2 }, [0, 0.02, 0], undefined, 0.006)
   b.bas = new Matrix4()

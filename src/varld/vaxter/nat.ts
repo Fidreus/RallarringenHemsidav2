@@ -1,6 +1,6 @@
 /** Hjälp för vanliga nät: stammar, krukor, mörka kärnor och snötäcken. */
-import { BufferGeometry, Float32BufferAttribute, Mesh, MeshStandardNodeMaterial, type Material } from 'three/webgpu'
-import { cameraViewMatrix, color, mx_noise_float, normalWorldGeometry, positionWorld, vec3, vec4, vertexColor } from 'three/tsl'
+import { BufferGeometry, Float32BufferAttribute, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, type Material } from 'three/webgpu'
+import { cameraViewMatrix, color, mx_noise_float, normalWorldGeometry, positionWorld, smoothstep, vec3, vec4, vertexColor } from 'three/tsl'
 import { SNOFARG, medSno } from '../miljo'
 import type { N, V3 } from './kort'
 
@@ -44,8 +44,10 @@ export class Nat {
 
 /** Ved, krukor och jordiga kärnor: färg per hörn, grynig yta. */
 export const vedMaterial = () => {
-  const m = new MeshStandardNodeMaterial({ roughness: 0.9 }), p = (positionWorld as N)
-  m.colorNode = (vertexColor() as N).rgb.mul(mx_noise_float(p.mul(vec3(38, 9, 38))).mul(0.28).add(1))
+  const m = new MeshPhysicalNodeMaterial({ roughness: 0.9 }), p = (positionWorld as N), c = (vertexColor() as N).rgb
+  // De mörka kärnorna inne i häck och buskar speglar ingen himmel
+  m.specularIntensityNode = smoothstep(0.02, 0.06, c.g) as never
+  m.colorNode = c.mul(mx_noise_float(p.mul(vec3(38, 9, 38))).mul(0.28).add(1))
   return medSno(m, { lutning: [0.3, 0.75], brus: 0.35 })
 }
 /** Tjock snö ovanpå häck och buskar. */

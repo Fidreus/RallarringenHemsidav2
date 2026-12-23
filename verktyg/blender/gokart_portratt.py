@@ -40,9 +40,9 @@ def kamera(s, fran, mot, bildvinkel):
     g = lambda p: Vector((p[0], -p[2], p[1])); c = bpy.data.cameras.new('c'); c.angle = np.radians(bildvinkel); o = bpy.data.objects.new('c', c); o.location = g(fran); o.rotation_euler = (g(mot) - g(fran)).to_track_quat('-Z', 'Y').to_euler(); s.collection.objects.link(o); s.camera = o
 
 
-def nat(namn, grov=False, luva=False, vast=False, kopp=False, kart=True, sprot=True):
+def nat(namn, grov=False, luva=False, vast=False, kopp=False, kart=True, sprot=True, svans=True):
     GLES[0] = .80 if grov else .97  # som i gokart_bygg.py
-    dolj = [K.B[x] for x, pa in (('luva1', luva), ('luva2', luva), ('vast', vast), ('antenn1', sprot), ('antenn2', sprot)) if not pa]; l = F.forare(namn, grov)[0] + ([K.nummer(F.ORDNING.index(namn) + 1, grov)] if kart else [])
+    dolj = [K.B[x] for x, pa in (('luva1', luva), ('luva2', luva), ('vast', vast), ('antenn1', sprot), ('antenn2', sprot), *((f'svans{i}', svans) for i in (1, 2, 3))) if not pa]; l = F.forare(namn, grov)[0] + ([K.nummer(F.ORDNING.index(namn) + 1, grov)] if kart else [])
     if kart: nat.k = getattr(nat, 'k', None) or K.kart(grov); l = l + nat.k + ([K.kopp(grov).matris(None, (0, 1.62, .15))] if kopp else [])
     return summa([b for b in l if not np.isin(b.ben[:, 0], dolj).all()])
 
@@ -53,7 +53,7 @@ if __name__ == '__main__':
         import os, tempfile
         for n in F.ORDNING if len(sys.argv) < 4 else sys.argv[3].split(','):
             for jul in (False, True) if 'jul' not in sys.argv else (True,):
-                s = scen(512, 96, True); b = nat(n, luva=jul, sprot=False); ob(b, n, material()); m = F.Matt(n); hog = n == 'alg'
+                s = scen(512, 96, True); b = nat(n, luva=jul, sprot=False, svans=n != 'rav'); ob(b, n, material()); m = F.Matt(n); hog = n == 'alg'
                 kamera(s, (-.62, 1.12, -1.75), (-.055 if hog else .015, .985 if hog else .945, .10), 35 if hog else 27); s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGBA'; f = f'{tempfile.gettempdir()}/portratt_{os.getpid()}.png'; s.render.filepath = f; bpy.ops.render.render(write_still=True)
                 ut = f'{sys.argv[2]}/{n}{"_jul" if jul else ""}.webp'; bild = Image.open(f).convert('RGBA').resize((256, 256), Image.LANCZOS); bild.save(ut, quality=86, method=6, alpha_quality=90); os.remove(f); print(ut, os.path.getsize(ut))
     else:

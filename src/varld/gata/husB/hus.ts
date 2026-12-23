@@ -1,7 +1,9 @@
 // Det som skiljer husen av typ B och C åt: kulörer, skorstenar, solceller, lampor och husnummer.
 import { enhet, farg, kryss, Nat, ton, type V3 } from '../../hus/geo'
+import { parabol } from '../../hus/tillbehor'
 import { BETONG, SVART, type Lager } from '../../grannar/enkelhus'
 import type { HusB, P2 } from '../data'
+import type { Dorrstil } from '../husA/oppning'
 import { Rit, type Grad, type Kulor, type Platar } from './bygg'
 import { iPolygon, takY, tillRam, type Husform } from './form'
 
@@ -16,7 +18,7 @@ export const malat = (hex: string, ljus = 1): V3 => {
 export const tegelton = (hex: string): V3 => { const c = farg(hex); return TEGEL.map((x, i) => x * (1 + (c[i] / SNITT[i] - 1) * 0.8)) as V3 }
 
 interface Ror { p: P2; slag: 'plat' | 'murad' | 'rokror' | 'huv' | 'rodror'; topp?: number; c?: string }
-interface Egen { kapa?: string; ranna?: string; stolpe?: string; tjock?: number; dorr?: string; ror?: Ror[]; plat?: Platar; lampor?: 1 | 2 }
+interface Egen { kapa?: string; ranna?: string; stolpe?: string; tjock?: number; dorr?: string; ror?: Ror[]; plat?: Platar; lampor?: 1 | 2; stil?: Dorrstil }
 /** Lägen i världen, avlästa i flygfotona. `topp` = meter över husets nock. */
 const EGET: Record<number, Egen> = {
   2: { ror: [{ p: [-91.49, 109.85], slag: 'rokror', topp: 0.4 }] },
@@ -96,26 +98,41 @@ function solceller(r: Rit, f: Husform, poly: P2[]) {
   }
 }
 
-export function byggHus(l: Lager, f: Husform, grad: Grad) {
-  const h = f.hus, e = EGET[h.nr] ?? {}, r = new Rit(l, f.ram, h.niva, grad, kulorer(h), h.nr * 71 + 9), plat = e.plat ?? {}
+export function byggHus(l: Lager, f: Husform, kvalitet: Grad) {
+  const h = f.hus, grad: Grad = h.typ === 'C' && kvalitet ? 1 : kvalitet, e = EGET[h.nr] ?? {}, r = new Rit(l, f.ram, h.niva, grad, kulorer(h), h.nr * 71 + 9), plat = e.plat ?? {}
+  r.dorrstil = e.stil ?? 'rektangel'
+  r.grov = h.typ === 'C'
+  if (h.typ === 'C' && !grad) r.lakt = r.kupor = 'inga' // ligger en bit från gatan
   for (const v of f.vaggar) r.vagg(f, v)
   r.knutar(f); r.tak(f, plat); r.nockar(f, plat); r.rannor(f, plat); r.kanter(f, plat); r.stupror(f, h.typ === 'C' ? 8 : 6); r.snotak(f)
   for (const k of f.fack) r.fack(f, k, k.slag === 'carport' ? e.tjock ?? 0.14 : k.slag === 'altan' ? 0.11 : 0.14)
   for (const q of e.ror ?? []) rorPaTak(r, f, q)
   for (const s of h.tak.solceller ?? []) if (s.poly) solceller(r, f, s.poly)
 
+  if (h.nr === 5 && grad) { // parabolen på taket, sedd i både film och foto 4
+    const [x, z] = [-1.1, 5.2], y = takY(f.delar[0], x, z), n = new Nat()
+    parabol(n, r.W([x, y, z]), r.D([1, 0, 0]), farg('#c9cac8'))
+    for (let i = 0; i < n.d.length; i += 4) { const ra = n.d[i]; n.d[i] = 0; n.d[i + 1] = 0.6; n.d[i + 3] = ra }
+    r.l.vagg.fogaTill(n)
+  }
+
   // Lampa vid entrédörren, på båda sidor om dörren på nr 32, och en vid varje annan ytterdörr
   const syns = (i: number, s: number) => f.vaggar[i].bitar.some((b) => iPolygon(b, [s, 1.8])) && !f.vaggar[i].hal.some((o) => Math.abs(o.s - s) < o.b / 2 + 0.17)
   for (const o of f.oppningar) if (o.slag === 'dorr' && f.delar[f.vaggar[o.vagg].del].anv !== 'carport') {
-    let n = o === entredorr(f) ? e.lampor ?? 1 : 1
-    for (const s of [0.72, -0.72, 0.95, -0.95, 1.25, -1.25]) if (n && syns(o.vagg, o.s + s)) { r.vagglampa(r.vaggram(f.vaggar[o.vagg]), o.s + s, 1.9, o === entredorr(f) ? 1 : 0.6); n-- }
+    let n = o === f.entre ? e.lampor ?? 1 : 1
+    for (const s of [0.72, -0.72, 0.95, -0.95, 1.25, -1.25]) if (n && syns(o.vagg, o.s + s)) { r.vagglampa(r.vaggram(f.vaggar[o.vagg]), o.s + s, 1.9, o === f.entre ? 1 : 0.6); n-- }
   }
   // Husnumret sitter på entrégavelns slutna vägg närmast dörren, eller bredvid dörren
-  const dorr = entredorr(f), gavel = f.nisch && f.vaggar.find((v) => v.del === f.nisch!.del && v.sida === 'z1'), v = gavel ?? (dorr && f.vaggar[dorr.vagg])
+  const dorr = f.entre, gavel = f.nisch && f.vaggar.find((v) => v.del === f.nisch!.del && v.sida === 'z1'), v = gavel ?? (dorr && f.vaggar[dorr.vagg])
   if (v) {
-    const w = r.vaggram(v), s = f.nisch && gavel ? (Math.abs(f.nisch.x1 - v.s0) < 0.1 ? v.s0 + 0.42 : v.s1 - 0.42) : dorr!.s - 0.95
-    husnummer(l.vagg, h.nr, (x, y, ut) => { const p = w.P(s, 1.72 + y, ut); return [p[0] + w.R[0] * x, p[1], p[2] + w.R[2] * x] }, w.N, w.R, SVART)
+    const w = r.vaggram(v)
+    let s = dorr ? dorr.s - 0.95 : v.s0 + 0.5
+    if (f.nisch && gavel) { // mitt på närmaste lediga bit vägg, räknat från entrén
+      const at = Math.abs(f.nisch.x1 - v.s0) < 0.1 ? 1 : -1, horn = at > 0 ? v.s0 : v.s1, hal = v.hal.filter((o) => o.y < 1.9 && o.y + o.h > 1.6).map((o) => [(o.s - horn) * at, o.b / 2 + (o.foderbredd ?? 0.115)]).sort((x, y) => x[0] - y[0])
+      let fran = 0.13
+      for (const [m, halv] of [...hal, [v.s1 - v.s0 - 0.13, 0]]) { const fri = m - halv - fran; if (fri > 0.42) { s = horn + at * (fran + Math.min(fri / 2, 0.45)); break } fran = m + halv }
+    }
+    husnummer(r.l.vagg, h.nr, (x, y, ut) => { const p = w.P(s, 1.72 + y, ut + 0.016); return [p[0] + w.R[0] * x, p[1], p[2] + w.R[2] * x] }, w.N, w.R, SVART)
   }
+  r.klar()
 }
-/** Dörren närmast husets avlästa entré. */
-export const entredorr = (f: Husform) => { const [x, z] = tillRam(f.ram, f.hus.entre!.p!); return f.oppningar.filter((o) => o.slag === 'dorr' && o.n[1] > 0.5).sort((a, b) => Math.hypot(a.p[0] - x, a.p[1] - z) - Math.hypot(b.p[0] - x, b.p[1] - z))[0] }

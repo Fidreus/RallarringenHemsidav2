@@ -77,7 +77,7 @@ export const guldbulle = (n: Niva) => klar(n, (f) => {
   }
 })
 export const pepparkaka = (n: Niva) => klar(n, (f) => {
-  const N = valj(n, 12, 18, 22), kant = (t: number, s: number, z: number) => { const a = t * PI * 2; return v3(0.0185 * s * 16 * sin(a) ** 3, 0.0185 * s * (13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a)) + 0.045, z) }
+  const N = valj(n, 10, 18, 20), kant = (t: number, s: number, z: number) => { const a = t * PI * 2; return v3(0.0185 * s * 16 * sin(a) ** 3, 0.0185 * s * (13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a)) + 0.045, z) }
   const deg: Yta = { farg: 0x9c5a22, grov: 0.62, slag: SLAG.papper, glod: -0.2 }, glasyr: Yta = { farg: 0xfffaf0, grov: 0.35, glod: -0.4 }
   for (const s of [1, -1]) {
     const nz = v3(0, 0, s), m = f.horn(v3(0, 0.02, s * 0.036), nz, METER, METER, deg), ring: number[] = [], ytter: number[] = []
@@ -192,7 +192,7 @@ export const sopkarl = (n: Niva) => klar(n, (f) => {
 export const snogubbe = (n: Niva) => klar(n, (f) => {
   const s: Yta = { farg: SNO, grov: 0.9, slag: SLAG.papper }, kol: Yta = { farg: 0x17181b, grov: 0.55 }, kvist: Yta = { farg: 0x4a3222, grov: 0.9, slag: SLAG.tra }, d = valj(n, 1, 3, 3), k = 0, h = HALVHOJD.snogubbe
   f.bas = flytt(0, -h, 0)
-  f.klot(0.47, d, flytt(0, 0.4, 0), s, bula(1, 0.05), markskugga(0, 0.5, 0.3)); f.klot(0.35, d, flytt(0.01, 0.98, 0), s, bula(2, 0.05), markskugga(0.66, 0.95, 0.25)); f.klot(0.25, d, flytt(0, 1.42, 0), s, bula(5, 0.04), markskugga(1.2, 1.4, 0.2))
+  f.klot(0.47, d, flytt(0, 0.4, 0), s, bula(1, 0.05), markskugga(0, 0.5, 0.3)); f.klot(0.35, n ? 2 : 1, flytt(0.01, 0.98, 0), s, bula(2, 0.05), markskugga(0.66, 0.95, 0.25)); f.klot(0.25, n ? 2 : 1, flytt(0, 1.42, 0), s, bula(5, 0.04), markskugga(1.2, 1.4, 0.2))
   // Ansiktet tittar mot -z
   for (const x of [-0.085, 0.085]) f.klot(0.033, k, flytt(x, 1.49, -0.228), kol)
   if (n) for (let q = 0; q < 5; q++) { const a = (q - 2) * 0.32; f.klot(0.018, k, flytt(sin(a) * 0.13, 1.335 + (1 - cos(a)) * 0.16, -0.225 + Math.abs(a) * 0.03), kol) }
@@ -200,17 +200,17 @@ export const snogubbe = (n: Niva) => klar(n, (f) => {
   f.svarv([[0, 0], [0.036, 0.004], [0.032, 0.07], [0.018, 0.17], [0, 0.23]], valj(n, 5, 7, 9), { farg: 0xe8761f, grov: 0.6 }, flytt(0, 1.42, -0.225, -PI / 2 - 0.08))
   for (const q of [-1, 1]) {
     const b = (x: number, y: number, z: number) => v3(q * x, y, z)
-    f.ror([b(0.3, 1.02, 0), b(0.5, 1.14, -0.05), b(0.72, 1.32 + q * 0.06, -0.09)], (t) => 0.02 * (1 - t * 0.55), valj(n, 3, 4, 6), kvist)
+    f.ror([b(0.3, 1.02, 0), b(0.5, 1.14, -0.05), b(0.72, 1.32 + q * 0.06, -0.09)], (t) => 0.02 * (1 - t * 0.55), valj(n, 3, 4, 5), kvist)
     if (n) for (const [y, z] of [[1.42, -0.16], [1.36, 0.02]]) f.ror([b(0.62, 1.24 + q * 0.04, -0.075), b(0.76, y + q * 0.06, z)], 0.009, 3, kvist)
   }
-  const halsduk: Yta = { farg: 0xb5201d, grov: 0.95, slag: SLAG.papper }, N = valj(n, 10, 12, 16)
-  f.ror(Array.from({ length: N + 1 }, (_, q) => { const a = (q / N) * PI * 2; return v3(sin(a) * 0.235, 1.235 + cos(a) * 0.018, cos(a) * 0.235) }), 0.06, valj(n, 5, 6, 7), halsduk, { platt: 1.25 })
+  const halsduk: Yta = { farg: 0xb5201d, grov: 0.95, slag: SLAG.papper }, N = valj(n, 8, 12, 16)
+  f.ror(Array.from({ length: N + 1 }, (_, q) => { const a = (q / N) * PI * 2; return v3(sin(a) * 0.235, 1.235 + cos(a) * 0.018, cos(a) * 0.235) }), 0.06, valj(n, 4, 6, 7), halsduk, { platt: 1.25 })
   f.lada(0.11, 0.36, 0.035, flytt(0.13, 1.05, -0.34, -0.12, -0.2, 0.12), halsduk, 0.012)
   if (n) f.lada(0.112, 0.05, 0.037, flytt(0.148, 0.93, -0.352, -0.12, -0.2, 0.12), { ...halsduk, farg: FARG.gradd }, 0.012)
 })
 /** Origo i brättets mitt. På gubben sitter den 1,63 m över marken. */
 export const hatt = (n: Niva) => klar(n, (f) => {
-  const filt: Yta = { farg: 0x25262c, grov: 0.85, slag: SLAG.papper }, seg = valj(n, 9, 14, 18)
+  const filt: Yta = { farg: 0x25262c, grov: 0.85, slag: SLAG.papper }, seg = valj(n, 7, 14, 18)
   f.svarv([[0, -0.012], [0.25, -0.012], [0.262, 0], [0.25, 0.012], [0.165, 0.016]], seg, filt)
   f.svarv([[0.162, 0.014], [0.162, 0.07]], seg, { farg: 0xb5201d, grov: 0.8 })
   f.svarv([[0.158, 0.07], [0.168, 0.25], [0.155, 0.268], [0, 0.262]], seg, filt)

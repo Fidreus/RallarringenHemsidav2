@@ -33,8 +33,8 @@ class Rorelse extends VelocityNode {
   }
 }
 
-/** Så långt får kameran flytta och vrida sig på en bild innan det räknas som ett hopp. */
-const HOPP = 1, HOPPVINKEL = Math.cos((10 * Math.PI) / 180)
+/** Så långt får kameran flytta (meter) och vrida sig (radianer) på en bild innan det kan vara ett hopp. Kom den redan i full fart är det ingen överraskning. */
+const HOPP = 1, HOPPVINKEL = (10 * Math.PI) / 180, RYCK = 2.5
 
 export interface LjusBild extends Bildkedja {
   /** Nästa bild börjar om utan historik. Kamerahopp och ny storlek märks av sig själva. */
@@ -123,15 +123,15 @@ export function skapaBild(r: WebGPURenderer, scen: Scene, kamera: Camera, ctx: S
   satt(ctx.lage)
 
   // Märker när kameran hoppat, bildvinkeln bytts tvärt eller bilden fått ny storlek.
-  const forr = { plats: new Vector3(1e9, 0, 0), blick: new Vector3(), zoom: 0, storlek: new Vector2() }, plats = new Vector3(), blick = new Vector3(), storlek = new Vector2()
+  const forr = { plats: new Vector3(1e9, 0, 0), blick: new Vector3(), zoom: 0, storlek: new Vector2(), flytt: 0, vrid: 0 }, plats = new Vector3(), blick = new Vector3(), storlek = new Vector2()
   const hopp = () => {
     kamera.updateMatrixWorld()
     plats.setFromMatrixPosition(kamera.matrixWorld)
     blick.set(0, 0, -1).transformDirection(kamera.matrixWorld)
     r.getDrawingBufferSize(storlek)
-    const zoom = (kamera as PerspectiveCamera).projectionMatrix.elements[5]
-    const ut = plats.distanceTo(forr.plats) > HOPP || blick.dot(forr.blick) < HOPPVINKEL || Math.abs(zoom / forr.zoom - 1) > 0.06 || !storlek.equals(forr.storlek)
-    forr.plats.copy(plats); forr.blick.copy(blick); forr.storlek.copy(storlek); forr.zoom = zoom
+    const zoom = (kamera as PerspectiveCamera).projectionMatrix.elements[5], flytt = plats.distanceTo(forr.plats), vrid = blick.angleTo(forr.blick)
+    const ut = flytt > Math.max(HOPP, forr.flytt * RYCK) || vrid > Math.max(HOPPVINKEL, forr.vrid * RYCK) || Math.abs(zoom / forr.zoom - 1) > 0.06 || !storlek.equals(forr.storlek)
+    forr.plats.copy(plats); forr.blick.copy(blick); forr.storlek.copy(storlek); forr.zoom = zoom; forr.flytt = Math.min(flytt, 2); forr.vrid = Math.min(vrid, 0.3)
     return ut
   }
   return {

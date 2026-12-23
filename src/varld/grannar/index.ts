@@ -10,7 +10,7 @@ import { bodenPa66, skapa64, skapa68 } from './nara'
 import { hoger, husplan, type P2 } from './plan'
 import { HUS66 } from '../plats'
 
-const NARA = 62
+const NARA = 62, LANGT = 95
 
 export async function skapaGrannar(ctx: Sammanhang): Promise<Del> {
   const grupp = new Group(), lag = ctx.kvalitet === 'lag', fin = !lag, bredd = lag ? 256 : 512, plan = husplan(lag ? 150 : 205), nara = new Lager(), fjarran = [new Lager(), new Lager()]
@@ -18,14 +18,14 @@ export async function skapaGrannar(ctx: Sammanhang): Promise<Del> {
   bilder[nu()] = byggPanorama(nu() === 'jul', bredd)
   const mat = skapaMaterial(bilder[nu()]!, fin), sno = lanaMaterial().sno, geometrier: BufferGeometry[] = [], snonat: Mesh[] = [], lysnat: Mesh[] = [], delar: Del[] = []
 
-  for (const h of plan.a) if (h.nr !== 64 && h.nr !== 68) husA(h.avst < NARA ? nara : fjarran[h.plats.o[1] > 20 ? 1 : 0], h, fin && h.avst < NARA)
+  for (const h of plan.a) if (h.nr !== 64 && h.nr !== 68) husA(h.avst < NARA ? nara : fjarran[h.plats.o[1] > 20 ? 1 : 0], h, fin && h.avst < NARA, undefined, h.avst > LANGT)
   const ez: P2 = [Math.sin(HUS66.rotY), Math.cos(HUS66.rotY)], ram66 = { o: [HUS66.x, HUS66.z] as P2, ez, ex: hoger(ez), s: 1 as const }, nr = (n: number) => plan.a.find((h) => h.nr === n)!
   delar.push(skapa64(ctx, nara, nr(64).plats, ram66))
   const d68 = skapa68(lag ? null : ctx, nara, nr(68))
   if (d68) delar.push(d68)
   bodenPa66(nara, ram66)
   delar.forEach((d) => grupp.add(d.grupp))
-  for (const h of plan.ovriga) husR(h.avst < NARA ? nara : fjarran[h.plats.o[1] > 20 ? 1 : 0], h, fin && h.avst < NARA)
+  for (const h of plan.ovriga) husR(h.avst < NARA ? nara : fjarran[h.plats.o[1] > 20 ? 1 : 0], h, fin && h.avst < NARA, h.avst > LANGT)
 
   const lagg = (g: BufferGeometry, m: Material, namn: string, skugga: boolean, ordning = 0) => {
     const mesh = new Mesh(g, m)

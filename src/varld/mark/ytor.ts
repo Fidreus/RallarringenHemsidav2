@@ -70,7 +70,8 @@ function vagritning(kval: Kvalitet) {
   // Den långa skarven och den svagare mittskarven
   const skarv = [[VX0, 8.62], [-4, 8.5], [1, 8.44], [8, 8.36], [17, 8.25], [VX1, 8.12]]
   linje(skarv, 'rgb(120,0,0)', 0.026, 0.014)
-  linje([[VX0, 11.2], [0, 11.02], [9, 11.06], [VX1, 10.9]], 'rgb(38,0,0)', 0.03, 0.02)
+  linje([[VX0, 11.2], [0, 11.02], [6.4, 11.05]], 'rgb(84,0,0)', 0.022, 0.016)
+  linje([[9.5, 11.02], [VX1, 10.9]], 'rgb(70,0,0)', 0.022, 0.016)
   // Tvärsprickor och en krackelerad fläck
   for (const [x, z0, z1] of [[-9.3, 8.5, 13.3], [2.6, 11, 13.4], [7.1, 8.36, 13.5], [14.2, 7.1, 11], [20.6, 8.2, 13.4], [28.1, 7.2, 13.2]]) {
     const p = [[x, z0]]
@@ -95,7 +96,6 @@ function vagritning(kval: Kvalitet) {
   poly([[-8.2, 6.8], [-3.75, 6.8], [-3.8, 7.09], [-4.05, 7.28], [-4.66, 7.58], [-5.9, 7.63], [-8.2, 7.7]], 230)
   poly([[23.2, 9.2], [24.9, 9.15], [24.95, 10.6], [23.25, 10.65]], 190)
   poly([[-15.5, 11.2], [-13.2, 11.0], [-13.1, 12.1], [-15.4, 12.3]], 150)
-  poly([[9.4, 7.9], [11.3, 7.82], [11.35, 8.3], [9.45, 8.33]], 105)
   k.fillStyle = 'rgb(0,70,0)'; k.beginPath(); k.ellipse(X(-4.7), Z(8.75), 0.55 * sk, 0.5 * sk, 0, 0, 7); k.fill()
   // Fukt som dröjer kvar i svackan mot andra sidan, och droppar av olja
   for (const [x, z, a, b, s] of [[7.2, 11.95, 1.5, 0.62, 0.75], [6.3, 12.2, 0.9, 0.42, 0.5], [8.1, 11.7, 0.7, 0.4, 0.4], [-2.2, 12.6, 1.4, 0.35, 0.45], [15.5, 12.7, 2.2, 0.4, 0.45], [3.4, 13.1, 1.8, 0.25, 0.4]]) for (let q = 0; q < 7; q++) {
@@ -117,7 +117,7 @@ function vagritning(kval: Kvalitet) {
   return t
 }
 
-const ASFALT = [0.229, 0.238, 0.236], ASFALTMORK = [0.075, 0.077, 0.076], JORD = [0.09, 0.068, 0.048]
+const ASFALT = [0.254, 0.267, 0.27], ASFALTMORK = [0.075, 0.077, 0.076], JORD = [0.09, 0.068, 0.048]
 export function asfalt(sno: Snokarta, kval: Kvalitet) {
   const g = rutmark(NARA.x0, NARA.x1, NARA.z0, NARA.z1, 0.5, (x, z) => sdVag(x, z) < 0.7 && z > -14 && !(z < 6.2 && x > -4), () => 0, { namn: 'kant', n: 2, f: (x, z) => [klamp(sdVag(x, z), -3, 1), klamp(sdSten(x, z) / 0.8)] })
   const m = new MeshPhysicalNodeMaterial({ metalness: 0 }), p = P(), stort = brus(p, 9.3).toVar(), litet = brus(p, 1.35).toVar(), rit = T.texture(vagritning(kval), p.sub(T.vec2(VX0, VZ0)).div(T.vec2(VX1 - VX0, VZ1 - VZ0))).toVar()
@@ -129,7 +129,7 @@ export function asfalt(sno: Snokarta, kval: Kvalitet) {
   const spricka = T.smoothstep(0.2, 0.46, rit.x.add(litet.w.sub(0.5).mul(0.22)).mul(T.step(0.02, rit.x))).mul(inne).toVar()
   const lagat = T.smoothstep(0.1, 0.16, rit.y).mul(rit.y).mul(inne)
   const korn = a.f.sub(0.5)
-  let f: Nod = T.mix(T.vec3(...ASFALT), T.vec3(...ASFALTMORK), nyare.mul(0.34).add(lagat.mul(0.85)).min(1))
+  let f: Nod = T.mix(T.vec3(...ASFALT), T.vec3(...ASFALTMORK), nyare.mul(0.16).add(lagat.mul(0.85)).min(1))
   f = f.mul(stort.x.mul(0.2).add(0.9)).mul(stort.y.mul(0.12).add(0.94)).mul(litet.x.mul(0.12).add(0.94))
   // Slitna hjulstråk är ljusare och blankare
   const strak = T.sin(p.y.sub(7.4).mul(2.05)).mul(0.5).add(0.5).mul(inne)
@@ -137,8 +137,8 @@ export function asfalt(sno: Snokarta, kval: Kvalitet) {
   f = f.mul(korn.mul(2.3).add(1).max(0.15)).add(T.smoothstep(0.62, 0.9, a.f.x).mul(0.09))
   f = f.mul(T.smoothstep(0.35, 0.62, a.h.add(litet.z.mul(0.12))).mul(0.35).add(0.68))
   // Remsan mot tomten är mörkare och brunare, mest framför gången och gräsmattan
-  const hus = T.smoothstep(8.1, 7.1, p.y.add(litet.x.sub(0.5).mul(0.5)).add(stort.z.sub(0.5).mul(0.35))).mul(inne).mul(T.step(p.y, 9)), mest = T.max(T.smoothstep(0.2, 1, p.x).mul(T.smoothstep(3.6, 2.6, p.x)), T.smoothstep(7.4, 8.6, p.x).mul(T.smoothstep(13.6, 12.4, p.x)))
-  f = f.mul(T.mix(T.vec3(1), T.vec3(0.56, 0.515, 0.455), hus.mul(mest.mul(0.4).add(0.6))))
+  const hus = T.smoothstep(7.95, 6.95, p.y.add(litet.x.sub(0.5).mul(0.5)).add(stort.z.sub(0.5).mul(0.35))).mul(inne).mul(T.step(p.y, 9)), mest = T.max(T.smoothstep(0.2, 1, p.x).mul(T.smoothstep(3.6, 2.6, p.x)), T.smoothstep(7.4, 8.6, p.x).mul(T.smoothstep(13.6, 12.4, p.x)))
+  f = f.mul(T.mix(T.vec3(1), T.vec3(0.64, 0.6, 0.545), hus.mul(mest.mul(0.4).add(0.6))))
   // Finkornig jord och löst grus samlas mot kanterna, mossgrönt längst ut
   const jord = T.smoothstep(-0.36, 0.06, kn).mul(T.smoothstep(0.4, 0.72, litet.z.mul(0.7).add(litet.x.mul(0.3)).add(kn.mul(0.5)).add(0.1))).mul(kv.y.mul(0.85).add(0.15)).toVar()
   f = T.mix(f, T.vec3(...JORD).mul(a.f.mul(1.7).add(0.25)).mul(litet.w.mul(0.7).add(0.65)), jord.mul(0.8))
@@ -147,7 +147,7 @@ export function asfalt(sno: Snokarta, kval: Kvalitet) {
   const smul = brus(p, 0.19).toVar(), strott = T.smoothstep(0.76, 0.82, smul.z.add(T.smoothstep(-1.1, 0, kn).mul(0.12))).mul(T.smoothstep(0.012, 0.004, T.fwidth(p.x).add(T.fwidth(p.y))))
   f = T.mix(f, T.mix(T.vec3(0.15, 0.1, 0.055), T.vec3(0.36, 0.34, 0.31), T.step(0.52, smul.x)), strott.mul(0.6))
   f = T.mix(f, T.vec3(0.03, 0.028, 0.026), spricka.mul(0.88))
-  const fukt = T.smoothstep(0.12, 0.62, rit.z.add(litet.x.sub(0.5).mul(0.55)).add(stort.w.sub(0.5).mul(0.3)).mul(T.smoothstep(0, 0.1, rit.z))).mul(inne).toVar()
+  const fukt = T.smoothstep(0.2, 0.66, rit.z.add(litet.x.sub(0.5).mul(0.95)).add(litet.z.sub(0.5).mul(0.5)).add(stort.w.sub(0.5).mul(0.3)).mul(T.smoothstep(0, 0.1, rit.z))).mul(inne).toVar()
   f = f.mul(fukt.mul(0.2).oneMinus())
   m.colorNode = f
   m.roughnessNode = T.float(0.93).sub(strak.mul(0.06)).sub(fukt.mul(0.22)).add(jord.mul(0.05))
@@ -167,8 +167,8 @@ function grasfarg(p: Nod, tx: { f: Nod; n: Nod }, enkel = false) {
   f = T.mix(f, T.vec3(0.19, 0.18, 0.065), torrt.mul(0.45))
   f = f.mul(stort.x.mul(0.35).add(0.82))
   // Klöver och småfläckar, en till fem decimeter
-  const sma = brus(p, 2.1)
-  f = T.mix(f, f.mul(T.vec3(0.72, 0.92, 0.95)), T.smoothstep(0.55, 0.72, sma.x)).mul(sma.z.mul(0.3).add(0.85))
+  const sma = brus(p, 2.1), tuv = brus(p, 0.85)
+  f = T.mix(f, f.mul(T.vec3(0.68, 0.9, 0.95)), T.smoothstep(0.5, 0.72, sma.x)).mul(sma.z.mul(0.5).add(0.75)).mul(tuv.z.mul(0.95).add(0.275)).mul(T.vec3(0.63, 0.77, 0.54))
   // Den gemensamma ytan på andra sidan gatan är äldre, mörkare gräs
   f = f.mul(T.smoothstep(13, 13.8, p.y).mul(0.2).oneMinus())
   return { f: f.mul(t.f.mul(2.1).add(0.12)), l: t.l, torrt }
@@ -182,7 +182,8 @@ export function gras(sno: Snokarta, kval: Kvalitet) {
   m.maskNode = kant.add(brus(p, 2.7).x.sub(0.5).mul(T.step(13, p.y).mul(0.1).add(0.08))).add(b.x.sub(0.5).mul(0.09)).add(b.w.sub(0.5).mul(0.08)).lessThan(0.03)
   const ute = T.smoothstep(-0.28, 0, kant).mul(b.y), bort = T.step(13, p.y)
   const fl = T.texture(flacktextur(), p.sub(T.vec2(FLACK.x0, FLACK.z0)).div(T.vec2(FLACK.x1 - FLACK.x0, FLACK.z1 - FLACK.z0))).toVar(), stra = y.f.g.mul(6).clamp(0.45, 1.4)
-  let f: Nod = T.mix(y.f, T.vec3(0.245, 0.212, 0.098).mul(stra), fl.x.mul(0.8))
+  const glest = brus(p, 1.3)
+  let f: Nod = T.mix(y.f, T.vec3(0.2, 0.185, 0.078).mul(stra).mul(glest.z.mul(0.5).add(0.75)), fl.x.mul(T.smoothstep(0.12, 0.62, glest.x.mul(0.6).add(glest.z.mul(0.5)))).mul(0.85))
   f = f.mul(T.mix(T.vec3(1), T.vec3(0.72, 0.9, 0.78), fl.y))
   // Brun, mossig jord där gräset är glest: utmed häcken och plattorna, och i kanten mot gatan
   const jordig = T.max(fl.z.mul(0.85), bort.mul(T.smoothstep(-0.55, -0.02, kant.add(b.x.sub(0.5).mul(0.5)))).mul(0.8)).toVar()
@@ -203,7 +204,7 @@ export function grus(sno: Snokarta) {
   const jord = T.smoothstep(0.35, 0.65, slag.x.add(b.y.sub(0.5).mul(0.4)))
   // Rosagrå granitmakadam enligt fotot
   let f: Nod = T.mix(T.vec3(0.262, 0.238, 0.218), T.vec3(0.215, 0.217, 0.21), b.x).mul(T.mix(T.vec3(0.8), T.vec3(1), slag.y))
-  f = f.mul(t.f.mul(2.3).sub(0.2).max(0.05))
+  f = f.mul(t.f.mul(2.3).sub(0.2).max(0.05)).mul(brus(p, 1.2).z.mul(1.5).add(0.17))
   f = T.mix(f, T.vec3(0.07, 0.047, 0.032).mul(t.f.mul(2.4).sub(0.35).max(0.12)).mul(b.x.add(0.45)), jord.mul(0.93))
   m.colorNode = f
   m.roughnessNode = T.float(0.95)

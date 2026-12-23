@@ -25,20 +25,24 @@ export function byggBod(l: Lager, b: ReturnType<typeof bodlista>[number], grad: 
   if (!lag) {
     till.push({ del: 0, sida: 'z1', vid: stor ? B * 0.22 : 0, slag: 'dorr', y: 0.04, b: 0.88, h: Math.min(1.9, fot - 0.2), farg: b.farg === '#8E2323' ? '#e9e8e3' : undefined })
     if (B > 3.4) till.push({ del: 0, sida: 'z1', vid: B * 0.32, slag: 'fonster', y: 1.05, b: 0.6, h: 0.6 })
-    till.push({ del: 0, sida: 'x1', vid: 0, slag: 'fonster', y: 1.05, b: 0.6, h: 0.6 })
+    if (grad) till.push({ del: 0, sida: 'x1', vid: 0, slag: 'fonster', y: 1.05, b: 0.6, h: 0.6 })
   }
   let oppen: { sida: 'x0' | 'x1' | 'z0' | 'z1'; djup: number } | undefined
   if (op) { const a = op.mot[0] * ram.ex[0] + op.mot[1] * ram.ex[1], c = op.mot[0] * ram.ez[0] + op.mot[1] * ram.ez[1]; oppen = Math.abs(a) > Math.abs(c) ? { sida: a > 0 ? 'x1' : 'x0', djup: B * 0.42 } : { sida: c > 0 ? 'z1' : 'z0', djup: T * 0.42 } }
   const f = ladform(b.nr, ram, y0, [{ r, langs, fot, nock, slag: lag ? 'platt' : 'sadel', ut: lag ? [0.04, 0.04] : stor ? [0.4, 0.3] : [0.2, 0.18], oppen }], till)
   const fasad = malat(b.farg ?? '#E4E4E0'), vit = malat('#f0f0ec'), mork = Math.max(...fasad) < 0.6, svart = b.tak === 'svart'
   const plat: Platar = b.takfarg ? { 0: { c: farg(b.takfarg, 0.85), fals: true } } : svart ? { 0: { c: farg('#2b2c2e') } } : lag ? { 0: { c: farg('#4d5052') } } : {}
-  const k = new Rit(l, ram, y0, grad, { fasad, foder: mork && b.farg !== '#8E2323' ? ton(fasad, 1.25) : vit, vind: mork && b.farg !== '#8E2323' ? ton(fasad, 1.2) : vit, kapa: svart ? farg('#1f2022') : ton(vit, 0.86), sockel: BETONG, tak: tegelton('#C69084'), ranna: svart ? farg('#1f2022') : (ton(vit, 0.9) as V3), stolpe: vit, dorr: ton(fasad, 0.92), port: vit, bage: vit }, b.nr * 31 + b.i)
+  const k = new Rit(l, ram, y0, grad ? 1 : 0, { fasad, foder: mork && b.farg !== '#8E2323' ? ton(fasad, 1.25) : vit, vind: mork && b.farg !== '#8E2323' ? ton(fasad, 1.2) : vit, kapa: svart ? farg('#1f2022') : ton(vit, 0.86), sockel: BETONG, tak: tegelton('#C69084'), ranna: svart ? farg('#1f2022') : (ton(vit, 0.9) as V3), stolpe: vit, dorr: ton(fasad, 0.92), port: vit, bage: vit }, b.nr * 31 + b.i)
+  k.grov = true
+  k.lakt = grad ? 'fram' : 'inga'
+  k.kupor = grad ? 'alla' : 'inga'
   for (const w of f.vaggar) k.vagg(f, w)
   if (!lag) k.knutar(f)
   k.tak(f, plat); k.nockar(f, plat)
-  if (lag) k.block([r.x0 - 0.02, r.x1 + 0.02, fot - 0.02, fot + 0.02, r.z1 - 0.03, r.z1 + 0.02], farg('#3a3c3e'), [0, 0.2, 0.9, 0.5], '')
+  if (lag) k.block([r.x0 - 0.03, r.x1 + 0.03, fot - 0.19, fot + 0.02, r.z0 - 0.03, r.z1 + 0.03], farg('#3a3c3e'), [0, 0.2, 0.9, 0.5]) // locket på ett sopkärlsskåp
   else k.kanter(f, plat)
   if (stor) k.stupror(f, 2)
   if (!lag) k.snotak(f)
   for (const q of f.fack) k.fack(f, q, 0.15)
+  k.klar()
 }

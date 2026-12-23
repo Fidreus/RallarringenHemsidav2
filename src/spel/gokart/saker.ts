@@ -30,6 +30,7 @@ const BOLLR = 0.2
 const BOLLIV = 3.4
 const BOLLSTUDSAR = 4 //         mot väggar, sedan spricker den
 const SIKTE = 0.21 //            radianer: så mycket hjälper siktet till mot den som är nästan mitt framför
+const SIKTEBAK = 0.4 //          bakåt ser man inte lika bra, då hjälper det till mer
 export const POLR = 1.25
 const POLLIV = 14
 const POLTRAFFAR = 2 //          sedan är fläcken uttorkad
@@ -106,8 +107,8 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
   }
 
   /** Den som är närmast mitt framför, inom 26 m. Vattenballongen kastas lite före den. */
-  function sikta(k: Kart, karts: readonly Kart[], rikt: number, fart: number) {
-    let bast = SIKTE, ut = rikt
+  function sikta(k: Kart, karts: readonly Kart[], rikt: number, fart: number, sikte: number) {
+    let bast = sikte, ut = rikt
     for (const o of karts) {
       if (o === k || o.mal !== null) continue
       const d = Math.hypot(o.x - k.x, o.z - k.z)
@@ -128,7 +129,7 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
       case 'bulle': case 'bullar': fysik.turbo(k, BULLTURBO, ut, 1); break
       case 'vast': k.vast = VASTTID; break
       case 'boll': {
-        const t = bakat ? -1 : 1, fart = bakat ? 13 : Math.max(0, k.fart) + BOLLFART, rikt = sikta(k, karts, bakat ? vinkel(k.rikt + Math.PI) : k.rikt, fart)
+        const t = bakat ? -1 : 1, fart = bakat ? 13 : Math.max(0, k.fart) + BOLLFART, rikt = sikta(k, karts, bakat ? vinkel(k.rikt + Math.PI) : k.rikt, fart, bakat ? SIKTEBAK : SIKTE)
         const f = lagg('boll', k, k.x + fx * 0.9 * t, k.y + 0.8, k.z + fz * 0.9 * t, vinkel(rikt), BOLLIV)
         f.vx = -Math.sin(rikt) * fart
         f.vz = -Math.cos(rikt) * fart

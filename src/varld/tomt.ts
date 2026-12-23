@@ -23,7 +23,7 @@ export const GRAS: Rekt[] = [
 ]
 export const HACK: Rekt & { h: number } = { x0: 13.3, x1: 14.7, z0: -30, z1: 6.3, h: 1.7 } // klippt häck mot nr 64
 export const KLOTBUSKE = { x: 0.77, z: 5.75, r: 1.2, h: 1.46 }
-export const STENBUMLINGAR = [{ x: 9.2, z: 5.25, r: 0.5, h: 0.42 }, { x: 11.55, z: 5.15, r: 0.38, h: 0.36 }]
+export const STENBUMLINGAR = [{ x: 9.2, z: 5.25, r: 0.5, h: 0.42 }, { x: 11.55, z: 5.15, r: 0.44, h: 0.34 }]
 export const BRUNNAR = [{ x: 0.93, z: 4.11, r: 0.22 }, { x: 1.59, z: 4.23, r: 0.22 }]
 export const VENTIL = { x: -0.15, z: 7.5, r: 0.09 } //      litet lock i asfalten
 export const ELSKAP = { x: 3.7, z: 6.2, h: 0.5 } //         litet mörkblått skåp/låda i rabatten

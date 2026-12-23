@@ -57,7 +57,7 @@ function tak() {
   let c = V(farg.rgb.mul(farg.rgb).mul(korn.mul(0.3).add(0.7)).mul(stort.mul(0.13).add(litet.mul(0.1)).add(strak.mul(0.1)).add(1)))
   // Smuts och påväxt: rännorna, och mörka stråk och fläckar över hela taket
   c = V(mix(c, c.mul(vec3(0.5, 0.45, 0.42)), ranna.mul(0.66).add(litet.mul(0.2)).clamp(0, 1)))
-  c = V(mix(c, c.mul(vec3(0.5, 0.46, 0.45)), smoothstep(0.12, 0.85, stort.mul(0.55).sub(strak.mul(0.6)).add(litet.mul(0.4)).add(prick.mul(0.15))).mul(0.75)))
+  c = V(mix(c, c.mul(vec3(0.5, 0.46, 0.45)), smoothstep(0.12, 0.85, stort.mul(0.36).sub(strak.mul(0.55)).add(litet.mul(0.46)).add(prick.mul(0.2))).mul(d.z.mul(3).add(0.2).clamp(0, 0.7))))
   c = V(mix(c, c.mul(vec3(0.3, 0.13, 0.1)), under.mul(0.92)).mul(skarv.mul(0.45).oneMinus()).mul(fram.mul(0.12).add(1)))
   // Torrt damm och kalkutfällning ovanpå kuporna
   c = V(mix(c, vec3(0.4, 0.29, 0.23), smoothstep(0.1, 0.9, strak.mul(0.6).add(stort.mul(0.4)).add(prick.mul(0.4))).mul(ranna.oneMinus()).mul(0.2)))
@@ -114,7 +114,7 @@ function sno() {
   // Pannraderna anas där snön är tunn
   const tunn = avtar(0.125, 0.05, d.xyz.length()).mul(0.3), rad = vec2(sin(u.x.mul(Math.PI * 2 / 0.15)).mul(0.35), sin(u.y.mul(Math.PI * 2 / 0.375))).mul(tunn)
   // Bildens medelvärde är 0,576. Drivorna sitter i geometrin, så bilden får bara ge kornighet
-  const n = stor.xy.sub(0.576).mul(0.42).add(liten.xy.sub(0.576).mul(0.4)).clamp(-0.17, 0.17).add(rad.mul(0.5))
+  const n = stor.xy.sub(0.576).mul(0.26).add(liten.xy.sub(0.576).mul(0.36)).clamp(-0.11, 0.11).add(rad.mul(0.5))
   m.normalNode = normalMap(vec3(n.add(0.5), 1) as never) as never
   const djup = d.w.mul(0.5).add(0.5).sub(liten.z.sub(0.978).mul(4)).clamp(0, 1)
   m.colorNode = mix(vec3(0.95, 0.95, 0.955), vec3(0.8, 0.84, 0.9), djup) as never

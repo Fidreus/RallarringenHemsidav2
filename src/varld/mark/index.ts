@@ -17,7 +17,7 @@ export { LADDSTOLPE, STEG, STOLAR, TRADGARDSLAMPA, UTEBORD } from './prylar'
 export async function skapaMark(ctx: Sammanhang): Promise<Del> {
   const grupp = placera66(new Group()), k = ctx.kvalitet
   const sno = await skapaSnokarta(k), tacke = snotacke(sno, k), smasten = losgrus(k), sten = marksten(sno), blad = lov(k)
-  grupp.add(omrade(k), asfalt(sno, k), ...gras(sno, k), grus(sno), sten.o, ...tacke)
+  grupp.add(omrade(k), asfalt(sno, k), ...gras(sno, k), grus(sno), ...sten.map((s) => s.o), ...tacke)
   const saker = prylar(k), kapor = snokapor(k)
   grupp.add(murar(k), stenar(k), smasten.o, blad, ...saker.delar, kapor)
   // Snön ritas alltid en gång (så att materialet är klart) men tom när det är barmark
@@ -30,8 +30,9 @@ export async function skapaMark(ctx: Sammanhang): Promise<Del> {
     // Det som ligger under full snö hoppas över: löv, stenar på oskottade ytor och allt grus utom det vid husväggen. På håll räcker en del av stenarna.
     const { x, y, z } = tillHus66(kamera.getWorldPosition(oga)), d = Math.hypot(x - 2, y, z - 4.5)
     blad.count = full ? 1 : antalBlad
-    sten.o.geometry.setDrawRange(0, full ? sten.synliga : Infinity)
-    smasten.o.count = full ? smasten.hus : d > 22 ? Math.round(smasten.n * 0.6) : smasten.n
+    for (const s of sten) s.o.geometry.setDrawRange(0, full ? s.synliga : Infinity)
+    const andel = Math.min(1, Math.max(0.45, 1.5 - d / 13))
+    smasten.o.count = Math.round((full ? smasten.hus : smasten.n) * andel)
   }
   return {
     grupp,

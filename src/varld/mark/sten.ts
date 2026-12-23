@@ -1,5 +1,5 @@
 // Marksten: en fyrkant per sten. Rundning, fas, fog och färg räknas ut i materialet utifrån stenens egna mått.
-import { BufferAttribute, BufferGeometry, Mesh, MeshPhysicalNodeMaterial } from 'three/webgpu'
+import { Box3, BufferAttribute, BufferGeometry, Mesh, MeshPhysicalNodeMaterial, Sphere, Vector3 } from 'three/webgpu'
 import { slump } from '../slump'
 import { BRUNNAR, RABATT, UPPFART_KANT } from '../tomt'
 import { T, brus, lut, markTextur, type Nod } from './brus'
@@ -10,9 +10,9 @@ import { snoPaMark, type Snokarta } from './sno'
 const RAD = 0.14 // radbredd
 interface Yta { inne(x: number, z: number): number; rot: number; ox: number; oz: number; x0: number; x1: number; z0: number; z1: number; ljus(x: number, z: number, r: number): number; mork: number; y?: number }
 
-/** `synliga` = hur mycket av nätet som behövs när resten ligger under full snö. */
+/** Ett nät per tomt (68, 66, 64), så att det utanför bilden hoppas över. `synliga` = hur mycket av varje nät som behövs när resten ligger under full snö. */
 export function marksten(sno: Snokarta) {
-  const r = slump(140), pos: number[] = [], lok: number[] = [], matt: number[] = [], slag: number[] = [], idx: number[] = [], dolda: number[] = []
+  const r = slump(140), pos: number[] = [], lok: number[] = [], matt: number[] = [], slag: number[] = [], tomter = [0, 1, 2].map(() => ({ idx: [] as number[], dolda: [] as number[] }))
   /** En sten: mitt, halva mått, vridning. sd ger avstånd till kanten där stenen är kapad. */
   const sten = (cx: number, cz: number, hx: number, hz: number, a: number, y: number, ton: number, sd: (x: number, z: number) => number) => {
     const c = Math.cos(a), s = Math.sin(a), n = pos.length / 3, id = r()
@@ -20,7 +20,7 @@ export function marksten(sno: Snokarta) {
       const lx = u * hx, lz = v * hz, x = cx + lx * c - lz * s, z = cz + lx * s + lz * c
       pos.push(x, y, z); lok.push(lx, lz); matt.push(hx, hz, klamp(sd(x, z), -0.5, 0.5)); slag.push(ton, id, c, s)
     }
-    ;(sno.prov(cx, cz) > 0.035 ? dolda : idx).push(n, n + 2, n + 1, n + 1, n + 2, n + 3)
+    tomter[cx < -7.7 ? 0 : cx < 13.4 ? 1 : 2][sno.prov(cx, cz) > 0.035 ? 'dolda' : 'idx'].push(n, n + 2, n + 1, n + 1, n + 2, n + 3)
   }
   const lagg = (o: Yta) => {
     const c = Math.cos(o.rot), s = Math.sin(o.rot)
@@ -50,7 +50,7 @@ export function marksten(sno: Snokarta) {
   lagg({
     inne: falt66, rot: 0, ox: 0, oz: 0, x0: -7.7, x1: 10.9, z0: -0.7 - 0.02, z1: 7, mork: 0.16,
     // Ljusare, nyare sten längst åt sydväst, och renare sten under taket
-    ljus: (x, z) => (x < -4.98 && z > 3.9 ? 1.24 : 1) * (z < 2.7 && x > 4 ? 0.92 : 1)
+    ljus: (x, z) => (x < -4.98 && z > 3.9 ? 1.32 : 1) * (z < 2.7 && x > 4 ? 0.92 : 1)
   })
   for (let x: number = UPPFART_KANT[4][0]; x < 5.84;) { const l = [0.14, 0.175, 0.21, 0.21][Math.floor(r() * 4)]; if (x + l / 2 < RABATT.x0 || x + l / 2 > RABATT.x1) sten(x + l / 2, 6.93, l / 2, 0.07, 0, 0.0085, 0.6 + r() * 0.4, (X, Z) => sdPoly(X, Z, STEN66)); x += l }
   // Båge: små stående stenar vinkelrätt mot kanten
@@ -93,30 +93,32 @@ export function marksten(sno: Snokarta) {
   const falt64 = (x: number, z: number) => Math.max(sdPoly(x, z, STEN64), -Math.min(sdRekt(x, z, BADD64[0]), sdRekt(x, z, BADD64[1])))
   lagg({ inne: falt64, rot: 0, ox: 0, oz: 0.04, x0: 14.4, x1: 32.2, z0: -4.5, z1: 7, mork: 0.3, ljus: () => 0.82 })
 
-  const g = new BufferGeometry()
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
-  g.setAttribute('normal', new BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
-  g.setAttribute('lok', new BufferAttribute(new Float32Array(lok), 2))
-  g.setAttribute('matt', new BufferAttribute(new Float32Array(matt), 3))
-  g.setAttribute('slag', new BufferAttribute(new Float32Array(slag), 4))
-  g.setIndex([...idx, ...dolda])
-  const o = new Mesh(g, stenmaterial(sno))
-  o.receiveShadow = true
-  return { o, synliga: idx.length }
+  const attr = (d: number[], n: number) => new BufferAttribute(new Float32Array(d), n)
+  const delat = { position: attr(pos, 3), normal: attr(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3), lok: attr(lok, 2), matt: attr(matt, 3), slag: attr(slag, 4) }, mat = stenmaterial(sno)
+  return tomter.map(({ idx, dolda }) => {
+    const g = new BufferGeometry(), alla = [...idx, ...dolda], ram = new Box3(), v = new Vector3()
+    for (const [namn, a] of Object.entries(delat)) g.setAttribute(namn, a)
+    g.setIndex(alla)
+    for (const i of alla) ram.expandByPoint(v.fromArray(pos, i * 3))
+    g.boundingBox = ram; g.boundingSphere = ram.getBoundingSphere(new Sphere())
+    const o = new Mesh(g, mat)
+    o.receiveShadow = true
+    return { o, synliga: idx.length }
+  })
 }
 
 function stenmaterial(sno: Snokarta) {
   const m = new MeshPhysicalNodeMaterial({ metalness: 0 }), p = T.positionGeometry.xz, L = T.attribute('lok', 'vec2'), M = T.attribute('matt', 'vec3'), S = T.attribute('slag', 'vec4')
   const grov = brus(p, 1.1).toVar(), fin = brus(p, 0.42).toVar(), stort = brus(p, 7.3).toVar()
   // Avstånd till stenens rundade kant, lite ojämn
-  const q0 = L.add(fin.zw.sub(0.5).mul(0.006)), R = 0.02, q = q0.abs().sub(M.xy).add(R + 0.0045).toVar()
+  const q0 = L.add(fin.zw.sub(0.5).mul(0.006)), R = 0.02, q = q0.abs().sub(M.xy).add(R + 0.0038).toVar()
   const dl = T.max(q, 0).length().add(T.min(T.max(q.x, q.y), 0)).sub(R), d = T.max(dl, M.z).add(fin.y.sub(0.5).mul(0.0035)).toVar()
   m.maskNode = M.z.add(fin.x.sub(0.5).mul(0.02)).lessThan(0.012)
   // Riktning ut mot närmaste kant, i husramen
   const hornvikt = T.step(0, T.min(q.x, q.y)), rikt0 = T.mix(T.vec2(T.step(q.y, q.x), T.step(q.x, q.y)), T.normalize(T.max(q, 1e-4)), hornvikt).mul(T.sign(q0))
   const rikt = T.vec2(rikt0.x.mul(S.z).sub(rikt0.y.mul(S.w)), rikt0.x.mul(S.w).add(rikt0.y.mul(S.z)))
   const px = T.fwidth(L.x).add(T.fwidth(L.y)).mul(0.7).add(1e-5).toVar(), nar = T.clamp(T.float(0.011).div(px), 0, 1).toVar()
-  const fog = T.smoothstep(px.mul(-0.6).sub(0.0012), px.mul(0.6).add(0.0012), d).mul(T.mix(0.8, 1, nar)).toVar()
+  const fog = T.smoothstep(px.mul(-0.6).sub(0.0012), px.mul(0.6).add(0.0012), d).mul(T.mix(0.42, 1, nar)).toVar()
   const fas = T.smoothstep(-0.0105, 0.001, d).mul(fog.oneMinus()).toVar()
   // Stenens yta
   const t = markTextur('betong'), u = p.div(0.95).add(T.vec2(S.y.mul(7.13), S.y.mul(3.71))), tf = T.texture(t.f, u).rgb, tn = T.texture(t.n, u)
@@ -126,7 +128,7 @@ function stenmaterial(sno: Snokarta) {
   f = f.mul(stort.x.mul(0.3).add(0.84)).mul(grov.y.mul(0.24).add(0.88))
   // Gången till entrén är mer sliten och brunare än uppfarten
   const gang = T.smoothstep(-0.6, 0.6, p.x).mul(T.smoothstep(6.6, 5.6, p.x)).mul(T.smoothstep(2.5, 3, p.y)).mul(grov.x.mul(0.6).add(0.55))
-  f = f.mul(T.mix(T.vec3(1), T.vec3(0.86, 0.8, 0.71), gang))
+  f = f.mul(T.mix(T.vec3(1), T.vec3(0.87, 0.86, 0.77), gang))
   // Smuts drar in från fogen, slitna kanter är ljusare
   const inat = T.smoothstep(-0.03, 0, d.add(grov.z.sub(0.5).mul(0.02)))
   f = f.mul(inat.mul(0.26).mul(nar).oneMinus()).add(fas.mul(0.035).mul(nar).mul(fin.x))

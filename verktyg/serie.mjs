@@ -43,7 +43,7 @@ try {
   for (const o of lista) {
     const t1 = Date.now(), i = await s.evaluate((o) => window.__foto.ta(o), o)
     await s.screenshot({ path: `${mapp}/${o.namn}.png` })
-    console.log(JSON.stringify({ bild: `${mapp}/${o.namn}.png`, sek: (Date.now() - t1) / 1000, ms: i.ms, trianglar: i.trianglar, anrop: i.anrop, fel: i.fel }))
+    console.log(JSON.stringify({ bild: `${mapp}/${o.namn}.png`, sek: (Date.now() - t1) / 1000, ms: i.ms, trianglar: i.trianglar, anrop: i.anrop, program: i.program, bildminneMB: i.bildminne, fel: i.fel }))
     if (process.env.FOTO_DELAR) console.log(`  per del (trianglar/ritanrop): ${i.delar}\n  senaste skuggkartan: ${i.skugga || 'ingen'}`)
     if (i.over?.length) console.log(`  ÖVER BUDGET: ${i.over.join(', ')}`)
   }

@@ -16,7 +16,7 @@ function band({ vanster, hoger }: Bagmatt) {
   // Skyltens ändar går in i stolparna, så att hörnen inte sticker ut på utsidan
   const w = (vanster + hoger) / 2, mitt = (hoger - vanster) / 2, b = w - STOLPR * 0.55, R = (b * b + PIL * PIL) / (2 * PIL), vmax = Math.asin(b / R) * 0.985, cy = UNDER + PIL - R
   /** t = 0 till 1 från vänster till höger, h = meter över skyltens underkant. */
-  return { w, mitt, punkt: (t: number, h: number, z = 0) => { const v = (t * 2 - 1) * vmax; return v3(mitt + sin(v) * (R + h), cy + cos(v) * (R + h), z) }, ut: (t: number) => { const v = (t * 2 - 1) * vmax; return v3(sin(v), cos(v), 0) } }
+  return { w, mitt, /** Skyltens underkant vid x. */ under: (x: number) => cy + Math.sqrt(R * R - (x - mitt) ** 2), punkt: (t: number, h: number, z = 0) => { const v = (t * 2 - 1) * vmax; return v3(mitt + sin(v) * (R + h), cy + cos(v) * (R + h), z) }, ut: (t: number) => { const v = (t * 2 - 1) * vmax; return v3(sin(v), cos(v), 0) } }
 }
 
 export function bygga(f: Form, matt: Bagmatt, n: Niva) {
@@ -45,9 +45,9 @@ export function bygga(f: Form, matt: Bagmatt, n: Niva) {
     for (const q of [-0.145, 0.145]) f.lada(0.25, 0.3, 1.24, flytt(x + q, -0.01, 0, 0, q * 0.1), slip, 0.02, sk)
     f.lada(0.6, 0.11, 0.3, flytt(x, 0.19, 0, 0, 0.03), { ...slip, farg: 0x4a392c }, 0.02)
     if (n) for (const z of [-0.42, 0.42]) for (const q of [-0.145, 0.145]) f.svarv([[0.03, 0], [0.03, 0.022], [0.012, 0.03], [0, 0.03]], 6, jarn, flytt(x + q, 0.14, z))
-    // Svängd konsol under skylten
-    const kons: Vector3[] = []
-    for (let k = 0; k <= (n ? 7 : 4); k++) { const a = (k / (n ? 7 : 4)) * (PI / 2), r = 0.78; kons.push(v3(x - s * (STOLPR + r - cos(a) * r), UNDER - r + sin(a) * r + 0.1 * (k / 7), 0)) }
+    // Svängd konsol från stolpen upp till skyltens underkant
+    const kons: Vector3[] = [], K = n ? 8 : 4, r = 0.8, uppe = b.under(x - s * (STOLPR + r)) - 0.05
+    for (let k = 0; k <= K; k++) { const a = (k / K) * (PI / 2); kons.push(v3(x - s * (STOLPR - 0.02 + r - cos(a) * r), uppe - r + sin(a) * r, 0)) }
     f.ror(kons, 0.05, 4, gradd, { platt: 0.8, upp: v3(0, 0, 1) })
   }
   // Startlamporna: svart låda i två kedjor, skärmar över glasen. Syns för den som står på startplattan (+z).
@@ -92,7 +92,7 @@ function langs(p: readonly Vector3[], steg: number, gor: (p: Vector3, d: Vector3
 
 /** Granris: korta barr runt banorna, och två röda rosetter. */
 export function granris(f: Form, matt: Bagmatt, n: Niva) {
-  const r = slump(77), steg = [0.17, 0.042, 0.034][n], lang = [0.23, 0.15, 0.135][n], tjock = [0.05, 0.018, 0.014][n], a = v3(0, 0, 0), s = v3(0, 0, 0), t = v3(0, 0, 0), nn = v3(0, 0, 0)
+  const r = slump(77), steg = [0.21, 0.044, 0.038][n], lang = [0.25, 0.15, 0.14][n], tjock = [0.05, 0.018, 0.014][n], a = v3(0, 0, 0), s = v3(0, 0, 0), t = v3(0, 0, 0), nn = v3(0, 0, 0)
   for (const vag of ris(matt)) langs(vag, steg, (p, d) => {
     for (let k = 0; k < 3; k++) {
       s.set(r() - 0.5, r() - 0.5, r() - 0.5); s.addScaledVector(d, -s.dot(d)).normalize()
@@ -105,13 +105,13 @@ export function granris(f: Form, matt: Bagmatt, n: Niva) {
   // På låg nivå räcker glöden runt lamporna
   if (n) for (const l of lampor(matt, n)) if (!l.rad) f.klot(l.r, 0, flytt(l.p.x, l.p.y, l.p.z), { farg: 0xffa84c, grov: 0.2, glod: 8.9 })
   // Rosetterna där skylten möter stolparna
-  const b = band(matt), band_: Yta = { farg: 0xc0261f, grov: 0.45, glod: 0.35 }
+  const O = n ? 9 : 5, b = band(matt), band_: Yta = { farg: 0xc0261f, grov: 0.45, glod: 0.35 }
   for (const x of [-1, 1]) for (const z of [-1, 1]) {
     f.bas = new Matrix4().makeTranslation(b.mitt + x * b.w, UNDER + 0.02, z * 0.24)
     f.klot(0.06, n ? 1 : 0, flytt(0, 0, 0), band_)
     for (const q of [-1, 1]) {
       const o: Vector3[] = []
-      for (let k = 0; k <= 9; k++) { const w = (k / 9) * PI * 2; o.push(v3(q * 0.3 * (1 - cos(w)) / 2, 0.05 + 0.11 * sin(w) + 0.05 * (1 - cos(w)) / 2, z * 0.03 * sin(w / 2))) }
+      for (let k = 0; k <= O; k++) { const w = (k / O) * PI * 2; o.push(v3(q * 0.3 * (1 - cos(w)) / 2, 0.05 + 0.11 * sin(w) + 0.05 * (1 - cos(w)) / 2, z * 0.03 * sin(w / 2))) }
       f.ror(o, 0.05, 4, band_, { platt: 0.14, upp: v3(0, 1, 0.01) })
       f.ror([v3(q * 0.02, -0.02, 0), v3(q * 0.1, -0.2, z * 0.02), v3(q * 0.13, -0.42, 0)], 0.048, 4, band_, { platt: 0.12, upp: v3(0, 0, 1) })
     }

@@ -20,9 +20,9 @@ const UPP: V3 = [0, 1, 0]
 
 export function skapaBuskar(kvalitet: Kvalitet) {
   const grupp = new Group(), sno: Object3D[] = [], tat = { lag: 0.34, mellan: 0.65, hog: 1 }[kvalitet], stor = { lag: 1.5, mellan: 1.2, hog: 1 }[kvalitet]
-  const kvist = bladMaterial({ ro: 0.7, genom: 0.42, kvalitet }), blank = bladMaterial({ ro: 0.6, genom: 0.24, sno: [0.3, 0.75], nara: 5, kvalitet })
+  const kvist = bladMaterial({ ro: 0.7, genom: 0.42, finblad: 0.6, kvalitet }), blank = bladMaterial({ ro: 0.6, genom: 0.24, sno: [0.3, 0.75], nara: 5, kvalitet })
   // Lövhäckarna är rostbruna i översiktsfotot från april: de behåller vissna löv hela vintern, som avenbok och bok
-  const vissen = bladMaterial({ ro: 0.7, genom: 0.3, vinterton: [1.5, 0.5, 0.62], nara: 7, kvalitet })
+  const vissen = bladMaterial({ ro: 0.7, genom: 0.3, vinterton: [1.5, 0.5, 0.62], nara: 7, finblad: 0.6, kvalitet })
   const hackar = bladMaterial({ ro: 0.7, genom: 0.3, vinterton: [1.5, 0.5, 0.62], nara: 16, kvalitet }), hackarGron = bladMaterial({ ro: 0.7, genom: 0.42, nara: 16, kvalitet })
   const ved = vedMaterial(), snomat = snoMaterial(), nat = new Nat(), tacke = new Nat()
 
@@ -58,7 +58,7 @@ export function skapaBuskar(kvalitet: Kvalitet) {
     // Stora mörka blad närmast kärnan
     for (let i = 0; i < 3000 * tat; i++) {
       const a = 0.96 * r() ** 0.7, v = r() * 6.2832, n = normal(a, v), k = kupol(a, v), ton = spann(r, 0.35, 0.7)
-      if (k[1] > 0.06) inre.lagg({ p: add(k, n, -spann(r, 0.07, 0.2)), y: norm(add(add(sfar(r), n, 0.1), UPP, -0.4)), z: norm(add(n, sfar(r), 0.4)), s: spann(r, 0.07, 0.11) * stor, n, ao: 0.26 * (0.5 + 0.5 * Math.min(1, k[1] / 0.55)), cell: `lager${1 + (i % 8)}` as Cell, farg: [0.4 * ton, 0.6 * ton, 0.6 * ton], vind: 0 })
+      if (k[1] > 0.06) inre.lagg({ p: add(k, n, -spann(r, 0.07, 0.2)), y: norm(add(add(sfar(r), n, 0.1), UPP, -0.4)), z: norm(add(n, sfar(r), 0.4)), s: spann(r, 0.07, 0.11) * stor, n, ao: 0.34 * (0.5 + 0.5 * Math.min(1, k[1] / 0.55)), cell: `lager${1 + (i % 8)}` as Cell, farg: [0.4 * ton, 0.6 * ton, 0.6 * ton], vind: 0 })
     }
     // Några skott som sticker upp ur klippningen
     for (let i = 0; i < 46 * tat; i++) { const a = 0.45 * Math.sqrt(r()), v = r() * 6.28, b = kupol(a, v), n = normal(a, v), d = norm(add(add(n, UPP, 0.5), sfar(r), 0.35)); for (let j = 0; j < 7; j++) { const y = norm(add(d, sfar(r), 0.95)); s.lagg({ p: add(b, d, j * 0.017 - 0.02), y, z: norm(add(UPP, sfar(r), 0.7)), s: spann(r, 0.035, 0.058) * stor, n, ao: 0.95, cell: `lager${1 + (j % 8)}` as Cell, farg: [0.72, 0.8, 0.6], vind: 0.5 }) } }
@@ -91,7 +91,7 @@ export function skapaBuskar(kvalitet: Kvalitet) {
       for (let i = 0; i < antal * 0.3; i++) {
         const z = spann(r, za, zb), o = r(), t = (o < 0.6 ? spann(r, 0, H) : o < 0.75 ? spann(r, H, H + B) : spann(r, H + B, langd)) / langd, { p, n } = tvar(t, z), y = norm(add(add(sfar(r), n, 0.1), UPP, 0.3)), st = spann(r, 0.2, 0.28) * skala
         if (p[1] < 0.06) continue
-        inre.lagg({ p: add(add(p, y, -st / 2), n, -spann(r, 0.09, 0.2)), y, z: norm(add(n, sfar(r), 0.25)), s: st, n, ao: spann(r, 0.16, 0.34) * (0.6 + 0.4 * Math.min(1, p[1])), cell: `hack${1 + (i % 3)}` as Cell, farg: [0.34, 0.5, 0.48], vind: 0 })
+        inre.lagg({ p: add(add(p, y, -st / 2), n, -spann(r, 0.09, 0.2)), y, z: norm(add(n, sfar(r), 0.25)), s: st, n, ao: spann(r, 0.2, 0.4) * (0.6 + 0.4 * Math.min(1, p[1])), cell: `hack${1 + (i % 3)}` as Cell, farg: [0.34, 0.5, 0.48], vind: 0 })
       }
       grupp.add(inre.bygg(false))
     }
@@ -108,8 +108,9 @@ export function skapaBuskar(kvalitet: Kvalitet) {
     const c = 0.24, prof: [number, number][] = [[x0 + c, 0], [x0 + c, H - c - 0.05], [x0 + c + 0.1, H - c], [x1 - c - 0.1, H - c], [x1 - c, H - c - 0.05], [x1 - c, 0]], mork: V3 = [0.005, 0.0075, 0.003]
     nat.yta(1, 5, (a, b) => { const q = prof[Math.round(b * 5)]; return [q[0], q[1], z0 + c + (z1 - z0 - 2 * c) * a] }, mork)
     for (const z of [z0 + c, z1 - c]) nat.yta(1, 5, (a, b) => { const q = prof[Math.round(b * 5)]; return [q[0] * a + ((x0 + x1) / 2) * (1 - a), q[1] * a, z] }, mork, z > 0)
-    const n = Math.round((z1 - z0) / (kvalitet === 'lag' ? 0.3 : 0.12))
-    tacke.yta(n, 14, (a, b) => { const z = z0 + 0.02 + (z1 - z0) * a, u = b * 2 - 1, x = (x0 + x1) / 2 + u * (B / 2 + 0.01), k = Math.min(1, Math.min(a, 1 - a) * (z1 - z0) / 0.12), f = brus(x * 1.6, 0, z * 1.6, 11) * 0.6 + brus(x * 6, 0, z * 6, 12) * 0.4, kant = Math.abs(u) ** 5; return [x, H + 0.075 + f * 0.03 + brus(z * 0.35, 0, 0, 9) * 0.04 - kant * (0.15 + f * 0.09) - (1 - k) * 0.12, z] }, [1, 1, 1])
+    // Snön på häcken: tätt nät utmed gräsmattan, glesare längre in på tomten
+    const steg = kvalitet === 'lag' ? 0.3 : 0.12, mitt = -5, n1 = Math.round((mitt - z0) / (steg * 3)), n = n1 + Math.round((z1 - mitt) / steg)
+    tacke.yta(n, 14, (e, b) => { const k0 = e * n, a = ((k0 < n1 ? ((mitt - z0) * k0) / n1 : mitt - z0 + ((z1 - mitt) * (k0 - n1)) / (n - n1))) / (z1 - z0), z = z0 + 0.02 + (z1 - z0) * a, u = b * 2 - 1, x = (x0 + x1) / 2 + u * (B / 2 + 0.01), k = Math.min(1, Math.min(a, 1 - a) * (z1 - z0) / 0.12), f = brus(x * 1.6, 0, z * 1.6, 11) * 0.6 + brus(x * 6, 0, z * 6, 12) * 0.4, kant = Math.abs(u) ** 5; return [x, H + 0.075 + f * 0.03 + brus(z * 0.35, 0, 0, 9) * 0.04 - kant * (0.15 + f * 0.09) - (1 - k) * 0.12, z] }, [1, 1, 1])
   }
 
   // --- Häckarna mellan grannarnas tomter, lästa ur översiktsfotot ---
@@ -151,16 +152,17 @@ export function skapaBuskar(kvalitet: Kvalitet) {
       const vf = o.ved ?? [0.105, 0.085, 0.067]
       for (let i = 0; i < Math.max(3, Math.round(k.r * 9 * tat)); i++) {
         const b = o.rot[Math.floor(r() * o.rot.length)], a: V3 = [b[0] + spann(r, -0.06, 0.06), 0, b[1] + spann(r, -0.06, 0.06)], d = sfar(r, -0.2), e: V3 = [k.x + d[0] * k.r * 0.85, k.y + d[1] * hh * 0.85, k.z + d[2] * k.r * 0.85], m: V3 = [a[0] * 0.75 + e[0] * 0.25 + spann(r, -0.22, 0.22), (a[1] + e[1]) * spann(r, 0.45, 0.72), a[2] * 0.75 + e[2] * 0.25 + spann(r, -0.22, 0.22)], pts: V3[] = []
-        for (let q = 0; q <= 6; q++) { const t = q / 6, w = [(1 - t) * (1 - t), 2 * t * (1 - t), t * t]; pts.push([0, 1, 2].map((c) => a[c] * w[0] + m[c] * w[1] + e[c] * w[2] + spann(r, -0.022, 0.022)) as V3) }
-        nat.ror(pts, (0.008 + k.r * 0.011) * spann(r, 0.55, 1.3), 0.003, vf.map((v) => v * spann(r, 0.7, 1.2)) as V3, 4)
+        const leder = k.z < -12 ? 3 : 6 // bakom huset syns grenarna bara på håll
+        for (let q = 0; q <= leder; q++) { const t = q / leder, w = [(1 - t) * (1 - t), 2 * t * (1 - t), t * t]; pts.push([0, 1, 2].map((c) => a[c] * w[0] + m[c] * w[1] + e[c] * w[2] + spann(r, -0.022, 0.022)) as V3) }
+        nat.ror(pts, (0.008 + k.r * 0.011) * spann(r, 0.55, 1.3), 0.003, vf.map((v) => v * spann(r, 0.7, 1.2)) as V3, k.z < -12 ? 3 : 4)
       }
     }
   }
   const GUL: V3 = [1.3, 1.12, 0.8]
   // Planteringen mot 68, läst ur drönarfotot
-  buske(6801, [{ x: -5.85, y: 1.95, z: -1.35, r: 0.78, h: 0.62 }, { x: -6.45, y: 1.85, z: -1.9, r: 0.7, h: 0.62 }, { x: -5.6, y: 1.8, z: -2.25, r: 0.6, h: 0.55 }], { rot: [[-5.62, -1.55], [-5.75, -1.75]], cell: ['blom', 'buske1', 'buske2', 'buske1'], antal: 1900, s: [0.19, 0.3], farg: [0.84, 0.92, 0.92], topp: [1.12, 1.08, 1] })
-  buske(6802, [{ x: -7.15, y: 1.15, z: -1.0, r: 0.86, h: 0.85 }, { x: -7.75, y: 0.95, z: -1.7, r: 0.7, h: 0.8 }, { x: -6.95, y: 0.85, z: -0.05, r: 0.62, h: 0.62 }, { x: -7.3, y: 1.45, z: -2.3, r: 0.7, h: 0.6 }], { rot: [[-7.2, -0.9], [-7.4, -1.6], [-7.0, -0.4]], cell: ['buske1', 'buske2', 'buske2'], antal: 2900, s: [0.19, 0.3], farg: [0.8, 0.9, 0.9], topp: [1.22, 1.1, 0.95] })
-  buske(6803, [{ x: -8.55, y: 0.85, z: 4.2, r: 0.9, h: 0.8 }, { x: -8.7, y: 0.75, z: 5.3, r: 0.85, h: 0.72 }, { x: -9.05, y: 0.62, z: 6.15, r: 0.72, h: 0.6 }, { x: -8.0, y: 0.6, z: 3.25, r: 0.55, h: 0.55 }], { rot: [[-8.5, 4.3], [-8.7, 5.3], [-9.0, 6.1]], cell: ['buske2', 'buske1'], antal: 3500, farg: [0.93, 0.95, 0.88], spridning: [0.2, 0.06, 0.1], topp: [1.2, 1.08, 0.95], s: [0.18, 0.29] })
+  buske(6801, [{ x: -5.85, y: 1.95, z: -1.35, r: 0.78, h: 0.62 }, { x: -6.45, y: 1.85, z: -1.9, r: 0.7, h: 0.62 }, { x: -5.6, y: 1.8, z: -2.25, r: 0.6, h: 0.55 }], { rot: [[-5.62, -1.55], [-5.75, -1.75]], cell: ['blom', 'buske1', 'blom', 'buske2', 'buske1'], antal: 1900, s: [0.19, 0.3], farg: [1.05, 1.14, 1.05], topp: [1.12, 1.08, 1] })
+  buske(6802, [{ x: -7.15, y: 1.15, z: -1.0, r: 0.86, h: 0.85 }, { x: -7.75, y: 0.95, z: -1.7, r: 0.7, h: 0.8 }, { x: -6.95, y: 0.85, z: -0.05, r: 0.62, h: 0.62 }, { x: -7.3, y: 1.45, z: -2.3, r: 0.7, h: 0.6 }], { rot: [[-7.2, -0.9], [-7.4, -1.6], [-7.0, -0.4]], cell: ['buske1', 'buske2', 'buske2'], antal: 2900, s: [0.19, 0.3], farg: [1, 1.1, 1.02], topp: [1.22, 1.1, 0.95] })
+  buske(6803, [{ x: -8.55, y: 0.85, z: 4.2, r: 0.9, h: 0.8 }, { x: -8.7, y: 0.75, z: 5.3, r: 0.85, h: 0.72 }, { x: -9.05, y: 0.62, z: 6.15, r: 0.72, h: 0.6 }, { x: -8.0, y: 0.6, z: 3.25, r: 0.55, h: 0.55 }], { rot: [[-8.5, 4.3], [-8.7, 5.3], [-9.0, 6.1]], cell: ['buske2', 'buske1'], antal: 3500, farg: [1.28, 1.3, 1.12], spridning: [0.2, 0.06, 0.1], topp: [1.2, 1.08, 0.95], s: [0.18, 0.29] })
   buske(6804, [{ x: -9.5, y: 0.5, z: 4.75, r: 0.4, h: 0.44 }, { x: -9.85, y: 0.38, z: 5.5, r: 0.36, h: 0.36 }], { rot: [[-9.6, 5.0]], cell: ['buske2', 'buske1'], antal: 330, farg: [1.3, 1.02, 0.66], spridning: [0.25, 0.12, 0.12], s: [0.12, 0.2] })
   buske(6805, [{ x: -7.65, y: 0.98, z: 2.0, r: 0.32, h: 0.62 }, { x: -7.62, y: 0.42, z: 2.3, r: 0.32, h: 0.4 }], { rot: [[-7.68, 2.1]], cell: ['rod'], antal: 560, s: [0.15, 0.24], farg: [0.5, 0.55, 0.65], spridning: [0.16, 0.1, 0.1], ved: [0.09, 0.05, 0.045] })
   buske(6806, [{ x: -8.35, y: 0.22, z: -0.25, r: 0.36, h: 0.24 }, { x: -8.05, y: 0.18, z: -0.6, r: 0.28, h: 0.2 }], { rot: [[-8.3, -0.3]], cell: ['mork'], vinter: null, antal: 170, s: [0.18, 0.28], upp: 1.2, farg: [1, 1, 1] })

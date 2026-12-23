@@ -117,8 +117,8 @@ export function sdHus(x: number, z: number): number {
 }
 
 // --- Stenlagt på tomterna 64, 66 och 68 ---
-/** Uteplatsens rundade hörn: en ren kvartsbåge med radien 0,4 m. */
-const HORN: Pt[] = Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * (Math.PI / 2); return [10.25 + 0.55 * Math.sin(a), 2.15 + 0.55 * Math.cos(a)] as Pt })
+/** Uteplatsens rundade hörn: en ren kvartsbåge. */
+const HORN: Pt[] = Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * (Math.PI / 2); return [9.95 + 0.85 * Math.sin(a), 1.85 + 0.85 * Math.cos(a)] as Pt })
 export const STEN66: Pt[] = [[5.85, 7], [5.85, 3.3], [5.98, 2.95], [6.35, 2.7], ...HORN, [10.8, 0], [4.23, 0], [4.23, 2.72], [0, 2.72], [0, 0], [-3.82, 0], [-5.1, -0.62], ...UPPFART_KANT]
 /** Grusrabatten: rundad mot huset, rak mot muren. */
 export const sdRabatt = (x: number, z: number) => Math.max(sdRekt(x, z, { ...RABATT, z1: 8 }, 0.75), z - RABATT.z1)
@@ -186,8 +186,10 @@ export const sdMur = (x: number, z: number) => { let d = 99; for (const m of [..
 
 export const NARA: Rekt = { x0: -25, x1: 38, z0: -14, z1: 22 } // området i full detalj
 
+/** Gräset fyller ut mot uteplatsens rundade hörn. */
+const HORNGRAS: Rekt = { x0: 9.9, x1: 11.2, z0: 1.8, z1: 3.1 }
 /** Gräsmattan på nr 66 med rundade hörn mot uteplatsen. */
-const gras66 = (x: number, z: number) => Math.max(Math.min(sdRekt(x, z, GRAS[0]), sdRekt(x, z, GRAS[1])), -sdPoly(x, z, STEN66))
+const gras66 = (x: number, z: number) => Math.max(Math.min(sdRekt(x, z, GRAS[0]), sdRekt(x, z, GRAS[1]), sdRekt(x, z, HORNGRAS)), -sdPoly(x, z, STEN66))
 
 /** Avstånd till gräskant: negativt där gräs växer. */
 export function sdGras(x: number, z: number): number {

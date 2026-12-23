@@ -23,6 +23,8 @@ export interface Vaggval { takfot?: number; lakt?: boolean; sockel?: boolean; pa
 
 export class Bygge {
   readonly l = new Lager()
+  /** Lockläkten för sig: den ligger sist i nätet och hoppas över på håll, där den bara flimrar och panelens textur räcker. */
+  readonly lakt = new Nat()
   readonly hus: Hus
   /** Takfall efter namn, för takfönster, huvar och solceller. */
   readonly fall: Record<string, Fall[]> = {}
@@ -81,10 +83,11 @@ export class Bygge {
       }
       const f = ton(c, 0.97 + 0.1 * Math.abs(Math.sin(k * 7.3)))
       for (const [s, e] of bit) {
-        const D = (y: number): V4 => { const q = d([0, y]); return [0, q[1], q[2], q[3]] }, r = (z: number, y: number, x: number) => rum(u + x, y, z)
-        nat.yta([r(tj, s, -w), r(tj, s, w), r(tj, e, w), r(tj, e, -w)], n, eu, Y, f, (q) => D(q[1]))
-        nat.yta([r(0, s, w), r(tj, s, w), r(tj, e, w), r(0, e, w)], eu, n, Y, f, (q) => D(q[1]))
-        nat.yta([r(0, s, -w), r(tj, s, -w), r(tj, e, -w), r(0, e, -w)], neg(eu), n, Y, f, (q) => D(q[1]))
+        const D = (y: number): V4 => { const q = d([0, y]); return [0, q[1], q[2], q[3]] }, r = (z: number, y: number, x: number) => rum(u + x, y, z), k = this.lakt
+        // Sidornas normaler lutar utåt som på en bruten kant, annars blixtrar de i släpljus
+        k.yta([r(tj, s, -w), r(tj, s, w), r(tj, e, w), r(tj, e, -w)], n, eu, Y, f, (q) => D(q[1]))
+        k.yta([r(0, s, w), r(tj, s, w), r(tj, e, w), r(0, e, w)], enhet(plus(eu, n, 0.75)), n, Y, f, (q) => D(q[1]))
+        k.yta([r(0, s, -w), r(tj, s, -w), r(tj, e, -w), r(0, e, -w)], enhet(plus(neg(eu), n, 0.75)), n, Y, f, (q) => D(q[1]))
       }
     }
   }
@@ -101,21 +104,21 @@ export class Bygge {
     this.lada([a[0], 0, a[2]], e, Y, n, [0, L, y0, y1, 0, tj], c, [0, 0.4, 0.95, 0.55], 'z')
   }
 
-  /** Tegel på ett takfall: vågor av geometri från takfoten till nocken, pannraderna i materialet. `start` = hur långt uppför pannorna börjar där ett annat tak går över. */
-  tegel(t: Fall, c: V3, o: { start?: (u: number) => number; patina?: number; glest?: boolean } = {}) {
+  /** Tegel på ett takfall: vågor av geometri från takfoten till nocken, pannraderna i materialet. `start` = hur långt uppför pannorna börjar där ett annat tak går över, `slut` = var de slutar mot en valm. */
+  tegel(t: Fall, c: V3, o: { start?: (u: number) => number; slut?: (u: number) => number; patina?: number; glest?: boolean } = {}) {
     const { A, v, n, L, e, W } = t, nat = this.l.tak, s = this.fin ? [0, 0.17, 0.5, 0.83] : o.glest ? [0, 0.5] : [0, 0.27, 0.73], us: number[] = [0], pat = o.patina ?? 0.08
     for (let k = 0; k * 0.15 < W; k++) for (const q of s) { const u = (k + q) * 0.15; if (u > 0.004 && u < W - 0.004) us.push(u) }
     us.push(W)
-    const P = (u: number, w: number, h: number): V3 => plus(plus(plus(A, e, u), v, w), n, h), hu = us.map((u) => kupa(u % 0.3)), v0 = us.map((u) => Math.max(0, o.start?.(u) ?? 0)), D = (w: number): V4 => [1, pat + 0.32 * mjuk(0.72, 1, w / L), 0.96, 0.86]
+    const P = (u: number, w: number, h: number): V3 => plus(plus(plus(A, e, u), v, w), n, h), hu = us.map((u) => kupa(u % 0.3)), v0 = us.map((u) => Math.max(0, o.start?.(u) ?? 0)), v1 = us.map((u) => Math.max(0, o.slut?.(u) ?? L)), D = (w: number): V4 => [1, pat + 0.32 * mjuk(0.72, 1, w / L), 0.96, 0.86]
     // Varje remsa börjar en pannas tjocklek ovanför den under
     const remsa = (a: number, b: number, lyft: number) => {
-      const i0 = nat.p.length / 3, m = us.map((_, i) => Math.min(b, Math.max(a, v0[i])))
-      us.forEach((u, i) => { nat.horn(P(u, m[i], hu[i] + lyft * (1 - (m[i] - a) / (b - a))), n, u, m[i], c, D(m[i])); nat.horn(P(u, b, hu[i]), n, u, b, c, D(b)) })
-      for (let i = 0; i < us.length - 1; i++) if (Math.min(m[i], m[i + 1]) < b - 0.001) { const q = i0 + i * 2; nat.i.push(q, q + 2, q + 3, q, q + 3, q + 1) }
+      const i0 = nat.p.length / 3, m = us.map((_, i) => Math.min(b, Math.max(a, v0[i]))), t = us.map((_, i) => Math.min(b, Math.max(m[i], v1[i])))
+      us.forEach((u, i) => { nat.horn(P(u, m[i], hu[i] + lyft * (1 - (m[i] - a) / (b - a))), n, u, m[i], c, D(m[i])); nat.horn(P(u, t[i], hu[i] + lyft * (1 - (t[i] - a) / (b - a))), n, u, t[i], c, D(t[i])) })
+      for (let i = 0; i < us.length - 1; i++) if (t[i] - m[i] > 0.001 || t[i + 1] - m[i + 1] > 0.001) { const q = i0 + i * 2; nat.i.push(q, q + 2, q + 3, q, q + 3, q + 1) }
       // Framkanten med mörkret under
       const f = neg(v), k0 = ton(c, 0.62), k1 = ton(c, 0.3)
       for (let i = 0; i < us.length - 1; i++) {
-        if (Math.max(m[i], m[i + 1]) > a + 0.001) continue
+        if (Math.max(m[i], m[i + 1]) > a + 0.001 || Math.max(t[i], t[i + 1]) < a + 0.001) continue
         const j = nat.p.length / 3
         for (const q of [i, i + 1]) { nat.horn(P(us[q], a, hu[q] + lyft), f, us[q], 0, k0, [0, 0.1, 0.9, 0.9]); nat.horn(P(us[q], a + 0.004, hu[q] + lyft - 0.03), f, us[q], 0.03, k1, [0, 0.1, 0.5, 0.9]) }
         nat.i.push(j, j + 1, j + 3, j, j + 3, j + 2)
@@ -126,15 +129,26 @@ export class Bygge {
     remsa(R * PANNA.langd, L, R ? PANNA.tjock * 0.6 : 0)
   }
 
-  /** Nockpannor från a till b, som överlappar varandra. */
-  nock(a: V3, b: V3, sida: V3, c: V3) {
+  /** Snö på en liten yta med valfri form: tjock på mitten, rundad mot kanterna. */
+  snoyta(p: V3[], n: V3, tj = 0.1) {
+    const nat = this.l.sno, i0 = nat.p.length / 3, k = p.length, m = p.reduce((s, q) => plus(s, q, 1 / k), [0, 0, 0] as V3)
+    for (const [r, h] of [[1.03, 0.02], [0.985, tj * 0.65], [0.9, tj]]) for (const q of p) { const a = plus(m, minus(q, m), r), ut = enhet(minus(q, m)); nat.horn(plus(a, n, -0.03), enhet(plus(n, ut, r > 0.95 ? 1 : 0.15)), a[0], a[2], [1, 1, 1], [n[0] * (h + 0.03), n[1] * (h + 0.03), n[2] * (h + 0.03), 0.3]) }
+    const tri = (a: number, b: number, c: number) => nat.i.push(i0 + a, i0 + b, i0 + c)
+    for (let j = 0; j < 2; j++) for (let i = 0; i < k; i++) { const a = j * k + i, b = j * k + ((i + 1) % k); tri(a, b, b + k); tri(a, b + k, a + k) }
+    for (let i = 1; i < k - 1; i++) tri(2 * k, 2 * k + i, 2 * k + i + 1)
+  }
+
+  /** Nockpannor från a till b, som överlappar varandra, och ett tätband ner mot pannorna på båda sidor. tan = takets lutning under. */
+  nock(a: V3, b: V3, sida: V3, c: V3, tan = 0.45) {
     const m = minus(b, a), L = Math.hypot(...m), d = enhet(m), antal = Math.max(1, Math.round(L / 0.4)), l = L / antal, seg = this.fin ? 6 : 4, R = 0.128, nat = this.l.tak, max = 1.6
     const ring = (s: number, r: number, i: number): V3 => { const w = -max + (2 * max * i) / seg; return plus(plus(plus(a, d, s), sida, Math.sin(w) * r), Y, Math.cos(w) * r * 0.92 - 0.025) }, nn = (i: number): V3 => { const w = -max + (2 * max * i) / seg; return enhet(plus([0, Math.cos(w), 0], sida, Math.sin(w))) }
     const ny = kryss(sida, d)[1] > 0
+    for (const k of [-1, 1]) { const q = (E: V3, r: number, y: number): V3 => plus(plus(E, sida, k * r), Y, y); nat.yta([q(a, 0.105, 0.03), q(b, 0.105, 0.03), q(b, 0.16, -tan * 0.16), q(a, 0.16, -tan * 0.16)], enhet(plus([0, 0.6, 0], sida, k)), d, Y, ton(c, 0.55), [0, 0.2, 0.7, 0.9]) }
+    for (const [E, u] of [[0, -1], [L + 0.02, 1]]) nat.yta(Array.from({ length: seg + 1 }, (_, i) => ring(E, R - 0.004, i)), plus([0, 0, 0], d, u), sida, Y, ton(c, 0.6), [0, 0.3, 0.8, 0.9])
     for (let k = 0; k < antal; k++) {
       const s = k * l, f = ton(c, 0.86 + 0.2 * Math.abs(Math.sin(k * 5.7 + a[0]))), lav = 0.36 + 0.14 * Math.sin(k * 2.3 + a[2]), i0 = nat.p.length / 3
       for (const [q, r, nl] of [[0, R - 0.022, 1], [0, R + 0.008, 1], [0, R + 0.008, 0], [l + 0.02, R - 0.006, 0]] as const) for (let i = 0; i <= seg; i++) nat.horn(ring(s + q, r, i), nl ? neg(d) : nn(i), s + q, (i / seg) * 0.4, nl ? ton(f, 0.82) : f, [0, lav, 0.95, 0.86])
-      for (const j of [0, 2]) for (let i = 0; i < seg; i++) { const q = i0 + j * (seg + 1) + i, w = q + seg + 1; ny ? nat.i.push(q, w, w + 1, q, w + 1, q + 1) : nat.i.push(q, w + 1, w, q, q + 1, w + 1) }
+      for (const j of [0, 2]) for (let i = 0; i < seg; i++) { const q = i0 + j * (seg + 1) + i, w = q + seg + 1; ny ? nat.i.push(q, w + 1, w, q, q + 1, w + 1) : nat.i.push(q, w, w + 1, q, w + 1, q + 1) }
     }
   }
 
@@ -208,7 +222,7 @@ export class Bygge {
     this.fall[namn] = fallen
     const A = P(a0 + (gavel[0] ? 0.03 : 0), t.mitt, t.nock), E = P(a1 - (gavel[1] ? 0.03 : 0), t.mitt, t.nock)
     if (o.skiva) this.lada(A, enhet(minus(E, A)), Y, lx ? Z : X, [0, Math.hypot(...minus(E, A)), -0.03, 0.03, -0.1, 0.1], o.skiva)
-    else this.nock(A, E, lx ? Z : X, ton(c, 1.03))
+    else this.nock(A, E, lx ? Z : X, ton(c, 1.03), Math.min(...ck.map((k) => (t.nock - t.fot) / Math.abs(k - t.mitt))))
     return fallen
   }
 

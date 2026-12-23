@@ -292,7 +292,7 @@ function kontor(s: Samling, r: () => number, lampor: Lampa[]) {
   }
   // Hissgardin med uppknuten kant och tofsar
   const zg = -0.235, topp = 2.14, kant = (x: number) => { const t = (x - 7.8) / 0.35; return t < -1 ? 1.72 - (-1 - t) * 0.06 : t > 1 ? 1.725 - Math.sin(Math.min(1, (t - 1) / 0.75) * Math.PI * 0.6) * 0.045 : 1.648 + 0.08 * t * t }
-  s.med({ farg: rgb(0.7, 0.6, 0.44), grov: 0.95, extra: -2 })
+  s.med({ farg: rgb(0.8, 0.72, 0.57), grov: 0.95, extra: -2 })
   const tyg = (u: number, v: number): P3 => { const x = 7.32 + u * 1.16, k = kant(x), yy = k + v * (topp - k), knut = Math.exp(-(((x - 7.45) / 0.03) ** 2)) + Math.exp(-(((x - 8.15) / 0.03) ** 2)); return [x, yy, zg + (0.012 * Math.sin((x - 7.8) * 34 + (v - 0.2) * 5) * Math.abs(x - 7.8) * 2.4 + 0.005 * Math.sin(x * 17)) * (1 - v * 0.8) + 0.014 * knut * (1 - v) + (v < 0.12 ? 0.012 * Math.sin((v / 0.12) * Math.PI) : 0)] }
   s.falt(delat(42), delat(8), tyg).falt(delat(42), delat(8), (u, v) => { const p = tyg(1 - u, v); return [p[0], p[1], p[2] - 0.002] })
   s.med({ farg: rgb(0.78, 0.72, 0.6), grov: 0.9, extra: -1 })

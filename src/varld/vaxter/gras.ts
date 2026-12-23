@@ -39,7 +39,7 @@ const lager = (k: Kvalitet): Lager[] => k === 'lag'
   ? [{ slut: 13, full: 2.5, tathet: 60, bredd: 0.0034, bredare: 0.2, stran: 8, leder: 1, radie: 0.075 }]
   : [
       { slut: 5.5, full: 1.4, tathet: k === 'hog' ? 230 : 120, bredd: 0.0019, bredare: 0.12, stran: 8, leder: 2, radie: 0.05 },
-      { slut: k === 'hog' ? 21 : 15, full: 3.5, tathet: k === 'hog' ? 95 : 70, bredd: 0.0026, bredare: 0.2, stran: 8, leder: 1, radie: 0.075 }
+      { slut: k === 'hog' ? 20 : 15, full: 3.5, tathet: k === 'hog' ? 88 : 70, bredd: 0.0026, bredare: 0.2, stran: 8, leder: 1, radie: 0.075 }
     ]
 const andel = (l: Lager, d: number) => d <= l.full ? 1 : Math.max(0, 1 - (d - l.full) / (l.slut - l.full)) ** 1.6
 
@@ -50,7 +50,7 @@ function material(l: Lager) {
   const varld = (modelWorldMatrix as N).mul(vec4(gP.xyz, 1)).xyz, d = varld.sub(cameraPosition).length()
   // Samma glesning som på processorn, men varje tuva krymper mjukt i stället för att slås av
   const an = d.sub(l.full).div(l.slut - l.full).clamp(0, 1).oneMinus().pow(1.6), sk = smoothstep(0, 0.12, an.sub(rang)).mul(gF.w)
-  const mitt = kring(positionGeometry as N), hojd = mix(sk.mul(0.2), sk.mul(0.42), uVinter)
+  const spret = mix(1, 2.4, uVinter) as N, mitt = kring((positionGeometry as N).mul(vec3(spret, 1, spret))), hojd = mix(sk.mul(0.2), sk.mul(k.y.sub(0.62).mul(0.62)), uVinter)
   const lok = vec3(mitt.x, mitt.y.mul(hojd), mitt.z).add(kring(vec3(s.x, 0, s.z)).mul(k.y.mul(l.bredd).mul(d.mul(l.bredare).add(1))).mul(smoothstep(0, 0.02, sk)))
   const pos = gP.xyz.add(lok)
   m.positionNode = pos.add(vind(pos.mul(vec3(1.4, 0, 1.4)), t.mul(t).mul(gF.w).mul(0.35)).mul(vec3(1, 0, 1)))
@@ -91,7 +91,7 @@ export function skapaGras(kvalitet: Kvalitet) {
       const torrt = Math.min(1, Math.max(0, (stort * 0.55 + l0 * 0.5 - 0.45) / 0.4)), tt = torrt * torrt * (3 - 2 * torrt) * (tomt ? 0.3 : 0.5) * (1 - ft) + ft * 0.72, kant = 1 - g, ljus = (s0 * 0.35 + 0.82) * (0.74 + r() * 0.46)
       const h = vilt ? 0.05 + 0.05 * brusCpu(2, x, z, 9) + 0.035 * r() * r() : tomt ? 0.036 + 0.014 * r() + 0.012 * l0 : 0.045 + 0.02 * r() + 0.02 * l0
       // Samma färgrecept som mattan (mark/ytor.ts), något mättat eftersom strån skuggar varandra
-      const f = [0, 1, 2].map((c) => { const a = [0.062, 0.115, 0.022][c], b = [0.105, 0.16, 0.036][c], e = a + (b - a) * l0; return (e + ([0.28, 0.25, 0.105][c] - e) * tt) * ljus * 1.08 * (1 - ff * [0.3, 0.12, 0.22][c]) * (vilt ? [0.85, 0.8, 0.76][c] : 1) })
+      const f = [0, 1, 2].map((c) => { const a = [0.062, 0.115, 0.022][c], b = [0.105, 0.16, 0.036][c], e = a + (b - a) * l0; return (e + ([0.28, 0.25, 0.105][c] - e) * tt) * ljus * [0.6, 0.72, 0.5][c] * (1 - ff * [0.3, 0.12, 0.22][c]) * (vilt ? [0.85, 0.8, 0.76][c] : 1) })
       P.push(x, markhojd(x, z) - 0.004, z, 0); F.push(...f.map((c) => Math.min(255, Math.round(c * 2 * 255))), Math.round(Math.min(1, (h * (1 + kant * 1.1 * v)) / 0.2) * 255))
     }
     const n = P.length / 4

@@ -1,5 +1,5 @@
 /**
- * Rök, damm, snö, gnistor, eld, spår och konfetti. Sju ritanrop på lag och mellan, tio på hög.
+ * Rök, damm, snö, gnistor, eld, spår och konfetti. Sex ritanrop på lag och mellan, sju på hög.
  * Varje bit räknas ut i vertexshadern ur sin födelse (plats, fart, tid). Processorn skriver bara när något föds, i ringar
  * som återanvänds, så det skapas inget skräp medan man kör.
  */
@@ -14,7 +14,7 @@ import { uNatt, uVind } from '../../../varld/miljo'
 import { solriktning } from '../../../varld/plats'
 import { slump } from '../../../varld/slump'
 import type { Kvalitet, Lage } from '../../../varld/typer'
-import { STEG, type Bilddel, type Handelse, type Kart, type Lopp } from '../typer'
+import { STEG, type Bana, type Bilddel, type Handelse, type Kart, type Lopp } from '../typer'
 import { FASTEN } from './kart'
 
 const T = TSL as any // eslint-disable-line -- samma som i mark/brus.ts: läsbara uttryck, kontrolleras när shadern byggs
@@ -207,7 +207,7 @@ function bitmaterial(uT: Nod, kval: Kvalitet) {
   const dy = fart.normalize(), dx = T.cross(dy, mot).normalize(), flyger = droppe.mul(nere.oneMinus())
   const X = T.mix(T.mix(hx, kx, klump), dx, flyger), Y = T.mix(T.mix(hy, ky, klump), dy, flyger)
   const N0 = T.cross(X, Y).normalize(), N = N0.mul(T.sign(N0.dot(mot).add(1e-4)))
-  const qx = g.x.mul(2).sub(1), qy = g.y, px = punkt(d).mul(0.75), kvar = T.smoothstep(1, 0.88, l).mul(T.step(l, 0.999)).mul(T.step(1e-4, t))
+  const qx = g.x.mul(2).sub(1), qy = g.y, px = punkt(d).mul(0.75), kvar = T.smoothstep(1, 0.88, l).mul(T.step(l, 0.999)).mul(T.step(1e-4, t)).mul(T.smoothstep(0.3, 1.8, d)) // inget lapptäcke tätt intill linsen
   m.positionNode = p.add(X.mul(qx).mul(C.x.max(px)).add(Y.mul(qy).mul(C.y.max(px))).mul(kvar))
   const vy = (v: Nod): Nod => T.cameraViewMatrix.mul(T.vec4(v, 0)).xyz
   const q = varm(T.vec2(qx, qy)), r = q.length(), rund = varm(klump.add(flyger)), vX = varm(vy(X)), vY = varm(vy(Y)), vN = varm(vy(N)), hojd = T.float(1).sub(r.mul(r)).max(0.02).sqrt()
@@ -334,7 +334,7 @@ export function skapaEffekter(val: EffektVal): Effekter {
   uSol.value.copy(solriktning(SOL[val.arstid].azimut, SOL[val.arstid].hojd))
   const kort = nat(1, 1), laga = nat(8, 2)
   const hjulpar = geometri([-1, 1].flatMap((h) => [0, h, -1, 1, h, -1, 0, h, 1, 1, h, 1]), [0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6])
-  const moln = new Ring(Math.round(420 * mangd), kort, 5), bitar = new Ring(Math.round(620 * mangd), kort, 5), gnistor = new Ring(Math.round(420 * mangd), nat(3, 1), 5)
+  const moln = new Ring(Math.round(420 * mangd), kort, 5), bitar = new Ring(Math.round(960 * mangd), kort, 5), gnistor = new Ring(Math.round(420 * mangd), nat(3, 1), 5)
   const ringar = new Ring(24, kort, 3), spar = new Ring(jul ? Math.round(2600 * mangd) : Math.round(1500 * mangd), hjulpar, 4), eld = new Ring(PLATSER * 5, laga, 4)
   const alla = [moln, bitar, gnistor, ringar, spar, eld]
   const meshar: Mesh[] = []
@@ -398,7 +398,8 @@ export function skapaEffekter(val: EffektVal): Effekter {
 
   // Färdiga smällar --------------------------------------------------------------------------------------
   const marken = (): Farg => (jul ? SNO : ROK)
-  const stank = jul ? 0.03 : 0 // snön ligger ett par centimeter ovanpå asfalten
+  /** Markens höjd under karten. Snön ligger ett par centimeter ovanpå asfalten och en decimeter på gräset. */
+  const golv = (k: Kart, bana: Bana) => (k.luft ? Math.min(k.y, bana.hojd(k.x, k.z)) : k.y) + (!jul ? 0 : k.underlag === 'gras' || k.underlag === 'rabatt' ? 0.1 : 0.03)
   /** n tussar i en krans utåt. */
   function krans(n: number, x: number, y: number, z: number, fart: number, upp: number, r1: number, liv: number, tat: number, f: Farg) {
     const v0 = rnd() * TAU
@@ -417,7 +418,7 @@ export function skapaEffekter(val: EffektVal): Effekter {
     n = Math.round(n * mangd)
     for (let i = 0; i < n; i++) {
       const s = 0.45 + rnd() * 0.75
-      nyBit(rnd() < 0.1 ? FORM.stjarna : FORM.ruta, x + ro() * 0.15, y, z + ro() * 0.15, vx * s + ro() * sprid, vy * s + ro() * sprid * 0.5, vz * s + ro() * sprid, 4.5 + rnd() * 2.5, 0.022 + rnd() * 0.02, 0.032 + rnd() * 0.02, KONFETTI[(rnd() * KONFETTI.length) | 0], 2.6 + rnd() * 1.6, mark, 9, jul ? 0.3 : 0.06)
+      nyBit(rnd() < 0.1 ? FORM.stjarna : FORM.ruta, x + ro() * 0.15, y, z + ro() * 0.15, vx * s + ro() * sprid, vy * s + ro() * sprid * 0.5, vz * s + ro() * sprid, 4.5 + rnd() * 2.5, 0.022 + rnd() * 0.02, 0.032 + rnd() * 0.02, KONFETTI[(rnd() * KONFETTI.length) | 0], 4.6 + rnd() * 2.6, mark, 9, jul ? 0.3 : 0.06)
     }
   }
   /** Tar av underlaget: det som sprutar när hjulen river i det. */
@@ -433,10 +434,13 @@ export function skapaEffekter(val: EffektVal): Effekter {
   // Per kart -------------------------------------------------------------------------------------------
   const kvarMoln = new Float32Array(PLATSER), kvarBit = new Float32Array(PLATSER), kvarGnista = new Float32Array(PLATSER), kvarStreck = new Float32Array(PLATSER), kvarOvrigt = new Float32Array(PLATSER)
   const hjulspinn = new Float32Array(PLATSER) // sekunder kvar av misslyckad rivstart
+  const turbokraft = new Float32Array(PLATSER) // 0,5..1: vindsuget kommer varje sekund och ska vara en puff, inte en raket
   /** Spårets senaste punkt: x, y, z, tvärled x och z, styrka, löpmeter, plats i ringen (-1 = lyft). */
   const sista = new Float32Array(PLATSER * 8).fill(-1)
-  const konfettikast: { nar: number; x: number; y: number; z: number; vx: number; vz: number; mark: number; n: number }[] = Array.from({ length: 24 }, () => ({ nar: -1, x: 0, y: 0, z: 0, vx: 0, vz: 0, mark: 0, n: 0 }))
+  const konfettikast = Array.from({ length: 24 }, () => ({ nar: -1, sida: 1, kart: -1 }))
   let kast = 0
+  /** I snö lämnar sex kartar spår hela tiden. Så länge räcker platserna, och då hinner spåren blekna i stället för att klippas av. */
+  const snoliv = { lag: 11, mellan: 16, hog: 20 }[kvalitet]
 
   function sparstycke(i: number, x: number, y: number, z: number, hx: number, hz: number, styrka: number, slag: number) {
     const p = i * 8, d = spar.d
@@ -444,8 +448,8 @@ export function skapaEffekter(val: EffektVal): Effekter {
     if (styrka < 0.03 && (slut || sista[p + 5] < 0.03)) { sista[p + 7] = -1; return }
     const L = slut ? 0 : Math.hypot(x - sista[p], z - sista[p + 2])
     if (slut || L > 3) { sista[p] = x; sista[p + 1] = y; sista[p + 2] = z; sista[p + 3] = hx; sista[p + 4] = hz; sista[p + 5] = 0; sista[p + 6] = 0; sista[p + 7] = 0; return }
-    if (L < 0.32) return
-    const liv = slag === 1 ? 22 : 16, o = spar.ny(tid + liv)
+    if (L < (slag === 1 ? 0.5 : 0.32)) return
+    const liv = slag === 1 ? snoliv : 16, o = spar.ny(tid + liv)
     d[o] = sista[p]; d[o + 1] = sista[p + 2]; d[o + 2] = x; d[o + 3] = z
     d[o + 4] = sista[p + 1]; d[o + 5] = y; d[o + 6] = tid; d[o + 7] = liv
     d[o + 8] = sista[p + 3]; d[o + 9] = sista[p + 4]; d[o + 10] = hx; d[o + 11] = hz
@@ -462,12 +466,12 @@ export function skapaEffekter(val: EffektVal): Effekter {
     d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = langd; d[o + 4] = dx; d[o + 5] = dy; d[o + 6] = dz; d[o + 7] = bredd; d[o + 8] = r; d[o + 9] = gr; d[o + 10] = b; d[o + 11] = form; d[o + 12] = fro
   }
 
-  function kor(k: Kart, i: number, dt: number, alfa: number, egen: boolean) {
+  function kor(k: Kart, i: number, bana: Bana, dt: number, alfa: number, egen: boolean) {
     const bak = (1 - alfa) * STEG, x = k.x - k.vx * bak, y = k.y - k.vy * bak, z = k.z - k.vz * bak
     const fx = -Math.sin(k.rikt), fz = -Math.cos(k.rikt), hx = -fz, hz = fx // framåt och höger
     const avst = Math.hypot(x - kamera.position.x, z - kamera.position.z)
     const fart = Math.hypot(k.vx, k.vz), glid = k.vx * hx + k.vz * hz, bakhx = x - fx * FASTEN.bakhjul.z, bakhz = z - fz * FASTEN.bakhjul.z
-    const hart = k.underlag === 'asfalt' || k.underlag === 'sten', mark = y + stank
+    const hart = k.underlag === 'asfalt' || k.underlag === 'sten', mark = golv(k, bana), over = Math.max(0, y - mark)
     hjulspinn[i] = Math.max(0, hjulspinn[i] - dt)
     const spinn = hjulspinn[i] > 0 ? 1 : 0
     const slir = k.luft ? 0 : klamp(Math.max(k.sladd ? 0.55 + klamp(Math.abs(glid) / 9) * 0.45 : 0, (Math.abs(glid) - 1.6) / 4, k.snurr > 0 ? klamp(fart / 5) : 0, spinn))
@@ -485,9 +489,9 @@ export function skapaEffekter(val: EffektVal): Effekter {
       kvarMoln[i]--
       const sida = rnd() < 0.5 ? -1 : 1, px = bakhx + hx * sida * FASTEN.bakhjul.x + ro() * 0.08, pz = bakhz + hz * sida * FASTEN.bakhjul.x + ro() * 0.08, s = Math.max(slir, 0.35)
       const med = (hart || jul ? 0.42 : 0.62) + rnd() * 0.16, vx = k.vx * med + ro() * 0.7 - fx * spinn * 3, vz = k.vz * med + ro() * 0.7 - fz * spinn * 3
-      if (jul) nyttMoln(px, y + 0.12, pz, vx, 0.7 + rnd() * 1.3 * s, vz, 0.55 + s * 0.6 + rnd() * 0.3, 0.12, 0.4 + s * 0.75 * (0.7 + rnd() * 0.5), 0.2 + s * 0.42, SNO, -0.18, y, 2)
-      else if (hart) nyttMoln(px, y + 0.1, pz, vx, 0.35 + rnd() * 0.5, vz, 0.75 + s * 0.65 + rnd() * 0.3, 0.13, 0.42 + s * 0.7 * (0.7 + rnd() * 0.5), 0.16 + s * 0.34, ROK, 0.32, y)
-      else nyttMoln(px, y + 0.12, pz, vx, 0.6 + rnd() * 0.8, vz, 0.8 + rnd() * 0.7, 0.16, 0.6 + rnd() * 0.5, k.underlag === 'grus' ? 0.5 : 0.28, k.underlag === 'grus' ? DAMM : JORD, 0.12, y)
+      if (jul) nyttMoln(px, y + 0.12, pz, vx, 0.7 + rnd() * 1.3 * s, vz, 0.55 + s * 0.6 + rnd() * 0.3, 0.12, 0.4 + s * 0.75 * (0.7 + rnd() * 0.5), 0.2 + s * 0.42, SNO, -0.18, mark, 2)
+      else if (hart) nyttMoln(px, y + 0.1, pz, vx, 0.35 + rnd() * 0.5, vz, 0.75 + s * 0.65 + rnd() * 0.3, 0.13, 0.42 + s * 0.7 * (0.7 + rnd() * 0.5), 0.16 + s * 0.34, ROK, 0.32, mark)
+      else nyttMoln(px, y + 0.12, pz, vx, 0.6 + rnd() * 0.8, vz, 0.8 + rnd() * 0.7, 0.16, 0.6 + rnd() * 0.5, k.underlag === 'grus' ? 0.5 : 0.28, k.underlag === 'grus' ? DAMM : JORD, 0.12, mark)
     }
     // Bitar som river loss
     const loss = k.luft ? 0 : jul ? slir * 26 + yr * 14 : hart ? 0 : klamp(fart / 8) * (16 + slir * 26)
@@ -512,14 +516,16 @@ export function skapaEffekter(val: EffektVal): Effekter {
     }
 
     // Turbo: lågor ur rören, sken på marken och glöd som blåser bakåt
+    if (k.turbo <= 0) turbokraft[i] = 0; else if (!turbokraft[i]) turbokraft[i] = 1
     if (k.turbo > 0) {
-      const s = klamp(k.turbo / 0.25) * (0.92 + 0.08 * Math.sin(tid * 41 + i * 2)), nick = Math.sin(k.nick), lyft = 0.1 - nick
+      const s = turbokraft[i] * klamp(k.turbo / 0.25) * (0.92 + 0.08 * Math.sin(tid * 41 + i * 2)), nick = Math.sin(k.nick), lyft = 0.1 - nick
       for (let sida = -1; sida < 2; sida += 2) {
         const r = FASTEN.avgas, px = x + hx * sida * r.x - fx * r.z, pz = z + hz * sida * r.x - fz * r.z
         sattEld(px, y + r.y - nick * r.z, pz, (0.95 + 0.12 * Math.sin(tid * 63 + sida * 2)) * s, -fx, lyft, -fz, 0.17 * (0.6 + 0.4 * s), 5.5 * s, 1.5 * s, 0.22 * s, 0, 0.3 + 0.21 * sida + i * 0.07)
       }
       sattEld(x - fx * 1.3, y + 0.42, z - fz * 1.3, 0, 0, 1, 0, 0.75, 0.6 * s, 0.24 * s, 0.05 * s, 1, 0)
-      sattEld(x - fx * 1.4, mark + 0.02, z - fz * 1.4, 0, 0, 1, 0, 1.7, 0.55 * s, 0.2 * s, 0.035 * s, 2, 0)
+      const sken = s * klamp(1 - over * 0.8) // bleknar när karten lyfter
+      if (sken > 0) sattEld(x - fx * 1.4, mark + 0.02, z - fz * 1.4, 0, 0, 1, 0, 1.7 + over, 0.55 * sken, 0.2 * sken, 0.035 * sken, 2, 0)
       kvarOvrigt[i] = Math.min(3, kvarOvrigt[i] + 22 * tat * dt)
       while (kvarOvrigt[i] >= 1) { kvarOvrigt[i]--; const sida = rnd() < 0.5 ? -1 : 1; nyGnista(x + hx * sida * FASTEN.avgas.x - fx * 1.3, y + FASTEN.avgas.y, z + hz * sida * FASTEN.avgas.x - fz * 1.3, k.vx * 0.55 + ro(), 0.5 + rnd() * 1.4, k.vz * 0.55 + ro(), 0.25 + rnd() * 0.3, 0.009, 0.03, ORANGE, 0.5 + rnd() * 0.5, mark, 2, 2) }
     } else if (k.fika > 0) {
@@ -529,14 +535,14 @@ export function skapaEffekter(val: EffektVal): Effekter {
     } else if (k.snurr > 0) {
       // Stjärnor runt huvudet
       kvarOvrigt[i] = Math.min(3, kvarOvrigt[i] + 14 * tat * dt)
-      while (kvarOvrigt[i] >= 1) { kvarOvrigt[i]--; const a = tid * 7 + rnd() * TAU, c = Math.cos(a), s = Math.sin(a); nyBit(FORM.stjarna, x + c * 0.4, y + FASTEN.huvud + 0.1, z + s * 0.4, k.vx * 0.6 + c * 1.1, 1.6 + rnd(), k.vz * 0.6 + s * 1.1, 0.7 + rnd() * 0.3, 0.06, 0.06, GUL, 1.6, y - 5, 6, 0.9) }
+      while (kvarOvrigt[i] >= 1) { kvarOvrigt[i]--; const a = tid * 7 + rnd() * TAU, c = Math.cos(a), s = Math.sin(a); nyBit(FORM.stjarna, x + c * 0.4, y + FASTEN.huvud + 0.1, z + s * 0.4, k.vx * 0.6 + c * 1.1, 1.6 + rnd(), k.vz * 0.6 + s * 1.1, 0.7 + rnd() * 0.3, 0.06, 0.06, GUL, 1.6, mark - 5, 6, 0.9) }
     } else if (k.vast > 0) {
       kvarOvrigt[i] = Math.min(2, kvarOvrigt[i] + 5 * tat * dt)
       while (kvarOvrigt[i] >= 1) { kvarOvrigt[i]--; const a = rnd() * TAU; nyGnista(x + Math.cos(a) * 0.5, y + 0.5 + rnd() * 0.7, z + Math.sin(a) * 0.5, k.vx * 0.95, 0.6, k.vz * 0.95, 0.35, 0.02, 0.03, REFLEX, 3.5, mark, 0.5, -1) }
     }
 
     // Fartstreck runt spelaren: i turbo, och svagare när man ligger i vindsug.
-    const drag = egen && !lugn ? Math.max(k.turbo > 0 ? klamp(k.turbo / 0.2) : 0, k.sug * 0.7) * klamp((fart - 6) / 6) : 0
+    const drag = egen && !lugn && k.mal === null ? Math.max(turbokraft[i] * klamp(k.turbo / 0.2), k.sug * 0.7) * klamp((fart - 6) / 6) : 0
     if (drag > 0) {
       const ux = k.vx / fart, uz = k.vz / fart
       kvarStreck[i] = Math.min(4, kvarStreck[i] + 120 * drag * mangd * dt)
@@ -554,7 +560,7 @@ export function skapaEffekter(val: EffektVal): Effekter {
     if (h.typ === 'rakna') return
     const k = hitta(lopp, h.kart), i = lopp.karts.indexOf(k!) % PLATSER
     if (!k) return
-    const { x, y, z } = k, fx = -Math.sin(k.rikt), fz = -Math.cos(k.rikt), egen = k.id === spelare, mark = y + stank
+    const { x, y, z } = k, fx = -Math.sin(k.rikt), fz = -Math.cos(k.rikt), egen = k.id === spelare, mark = golv(k, lopp.bana)
     switch (h.typ) {
       case 'rivstart':
         if (h.lyckad) { krans(7, x - fx * 0.7, y, z - fz * 0.7, 1.8, 0.7, 0.8, 0.9, 0.5, marken()); gnistsmall(14, x - fx, y + 0.3, z - fz, -fx * 3, -fz * 3, 1.5, 1.6, ORANGE, 0.8, mark) } else hjulspinn[i] = 0.9
@@ -568,8 +574,10 @@ export function skapaEffekter(val: EffektVal): Effekter {
         break
       }
       case 'turbo':
+        turbokraft[i] = Math.max(turbokraft[i], klamp((h.styrka ?? 1) * 1.5 - 0.1, 0.5))
+        if ((h.styrka ?? 1) < 0.45) { gnistsmall(5, x - fx, y + 0.35, z - fz, k.vx * 0.6, k.vz * 0.6, 1.2, 1.4, ORANGE, 0.7, mark); break }
         krans(5, x - fx, y + 0.1, z - fz, 1.6, 0.6, 0.7, 0.6, 0.42, marken())
-        nyRing(x - fx * 0.8, mark, z - fz * 0.8, 0.4, 2, 0.3, 0.35, ORANGE, 0.16, 0)
+        if (egen) nyRing(x - fx * 0.8, mark, z - fz * 0.8, 0.4, 2, 0.3, 0.35, ORANGE, 0.16, 0) // i starten smäller det för alla sex
         gnistsmall(16, x - fx, y + 0.35, z - fz, k.vx * 0.5, k.vz * 0.5, 2.2, 2, ORANGE, 0.9, mark)
         break
       case 'gnista': {
@@ -603,8 +611,8 @@ export function skapaEffekter(val: EffektVal): Effekter {
         } else if (h.med === 'pol') bitsmall(16, jul ? FORM.klump : FORM.droppe, x, y + 0.1, z, k.vx * 0.5, k.vz * 0.5, 2.6, 2.4, 0.014, jul ? 0.014 : 0.04, jul ? SNO : VATTEN, 0.6, mark, 0.9)
         else { bitsmall(22, jul ? FORM.klump : FORM.strå, x, y + 0.2, z, k.vx * 0.4, k.vz * 0.4, 2.8, 3.6, jul ? 0.024 : 0.008, jul ? 0.022 : 0.045, jul ? SNO : GRASGRON, 2, mark, 1.4, 12); gnistsmall(16, x, y + 0.2, z, k.vx * 0.5, k.vz * 0.5, 3, 2.6, VITGUL, 0.9, mark); krans(5, x, y, z, 1.6, 0.8, 0.8, 0.9, 0.5, marken()) }
         break
-      case 'varv': if (h.rekord && egen) konfetti(34, x, y + 1.2, z, k.vx * 0.9, 3.4, k.vz * 0.9, 1.8, mark); break
-      case 'mal': maskin(lopp, egen, h.plats); break
+      case 'varv': if (h.rekord && egen) konfetti(44, x, y + 1.2, z, k.vx * 1.7, 8, k.vz * 1.7, 3.4, mark); break
+      case 'mal': maskin(k, h.plats); break
       case 'hittade': bitsmall(16, FORM.stjarna, x, y + 0.9, z, k.vx * 0.5, k.vz * 0.5, 2, 3.6, 0.055, 0.055, GUL, 1.7, mark, 1.4, 6, 0.9); nyRing(x, mark, z, 0.4, 2.2, 0.24, 0.5, GUL, 1.2, 0)
     }
   }
@@ -626,17 +634,22 @@ export function skapaEffekter(val: EffektVal): Effekter {
         if (h.mot !== 'kart' || s > 0.4) krans(4 * n, x, mark, z, 1, 0.5, 0.6, 0.7, 0.4, marken())
     }
   }
-  /** Två konfettikanoner vid mållinjens kanter. För spelaren skjuter de flera gånger. */
-  function maskin(lopp: Lopp, egen: boolean, plats: number) {
-    const p = lopp.bana.punkter[0], skott = egen ? (plats <= 3 ? 5 : 2) : 1
-    for (let s = 0; s < skott; s++) for (let sida = -1; sida < 2; sida += 2) {
-      const ut = sida < 0 ? -(p.vanster + 0.3) : p.hoger + 0.3, c = konfettikast[kast]
+  /** Laddar konfettikanonerna, två i taget vid vägens kanter. */
+  function maskin(k: Kart, plats: number) {
+    const egen = k.id === spelare, skott = egen ? (plats <= 3 ? 7 : 3) : 1
+    for (let i = 0; i < skott; i++) for (let sida = -1; sida < 2; sida += 2) {
+      const c = konfettikast[kast]
       kast = (kast + 1) % konfettikast.length
-      c.x = p.x - p.tz * ut + p.tx * 1.5; c.z = p.z + p.tx * ut + p.tz * 1.5
-      c.mark = lopp.bana.hojd(c.x, c.z) + stank; c.y = c.mark + 0.5
-      c.vx = p.tz * sida * 4.6 + p.tx * 2.5; c.vz = -p.tx * sida * 4.6 + p.tz * 2.5
-      c.nar = tid + s * 0.42 + (sida > 0 ? 0.12 : 0); c.n = egen ? 40 : 14
+      c.nar = tid + 0.05 + i * 0.36 + (sida > 0 ? 0.12 : 0); c.sida = sida; c.kart = egen ? k.id : -1
     }
+  }
+  /** Spelarens kanoner smäller en bit framför karten, så att den kör in i regnet. De andras står kvar vid mållinjen. */
+  function skjut(lopp: Lopp, sida: number, id: number) {
+    const { punkter, langd } = lopp.bana, k = id < 0 ? null : hitta(lopp, id), s = k ? k.s + 5 + Math.hypot(k.vx, k.vz) * 0.8 : 0
+    const p = punkter[Math.floor(s / (langd / punkter.length)) % punkter.length], ut = sida * klamp(sida < 0 ? p.vanster : p.hoger, 1.8, 3.6), x = p.x - p.tz * ut, z = p.z + p.tx * ut
+    const mark = lopp.bana.hojd(x, z) + (jul ? 0.06 : 0)
+    konfetti(k ? 58 : 20, x, mark + 0.5, z, p.tz * sida * 7.5 + p.tx * 2, 19, p.tz * 2 - p.tx * sida * 7.5, 3.6, mark)
+    krans(3, x, mark, z, 0.8, 1.4, 0.6, 0.8, 0.5, ANGA)
   }
 
   return {
@@ -652,13 +665,12 @@ export function skapaEffekter(val: EffektVal): Effekter {
       for (let i = 0; i < handelser.length; i++) handelse(handelser[i], lopp)
       if (dt > 0) {
         const karts = lopp.karts
-        for (let i = 0; i < karts.length && i < PLATSER; i++) kor(karts[i], i, dt, alfa, karts[i].id === spelare)
+        for (let i = 0; i < karts.length && i < PLATSER; i++) kor(karts[i], i, lopp.bana, dt, alfa, karts[i].id === spelare)
         for (let i = 0; i < konfettikast.length; i++) {
           const c = konfettikast[i]
           if (c.nar < 0 || c.nar > tid) continue
           c.nar = -1
-          konfetti(c.n, c.x, c.y, c.z, c.vx, 9.5, c.vz, 1.5, c.mark)
-          krans(3, c.x, c.mark, c.z, 0.8, 1.4, 0.6, 0.8, 0.5, ANGA)
+          skjut(lopp, c.sida, c.kart)
         }
         for (let i = 0; i < lopp.foremal.length; i++) {
           const f = lopp.foremal[i]
@@ -674,6 +686,7 @@ export function skapaEffekter(val: EffektVal): Effekter {
       for (const c of konfettikast) c.nar = -1
       sista.fill(-1)
       hjulspinn.fill(0)
+      turbokraft.fill(0)
     },
     kasta() {
       grupp.removeFromParent()

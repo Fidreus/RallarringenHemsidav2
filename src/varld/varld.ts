@@ -387,7 +387,7 @@ export class Varld {
 
   get info() {
     const i = this.#r.info
-    return { trianglar: i.render.triangles, anrop: i.render.drawCalls, geometrier: i.memory.geometries, texturer: i.memory.textures, kvalitet: this.kvalitet, tathet: this.#tathet, fel: this.fel.map((f) => f.del), tider: this.tider }
+    return { trianglar: i.render.triangles, anrop: i.render.drawCalls, geometrier: i.memory.geometries, texturer: i.memory.textures, program: i.memory.programs, bildminne: Math.round(i.memory.texturesSize / 1e6), kvalitet: this.kvalitet, tathet: this.#tathet, fel: this.fel.map((f) => f.del), tider: this.tider }
   }
 
   /** Följer varje ritanrop: vilken del det hör till, hur många trianglar, och om det är till en skuggkarta. För fotoverktyget. */

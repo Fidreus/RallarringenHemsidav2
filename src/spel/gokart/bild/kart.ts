@@ -21,6 +21,7 @@ import { uNatt, uSno } from '../../../varld/miljo'
 import { solriktning } from '../../../varld/plats'
 import { slump } from '../../../varld/slump'
 import type { Lage, Sammanhang } from '../../../varld/typer'
+import { foljRorelse } from './sakyta'
 import { FORARE, STEG, type Bana, type Bilddel, type ForarId, type Handelse, type Kart, type Lopp } from '../typer'
 
 const T = TSL as any // eslint-disable-line -- samma som i mark/brus.ts: läsbara uttryck, kontrolleras när shadern byggs
@@ -290,6 +291,8 @@ class Figur {
     if (this.g.drawRange.start !== fran || this.g.drawRange.count !== till - fran) this.g.setDrawRange(fran, till - fran)
   }
   sattJul(jul: boolean) { this.jul = jul }
+  /** Ritar ingenting men finns kvar i scenen, så att shadern är färdig när figuren ska synas. */
+  dolj() { this.g.setDrawRange(0, 0) }
 
   /** Knuffar huvudet och karossen. dx och dz i kartens ram. */
   stot(kraft: number, dx = 0, dz = 0) {
@@ -393,7 +396,7 @@ class Figur {
     _s.copy(a.S).sub(vila.bal).applyQuaternion(b.bal.quaternion).add(vila.bal)
     _t.copy(a.H).sub(this.rattnav).applyQuaternion(_qr).add(this.rattnav)
     if (a.fri > 0.002) {
-      if (kastar) { const u = 1 - this.kast / 0.42, v = u * u * (3 - 2 * u); _f.set(0.27 - 0.06 * v, 0.82 + 0.16 * sin(v * PI), 0.52 - 0.80 * v) } else _f.set(a.sida * (0.27 + 0.04 * sin(t * 8 + a.sida)), 1.04 + 0.055 * sin(t * 11 + a.sida * 0.7), 0.12)
+      if (kastar) { const u = 1 - this.kast / 0.42, v = u * u * (3 - 2 * u); _f.set(0.27 - 0.06 * v, 0.82 + 0.16 * sin(v * PI), 0.52 - 0.80 * v) } else _f.set(a.sida * (0.40 + 0.05 * sin(t * 8 + a.sida)), 0.99 + 0.05 * sin(t * 11 + a.sida * 0.7), 0.10)
       _t.lerp(_f, a.fri)
     }
     _u.subVectors(_t, _s)
@@ -485,12 +488,12 @@ export async function skapaKarts(forare: ForarId[], ctx: Sammanhang, val: KartVa
   })
 
   // Kaffekopparna svävar över dem som tar fikapaus: ett enda ritanrop för alla
-  const koppnat = slaIhop([modell(spelare).nat.get('kopp')!], falu, vit).g, koppar = new InstancedMesh(koppnat, mat, Math.max(1, forare.length)), koppskala = new Float32Array(forare.length)
+  const koppnat = slaIhop([modell(spelare).nat.get('kopp')!], falu, vit).g, koppmat = ctx.kvalitet === 'hog' ? foljRorelse(kartmaterial(), 'hog') : mat, koppar = new InstancedMesh(koppnat, koppmat, Math.max(1, forare.length)), koppskala = new Float32Array(forare.length)
   koppar.name = 'kaffekoppar'
   koppar.userData.sken = new Vector4(0, 0, 0, 0)
   koppar.frustumCulled = false
   koppar.castShadow = !lag
-  koppar.visible = false
+  koppar.count = 0 // ritar inget, men shadern blir färdig från början
   grupp.add(koppar)
   const _k = new Matrix4(), _kp = new Vector3(), _ks = new Vector3()
 
@@ -503,7 +506,8 @@ export async function skapaKarts(forare: ForarId[], ctx: Sammanhang, val: KartVa
     spokkart = STILLA(99, f)
     spoke = new Figur(f, fin ?? grov!, spokmat.m, spokmat.djup, 99)
     spoke.sattJul(lage === 'jul')
-    spoke.rot.visible = false
+    spoke.dolj()
+    spoke.mesh.frustumCulled = spoke.djup!.frustumCulled = false
     grupp.add(spoke.rot)
   }
   if (val.spoke) sattSpoke(val.spoke)
@@ -513,8 +517,7 @@ export async function skapaKarts(forare: ForarId[], ctx: Sammanhang, val: KartVa
     const l = lopp.spokeLage, f = lopp.val.spoke?.forare
     if (l && f && spoke?.forare !== f) sattSpoke(f)
     if (!spoke || !spokkart) return
-    spoke.rot.visible = !!l
-    if (!l) return
+    if (!l) return spoke.dolj()
     const k = spokkart
     if (dt > 0) {
       const dx = l.x - k.x, dz = l.z - k.z, langt = dx * dx + dz * dz > 9, fart = langt ? 0 : (-dx * sin(l.rikt) - dz * cos(l.rikt)) / dt
@@ -547,7 +550,7 @@ export async function skapaKarts(forare: ForarId[], ctx: Sammanhang, val: KartVa
       if (lopp.tid < forraTid - 0.5) for (let i = 0; i < figurer.length; i++) figurer[i].fig.nolla() // ett nytt lopp
       forraTid = lopp.tid
       for (let i = 0; i < handelser.length; i++) handelse(handelser[i], lopp)
-      let nagon = false
+      let antal = 0
       for (let i = 0; i < figurer.length; i++) {
         const { fig, remsa } = figurer[i], k = karts[i]
         fig.rot.visible = remsa.mesh.visible = !!k
@@ -563,13 +566,13 @@ export async function skapaKarts(forare: ForarId[], ctx: Sammanhang, val: KartVa
         remsa.stall(fig.rot, bana, k.y, tand)
         // koppen poppar fram, guppar och försvinner
         const mal = k.fika > 0.12 ? 1 : 0, sk = (koppskala[i] = mot(koppskala[i], mal, mal ? 12 : 16, dt))
-        if (sk > 0.01) nagon = true
+        if (sk < 0.01) continue
         _kp.copy(fig.rot.position); _kp.y += FASTEN.kopp + sin(lopp.tid * 4 + i) * 0.03
         _q.setFromAxisAngle(_u.set(0, 1, 0), k.rikt - 0.35 + sin(lopp.tid * 1.7) * 0.25).multiply(_q2.setFromAxisAngle(_u.set(1, 0, 0), 0.26)) // lutar bakåt, så att kaffet syns från kameran
-        koppar.setMatrixAt(i, _k.compose(_kp, _q, _ks.setScalar(max(1e-4, sk * (1.18 - 0.18 * sk)))))
+        koppar.setMatrixAt(antal++, _k.compose(_kp, _q, _ks.setScalar(sk * (1.18 - 0.18 * sk))))
       }
-      if (nagon || koppar.visible) koppar.instanceMatrix.needsUpdate = true
-      koppar.visible = nagon
+      if (antal) koppar.instanceMatrix.needsUpdate = true
+      koppar.count = antal
       korSpoke(lopp, dt)
     },
     kasta() {
@@ -578,6 +581,7 @@ export async function skapaKarts(forare: ForarId[], ctx: Sammanhang, val: KartVa
       koppar.removeFromParent()
       koppar.dispose()
       koppnat.dispose()
+      koppmat.dispose()
       mat.dispose()
       markmat.dispose()
       spokmat?.m.dispose()

@@ -346,7 +346,7 @@ Object.assign(PROV, {
 })
 // --- Loppet ------------------------------------------------------------------------------------------------------
 //   LOPP=300 node verktyg/spelprov.mjs svarighet     fler lopp än de vanliga, för säkrare siffror
-const { skapaLopp } = await las('lopp'), { skapaForare } = await las('forare')
+const { skapaLopp } = await las('lopp'), { skapaForare } = await las('forare'), Sa = await las('saker')
 const LOPP = Number(process.env.LOPP) || 0
 const loppval = (o = {}) => ({ lage: 'lopp', forare: 'rav', svarighet: 'lagom', varv: 3, arstid: 'dag', hjalpratt: false, fro: 1, spoke: null, ...o })
 /**
@@ -406,7 +406,7 @@ function spelaren(slag, lopp, fro) {
 }
 /** Ett helt lopp utan bild. `slag` = en av SPELARE, eller null när datorn kör även kart 0. */
 function ettLopp(val, slag, kolla) {
-  const lopp = skapaLopp(val, bana(val.arstid, val.lage), { dator: !slag }), spelare = slag && spelaren(slag, lopp, val.fro), in_ = {}, r = { lopp, antal: {}, saker: {}, traff: 0, jagTraff: 0, lyft: 0, jagLyft: 0, om: 0, krock: 0, varvtider: [], steg: 0, klunga: 0, prov: 0, tata: 0, kort: 0 }
+  const lopp = skapaLopp(val, bana(val.arstid, val.lage), { dator: !slag }), spelare = slag && spelaren(slag, lopp, val.fro), in_ = {}, r = { lopp, antal: {}, saker: {}, traff: 0, jagTraff: 0, lyft: 0, jagLyft: 0, om: 0, knuff: 0, varvtider: [], steg: 0, klunga: 0, prov: 0, tata: 0, kort: 0 }
   lopp.hoppaOver()
   let forra = null
   const start = lopp.karts[0].plats
@@ -417,6 +417,7 @@ function ettLopp(val, slag, kolla) {
     kolla?.(lopp, r)
     for (const h of lopp.handelser()) {
       r.antal[h.typ] = (r.antal[h.typ] ?? 0) + 1
+      if (h.typ === 'krock' && h.mot === 'kart') r.knuff += 0.5
       if (h.typ === 'anvande') r.saker[h.sak] = (r.saker[h.sak] ?? 0) + 1
       else if (h.typ === 'traff') { r.traff++; if (!h.kart) r.jagTraff++ } else if (h.typ === 'tillbaka') { r.lyft++; if (!h.kart) r.jagLyft++; (r.lyftVid ??= []).push([lopp.karts[h.kart].forare, Math.round(lopp.karts[h.kart].s)]) } else if (h.typ === 'varv') r.varvtider.push([h.kart, h.tid])
     }
@@ -460,27 +461,190 @@ const PLATSER = (alla) => [1, 2, 3, 4, 5, 6].map((p) => Math.round((100 * alla.f
 Object.assign(PROV, {
   /** Bara datorförare: blir det ett lopp? Spridning, omkörningar, vem som vinner, vem som fastnar, vad som används. */
   datorlopp() {
-    const N = LOPP || 24
+    const N = LOPP || 12, vunnit = {}, saker7 = new Set(); let totalt = 0
     for (const [svarighet, arstid] of [['lugn', 'dag'], ['lagom', 'dag'], ['vild', 'dag'], ['vild', 'jul']]) {
       const alla = mangaLopp(N, { svarighet, arstid }, null), vinster = {}, tider = {}, saker = {}, vem = Object.keys(FORARE), n = (f) => r1(snitt(alla.map(f)))
       for (const r of alla) { vinster[r.vinnare] = (vinster[r.vinnare] ?? 0) + 1; r.lopp.karts.forEach((k) => (tider[k.forare] ??= []).push(k.mal)); for (const [s, a] of Object.entries(r.saker)) saker[s] = (saker[s] ?? 0) + a / N }
       const sprid = snitt(alla.map((r) => Math.max(...r.tider) - Math.min(...r.tider))), lapp = snitt(alla.map((r) => { const t = [...r.tider].sort((a, b) => a - b); return t[1] - t[0] }))
-      console.log(`  ${svarighet} ${arstid}: vinnaren ${n((r) => Math.min(...r.tider))} s, sist ${r1(sprid)} s efter, tvåan ${r1(lapp)} s efter. Per lopp: omkörningar ${n((r) => r.om)}, träffar ${n((r) => r.traff)}, lyfta ${r2(snitt(alla.map((r) => r.lyft)))}, fältet ${n((r) => r.tata / r.prov)} m långt, tätt ihop ${Math.round(100 * snitt(alla.map((r) => r.klunga / r.prov)))} % av tiden`)
+      console.log(`  ${svarighet} ${arstid}: vinnaren ${n((r) => Math.min(...r.tider))} s, sist ${r1(sprid)} s efter, tvåan ${r1(lapp)} s efter. Per lopp: omkörningar ${n((r) => r.om)}, träffar ${n((r) => r.traff)}, lyfta ${r2(snitt(alla.map((r) => r.lyft)))}, fältet ${n((r) => r.tata / r.prov)} m långt, tätt ihop ${Math.round(100 * snitt(alla.map((r) => r.klunga / r.prov)))} % av tiden, knuffar ${n((r) => r.knuff)}`)
       console.log(`    vinster ${vem.map((f) => `${f} ${Math.round((100 * (vinster[f] ?? 0)) / N)} %`).join(', ')}   snittid ${vem.map((f) => r1(snitt(tider[f]))).join(' ')}`)
       console.log(`    saker ${Object.entries(saker).sort((a, b) => b[1] - a[1]).map(([s, a]) => `${s} ${r1(a)}`).join(', ')}   lyfta vid ${alla.flatMap((r) => r.lyftVid ?? []).slice(0, 12).map(([f, s]) => `${f} ${s}`).join(', ') || '-'}`)
       ok(alla.every((r) => r.lopp.fas === 'slut' && !r.tider.includes(null)), 'alla lopp tar slut med alla i mål')
+      ok(snitt(alla.map((r) => r.om)) > 10 && sprid > 2 && sprid < 14, 'det byts platser hela tiden, och fältet hänger ihop utan att klumpa sig')
+      ok(snitt(alla.map((r) => r.lyft)) < 0.35, 'nästan ingen behöver lyftas tillbaka')
+      for (const f of vem) vunnit[f] = (vunnit[f] ?? 0) + (vinster[f] ?? 0)
+      for (const x in saker) saker7.add(x)
+      totalt += N
     }
+    const mest = Math.max(...Object.values(vunnit)) / totalt, minst = Math.min(...Object.values(vunnit)) / totalt
+    ok(mest <= (N < 40 ? 0.36 : 0.3) && minst > 0.03, `ingen förare vinner för ofta: ${Object.entries(vunnit).map(([f, a]) => `${f} ${Math.round((100 * a) / totalt)}`).join(', ')} % av ${totalt} lopp`)
+    ok(saker7.size === 7, 'datorförarna använder alla sju sakerna')
   },
   /** Så går det för olika spelare i varje svårighet. */
   svarighet() {
-    const N = LOPP || 24, ut = {}
+    const N = LOPP || 10, ut = {}, slack = N < 40 ? 20 : 0
     for (const [svarighet, slag, o] of [['lugn', 'barn', { hjalpratt: true }], ['lugn', 'foljer'], ['lugn', 'ovan'], ['lagom', 'foljer'], ['lagom', 'ovan'], ['lagom', 'van'], ['vild', 'foljer'], ['vild', 'ovan'], ['vild', 'van'], ['vild', 'duktig'], ['lagom', 'ovan', { arstid: 'jul' }]]) {
       const alla = mangaLopp(N, { svarighet, ...o }, slag), p = PLATSER(alla), jag = alla.map((r) => r.lopp.karts[0].mal).filter((m) => m !== null), andra = alla.map((r) => Math.min(...r.tider.slice(1)))
       ut[`${svarighet} ${slag}${o?.arstid ?? ''}`] = { vinst: p[0], plats: snitt(alla.map((r) => r.plats)), alla }
       console.log(`  ${svarighet.padEnd(5)} ${(slag + (o?.arstid ? ' jul' : '')).padEnd(9)} vinner ${String(p[0]).padStart(3)} %  snittplats ${r1(snitt(alla.map((r) => r.plats)))}  platser ${p.join('/')}  egen tid ${r1(snitt(jag))} s, bäste motståndare ${r1(snitt(andra))} s, träffad ${r1(snitt(alla.map((r) => r.jagTraff)))} ggr, lyft ${r1(snitt(alla.map((r) => r.jagLyft)))}`)
       if (!alla.every((r) => r.lopp.fas === 'slut' && r.lopp.karts[0].mal !== null)) ok(false, 'alla lopp tar slut med spelaren i mål')
+      ut[`${svarighet} ${slag}${o?.arstid ?? ''}`].efter = snitt(jag) - snitt(andra)
     }
+    const v = (n) => ut[n].vinst
+    ok(v('lugn barn') >= 90, `lugn: ett barn med hjälpratt som bara gasar vinner ${v('lugn barn')} % av loppen`)
+    ok(v('lugn foljer') >= 40 - slack, `lugn: den som bara gasar och följer vägen vinner ${v('lugn foljer')} %`)
+    for (const n of ['lagom ovan', 'lagom ovanjul']) ok(v(n) >= 22 - slack && v(n) <= 50 + slack, `${n.replace('jul', ' i snö')} vinner ${v(n)} %, ungefär vart tredje`)
+    ok(v('vild ovan') <= 10 && v('vild foljer') <= 5 && v('vild duktig') >= 40 - slack, `vild kräver sladd och turbo: ovan ${v('vild ovan')} %, van ${v('vild van')} %, duktig ${v('vild duktig')} %`)
+    ok(['lugn', 'lagom', 'vild'].every((x) => ut[`${x} foljer`].efter < 20), `den som bara följer vägen är i mål ${['lugn', 'lagom', 'vild'].map((x) => r1(ut[`${x} foljer`].efter)).join(' / ')} s efter bästa motståndaren`)
     return ut
+  }
+})
+/** Ett lopp steg för steg med en egen styrning. `vid(lopp, h)` får varje händelse, `klar(lopp)` avbryter. */
+function regellopp(val, styr, { vid, klar, tid = 500, hoppa = true, extra } = {}) {
+  const lopp = skapaLopp(loppval(val), bana(val.arstid ?? 'dag', val.lage ?? 'lopp'), extra), alla = [], in_ = {}
+  if (hoppa) lopp.hoppaOver()
+  for (let i = 0; i < tid / STEG && !klar?.(lopp, alla); i++) {
+    in_[0] = styr?.(lopp.karts[0], lopp) ?? styrning()
+    lopp.steg(in_)
+    for (const h of lopp.handelser()) { const e = { ...h, t: lopp.tid }; alla.push(e); vid?.(lopp, e) }
+  }
+  return { lopp, alla, antal: (typ, kart) => alla.filter((h) => h.typ === typ && (kart === undefined || h.kart === kart)).length }
+}
+const bakat = (st = {}) => styrning({ broms: 1, ...st })
+/** Två kartar på raksträckan utanför nr 40-talet, för att prova sakerna en och en. */
+function duell(isar = 8, { svarighet = 'lagom', lage = 'lopp', antal = 2, s0 = 20 } = {}) {
+  const b = bana('dag', 'lopp'), fysik = skapaFysik(b, { arstid: 'dag', hjalpratt: false }), saker = Sa.skapaSaker(b, fysik, { lage, svarighet }, slump(5)), ut = [], alla = []
+  const karts = Array.from({ length: antal }, (_, i) => { const s = s0 + isar * (antal - 1 - i), p = b.punkt(s, b.punkter[Math.floor((s / b.langd) * b.punkter.length)].spar), k = nyKart(i, Object.keys(FORARE)[i], i === 0, p); Object.assign(k, { s, strack: s, plats: i + 1 }); return k }), f = foljare(b, { broms: true }), inn = {}
+  let t = 20
+  // Alla håller bästa spåret, `still` = kartar som står
+  const steg = (sek, still = [], kolla) => { for (let i = 0; i < sek / STEG; i++) { t += STEG; for (const k of karts) { inn[k.id] = still.includes(k.id) ? styrning({ broms: k.fart > 0.3 ? 1 : 0 }) : f(k) } fysik.steg(karts, inn, ut); for (const k of karts) { const q = b.narmast(k.x, k.z); k.strack += q.s - k.s; k.s = q.s; k.sida = q.sida } saker.steg(karts, t, ut); for (const h of ut) alla.push({ ...h, t }); ut.length = 0; if (kolla?.()) return } }
+  const anv = (id, sak, bak = false) => { saker.ge(karts[id], sak); const r = saker.anvand(karts[id], karts, bak, t, ut); for (const h of ut) alla.push({ ...h, t }); ut.length = 0; return r }
+  return { b, fysik, saker, karts, steg, anv, alla, har: (typ, kart) => alla.some((h) => h.typ === typ && (kart === undefined || h.kart === kart)), nar: (typ, kart) => alla.find((h) => h.typ === typ && (kart === undefined || h.kart === kart)) }
+}
+Object.assign(PROV, {
+  /** Inflygningen, nedräkningen och rivstarten. */
+  start() {
+    const r = regellopp({}, null, { hoppa: false, klar: (l) => l.tid > 0.5 }), rk = r.alla.filter((h) => h.typ === 'rakna')
+    ok(rk.map((h) => h.n).join() === '3,2,1,0' && rk.every((h) => Math.abs(h.t + h.n) < 0.02), `räknar 3, 2, 1, kör på sekunden (${rk.map((h) => r2(h.t)).join(' ')})`)
+    const l = skapaLopp(loppval(), bana()), t0 = l.tid; let n = 0
+    while (l.fas === 'inflygning') { l.steg({}); n++ }
+    ok(Math.abs(n * STEG - 5.5) < 0.05 && Math.abs(l.tid + 3.6) < 0.05, `inflygningen tar ${r1(n * STEG)} s från ${r1(t0)}`)
+    const still = skapaLopp(loppval(), bana()), x0 = still.karts.map((k) => k.x)
+    still.hoppaOver(); for (let i = 0; i < 3.5 / STEG; i++) still.steg({ 0: styrning({ gas: 1 }) })
+    ok(still.fas === 'nedrakning' && still.karts.every((k, i) => Math.abs(k.x - x0[i]) < 0.05), 'ingen tjuvstartar')
+    const riv = (fore, o = {}) => { const q = regellopp({ ...o }, (k, l) => styrning({ gas: l.tid > -fore ? 1 : 0 }), { klar: (l) => l.tid > 1.5 }), h = q.alla.find((h) => h.typ === 'rivstart' && h.kart === 0); return { h: h?.lyckad, m: q.lopp.karts[0].strack, turbo: q.antal('turbo', 0) } }
+    const sen = riv(-0.1), direkt = riv(0.01), lugnt = riv(0.01, { svarighet: 'lugn' }), perfekt = riv(0.6), okej = riv(0.2), tidig = riv(2.5), lugn = riv(2.5, { svarighet: 'lugn' }), hjalp = riv(2.5, { hjalpratt: true })
+    ok(perfekt.h === true && okej.h === true && perfekt.m > okej.m && okej.m > sen.m, `rivstart i rätt ögonblick ger mest: efter 1,5 s ${r1(perfekt.m - sen.m)} m längre än den som väntar, lite sent ${r1(okej.m - sen.m)} m`)
+    ok(tidig.h === false && tidig.m < sen.m && sen.m - tidig.m < 12, `för tidigt gör att hjulen spinner, ${r1(sen.m - tidig.m)} m efter`)
+    ok(lugn.h === undefined && hjalp.h === undefined && Math.abs(lugn.m - lugnt.m) < 1 && Math.abs(hjalp.m - direkt.m) < 1, 'på lugn och med hjälpratt straffas ingen för att hålla gasen nere')
+  },
+  /** Varven går inte att lura. */
+  varvrakning() {
+    const b = bana('dag', 'tid'), f = foljare(b, { broms: true }), L = b.langd
+    // Fram och tillbaka över linjen
+    let ner = false
+    const fram = regellopp({ lage: 'tid' }, (k, l) => { if (k.strack > 14) ner = true; if (k.strack < -6) ner = false; return ner ? bakat() : f(k) }, { tid: 60 })
+    ok(fram.antal('varv') === 0, `en minut fram och tillbaka över mållinjen ger ${fram.antal('varv')} varv`)
+    // Vänder direkt och kör åt fel håll
+    const om = (k) => { const p = b.punkt(k.s - 6, 0), fel = vinkel(Math.atan2(-(p.x - k.x), -(p.z - k.z)) - k.rikt); return styrning({ gas: 1, styr: Math.max(-1, Math.min(1, fel * -1.5)) }) }
+    const fel = regellopp({ lage: 'tid' }, (k, l) => om(k), { tid: 60 })
+    ok(fel.antal('varv') === 0 && fel.antal('tillbaka') > 2 && fel.alla.length > 0, `en minut åt fel håll ger inga varv, och man vänds rätt ${fel.antal('tillbaka')} gånger`)
+    // Tillbaka-knappen om och om igen vinner ingenting
+    let tryck = 0
+    const lat = regellopp({ lage: 'tid' }, () => styrning({ tillbaka: tryck++ % 60 < 30 }), { tid: 40 })
+    ok(lat.lopp.karts[0].strack < 0 && lat.antal('varv') === 0, `tillbaka-knappen 80 gånger flyttar karten ${r1(lat.lopp.karts[0].strack)} m, alltså inte framåt`)
+    // Genom väggen till andra sidan: räknas inte förrän man är tillbaka
+    const l = skapaLopp(loppval({ lage: 'tid' }), b); l.hoppaOver()
+    const k = l.karts[0]; let flyttad = false, varv = 0
+    for (let i = 0; i < 40 / STEG; i++) { if (!flyttad && k.strack > 60) { flyttad = true; const p = b.punkt(170, 0); k.x = p.x; k.z = p.z; k.rikt = p.rikt; k.vx = k.vz = 0 } l.steg({ 0: f(k) }); for (const h of l.handelser()) if (h.typ === 'varv') varv++ }
+    ok(varv === 0, `den som tar sig 110 m längre fram utan att köra dit får inget varv (${varv})`)
+    // Ett ärligt varv räknas en gång, på rätt sträcka
+    const arlig = regellopp({ lage: 'tid', varv: 3 }, (k) => f(k), { klar: (l) => l.fas === 'slut' }), v = arlig.alla.filter((h) => h.typ === 'varv')
+    ok(v.map((h) => h.varv).join() === '1,2,3' && arlig.antal('sistaVarvet') === 1 && arlig.antal('mal') === 1 && Math.abs(v.reduce((a, h) => a + h.tid, 0) - arlig.lopp.karts[0].mal) < 0.001, `tre ärliga varv: ${v.map((h) => r2(h.tid)).join(' ')} s, tillsammans sluttiden ${r2(arlig.lopp.karts[0].mal)}`)
+    ok(Math.abs(arlig.lopp.karts[0].bastaVarv - Math.min(...v.map((h) => h.tid))) < 1e-9, 'bästa varvet stämmer')
+  },
+  /** Den som sitter fast, vänt fel eller gett upp får hjälp, och loppet tar alltid slut. */
+  tillbaka() {
+    const b = bana('dag', 'tid'), f = foljare(b, { broms: true }), pa = (k) => Math.abs(k.sida) < 4.6 && ['asfalt', 'sten'].includes(k.underlag)
+    let t = 0, fore = 0
+    const knapp = regellopp({ lage: 'tid' }, (k, l) => { t = l.tid; if (t > 10 && t < 10.02) fore = k.strack; return { ...f(k), tillbaka: t > 10 && t < 10.2 } }, { klar: (l, a) => a.some((h) => h.typ === 'tillbaka') }), k = knapp.lopp.karts[0]
+    ok(knapp.antal('tillbaka') === 1 && pa(k) && k.fred > 1 && fore - k.strack < 6, `knappen lyfter tillbaka till vägen, ${r1(fore - k.strack)} m bakom`)
+    // Rakt in i balarna med gasen i botten
+    let vand = false
+    const s0 = regellopp({ lage: 'tid' }, (k, l) => { if (l.tid > 6 && !vand) { vand = true; k.rikt += Math.PI / 2 } return vand ? styrning({ gas: 1 }) : f(k) }, { tid: 20, klar: (l, a) => a.some((h) => h.typ === 'tillbaka') }), lyft = s0.alla.find((h) => h.typ === 'tillbaka')
+    ok(lyft?.t < 16, `den som står med nosen i kanten och gasar lyfts ut efter ${r1(lyft?.t - 6)} s`)
+    // Ingen vid datorn, ett barn som bara håller gasen, en som kör i ring
+    for (const [vad, styr] of [['ingen håller i ratten', null], ['bara gas, ingen ratt', () => styrning({ gas: 1 })], ['kör i ring', () => styrning({ gas: 1, styr: 1 })], ['backar hela tiden', () => bakat()], ['håller in tillbaka-knappen', () => styrning({ gas: 1, tillbaka: true })]]) {
+      const r = regellopp({ svarighet: 'lugn' }, styr, { klar: (l) => l.fas === 'slut' }), { karts, tid, fas } = r.lopp
+      ok(fas === 'slut' && tid < 425 && karts.slice(1).every((k) => k.mal !== null), `${vad}: loppet slut efter ${Math.round(tid)} s, ${karts[0].mal === null ? `spelaren kom ${r1(karts[0].strack / b.langd)} varv` : `spelaren i mål på plats ${karts[0].plats}`}, lyft ${r.antal('tillbaka', 0)} gånger`)
+    }
+  },
+  /** De sju sakerna, en i taget. */
+  saker() {
+    const d0 = (d) => Math.hypot(d.karts[0].x - d.karts[1].x, d.karts[0].z - d.karts[1].z)
+    { const d = duell(); d.steg(1.5); d.anv(0, 'bulle'); d.steg(0.6); ok(d.har('turbo', 0) && d.karts[0].fart > TOPPFART + 1.5 && !d.karts[0].sak, `kanelbullen: ${r1(d.karts[0].fart)} m/s, sedan tom hand`) }
+    { const d = duell(), k = d.karts[0], kvar = []; d.steg(1); d.saker.ge(k, 'bullar'); for (let i = 0; i < 4; i++) { d.saker.anvand(k, d.karts, false, 20, []); kvar.push(k.sak ? k.antal : 0); d.steg(0.5) } ok(kvar.join() === '2,1,0,0' && !k.sak, `tre bullar räcker till tre (${kvar.join(' ')})`) }
+    { const d = duell(9); d.steg(1); d.anv(1, 'boll'); d.steg(2); const h = d.nar('traff'); ok(h?.kart === 0 && h.av === 1 && h.med === 'boll', `vattenballongen framåt träffar den nio meter fram efter ${r1(h?.t - 21)} s`) }
+    { const d = duell(6); d.steg(1); d.anv(0, 'boll', true); d.steg(2); ok(d.nar('traff')?.kart === 1, 'vattenballongen bakåt träffar den som ligger bakom') }
+    { const d = duell(9, { s0: 45 }), v = []; d.karts[0].rikt -= 0.7; d.steg(0.05, [0, 1]); d.anv(0, 'boll'); let forra = null; d.steg(4, [0, 1], () => { const f = d.saker.foremal[0]; if (f) { if (forra !== null && Math.abs(vinkel(f.rikt - forra)) > 0.15) v.push(f.id); forra = f.rikt } return !f }); ok(v.length >= 1 && v.length <= 5 && !d.saker.foremal.length, `den studsar mot kanten ${v.length} gånger och spricker sedan`) }
+    { const d = duell(9, { s0: 45 }); d.steg(1); d.anv(0, 'pol'); const p = d.saker.foremal[0], q = d.b.narmast(p.x, p.z), v = d.b.punkt(q.s - 7, q.sida); d.fysik.placera(d.karts[1], v.x, v.z, Math.atan2(v.x - p.x, v.z - p.z)); d.steg(2.5); const h = d.nar('traff'); ok(h?.kart === 1 && h.med === 'pol', 'fläcken: den bakom kör i den'); const d2 = duell(9); d2.steg(1); d2.anv(0, 'pol'); d2.steg(16, [0, 1]); ok(!d2.saker.foremal.length, 'fläcken torkar upp av sig själv') }
+    { const d = duell(30, { antal: 3 }); d.steg(1); d.anv(2, 'klippare'); d.steg(8); const h = d.nar('traff'); ok(h?.kart === 1 && h.med === 'klippare' && !d.har('traff', 0) && !d.har('traff', 2), `gräsklipparen hinner ifatt den närmast framför efter ${r1(h?.t - 21)} s och lämnar resten i fred`) }
+    { const d = duell(45); d.steg(1); d.anv(1, 'klippare'); let langst = 0; d.steg(9.5, [], () => { const f = d.saker.foremal[0]; if (f) langst = Math.max(langst, Math.abs(d.b.narmast(f.x, f.z).sida)); return d.har('traff') }); ok(langst < 5, `den håller sig på vägen, som mest ${r1(langst)} m från mitten`) }
+    { const d = duell(9); d.steg(1); d.anv(0, 'vast'); d.anv(1, 'boll'); d.steg(2); ok(d.har('skyddad', 0) && !d.har('traff'), 'reflexvästen stoppar ballongen'); d.karts[0].vast = 0; d.anv(1, 'boll'); d.steg(2); ok(d.nar('traff')?.kart === 0, 'och utan väst träffar nästa') }
+    { const d = duell(9, { antal: 3 }); d.steg(1); d.karts[0].vast = 5; d.anv(2, 'fika'); const hann = d.karts.map((k) => k.fika); d.steg(1.2); ok(hann.join() === '0,2,0' && d.har('skyddad', 0) && d.har('fikapaus', 1) && d.karts[1].fart < d.karts[2].fart - 2, `fikapaus: den framför saktar in till ${r1(d.karts[1].fart)} m/s, den med väst och den som bjöd kör på`); d.steg(4); ok(d.karts[1].fart > 10, 'efteråt är farten tillbaka') }
+    { const d = duell(9); d.steg(1); d.anv(1, 'boll'); d.steg(1, [], () => d.har('traff')); const t1 = d.nar('traff').t; d.anv(1, 'boll'); d.steg(1); const n = d.alla.filter((h) => h.typ === 'traff').length; d.steg(1.6); ok(n === 1 && d.karts[0].snurr <= 0 && d.karts[0].fart > 5, `en träff i taget: fredad efteråt, och i fart igen inom 2,6 s`) }
+    { const d = duell(); d.karts[0].lottar = 1; ok(!d.saker.anvand(d.karts[0], d.karts, false, 20, []), 'inget händer medan lotteriet snurrar') }
+    { // Paketet: tas en gång, är borta tre sekunder, ger en sak efter lotteriet
+      const d = duell(4), p = d.b.paket[0]; d.fysik.placera(d.karts[0], p.x, p.z, 0); d.steg(0.02, [0, 1]); const tom = d.saker.paket[0]; d.steg(1.3, [0, 1]); const fick = d.karts[0].sak; d.fysik.placera(d.karts[0], p.x + 30, p.z, 0); d.steg(1.9, [0, 1]); ok(tom > 2.9 && fick && d.saker.paket[0] === 0, `paketet ger ${fick} och är tillbaka efter tre sekunder`) }
+  },
+  /** Lotteriet är snällare mot den som ligger efter. */
+  lotteri() {
+    const d = duell(12, { antal: 6 }), N = 1500, fart = [], fika = [], forsvar = []
+    for (let p = 0; p < 6; p++) { const k = d.karts[p], n = {}; for (let i = 0; i < N; i++) { k.sak = null; k.lottar = STEG / 2; const ut = []; d.saker.steg(d.karts, 1000 + p * 1e5 + i * 30, ut); const h = ut.find((h) => h.typ === 'fick'); n[h.sak] = (n[h.sak] ?? 0) + 1 } const a = (s) => Math.round((100 * (n[s] ?? 0)) / N); fart.push(a('bullar') + a('klippare')); fika.push(a('fika')); forsvar.push(a('pol') + a('vast')); console.log(`  plats ${p + 1}: ${Object.keys(n).sort((x, y) => n[y] - n[x]).map((s) => `${s} ${a(s)}`).join(', ')}`) }
+    ok(fart[0] === 0 && fart[5] > 40 && fart[5] > fart[2] && fart[2] > fart[0], `tre bullar och klippare: ${fart.join('/')} % från första till sista plats`)
+    ok(forsvar[0] > 40 && forsvar[5] < 12, `fläck och väst: ${forsvar.join('/')} %`)
+    ok(fika.slice(0, 4).every((x) => !x) && fika[5] > 5, `fikapausen delas bara ut till de två sista: ${fika.join('/')} %`)
+  },
+  /** Spöket spelas in, sparas, kör i kapp sig självt och slås. */
+  spoke() {
+    const b = bana('dag', 'tid'), f = foljare(b, { broms: true }), g = foljare(b, { broms: true, sladd: true }), min = (r) => Math.min(...r.alla.filter((h) => h.typ === 'varv').map((h) => h.tid))
+    const ett = regellopp({ lage: 'tid', varv: 2 }, (k) => f(k), { klar: (l) => l.fas === 'slut' }), s = ett.lopp.nyttSpoke()
+    ok(s && Math.abs(s.tid - min(ett)) < 1e-6 && Math.abs(s.data.length / 4 - s.tid * 20) < 3 && s.data.every(Number.isFinite), `bästa varvet sparas: ${r2(s?.tid)} s i ${s?.data.length / 4} lägen, ${Math.round(JSON.stringify(s.data.map((x) => Math.round(x * 100) / 100)).length / 1024)} kB`)
+    ok(ett.alla.filter((h) => h.typ === 'varv')[0].rekord, 'första varvet är ett rekord')
+    ok(ett.lopp.paket.every((p) => p > 0) && ett.alla.filter((h) => h.typ === 'paket').length === 0, 'inga paket i tidskörningen, bara bullarna')
+    // Kör om samma varv: då ska spöket ligga i karten
+    let langst = 0, sedd = 0
+    const igen = regellopp({ lage: 'tid', varv: 2, spoke: s }, (k, l) => { const q = l.spokeLage; if (q && k.varv === 0) { sedd++; if (s.tid === ett.alla.find((h) => h.typ === 'varv').tid) langst = Math.max(langst, Math.hypot(q.x - k.x, q.z - k.z)) } return f(k) }, { klar: (l) => l.fas === 'slut' })
+    ok(sedd > 1000 && langst < 1.2, `spöket syns, och samma körning ligger som mest ${r2(langst)} m ifrån`)
+    ok(igen.alla.filter((h) => h.typ === 'varv').every((h) => !h.rekord) || igen.lopp.nyttSpoke()?.tid < s.tid, 'lika fort är inget rekord')
+    const fort = regellopp({ lage: 'tid', varv: 2, spoke: s }, (k) => g(k), { klar: (l) => l.fas === 'slut' })
+    ok(fort.lopp.nyttSpoke()?.tid < s.tid && fort.alla.some((h) => h.typ === 'varv' && h.rekord), `den som sladdar slår det: ${r2(fort.lopp.nyttSpoke()?.tid)} s`)
+  },
+  /** Fri körning: inga varv, ingen nedräkning, slut när alla tio är hittade. */
+  frikorning() {
+    // Bullarna läggs på rad längs gatan, så att provet hinner köra förbi alla. Att de riktiga går att nå provas i `bana`
+    const b = bana('dag', 'fri'), rad = { ...b, gomda: b.gomda.map((_, i) => { const s = 15 + i * 10, p = b.punkt(s, b.punkter[Math.floor((s / b.langd) * b.punkter.length)].spar); return [p.x, p.z] }) }, l = skapaLopp(loppval({ lage: 'fri' }), rad), alla = [], f = foljare(b, { broms: true }), kvar = new Set(rad.gomda.map((_, i) => i))
+    ok(l.karts.length === 1 && l.fas === 'inflygning', 'ensam på gatan')
+    l.hoppaOver()
+    for (let n = 0; l.fas !== 'slut' && n < 90 / STEG; n++) { l.steg({ 0: f(l.karts[0]) }); for (const h of l.handelser()) { alla.push({ ...h }); if (h.typ === 'hittade') kvar.delete(h.nr) } }
+    const hitt = alla.filter((h) => h.typ === 'hittade')
+    ok(hitt.length === b.gomda.length && !kvar.size && hitt.at(-1).kvar === 0 && l.fas === 'slut' && l.karts[0].mal > 0, `${hitt.length} gömda bullar, sedan är det klart`)
+    ok(!alla.some((h) => h.typ === 'varv' || h.typ === 'sistaVarvet') && !alla.some((h) => h.typ === 'rakna' && h.n > 0), 'inga varv och ingen nedräkning')
+    // Fast bakom ett hus: tillbaka till asfalten
+    const r = regellopp({ lage: 'fri' }, (k, l) => styrning({ gas: 1, styr: l.tid > 4 ? 0.6 : 0, tillbaka: l.tid > 9 && l.tid < 9.1 }), { klar: (l) => l.tid > 9.3 })
+    ok(r.antal('tillbaka') >= 1 && b.underlag(r.lopp.karts[0].x, r.lopp.karts[0].z) === 'asfalt', 'tillbaka-knappen ställer en på asfalten')
+  },
+  /** Samma frö ger samma lopp, inga konstiga tal, och räkningen hinns med. */
+  hallbart() {
+    const kor1 = (fro) => { const r = ettLopp(loppval({ svarighet: 'vild', fro }), 'van', (l) => { for (const k of l.karts) if (!Number.isFinite(k.x + k.z + k.y + k.fart + k.rikt + k.strack)) throw new Error('inte ett tal') }); return r.tider.map((t) => t.toFixed(4)).join() }
+    const a = kor1(42), c = kor1(42), d = kor1(43)
+    ok(a === c && a !== d, 'samma frö ger exakt samma lopp, ett annat ger ett annat')
+    const l = skapaLopp(loppval({ svarighet: 'vild' }), bana(), { dator: true }); l.hoppaOver()
+    for (let i = 0; i < 10 / STEG; i++) { l.steg({}); l.handelser() }
+    let varst = 0; const t0 = performance.now()
+    for (let i = 0; i < 40 / STEG; i++) { const t = performance.now(); l.steg({}); l.handelser(); varst = Math.max(varst, performance.now() - t) }
+    const us = ((performance.now() - t0) / (40 / STEG)) * 1000
+    ok(us < 400, `${Math.round(us)} µs per steg med sex datorförare, alltså ${r2((us * 2) / 1000)} ms per bild i 60 b/s (värsta steget ${r1(varst)} ms)`)
   }
 })
 /** Vart en kart kan ta sig från mållinjen: fyllning i rutor om en halv meter mot banans egna väggar. */

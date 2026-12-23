@@ -43,14 +43,14 @@ export async function skapaHusB(ctx: Sammanhang): Promise<Del> {
   const F = former(), bodar = bodlista(), mitt = GRUPPER.map(([, n]) => { const p = F.filter((f) => n.includes(f.hus.nr)).map((f) => f.ram.o); return [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length] })
   for (const [i, [namn, nr]] of GRUPPER.entries()) {
     const l = new Lager()
-    for (const f of F) if (nr.includes(f.hus.nr)) { byggHus(l, f, grad); if (grad) await paus() }
+    for (const f of F) if (nr.includes(f.hus.nr)) { byggHus(l, f, grad); await paus() }
     for (const b of bodar) { const d = mitt.map((m) => Math.hypot(m[0] - b.poly[0][0], m[1] - b.poly[0][1])); if (d.indexOf(Math.min(...d)) === i) byggBod(l, b, grad) }
     klar(l, namn, true)
     await paus()
   }
 
-  const bak = bakhus([85, 130, 190][grad]), hall = (b: Bakhus) => (b.h.plats.o[1] < -62 ? 'norrut' : b.h.plats.o[0] > 0 ? 'osterut' : 'vasterut')
-  for (const h of ['norrut', 'osterut', 'vasterut']) { const l = new Lager(); bak.filter((b) => hall(b) === h).forEach((b) => byggBakhus(l, b)); klar(l, h, false); await paus() }
+  const bak = bakhus([80, 130, 175][grad]), hall = (b: Bakhus) => (b.h.plats.o[1] < -62 ? 'norrut' : b.h.plats.o[0] > 0 ? 'osterut' : 'vasterut')
+  for (const h of ['norrut', 'osterut', 'vasterut']) { const l = new Lager(); for (const [i, b] of bak.filter((b) => hall(b) === h).entries()) { byggBakhus(l, b); if (i % 16 === 15) await paus() } klar(l, h, false); await paus() }
 
   if (ljus.lampa.trianglar) lysnat.push(lagg(ljus.lampa.geometri(null, true), mat.lampa, 'lampor', false, 6))
   if (ljus.sken.trianglar) lysnat.push(lagg(ljus.sken.geometri(), mat.sken, 'sken', false, 5))

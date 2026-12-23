@@ -157,12 +157,13 @@ function fritt(bana: Bana, x: number, z: number) {
 
 /**
  * Var bågen står: så nära mållinjen som det går med båda fötterna fria från murar, häckar och lyktstolpar.
- * `ben` är stolparnas mitt i världen, så att reglerna kan göra dem fasta.
+ * Har banan egna mått på benen (`bana.bage`) gäller de. `ben` är stolparnas mitt i världen.
  */
 export function bagplats(bana: Bana): { matt: Bagmatt; ram: Matrix4; ben: { x: number; z: number; r: number }[] } {
   let bast = 1e9, s = 0
   const matt: Bagmatt = { vanster: 4, hoger: 4 }, p0 = bana.punkter[0]
-  for (const ds of [0, -0.4, 0.4, -0.8, 0.8, -1.2, 1.2]) {
+  if (bana.bage) { const [v, h] = bana.bage.map(([x, z]) => bana.narmast(x, z)); s = v.s > bana.langd / 2 ? v.s - bana.langd : v.s; matt.vanster = -v.sida; matt.hoger = h.sida }
+  else for (const ds of [0, -0.4, 0.4, -0.8, 0.8, -1.2, 1.2]) {
     const m = [p0.vanster, p0.hoger].map((kant, q) => { for (let o = kant + 0.35; o < kant + 1.8; o += 0.1) { const p = bana.punkt(ds, q ? o : -o); if (fritt(bana, p.x, p.z) > 0.4) return o } return 99 }), pris = abs(ds) + m[0] + m[1]
     if (pris < bast - 0.05) { bast = pris; s = ds; matt.vanster = min(m[0], p0.vanster + 0.4); matt.hoger = min(m[1], p0.hoger + 0.4) }
   }
@@ -254,7 +255,7 @@ function vimpelband(rep: { a: Vector3; b: Vector3; hang: number }[], snitslar: {
   const lin = (h: number) => [16, 8, 0].map((s) => { const v = ((h >> s) & 255) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 })
   const horn = (x: number, y: number, z: number, nx: number, nz: number, d: number, j: number, flax: number, fas: number, rand = -1) => { P.push(x, y, z); N.push(nx, 0, nz); C.push(...lin(d)); J.push(...lin(j)); V.push(flax, fas, rand); return P.length / 3 - 1 }
   for (const { a, b, hang } of rep) {
-    const l = a.distanceTo(b), kurva = (t: number) => v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - hang * 4 * t * (1 - t), a.z + (b.z - a.z) * t), dx = (b.x - a.x) / l, dz = (b.z - a.z) / l, fas = r() * 9, S = max(6, Math.round(l / (n ? 0.8 : 1.6)))
+    const l = a.distanceTo(b), kurva = (t: number) => v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - hang * 4 * t * (1 - t), a.z + (b.z - a.z) * t), dx = (b.x - a.x) / l, dz = (b.z - a.z) / l, fas = r() * 9, S = max(n ? 6 : 5, Math.round(l / (n ? 0.8 : 2.4)))
     // Snöret: en tunn trekantig sträng
     let forra: number[] | null = null
     for (let k = 0; k <= S; k++) {

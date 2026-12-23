@@ -37,7 +37,7 @@ export interface HusASpec {
   fro?: number
 }
 
-export const FARGER_66: HusASpec['farger'] = { fasad: '#b5ac9b', foder: '#eceae4', vindskiva: '#eeede9', stolpe: '#17191c', sockel: '#8a8982', tak: '#976056', plat: '#8f4f4a' }
+export const FARGER_66: HusASpec['farger'] = { fasad: '#b5ac9b', foder: '#eceae4', vindskiva: '#eeede9', stolpe: '#17191c', sockel: '#8a8982', tak: '#945d55', plat: '#8f4f4a' }
 
 const RAD = Math.PI / 180, Y: V3 = [0, 1, 0], NY: V3 = [0, -1, 0], X: V3 = [1, 0, 0], Z: V3 = [0, 0, 1], NX: V3 = [-1, 0, 0], NZ: V3 = [0, 0, -1]
 const { bredd: W, djup: D, takfot: H, takfotUtsprang: U, gavelUtsprang: Q, skarmtakHojd: S } = M, UB = M.utbygg, F = M.frontespis, G = M.garage
@@ -139,10 +139,10 @@ export function byggHusA(spec: HusASpec, ctx: Sammanhang): Del {
   const form = (namn: string): Pannform => (lag && baksida.has(namn) ? 'bak' : lag || baksida.has(namn) ? 'lag' : hog ? 'nara' : 'mellan')
   // Under snön syns bara de nedersta raderna och pannorna intill takfönstren
   const bar = (namn: string) => (u: number, v: number) => v < (hog ? 0.8 : 0.45) || (namn === 'huvudFram' && fonster.some((f) => Math.abs(u - f.u) < f.b / 2 + 0.3 && v > f.v - f.l / 2 - 0.6 && v < f.v + f.l / 2 + 0.3))
-  const nara: Record<string, (u: number, v: number) => number> = { huvudFram: (_, v) => 0.12 + 0.35 * Math.max(0, v / L - 0.75), frontV: () => 0.05, frontH: () => 0.05 }
+  const nara: Record<string, (u: number, v: number) => number> = { huvudFram: (_, v) => 0.12 + 0.35 * Math.max(0, v / L - 0.75), frontV: () => 0.06, frontH: () => 0.06, garageFram: () => 0.17 }
   for (const [namn, t] of Object.entries(fall)) {
     const synlig = !baksida.has(namn)
-    if (synlig || !spec.takyta) laggPannor(tak, t, { form: form(namn), farg: c.tak, patina: nara[namn] ?? (() => 0.12), rnd, dold: snotak, bar: bar(namn), antal: spec.takyta && 1 })
+    if (synlig || !spec.takyta) laggPannor(tak, t, { form: form(namn), farg: namn.startsWith('front') ? ton(c.tak, 1.08) : c.tak, patina: nara[namn] ?? (() => 0.12), rnd, dold: snotak, bar: bar(namn), antal: spec.takyta && 1 })
     // Mörkt undertak, som också kastar takets skugga
     const P = paTak(t)
     let bitar: number[][][] = [[[t.u0 - 0.08, 0.02], [t.u1 + 0.05, 0.02], [t.u1 + 0.05, t.L - 0.05 * 0.5], [t.u0 - 0.08, t.L - 0.05 * 0.5]]]
@@ -323,11 +323,13 @@ export function byggHusA(spec: HusASpec, ctx: Sammanhang): Del {
   // --- Snö --------------------------------------------------------------------------------------------
   const tat = hog ? 0.15 : lag ? 0.46 : 0.34, r2 = Math.SQRT1_2
   const dv = (p: V3) => (p[2] - U + p[0] + U) * r2, dh = (p: V3) => (p[2] - U + F.bredd + U - p[0]) * r2
+  /** Avstånd i plan till närmaste ränndal, som slutar där frontespisens nock möter taket. */
+  const tillDal = (p: V3) => Math.min(...[-U, F.bredd + U].map((x0) => { const ex = F.bredd / 2 - x0, ez = zApex - U, t = Math.min(1, Math.max(0, ((p[0] - x0) * ex + (p[2] - U) * ez) / (ex * ex + ez * ez))); return Math.hypot(p[0] - x0 - ex * t, p[2] - U - ez * t) }))
   const kant = 0.066, S0 = (t: Takfall, o: Omit<SnoVal, 'tat'>) => laggSno(sno, t, { tat, ...o })
   const huvhal = (spec.huvar ?? []).map((h) => { const v = (U - h.z + 0.12) / COS; return [h.x - 0.13, h.x + 0.13, v - 0.16, v + 0.16, 0] as [number, number, number, number, 0] })
-  S0(fall.huvudFram, { u0: -Q - kant, u1: W + Q + kant, fri: [true, true], tan: TAN, bort: [[dv, dh]], dal: (p) => Math.min(Math.abs(dv(p)), Math.abs(dh(p))), hal: [...fonster.map((f) => [f.u - f.b / 2 - 0.07, f.u + f.b / 2 + 0.07, f.v - f.l / 2 - 0.16, f.v + f.l / 2 + 0.06, 1] as [number, number, number, number, 1]), ...huvhal] })
-  S0(fall.frontV, { u0: zApex - 0.1, u1: FZ + kant, fri: [false, true], tan: TAN, inom: [dv], dal: (p) => Math.abs(dv(p)), ras: 0.6 })
-  S0(fall.frontH, { u0: -FZ - kant, u1: -zApex + 0.1, fri: [true, false], tan: TAN, inom: [dh], dal: (p) => Math.abs(dh(p)), ras: 0.5 })
+  S0(fall.huvudFram, { u0: -Q - kant, u1: W + Q + kant, fri: [true, true], tan: TAN, bort: [[dv, dh]], dal: tillDal, hal: [...fonster.map((f) => [f.u - f.b / 2 - 0.07, f.u + f.b / 2 + 0.07, f.v - f.l / 2 - 0.16, f.v + f.l / 2 + 0.06, 1] as [number, number, number, number, 1]), ...huvhal] })
+  S0(fall.frontV, { u0: zApex - 0.1, u1: FZ + kant, fri: [false, true], tan: TAN, inom: [dv], dal: tillDal, ras: 0.6 })
+  S0(fall.frontH, { u0: -FZ - kant, u1: -zApex + 0.1, fri: [true, false], tan: TAN, inom: [dh], dal: tillDal, ras: 0.5 })
   const grov = { tat: Math.max(tat, 0.2) }
   if (!lag || !bak) laggSno(sno, fall.huvudBak, { ...grov, u0: -W - Q - kant, u1: Q + kant, fri: [true, true], tan: TAN, bort: bak ? fallBort() : [] })
   if (harGarage) {

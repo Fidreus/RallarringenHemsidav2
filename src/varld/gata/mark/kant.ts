@@ -1,9 +1,9 @@
-/** Kantsten i betong mot gatan: en meter långa stenar, några centimeter höga vid gräset och nedsänkta vid uppfarterna. Riktig geometri längs asfaltens avlästa kant. */
+/** Kantsten i betong mot gatan: en meter långa stenar, några centimeter höga vid gräset och nedsänkta vid uppfarterna. Riktig geometri längs asfaltens avlästa kant, även mitt emot nr 66: där är kanten densamma i mark/. */
 import { BufferAttribute, BufferGeometry, Mesh, MeshStandardNodeMaterial } from 'three/webgpu'
 import { medSno, uSno } from '../../miljo'
 import { T, brus, lut, markTextur, type Nod } from '../../mark/brus'
 import type { Kvalitet } from '../../typer'
-import { F, KANTSTEN, avstRekt, klamp, mjuk, tillRam, type Karta } from './former'
+import { F, KANTSTEN, klamp, mjuk, tillRam, type Karta } from './former'
 import { hojdRam } from './nat'
 
 const BRED = 0.12, NER = 0.05
@@ -11,7 +11,7 @@ const BRED = 0.12, NER = 0.05
 const SNITT: [number, number, number, number][] = [[0, -1, -1, 0], [0.004, 0.8, -1, 0.15], [0.018, 1, -0.35, 0.94], [BRED - 0.01, 1, 0.2, 0.98], [BRED, 0.85, 1, 0.2], [BRED, -1, 1, 0]]
 
 export function skapaKantsten(k: Karta, kval: Kvalitet): Mesh {
-  const pos: number[] = [], nor: number[] = [], bag: number[] = [], idx: number[] = [], dl = kval === 'hog' ? 0.25 : 0.5
+  const pos: number[] = [], nor: number[] = [], bag: number[] = [], idx: number[] = [], dl = kval === 'hog' ? 0.25 : kval === 'mellan' ? 0.5 : 1
   for (const { linje, h } of KANTSTEN) {
     const p = linje.map((q) => tillRam(q[0], q[1])), punkter: [number, number][] = []
     for (let i = 1; i < p.length; i++) {
@@ -29,7 +29,7 @@ export function skapaKantsten(k: Karta, kval: Kvalitet): Mesh {
     for (let i = 0; i < punkter.length; i++) {
       const [x, z] = punkter[i], a = punkter[Math.max(0, i - 1)], b = punkter[Math.min(punkter.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
       if (i) s += Math.hypot(x - punkter[i - 1][0], z - punkter[i - 1][1])
-      if (avstRekt(x, z, k.hal) < 0.15 || (i && Math.hypot(x - punkter[i - 1][0], z - punkter[i - 1][1]) > 2)) { forra = -1; if (avstRekt(x, z, k.hal) < 0.15) continue }
+      if (i && Math.hypot(x - punkter[i - 1][0], z - punkter[i - 1][1]) > 2) forra = -1
       let ux = -(b[1] - a[1]) / l, uz = (b[0] - a[0]) / l
       if (k.prov(F.asfalt, x + ux * 0.4, z + uz * 0.4) > k.prov(F.asfalt, x - ux * 0.4, z - uz * 0.4)) { ux = -ux; uz = -uz }
       // Nedsänkt där uppfarten går ut

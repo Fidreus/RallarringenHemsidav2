@@ -59,6 +59,7 @@ const ROST: Record<ForarId, readonly [ton: number, ra: number]> = { rav: [1, 1],
 const MOTORER = 4 //    högst så många hörs samtidigt, spelarens egen inräknad
 const HORS = 34 //      meter. Längre bort är de andra tysta
 const SAMTIDIGA = 40 // korta toner som mest. Fler än så blir bara grötigt
+const BAKGRUND = 0.7 // motorer, däck och vind mot allt annat. Det som händer ska höras genom det som bara låter
 
 // Byggstenar ------------------------------------------------------------------------------------------
 
@@ -179,17 +180,17 @@ const MELODI = [
 const ACKORD = [[43, 59, 62, 67], [48, 60, 64, 67], [50, 60, 62, 66], [43, 59, 62, 67], [40, 59, 64, 67], [45, 60, 64, 69], [50, 60, 62, 66], [43, 59, 62, 67]]
 const ATTONDEL = 60 / 126 / 2, SLINGA = 64 * ATTONDEL
 
-/** Räknar fram slingan en gång. Den spelas två varv: första varvet börjar rent, det andra har efterklangen med sig och går att loopa. */
+/** Räknar fram slingan en gång. Det som klingar över slutet läggs i början, så att den går runt utan skarv. */
 async function slingan(jul: boolean): Promise<AudioBuffer> {
-  const takt = 32000, ctx = new OfflineAudioContext(1, Math.ceil(SLINGA * 2 * takt), takt), ut = ctx.createGain(), r = slump(8)
+  const takt = 32000, ctx = new OfflineAudioContext(1, Math.ceil((SLINGA + 1.4) * takt), takt), ut = ctx.createGain(), r = slump(8)
   ut.gain.value = 0.5
   ut.connect(ctx.destination)
   const brus = bruslada(ctx, 0.5, (q) => q() * 2 - 1)
   const slag = (t: number, d: number, g: number, a = 0.004) => { const e = ctx.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + a); e.gain.exponentialRampToValueAtTime(g * 0.001, t + d); e.gain.linearRampToValueAtTime(0, t + d + 0.01); e.connect(ut); return e }
   const ton = (t: number, f: number, d: number, g: number, typ: OscillatorType, a?: number, till?: AudioNode) => { const o = ctx.createOscillator(); o.type = typ; o.frequency.value = f; const e = slag(t, d, g, a); o.connect(till ?? e); if (till) till.connect(e); o.start(t); o.stop(t + d + 0.02) }
   const sus = (t: number, d: number, g: number, f: number) => { const b = ctx.createBufferSource(), h = ctx.createBiquadFilter(); b.buffer = brus; h.type = 'highpass'; h.frequency.value = f; b.connect(h).connect(slag(t, d, g, 0.002)); b.start(t, r() * 0.3); b.stop(t + d + 0.02) }
-  for (let v = 0; v < 2; v++) for (let i = 0; i < 64; i++) {
-    const t = (v * 64 + i + (i % 2 ? 0.14 : 0)) * ATTONDEL + 0.001 + r() * 0.004, m = MELODI[i], [bas, ...a] = ACKORD[i >> 3], lyft = 0.88 + r() * 0.2
+  for (let i = 0; i < 64; i++) {
+    const t = (i + (i % 2 ? 0.14 : 0)) * ATTONDEL + 0.001 + r() * 0.004, m = MELODI[i], [bas, ...a] = ACKORD[i >> 3], lyft = 0.88 + r() * 0.2
     if (m) {
       const f = not(m)
       ton(t, f, jul ? 0.9 : 0.42, 0.2 * lyft, 'sine')
@@ -200,12 +201,14 @@ async function slingan(jul: boolean): Promise<AudioBuffer> {
     if (i % 4 === 2) for (const n of a) for (const s of [0.997, 1.004]) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1300; ton(t, not(n) * s, 0.2, 0.022, 'sawtooth', 0.018, lp) }
     if (jul) { sus(t, 0.07, i % 2 ? 0.022 : 0.04, 6500); ton(t, 5210, 0.09, 0.006, 'sine'); ton(t, 6830, 0.08, 0.005, 'sine') } else sus(t, 0.035, i % 4 === 2 ? 0.05 : 0.016, 5200)
   }
-  return ctx.startRendering()
+  const b = await ctx.startRendering(), d = b.getChannelData(0), n = Math.round(SLINGA * takt)
+  for (let i = n; i < d.length; i++) d[i - n] += d[i]
+  return b
 }
 
 // --------------------------------------------------------------------------------------------------------
 
-type Skott = 'krock' | 'losdel' | 'landning' | 'gnista' | 'tick' | 'pip'
+type Skott = 'krock' | 'losdel' | 'landning' | 'gnista' | 'turbo' | 'pip'
 
 export function skapaLjud(val: LjudVal): Speljud {
   let ctx: BaseAudioContext | null = null, eget = false, kastad = false
@@ -215,8 +218,8 @@ export function skapaLjud(val: LjudVal): Speljud {
   let vitt!: AudioBuffer, knaster!: AudioBuffer
   let motorer: Motor[] = [], matta!: { skrik: Matta; skrik2: Matta; kras: Matta; rull: Matta; vind: Matta }, laddton!: Bordun, tjut!: Bordun, klippton!: Bordun
   let fasta: AudioNode[] = [], kallor: AudioScheduledSourceNode[] = [], ljudande = 0
-  let slinga: AudioBufferSourceNode | null = null, slingor: Partial<Record<Lage, Promise<AudioBuffer>>> = {}
-  const senast: Record<Skott, number> = { krock: -9, losdel: -9, landning: -9, gnista: -9, tick: -9, pip: -9 }
+  let slinga: { s: AudioBufferSourceNode; g: GainNode } | null = null, slingor: Partial<Record<Lage, Promise<AudioBuffer>>> = {}
+  const senast: Record<Skott, number> = { krock: -9, losdel: -9, landning: -9, gnista: -9, turbo: -9, pip: -9 }
 
   // Grunden --------------------------------------------------------------------------------------------
   function bygg(c: BaseAudioContext) {
@@ -229,9 +232,9 @@ export function skapaLjud(val: LjudVal): Speljud {
     spel.connect(summa); korta.connect(summa); sang.connect(summa)
     summa.connect(press).connect(tak).connect(ut).connect(c.destination)
     ut.gain.value = pa ? styrka : 0
-    spel.gain.value = pausad ? 0 : 1
+    spel.gain.value = pausad ? 0 : BAKGRUND
     korta.gain.value = 0.8
-    sang.gain.value = 0
+    sang.gain.value = 0.7
     rum.gain.value = 0.22
     // Gatan svarar kort: husen står tjugo meter bort.
     const f = c.sampleRate
@@ -356,6 +359,14 @@ export function skapaLjud(val: LjudVal): Speljud {
     const h = plats(k.x, k.z)
     return h.g < 0.05 ? null : kanal(niva * h.g * 0.8, h.sida, eko)
   }
+  /** Motorerna backar undan en stund, så att en fanfar hörs. */
+  function undan(sek: number) {
+    if (pausad) return
+    const t = nu()
+    spel.gain.cancelScheduledValues(t)
+    spel.gain.setTargetAtTime(BAKGRUND * 0.45, t, 0.08)
+    spel.gain.setTargetAtTime(BAKGRUND, t + sek, 0.3)
+  }
   const fick = (s: Skott, minst: number) => { const t = nu(); if (t - senast[s] < minst) return false; senast[s] = t; return true }
 
   // Ett ljud för varje händelse ---------------------------------------------------------------------------
@@ -365,7 +376,7 @@ export function skapaLjud(val: LjudVal): Speljud {
     if (!fick(h.mot === 'losdel' ? 'losdel' : 'krock', egen ? 0.09 : 0.16)) return
     const p = egen ? null : plats(h.x, h.z)
     if (p && p.g < 0.06) return
-    const c = kanal((0.35 + 0.65 * s) * (p ? p.g * 0.8 : 1), p ? p.sida : 0), v = 0.92 + rnd() * 0.16
+    const c = kanal((h.mot === 'kart' ? 0.12 + 0.88 * s : 0.35 + 0.65 * s) * (p ? p.g * 0.8 : 1), p ? p.sida : 0), v = 0.92 + rnd() * 0.16
     const duns = (f: number, g: number, d = 0.16) => ton(c, f * v * 1.5, f * v * 0.7, d, g, 'sine', 0, 0.003)
     const prassel = (g: number, f: number) => { for (let i = 0; i < 4; i++) sus(c, 'bandpass', f * (0.8 + rnd() * 0.5), f * 0.7, 0.8, 0.1 + rnd() * 0.12, g * (1 - i * 0.18), i * 0.045 + rnd() * 0.02, 0.012) }
     if (h.mot === 'kart') { duns(120, 0.55, 0.14); ton(c, 330 * v, 210 * v, 0.09, 0.22, 'triangle', 0, 0.002, 1500); sus(c, 'bandpass', 1300, 700, 1.2, 0.07, 0.3); return } // plast mot plast
@@ -434,7 +445,15 @@ export function skapaLjud(val: LjudVal): Speljud {
       }
       case 'hopp': { const c = vid(k, 0.75, 0); if (c) { ton(c, 190, 360 + 160 * (h.styrka ?? 0.3), 0.11, 0.3, 'sine', 0, 0.012); if ((h.styrka ?? 0) > 0.9 && egen) klang(c, not(84), 0.3, 0.16, 0.02) } return }
       case 'landning': { const s = h.styrka ?? 0.5; if (!fick('landning', 0.12)) return; const c = vid(k, 0.4 + 0.6 * s); if (c) { ton(c, 120, 52, 0.17, 0.6, 'sine', 0, 0.004); sus(c, 'lowpass', arstid === 'jul' ? 1500 : 800, 260, 0.6, 0.16, 0.4); if (s > 0.4) ton(c, 310, 180, 0.07, 0.12, 'triangle', 0.05, 0.004, 1200) } return }
-      case 'turbo': { const s = h.styrka ?? 0.6, c = vid(k, 0.55 + 0.35 * s); if (c) { sus(c, 'bandpass', 380, 2300, 0.8, 0.32 + 0.3 * s, 0.5, 0, 0.03); sus(c, 'lowpass', 520, 130, 0.7, 0.45, 0.5, 0, 0.012); ton(c, 130, 390, 0.3, 0.17, 'sawtooth', 0, 0.03, 1100); if (egen) ton(c, 392, 784, 0.18, 0.1, 'triangle', 0, 0.015) } return }
+      case 'turbo': {
+        const s = h.styrka ?? 0.6
+        if (!egen && !fick('turbo', 0.4)) return
+        const c = vid(k, 0.55 + 0.35 * s)
+        // Vindsuget kommer ungefär varje sekund när man ligger i rygg på någon: bara ett mjukt sus
+        if (c && s < 0.45) sus(c, 'bandpass', 620, 1700, 0.9, 0.3, 0.3, 0, 0.06)
+        else if (c) { sus(c, 'bandpass', 380, 2300, 0.8, 0.32 + 0.3 * s, 0.5, 0, 0.03); sus(c, 'lowpass', 520, 130, 0.7, 0.45, 0.5, 0, 0.012); ton(c, 130, 390, 0.3, 0.17, 'sawtooth', 0, 0.03, 1100); if (egen) ton(c, 392, 784, 0.18, 0.1, 'triangle', 0, 0.015) }
+        return
+      }
       case 'sladdstart': { const c = vid(k, 0.6, 0); if (c) { if (arstid === 'jul') sus(c, 'bandpass', 1500, 800, 0.8, 0.14, 0.4, 0, 0.01); else { ton(c, 980, 760, 0.09, 0.14, 'triangle', 0, 0.01, 2200); sus(c, 'bandpass', 1500, 1000, 3, 0.1, 0.3, 0, 0.008) } } return }
       case 'gnista': if (egen) { const c = kanal(0.55), b = h.niva === 2 ? 81 : 76; klang(c, not(b), 0.28, 0.24); klang(c, not(b + (h.niva === 2 ? 7 : 5)), 0.32, 0.22, 0.055); if (h.niva === 2) klang(c, not(b + 12), 0.4, 0.18, 0.11); sus(c, 'highpass', 5200, 7600, 0.7, 0.14, 0.09, 0, 0.004) } else if (fick('gnista', 0.3)) { const c = vid(k, 0.2); if (c) klang(c, not(76), 0.2, 0.2) } return
       case 'tillbaka': if (egen) { const c = kanal(0.6); ton(c, 330, 880, 0.3, 0.22, 'sine', 0, 0.02); [79, 84, 88].forEach((n, i) => klang(c, not(n), 0.3, 0.1, 0.18 + i * 0.06)) } return
@@ -443,7 +462,7 @@ export function skapaLjud(val: LjudVal): Speljud {
       case 'paket': { const c = vid(k, egen ? 0.7 : 0.35); if (c) { sus(c, 'highpass', 2600, 4800, 0.7, 0.1, 0.3, 0, 0.006); [76, 81].forEach((n, i) => klubba(c, not(n), 0.3, i * 0.06, 0.18)) } return }
       case 'fick': if (egen) { const c = kanal(0.65); [79, 83, 86].forEach((n, i) => klang(c, not(n), 0.35, 0.2, i * 0.055)) } return
       case 'varv': if (egen) { const c = kanal(0.7); klang(c, not(83), 0.6, 0.26); klang(c, not(79), 0.8, 0.26, 0.16); if (h.rekord) [86, 91, 95].forEach((n, i) => klang(c, not(n), 0.6, 0.18, 0.34 + i * 0.07)) } return
-      case 'sistaVarvet': if (egen) { const c = kanal(0.75); [67, 67, 67, 72, 76].forEach((n, i) => bleck(c, n, i > 2 ? 0.34 : 0.09, 0.3, 0.3 + [0, 0.12, 0.24, 0.36, 0.56][i])) } return
+      case 'sistaVarvet': if (egen) { undan(1.3); const c = kanal(1); [67, 67, 67, 72, 76].forEach((n, i) => bleck(c, n, i > 2 ? 0.34 : 0.09, 0.3, 0.3 + [0, 0.12, 0.24, 0.36, 0.56][i])) } return
       case 'mal': if (egen) fanfar(h.plats); else { const c = vid(k, 0.4); if (c) [72, 76].forEach((n, i) => klubba(c, not(n), 0.3, i * 0.1)) } return
       case 'hittade': { const c = kanal(0.75), b = 72 + (h.nr % 8); [0, 4, 7, 12].forEach((n, i) => klang(c, not(b + n), 0.4, 0.2, i * 0.06)); if (!h.kvar) fanfar(1) }
     }
@@ -451,6 +470,7 @@ export function skapaLjud(val: LjudVal): Speljud {
   /** Pallplats: stolt fanfar. Annars en kort och vänlig avslutning. */
   function fanfar(pl: number) {
     const c = kanal(0.85)
+    undan(pl <= 3 ? 2.4 : 1.4)
     if (pl <= 3) {
       const takt = 0.13
       for (const [n, t, d] of [[67, 0, 0.1], [67, 1, 0.1], [67, 2, 0.1], [72, 3, 0.42], [67, 6, 0.2], [72, 7.5, 0.2], [76, 9, 1.3]]) bleck(c, n, d, 0.34, t * takt)
@@ -549,22 +569,32 @@ export function skapaLjud(val: LjudVal): Speljud {
   }
 
   // Slingan och vad som ska höras ---------------------------------------------------------------------------
+  /** Tonar ut varvet som spelas. Ett nytt kan börja direkt, för varje varv har sin egen volym. */
+  function slutaSlinga() {
+    if (!slinga || !ctx) return
+    const { s, g } = slinga, t = nu()
+    slinga = null
+    g.gain.cancelScheduledValues(t)
+    g.gain.setTargetAtTime(0, t, 0.18)
+    s.stop(t + 1.2)
+    s.onended = () => { s.disconnect(); g.disconnect() }
+  }
   function sattSlinga() {
     if (!ctx || kastad) return
-    const vill = menyn && musik && pa, t = nu()
-    if (!vill) { sang.gain.setTargetAtTime(0, t, 0.18); if (slinga) { const s = slinga; slinga = null; s.stop(t + 1.2); s.onended = () => s.disconnect() } return }
+    const vill = menyn && musik && pa
+    if (!vill) return slutaSlinga()
     if (slinga) return
     const vald = arstid
     slingor[vald] ??= slingan(vald === 'jul')
     void slingor[vald]!.then((b) => {
       if (!ctx || kastad || slinga || !menyn || !musik || !pa || arstid !== vald) return
-      const s = ctx.createBufferSource()
-      s.buffer = b; s.loop = true; s.loopStart = SLINGA; s.loopEnd = SLINGA * 2
-      s.connect(sang)
-      sang.gain.cancelScheduledValues(nu())
-      sang.gain.setTargetAtTime(1, nu(), 0.12)
+      const s = ctx.createBufferSource(), g = ctx.createGain()
+      s.buffer = b; s.loop = true; s.loopEnd = SLINGA
+      s.connect(g).connect(sang)
+      g.gain.value = 0
+      g.gain.setTargetAtTime(1, nu(), 0.12)
       s.start()
-      slinga = s
+      slinga = { s, g }
     }).catch((e) => console.warn('Slingan gick inte att skapa', e))
   }
   const vaken = () => {
@@ -588,7 +618,7 @@ export function skapaLjud(val: LjudVal): Speljud {
 
   const api: Speljud = {
     get igang() { return !!ctx && ctx.state === 'running' },
-    get arstid() { return arstid }, set arstid(v) { if (v === arstid) return; arstid = v; if (slinga && ctx) { const s = slinga; slinga = null; sang.gain.setTargetAtTime(0, nu(), 0.1); s.stop(nu() + 0.6); s.onended = () => { s.disconnect(); sattSlinga() } } },
+    get arstid() { return arstid }, set arstid(v) { if (v === arstid) return; arstid = v; slutaSlinga(); sattSlinga() },
     get spelare() { return spelare }, set spelare(v) { spelare = v },
     get oron() { return oron }, set oron(v) { oron = v },
     get gas() { return gas }, set gas(v) { gas = v },
@@ -622,7 +652,7 @@ export function skapaLjud(val: LjudVal): Speljud {
       vaken()
     },
     meny(v) { menyn = v; sattSlinga() },
-    paus(v) { pausad = v; if (ctx) spel.gain.setTargetAtTime(v ? 0 : 1, nu(), 0.04) },
+    paus(v) { pausad = v; if (!ctx) return; spel.gain.cancelScheduledValues(nu()); spel.gain.setTargetAtTime(v ? 0 : BAKGRUND, nu(), 0.04) },
     klick(slag = 'val') {
       if (!ctx || !pa || sover()) return
       const c = kanal(0.45, 0, 0)
@@ -661,7 +691,7 @@ export function skapaLjud(val: LjudVal): Speljud {
       clearTimeout(sovtimer)
       document.removeEventListener('visibilitychange', synlig)
       if (!ctx) return
-      if (slinga) { slinga.stop(); slinga.disconnect(); slinga = null }
+      if (slinga) { slinga.s.stop(); slinga.s.disconnect(); slinga.g.disconnect(); slinga = null }
       for (const m of motorer) m.kasta()
       for (const m of Object.values(matta)) m.kasta()
       for (const b of [laddton, tjut, klippton]) b.kasta()
