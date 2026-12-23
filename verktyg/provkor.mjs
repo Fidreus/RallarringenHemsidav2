@@ -38,8 +38,8 @@ async function oppna(o = {}) {
   s.on('request', (r) => { if (!/^(http:\/\/localhost|data:|blob:)/.test(r.url())) fel.push(`[externt anrop] ${r.url()}`) })
   if (process.env.PROV_TOM) {
     const three = /"([^"]*three_webgpu[^"]*)"/.exec(await (await s.request.get(new URL('/src/varld/plats.ts', adress).href)).text())[1]
-    for (const [del, namn] of Object.entries({ hus: 'skapaHus66', oppningar: 'skapaOppningar', vaxter: 'skapaVaxter', jul: 'skapaJul', grannar: 'skapaGrannar', bilar: 'skapaBilar', mark: 'skapaMark', 'gata/mark': 'skapaGatumark', 'gata/husA': 'skapaHusA', 'gata/husB': 'skapaHusB' })) {
-      await s.route(new RegExp(`varld/${del}/index\\.ts`), (r) => r.fulfill({ contentType: 'text/javascript', body: `import { Group } from "${three}"; export const ${namn} = () => ({ grupp: new Group(), kasta() {} })` }))
+    for (const [del, namn] of Object.entries({ hus: 'skapaHus66', oppningar: 'skapaOppningar', vaxter: 'skapaVaxter', jul: 'skapaJul', grannar: 'skapaGrannar', bilar: 'skapaBilar', mark: 'skapaMark', 'gata/mark': 'skapaGatumark', 'gata/husA': 'skapaHusA', 'gata/husB': 'skapaHusB', 'gata/vaxter': 'skapaGatuvaxter', 'gata/prylar': 'skapaGatuprylar', 'gata/jul': 'skapaGatujul' })) {
+      await s.route(new RegExp(`varld/${del}/index\\.ts`), (r) => r.fulfill({ contentType: 'text/javascript', body: `import { Group } from "${three}"; export const ${namn} = () => ({ grupp: new Group(), kasta() {} }); export const gronska = () => 0, ytslag = () => 'gras'` }))
     }
   }
   await s.goto(adress + vag, { waitUntil: 'domcontentloaded' })
