@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useSpel } from '../spel/gokart/lager'
 import type { Lage } from '../varld/typer'
 import { adress, type Kvalitetsval } from './adress'
+import { Gatukarta } from './Gatukarta'
 import { useLager, type Fas } from './lager'
 import { Om } from './Om'
 import { Ritning } from './Ritning'
-import { forsokIgen, starta, stoppa, valjKvalitet, valjLage, valjVy } from './styr'
+import { forsokIgen, oppnaSpel, starta, stoppa, valjHus, valjKvalitet, valjLage, valjVy } from './styr'
 import { vyerFor } from './titta/vyer'
+
+const Spelrutor = lazy(() => import('../spel/gokart/ui/Spelrutor').then((m) => ({ default: m.Spelrutor })))
+const smal = () => matchMedia('(max-width: 720px)').matches
 
 const NIVAER: [Kvalitetsval, string][] = [['lag', 'Låg'], ['mellan', 'Mellan'], ['hog', 'Hög']]
 const FEL: Partial<Record<Fas, { text: string; knapp?: string }>> = {
@@ -37,8 +42,9 @@ function useHelskarm() {
 
 export function App() {
   const bild = useRef<HTMLDivElement>(null)
-  const { fas, andel, vad, lage, vy, kvalitet, niva, byter, bygger, besked } = useLager()
-  const [om, sattOm] = useState(false)
+  const { fas, andel, vad, lage, vy, hus, kvalitet, niva, byter, bygger, besked } = useLager()
+  const spelar = useSpel((s) => s.oppet), skede = useSpel((s) => s.skede)
+  const [om, sattOm] = useState(false), [karta, sattKarta] = useState(false)
   const skarm = useHelskarm()
 
   useEffect(() => {
@@ -53,12 +59,16 @@ export function App() {
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', lage === 'jul' ? '#101a2a' : '#d2ccc0')
   }, [lage])
 
+  useEffect(() => { if (spelar) sattKarta(false) }, [spelar])
+
   const fel = FEL[fas]
   const vyer = vyerFor(lage), procent = Math.round(andel * 100)
   return (
-    <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || undefined}>
+    <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || undefined} data-spel={spelar ? (skede === 'meny' ? 'meny' : 'kor') : undefined}>
       <main className="bild">
-        <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={`Rallarringen 66 ${lage === 'jul' ? 'i juletid' : 'på dagen'}. Vrid med piltangenterna, zooma med plus och minus.`} />
+        <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={`${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${lage === 'jul' ? 'i juletid' : 'på dagen'}. Vrid med piltangenterna, zooma med plus och minus.`} />
+        {spelar && <Suspense><Spelrutor /></Suspense>}
+        {karta && fas === 'klar' && <Gatukarta valt={hus} valj={(nr) => { valjHus(nr); if (smal()) sattKarta(false) }} stang={() => sattKarta(false)} />}
         <div className="vantan" data-klar={fas === 'klar' || undefined} aria-hidden={fas === 'klar'}>
           <div className="vantan-inne">
             <Ritning andel={fel ? 1 : 0.13 + 0.87 * andel} />
@@ -89,12 +99,16 @@ export function App() {
             </label>
           ))}
         </fieldset>
-        <nav className="vyer" aria-label="Vyer">
+        {!spelar && <nav className="vyer" aria-label="Vyer">
           {vyer.map((v) => (
             <button key={v.id} type="button" aria-pressed={vy === v.id} disabled={fas !== 'klar'} onClick={() => valjVy(v.id)}>{v.namn}</button>
           ))}
-        </nav>
-        <div className="verktyg">
+        </nav>}
+        {!spelar && <div className="gor">
+          <button type="button" className="knapp" disabled={fas !== 'klar'} aria-expanded={karta} onClick={() => sattKarta(!karta)}>{hus ? `Hus nr ${hus}` : 'Hitta ditt hus'}</button>
+          <button type="button" className="knapp kor" disabled={fas !== 'klar'} onClick={oppnaSpel}>Kör gokart</button>
+        </div>}
+        {!spelar && <div className="verktyg">
           <label className="kvalitet">
             <span>Bildkvalitet</span>
             <select value={kvalitet} disabled={fas !== 'klar'} onChange={(e) => void valjKvalitet(e.target.value as Kvalitetsval)}>
@@ -104,7 +118,7 @@ export function App() {
           </label>
           {document.fullscreenEnabled && <button type="button" onClick={skarm.vaxla}>{skarm.pa ? 'Avsluta helskärm' : 'Helskärm'}</button>}
           <button type="button" onClick={() => sattOm(true)}>Om sidan</button>
-        </div>
+        </div>}
       </header>
       {om && <Om stang={() => sattOm(false)} />}
     </div>

@@ -9,8 +9,10 @@ export interface Lager {
   andel: number
   vad: string
   lage: Lage
-  /** null = användaren har själv flyttat kameran. */
+  /** null = kameran står framför ett hus (`hus`), eller så har användaren själv flyttat den. */
   vy: VyId | null
+  /** Huset som valts på kartan. */
+  hus: number | null
   kvalitet: Kvalitetsval
   /** Nivån som visas just nu, när valet är automatiskt. */
   niva: Kvalitet | null
@@ -22,7 +24,7 @@ export interface Lager {
   besked: string
 }
 export const useLager = create<Lager>(() => ({
-  fas: 'laddar', andel: 0, vad: 'Startar', lage: adress.lage, vy: adress.vy, kvalitet: adress.kvalitet, niva: null, byter: false, bygger: false, besked: ''
+  fas: 'laddar', andel: 0, vad: 'Startar', lage: adress.lage, vy: adress.hus ? null : adress.vy, hus: adress.hus, kvalitet: adress.kvalitet, niva: null, byter: false, bygger: false, besked: ''
 }))
 export const satt = useLager.setState
 export const las = useLager.getState

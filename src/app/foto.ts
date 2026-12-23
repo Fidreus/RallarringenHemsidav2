@@ -8,7 +8,8 @@ import type { Lage } from '../varld/typer'
 import { adress } from './adress'
 import { overTaket, type Rakning } from './budget'
 import { satt } from './lager'
-import { VYER } from './titta/vyer'
+import { husvy } from './titta/hus'
+import { punkter, VYER } from './titta/vyer'
 
 export type Foto = {
   klar: boolean
@@ -20,19 +21,24 @@ export type Foto = {
 
 const bildruta = () => new Promise((r) => requestAnimationFrame(r))
 
-/** Namn i data/kameror.json, en av sidans vyer, eller "x,y,z,x,y,z,bildvinkel" (i husramen med ram=66). */
+/** Namn i data/kameror.json, en av sidans vyer, hus40 (platsen framför ett hus), eller "x,y,z,x,y,z,bildvinkel" (i husramen med ram=66). */
 function stall(v: Varld, namn: string) {
   const k = v.kamera
   v.sattUpplevelse(null)
   const ref = (kameror as Record<string, unknown>)[namn] as { pos: number[]; kvat: number[]; fov: number } | undefined
-  const vy = VYER.find((y) => y.id === namn), l = vy && (k.aspect < 0.8 ? vy.hog : vy)
+  const vy = VYER.find((y) => y.id === namn), l = vy && (k.aspect < 0.8 ? vy.hog : vy), hus = /^hus\d+$/.test(namn) ? husvy(Number(namn.slice(3)), k.aspect) : null
   if (ref) {
     k.position.fromArray(ref.pos)
     k.quaternion.copy(new Quaternion().fromArray(ref.kvat))
     k.fov = ref.fov
+  } else if (hus) {
+    k.position.copy(hus.fran)
+    k.lookAt(hus.mot)
+    k.fov = hus.fov
   } else if (l) {
-    k.position.copy(tillVarld(...l.fran))
-    k.lookAt(tillVarld(...l.mot))
+    const [fran, mot] = punkter(l)
+    k.position.copy(fran)
+    k.lookAt(mot)
     k.fov = l.fov
   } else {
     const t = namn.split(',').map(Number), punkt = (x: number, y: number, z: number) => (adress.ram66 ? tillVarld(x, y, z) : new Vector3(x, y, z))

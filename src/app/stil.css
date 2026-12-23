@@ -59,7 +59,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 /* Raden under bilden ---------------------------------------------------------- */
 .rad {
   display: grid;
-  grid-template-columns: auto auto 1fr auto;
+  grid-template-columns: auto auto 1fr auto auto;
   align-items: center;
   column-gap: 28px;
   min-height: 66px;
@@ -96,6 +96,27 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
 @media (hover: hover) {
   .vyer button:not(:disabled):hover, .verktyg button:hover { color: var(--markor); }
 }
+
+/* De två stora sakerna att göra */
+.gor { display: flex; gap: 10px; }
+.gor .knapp { white-space: nowrap; min-height: 44px; }
+.gor .kor { background: var(--markor); border-color: var(--markor); color: var(--yta); }
+@media (hover: hover) { .gor .kor:not(:disabled):hover { background: var(--text); border-color: var(--text); color: var(--panel); } }
+
+/* Hitta ditt hus -------------------------------------------------------------- */
+.karta { position: absolute; inset: 0 auto 0 0; z-index: 2; display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(430px, 100%); padding: 16px 18px 18px; background: var(--yta); border-right: 4px solid var(--foder); transition: background-color var(--ton), border-color var(--ton); }
+.karta-topp { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 10px; }
+.karta h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; }
+.karta .knapp { min-height: 38px; padding: 0 16px 1px; }
+.karta svg { width: 100%; height: 100%; min-height: 0; }
+.karta-vag path { fill: none; stroke: color-mix(in srgb, var(--text) 22%, var(--yta)); stroke-width: 6.5; stroke-linejoin: round; stroke-linecap: round; }
+.hus { cursor: pointer; outline: none; }
+.hus path { stroke: color-mix(in srgb, var(--text) 55%, transparent); stroke-width: 0.5; stroke-linejoin: round; transition: stroke-width 0.15s; }
+.hus text { font-size: 7.4px; font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.hus[aria-pressed='true'] path { stroke: var(--markor); stroke-width: 2.4; }
+.hus:focus-visible path { stroke: var(--markor); stroke-width: 2.4; stroke-dasharray: 3 1.4; }
+@media (hover: hover) { .hus:hover path { stroke: var(--markor); stroke-width: 1.8; } }
+@media (max-width: 720px) { .karta { width: 100%; border-right: 0; } }
 
 /* Väntan ---------------------------------------------------------------------- */
 .vantan { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; background: var(--yta); transition: opacity 1.1s ease-in-out, visibility 0s 1.1s, background-color var(--ton); }
@@ -134,30 +155,39 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
 .om .knapp { min-height: 38px; padding: 0 16px 1px; }
 
 /* Smalare skärmar ------------------------------------------------------------- */
-@media (max-width: 1080px) {
+@media (max-width: 1500px) {
   .rad { grid-template-columns: auto 1fr auto; row-gap: 0; padding-top: 12px; }
   .vaxel { justify-self: start; }
-  .vyer { grid-row: 2; grid-column: 1 / -1; justify-content: flex-start; }
+  .vyer { grid-row: 2; grid-column: 1 / 3; justify-content: flex-start; }
+  .verktyg { grid-row: 2; grid-column: 3; justify-content: flex-end; }
+}
+@media (max-width: 1080px) {
+  .vyer { grid-column: 1 / -1; }
+  .verktyg { grid-row: 3; grid-column: 1 / -1; justify-content: flex-start; }
 }
 @media (max-width: 720px) {
   :root { --kant: 9px; }
   .rad { grid-template-columns: 1fr auto; padding: 12px 3px 4px; }
   h1 { font-size: 25px; }
   .vaxel { justify-self: end; }
-  .vyer { justify-content: space-between; gap: 0 9px; flex-wrap: wrap; padding-top: 4px; }
+  .gor { grid-row: 2; grid-column: 1 / -1; padding-top: 12px; }
+  .gor .knapp { flex: 1; padding-inline: 10px; }
+  .vyer { grid-row: 3; gap: 0 18px; flex-wrap: wrap; padding-top: 4px; }
   .vyer button { font-size: min(16px, 4.27vw); }
-  .verktyg { grid-column: 1 / -1; justify-content: space-between; gap: 14px; }
+  .verktyg { grid-row: 4; justify-content: space-between; gap: 14px; }
   .om-inne { padding: 22px 20px 24px; }
   .om dl div { grid-template-columns: 1fr; gap: 0; }
 }
 /* Telefon på tvären: låt bilden få höjden. */
 @media (max-height: 480px) and (min-width: 600px) {
   :root { --kant: 8px; }
-  .rad { grid-template-columns: auto 1fr auto; column-gap: 18px; min-height: 46px; padding: 2px; }
-  .vyer { grid-row: auto; grid-column: auto; gap: 16px; padding: 0; justify-content: center; }
+  .rad { grid-template-columns: auto 1fr auto auto; column-gap: 16px; min-height: 46px; padding: 2px; }
+  .vyer { grid-row: auto; grid-column: auto; gap: 14px; padding: 0; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+  .gor { grid-row: auto; grid-column: auto; padding: 0; }
+  .gor .knapp { font-size: 14px; padding-inline: 12px; }
   .vyer button, .verktyg { font-size: 14px; }
-  h1, .kvalitet span { display: none; }
-  .verktyg { grid-column: auto; gap: 14px; }
+  h1, .kvalitet { display: none; }
+  .verktyg { grid-row: auto; grid-column: auto; gap: 14px; }
 }
 
 .ram[data-helskarm] { padding: 0; grid-template-rows: 1fr; }
@@ -165,6 +195,11 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
 /* I helskärm ligger raden över bilden och behöver egen botten. En aning genomskinlig: Chromium klipper annars duken fel under en helt tät yta. */
 .ram[data-helskarm] .rad { background: color-mix(in srgb, var(--panel) 97%, transparent); position: absolute; inset: auto 0 0; padding-inline: 20px; padding-bottom: max(6px, env(safe-area-inset-bottom)); transform: translateY(101%); transition: transform 0.35s ease; }
 .ram[data-helskarm][data-framme] .rad, .ram[data-helskarm] .rad:hover, .ram[data-helskarm] .rad:has(:focus-visible) { transform: none; }
+
+/* Spelet: raden är kvar i menyn (dag eller jul), och borta när man kör. */
+.ram[data-spel='kor'] { padding: 0; grid-template-rows: 1fr; }
+.ram[data-spel='kor'] .rad { display: none; }
+.ram[data-spel='kor'] .bild { outline-width: 0; box-shadow: none; }
 
 .ram[data-ui='nej'] { padding: 0; grid-template-rows: 1fr; }
 .ram[data-ui='nej'] .rad { display: none; }

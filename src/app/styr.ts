@@ -1,5 +1,6 @@
 /** Kopplar ihop världen och gränssnittet. Laddas först när sidans ram redan syns. */
 import type { Varld } from '../varld/varld'
+import { spel, useSpel } from '../spel/gokart/lager'
 import type { Kvalitet, Lage } from '../varld/typer'
 import { adress, skrivAdress, type Kvalitetsval } from './adress'
 import { gissaNiva } from './gissa'
@@ -9,6 +10,7 @@ import { hittaVy, vyerFor, type VyId } from './titta/vyer'
 
 let varld: Varld | null = null
 let titta: Titta | null = null
+let Titta_: typeof Titta | null = null // laddas tillsammans med världen
 let hallare: HTMLElement | null = null
 let omgang = 0
 /** Nivån som automatiken landade på, så att en omladdning börjar rätt. Lagringen kan vara spärrad, då räcker minnet sidan ut. */
@@ -40,12 +42,15 @@ const gissaKvalitet = (): Kvalitet => forut() ?? gissaNiva({
   pekskarm: matchMedia('(pointer: coarse)').matches
 })
 
+const nyTitta = (inledning = false) => new Titta_!({ vy: las().hus ? null : las().vy ?? 'gatan', hus: las().hus, inledning, rord: () => { satt({ vy: null, hus: null }); spara() } })
+
 export async function starta(el: HTMLElement) {
   hallare = el
   const nr = ++omgang, s = las(), foto = adress.foto
   satt({ fas: 'laddar', andel: 0, vad: 'Startar', byter: false, bygger: false, besked: '' })
   try {
     const [{ Varld, harWebGL2 }, { Titta, stallVy }] = await Promise.all([import('../varld/varld'), import('./titta/titta')])
+    Titta_ = Titta
     if (nr !== omgang) return
     if (!harWebGL2()) return satt({ fas: 'saknas' })
     const kvalitet = s.kvalitet !== 'auto' ? s.kvalitet : foto ? 'hog' : gissaKvalitet()
@@ -54,7 +59,7 @@ export async function starta(el: HTMLElement) {
       behallare: el, lage: s.lage, kvalitet, webgpu: adress.webgpu,
       automatik: s.kvalitet === 'auto' && !foto,
       tathet: foto ? 1 : undefined,
-      stallKamera: (k) => stallVy(k, s.vy, k.aspect),
+      stallKamera: (k) => stallVy(k, s.vy, s.hus, k.aspect),
       forlopp: (andel, vad) => nr === omgang && satt({ andel, vad }),
       forlorad: () => {
         if (nr !== omgang) return
@@ -73,14 +78,14 @@ export async function starta(el: HTMLElement) {
     if (nr !== omgang) return v.kasta()
     varld = v
     if (adress.prov) (window as never as { __varld: Varld }).__varld = v
-    titta = new Titta({ vy: s.vy ?? 'gatan', inledning: !foto && nr === 1, rord: () => satt({ vy: null }) })
-    v.sattUpplevelse(titta)
+    v.sattUpplevelse((titta = nyTitta(!foto && nr === 1 && !adress.spel)))
     if (foto) return await (await import('./foto')).fotografera(v)
     v.start()
     satt({ fas: 'klar', besked: 'Bilden är klar' })
     // Användaren kan ha bytt läge medan allt laddades.
     if (las().lage !== s.lage) void valjLage(las().lage)
-    if (las().vy !== s.vy && las().vy) titta.gaTill(las().vy!)
+    if (las().vy !== s.vy || las().hus !== s.hus) titta.gaTill(las().vy, las().hus)
+    if (adress.spel && nr === 1) oppnaSpel()
   } catch (e) {
     console.error(e)
     if (nr === omgang && las().fas !== 'forlorad') satt({ fas: 'fel' })
@@ -109,7 +114,7 @@ export function forsokIgen() {
 }
 
 export async function valjLage(lage: Lage) {
-  const vy = las().vy, finns = !vy || vyerFor(lage).some((v) => v.id === vy)
+  const { vy } = las(), finns = !vy || vyerFor(lage).some((v) => v.id === vy)
   satt({ lage, vy: finns ? vy : 'gatan', byter: !!varld })
   spara()
   if (!varld) return
@@ -118,9 +123,41 @@ export async function valjLage(lage: Lage) {
 }
 
 export function valjVy(vy: VyId) {
-  satt({ vy, besked: hittaVy(vy, las().lage).namn })
+  satt({ vy, hus: null, besked: hittaVy(vy, las().lage).namn })
   spara()
   titta?.gaTill(vy)
+}
+
+export function valjHus(hus: number) {
+  satt({ hus, vy: null, besked: `Nummer ${hus}` })
+  spara()
+  titta?.gaTill(null, hus)
+}
+
+/** Gokartspelet laddas först när någon vill köra. Rutorna (Spelrutor) visas av sidan så länge spelet är öppet. */
+export function oppnaSpel() {
+  const v = varld, nr = omgang
+  if (!v || las().fas !== 'klar' || useSpel.getState().oppet) return
+  spel.oppna(las().lage)
+  spara()
+  import('../spel/gokart').then(({ Gokart }) => {
+    if (nr !== omgang) return
+    if (!useSpel.getState().oppet) return spara() // stängt innan det hann laddas
+    titta = null
+    v.sattUpplevelse(new Gokart({ lamna: () => void lamnaSpel(v) }))
+  }).catch((e) => {
+    console.error(e)
+    spel.avsluta()
+    satt({ besked: 'Spelet gick inte att ladda. Försök igen.' })
+  })
+}
+
+function lamnaSpel(v: Varld) {
+  spara()
+  return v.overtona(() => {
+    if (v !== varld || useSpel.getState().oppet) return // öppnat igen under tiden
+    v.sattUpplevelse((titta = nyTitta()))
+  }, 0.6)
 }
 
 export async function valjKvalitet(kvalitet: Kvalitetsval) {
@@ -130,6 +167,6 @@ export async function valjKvalitet(kvalitet: Kvalitetsval) {
 }
 
 function spara() {
-  const { lage, vy, kvalitet } = las()
-  skrivAdress({ lage, vy, kvalitet })
+  const { lage, vy, hus, kvalitet } = las()
+  skrivAdress({ lage, vy, hus, kvalitet, spel: useSpel.getState().oppet })
 }

@@ -24,7 +24,7 @@ for (let i = 0; !las; i++) {
 const slapp = () => { try { unlinkSync(las) } catch {} }
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { slapp(); process.exit(1) })
 
-const TID = Number(process.env.PROV_TID ?? 90) * 1000
+const TID = Number(process.env.PROV_TID ?? 120) * 1000
 const fel = [], prov = []
 const lasare = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 
@@ -38,7 +38,7 @@ async function oppna(o = {}) {
   s.on('request', (r) => { if (!/^(http:\/\/localhost|data:|blob:)/.test(r.url())) fel.push(`[externt anrop] ${r.url()}`) })
   if (process.env.PROV_TOM) {
     const three = /"([^"]*three_webgpu[^"]*)"/.exec(await (await s.request.get(new URL('/src/varld/plats.ts', adress).href)).text())[1]
-    for (const [del, namn] of Object.entries({ hus: 'skapaHus66', oppningar: 'skapaOppningar', vaxter: 'skapaVaxter', jul: 'skapaJul', grannar: 'skapaGrannar', bilar: 'skapaBilar', mark: 'skapaMark' })) {
+    for (const [del, namn] of Object.entries({ hus: 'skapaHus66', oppningar: 'skapaOppningar', vaxter: 'skapaVaxter', jul: 'skapaJul', grannar: 'skapaGrannar', bilar: 'skapaBilar', mark: 'skapaMark', 'gata/mark': 'skapaGatumark', 'gata/husA': 'skapaHusA', 'gata/husB': 'skapaHusB' })) {
       await s.route(new RegExp(`varld/${del}/index\\.ts`), (r) => r.fulfill({ contentType: 'text/javascript', body: `import { Group } from "${three}"; export const ${namn} = () => ({ grupp: new Group(), kasta() {} })` }))
     }
   }
@@ -123,6 +123,40 @@ try {
     await lugn(s)
     await bild(s, '6-kvalitet')
     return (await s.evaluate(() => window.__varld.kvalitet)) === ny && s.url().includes(`kvalitet=${ny}`) ? `${nu} till ${ny}` : false
+  })
+  await steg('Hitta ditt hus: kartan flyttar kameran till nr 40', async () => {
+    const a = await kamera(s)
+    await s.getByRole('button', { name: 'Hitta ditt hus' }).click()
+    await s.locator('.karta').waitFor()
+    await bild(s, '6-karta')
+    await s.getByRole('button', { name: 'Nummer 40', exact: true }).click()
+    const b = await stilla(s)
+    if (await s.locator('.karta').count()) await s.keyboard.press('Escape')
+    await s.locator('.karta').waitFor({ state: 'detached' })
+    await bild(s, '6-hus40')
+    return s.url().includes('hus=40') && (await s.getByRole('button', { name: 'Hus nr 40' }).isVisible()) ? `flyttad ${avstand(a, b).toFixed(1)} m` : false
+  })
+  await steg('gokart: menyn, kör, pausa och tillbaka till gatan', async () => {
+    const skede = (v) => s.locator(`.rr[data-skede=${v}]`).waitFor(), fore = await kamera(s)
+    await s.getByRole('button', { name: 'Kör gokart' }).click()
+    await skede('meny')
+    await s.waitForTimeout(4000)
+    await bild(s, '6-spelmeny')
+    await s.getByRole('button', { name: 'Kör', exact: true }).click()
+    await skede('kor')
+    if (await s.locator('.rad').isVisible()) return false
+    await s.waitForTimeout(6000)
+    await bild(s, '6-spel')
+    await s.keyboard.press('Escape')
+    await skede('paus')
+    await bild(s, '6-spelpaus')
+    await s.getByRole('button', { name: 'Byt förare eller läge' }).click()
+    await skede('meny')
+    await s.getByRole('button', { name: 'Tillbaka till gatan' }).click()
+    await s.locator('.rr').waitFor({ state: 'detached' })
+    await s.waitForTimeout(1500)
+    const b = await stilla(s)
+    return avstand(fore, b) < 0.1 && !s.url().includes('spel=') ? 'kameran står där den stod' : `kameran ${fore} blev ${b}`
   })
   await steg('Om sidan öppnas och stängs med tangentbordet', async () => {
     await s.getByRole('button', { name: 'Om sidan' }).focus()

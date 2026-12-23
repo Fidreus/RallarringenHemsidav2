@@ -29,11 +29,12 @@ export function Om({ stang }: { stang(): void }) {
           <h2 id="om-rubrik">Om sidan</h2>
           <button type="button" className="knapp" onClick={() => ruta.current?.close()}>Stäng</button>
         </div>
-        <p>En modell av Rallarringen 66 i Växjö och gatan utanför, på dagen och i juletid. Huset och tomten är uppmätta i foton. Resten av området kommer från kartan. Husets baksida och det som inte syns på fotona är gissat.</p>
+        <p>Rallarringen i Växjö, på dagen och i juletid. Husen, tomterna och gatan är uppmätta i flygfoton, drönarfoton och en film uppifrån. Det som inte syns där är gissat, till exempel en del dörrar, fönster och trädgårdar. Stämmer något inte med ditt hus? Säg till, så rättas det.</p>
+        <p>Gokartarna kör ett kort varv på gatan utanför nummer 66. Förarna är påhittade.</p>
 
         <h3>Så rör du dig</h3>
         <dl>
-          <div><dt>Mus</dt><dd>Dra för att vrida. Rulla för att komma närmare. Dra med höger knapp för att flytta i sidled.</dd></div>
+          <div><dt>Mus</dt><dd>Dra för att vrida. Rulla för att komma närmare. Dra med höger knapp för att flytta dig längs gatan.</dd></div>
           <div><dt>Pekskärm</dt><dd>Dra med ett finger för att vrida. Använd två fingrar för att zooma och flytta.</dd></div>
           <div><dt>Tangentbord</dt><dd>Piltangenterna vrider och höjer. Plus och minus ändrar avståndet.</dd></div>
         </dl>
