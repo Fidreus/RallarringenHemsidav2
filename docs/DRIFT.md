@@ -41,7 +41,7 @@ Sidan har varit igång så här sedan 23 december 2026. Är den redan driftsatt 
 | Certifikat | Let's Encrypt genom certresolvern `letsencrypt` (`httpChallenge`), ett för båda namnen. Traefik förnyar det själv |
 | DNS | Azure DNS. `rallarringen.se` är en A-post med adressen hemma, `www` en CNAME till `home.idreus.se` |
 | Cloudflare | Används inte. Vill ägaren ha det senare: se Om Cloudflare ska stå framför |
-| Koden | `/mnt/user/appdata/rallarringen-kod`, grenen `claude/charming-davinci-wr3j7v`. `main` innehåller bara en README |
+| Koden | `/mnt/user/appdata/rallarringen-kod`, hämtad från grenen `claude/charming-davinci-wr3j7v`. Sedan kvällen den 23 december 2026 ligger den provade versionen på `main`. Hämta därifrån: på den andra grenen kan det ligga sådant som inte är färdigt |
 
 `docker-compose.dmz.yml` ger containern dess adress. Raden `COMPOSE_FILE` i `.env` gör att den alltid är med, så kommandona skrivs som vanligt. Det här står i `.env`:
 
@@ -161,7 +161,7 @@ Visa den öppna delen, som ska till GitHub:
 cat /root/.ssh/rallarringen.pub
 ```
 
-**Ägaren gör:** öppna projektet på GitHub, Settings, Deploy keys, Add deploy key. Klistra in raden, kalla den Unraid och låt rutan Allow write access vara tom. Tala om för agenten vad kontot som äger projektet heter, och vilken gren som är den färdiga. Här nedan står de som `KONTO` och `GREN`. I december 2026 var kontot `Fidreus` och grenen `claude/charming-davinci-wr3j7v`, för `main` innehöll bara en README.
+**Ägaren gör:** öppna projektet på GitHub, Settings, Deploy keys, Add deploy key. Klistra in raden, kalla den Unraid och låt rutan Allow write access vara tom. Tala om för agenten vad kontot som äger projektet heter, och vilken gren som är den färdiga. Här nedan står de som `KONTO` och `GREN`. Kontot är `Fidreus` och grenen `main`.
 
 Hämta:
 
@@ -613,7 +613,7 @@ docker image ls rallarringen
 3. Hämta den nya koden. Finns nyckeln från steg 2 på Unraid:
 
 ```
-git pull --ff-only
+git pull --ff-only origin main
 ```
 
 Koden kopierades hit utan nyckel i december 2026. Är det fortfarande så säger git `Permission denied (publickey)`. Då finns det två sätt. Det ena är att skapa nyckeln som i steg 2, låta ägaren lägga in den på GitHub och tala om för git att den ska användas:
@@ -625,7 +625,7 @@ git config core.sshCommand "ssh -i /root/.ssh/rallarringen -o IdentitiesOnly=yes
 Det andra är en git-kopia från en dator som har koden. Kör de här två där, i projektets mapp:
 
 ```
-git bundle create /tmp/rallarringen.bundle claude/charming-davinci-wr3j7v
+git fetch origin main:refs/remotes/origin/main && git bundle create /tmp/rallarringen.bundle origin/main
 ```
 
 ```
@@ -635,7 +635,7 @@ scp /tmp/rallarringen.bundle root@172.17.1.5:/tmp/
 Och sedan den här på Unraid:
 
 ```
-git pull --ff-only /tmp/rallarringen.bundle claude/charming-davinci-wr3j7v
+git pull --ff-only /tmp/rallarringen.bundle refs/remotes/origin/main
 ```
 
 Första gången kan git säga att `docker-compose.dmz.yml` skulle skrivas över. Den lades dit för hand innan den fanns i projektet. Flytta undan den och hämta igen:
