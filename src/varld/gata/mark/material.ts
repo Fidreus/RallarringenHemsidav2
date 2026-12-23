@@ -3,9 +3,10 @@
  * så att ytan fortsätter över kanten till den färdiga marken runt nr 66. Vilken yta som gäller avgörs per bildpunkt ur avståndsfälten (former.ts).
  */
 import {
-  ClampToEdgeWrapping, Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, UnsignedByteType, type Texture
+  ClampToEdgeWrapping, Color, DataArrayTexture, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, UnsignedByteType, type Texture
 } from 'three/webgpu'
 import { T, brus, lut, markTextur, type Nod } from '../../mark/brus'
+import { utanLampskugga } from '../../ljus/lampskugga'
 import { textur } from '../../texturer'
 import type { Kvalitet } from '../../typer'
 import { LOST, type Hal, type Karta } from './former'
@@ -25,12 +26,23 @@ const bildtextur = (d: Uint8Array, b: number, h: number, slag: 'mjuk' | 'fin' | 
   t.needsUpdate = true
   return t
 }
+/** De två avståndskartorna som skikt i en och samma textur: ett grafikkort tillåter bara 16 texturer per shader, och markens material behöver många. */
+function skikt(a: Uint8Array, c: Uint8Array, b: number, h: number) {
+  const d = new Uint8Array(a.length * 2)
+  d.set(a); d.set(c, a.length)
+  const t = new DataArrayTexture(d, b, h, 2)
+  t.format = RGBAFormat; t.type = UnsignedByteType
+  t.wrapS = t.wrapT = ClampToEdgeWrapping
+  t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter
+  t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true
+  return t
+}
 /** Medelfärg per sort när inget är avläst. Linjärt. */
 const GRUND = { marksten: [0.262, 0.256, 0.242], sten: [0.36, 0.345, 0.315], tra: [0.235, 0.2, 0.16], grus: [0.24, 0.228, 0.214], rabatt: [0.07, 0.047, 0.032], asfalt: [0.24, 0.24, 0.236], gras: [0.05, 0.1, 0.02] } as const
 const TYP = { vanlig: 0, hel: 1, armerad: 2, overgang: 3, kuller: 0 } as const
 
 export async function kartnoder(k: Karta, kval: Kvalitet, paus: () => Promise<void> | void): Promise<Kartnoder> {
-  const tA = bildtextur(k.A, k.b, k.h, 'fin'), tB = bildtextur(k.B, k.b, k.h, 'fin'), tI = bildtextur(k.I, k.b, k.h, 'exakt'), tG = bildtextur(k.G.d, k.G.b, k.G.h, 'mjuk')
+  const tAB = skikt(k.A, k.B, k.b, k.h), tI = bildtextur(k.I, k.b, k.h, 'exakt'), tG = bildtextur(k.G.d, k.G.b, k.G.h, 'mjuk')
   // Ytbitarnas egna färger och riktningar: rad 0 färg och storlek, rad 1 riktning, läge i sidled och typ, rad 2 färg och storlek på grus och rabatter
   const d = new Uint16Array(256 * 4 * 4), c = new Color(), satt = (i: number, rad: number, v: number[]) => v.forEach((x, q) => { d[(rad * 256 + i) * 4 + q] = DataUtils.toHalfFloat(x) })
   satt(0, 0, [...GRUND.marksten, 0.4]); satt(0, 1, [1, 0, 0, 0]); satt(0, 2, [...GRUND.grus, 1])
@@ -54,11 +66,11 @@ export async function kartnoder(k: Karta, kval: Kvalitet, paus: () => Promise<vo
   const uv = (p: Nod): Nod => T.vec2(vik(p.x, k.kx, k.ux), vik(p.y, k.kz, k.uz)), meter = (v: Nod): Nod => v.mul(2.55).sub(1.28)
   return {
     hal: k.hal,
-    a: (p) => meter(T.texture(tA, uv(p))), b: (p) => meter(T.texture(tB, uv(p))), id: (p) => T.texture(tI, uv(p)).level(0),
+    a: (p) => meter(T.texture(tAB, uv(p)).depth(0)), b: (p) => meter(T.texture(tAB, uv(p)).depth(1)), id: (p) => T.texture(tI, uv(p)).level(0),
     bit: (id, rad) => T.texture(tP, T.vec2(id.mul(255).add(0.5).div(256), (rad + 0.5) / 4)).level(0),
     /** x = läge i sidled (m), y = spår 0..1, z = avstånd till kanten på nyare asfalt, w = avstånd till kanten på remsan mot tomterna. */
     gata: (p) => { const v = T.texture(tG, p.sub(T.vec2(k.G.x0, k.G.z0)).div(T.vec2(k.G.b * k.G.s, k.G.h * k.G.s))).toVar(); return T.vec4(v.x.mul(255).sub(128).div(31), v.y, meter(v.z), meter(v.w)) },
-    sten: m.tex, stensida: m.sida, texturer: [tA, tB, tI, tG, tP, m.tex]
+    sten: m.tex, stensida: m.sida, texturer: [tAB, tI, tG, tP, m.tex]
   }
 }
 
@@ -129,7 +141,7 @@ export function gatumaterial(k: Kartnoder, kval: Kvalitet) {
   const l = a.l.mul(styrka).add(litet.zw.sub(0.5).mul(0.05)).add(T.vec2(0, spricka.mul(0.5).mul(T.smoothstep(0.02, 0.004, d))))
   const s = snolager(p, { V: T.mix(kant, -1, tvars), S: B.z.negate(), E: B.w.negate(), lage: G.x, spar: gata }, kval !== 'lag')
   laggSno(m, s, p, f, T.float(0.93).sub(strak.mul(0.06)).sub(fukt.mul(0.34)).add(jord.mul(0.05)), l, { vat: 0.36, glans: 0.62 })
-  return medLyktsken(m)
+  return medLyktsken(utanLampskugga(m))
 }
 
 export function stenmaterial(k: Kartnoder, kval: Kvalitet) {
@@ -175,7 +187,7 @@ export function stenmaterial(k: Kartnoder, kval: Kvalitet) {
   laggSno(m, s, p, f, T.mix(T.mix(T.float(0.86), 0.78, arTra), 0.97, fog), lv, { vat: 0.55, glans: 0.5 })
   m.aoNode = T.mix(1, 0.45, fog.mul(nar).mul(s.x.oneMinus()))
   m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2
-  return medLyktsken(m)
+  return medLyktsken(utanLampskugga(m))
 }
 
 /** Gräsmark, grus och rabatter, och ängen och skogsmarken längre bort. */
@@ -212,5 +224,5 @@ export function gronmaterial(k: Kartnoder, kval: Kvalitet) {
   laggSno(m, s, p, f, T.float(0.96), T.mix(g.l.mul(0.8), t.l.mul(1.1), los), { vat: 0.61, glans: 0.75, glitter: !lag })
   m.aoNode = T.mix(1, t.h.mul(0.8).add(0.4).min(1), los.mul(s.x.oneMinus()))
   m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 2
-  return medLyktsken(m)
+  return medLyktsken(utanLampskugga(m))
 }

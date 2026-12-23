@@ -2,7 +2,7 @@
  * Skuggor från husets utelampor i julläget. I 'hog' en kubkarta per lampa som ritas en gång och sedan ligger still.
  * På de andra nivåerna räknas bara husets egna väggar och tak, som några plan: annars lyser lamporna rakt genom huset.
  */
-import { Vector3, Vector4, type DepthTexture, type Node, type Object3D, type PointLight } from 'three/webgpu'
+import { Vector3, Vector4, type DepthTexture, type Material, type Node, type Object3D, type PointLight } from 'three/webgpu'
 import { abs, cross, cubeTexture, float, Fn, If, int, interleavedGradientNoise, Loop, max, normalize, positionWorld, screenCoordinate, vec3, vec4, vogelDiskSample } from 'three/tsl'
 import { MATT } from '../hus/matt'
 import { uNatt } from '../miljo'
@@ -15,7 +15,11 @@ const NARA = 0.2 //    närmare än så ligger själva armaturen
 const VIDD = 0.022 //  halva glaskupans bredd sedd från det som lyses upp, ger skuggan mjuk kant
 const PROV = 7
 
-const mjuk = (fjarran: number) => Fn(({ depthTexture, bd3D, distance }: { depthTexture: DepthTexture; bd3D: V3; distance: F }) => {
+/** Ytor som ligger för långt bort för att få någon skugga av lamporna. De slipper då två av de 16 texturer som ett grafikkort tillåter per shader. */
+export const utanLampskugga = <M extends Material>(m: M): M => { m.userData.utanLampskugga = true; return m }
+
+const mjuk = (fjarran: number) => Fn(({ depthTexture, bd3D, distance }: { depthTexture: DepthTexture; bd3D: V3; distance: F }, bygge: { material: Material | null }) => {
+  if (bygge.material?.userData.utanLampskugga) return float(1)
   const ut = float(1).toVar()
   If(uNatt.greaterThan(0.01), () => {
     const a = abs(bd3D), t = normalize(cross(bd3D, a.x.greaterThan(a.z).select(vec3(0, 1, 0), vec3(1, 0, 0)))).toVar(), u = cross(bd3D, t).toVar()

@@ -2,6 +2,7 @@
 // node verktyg/foto.mjs ut.png "studio.html?modul=hus&kam=ref-dronare&lage=dag" [bredd] [höjd]
 // Kräver att dev-servern kör på port 5173, eller på adressen i FOTO_ADRESS. Max två webbläsare samtidigt (lås i .foto/).
 import { createRequire } from 'node:module'
+import { riktigaGranser } from './riktig.mjs'
 import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeSync } from 'node:fs'
 const require = createRequire(import.meta.url)
 let pw
@@ -27,6 +28,7 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { slapp(); process.ex
 const lasare = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {
   const s = await lasare.newPage({ viewport: { width: +b, height: +h } })
+  await s.addInitScript(riktigaGranser)
   s.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 600)) })
   s.on('pageerror', (e) => console.log('[pageerror]', String(e.stack ?? e).slice(0, 800)))
   const t = Date.now()

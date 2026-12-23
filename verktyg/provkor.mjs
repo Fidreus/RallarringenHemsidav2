@@ -3,6 +3,7 @@
 // PROV_TOM=1 byter ut de tunga delarna mot tomma, för att snabbt prova bara gränssnittet (kräver dev-servern).
 // Använder samma lås som foto.mjs, så att högst två webbläsare körs samtidigt.
 import { createRequire } from 'node:module'
+import { riktigaGranser } from './riktig.mjs'
 import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeSync } from 'node:fs'
 const require = createRequire(import.meta.url)
 let pw
@@ -31,6 +32,7 @@ const lasare = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=
 async function oppna(o = {}) {
   const { vag = '', ...rest } = o
   const s = await (await lasare.newContext({ viewport: { width: 760, height: 540 }, locale: 'sv-SE', ...rest })).newPage()
+  await s.addInitScript(riktigaGranser)
   s.setDefaultTimeout(TID)
   s.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) fel.push(`[${m.type()}] ${m.text().slice(0, 400)}`) })
   s.on('pageerror', (e) => fel.push(`[pageerror] ${String(e.stack ?? e).slice(0, 600)}`))
