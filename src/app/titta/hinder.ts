@@ -3,6 +3,7 @@ import karta from '../../../data/karta.json'
 import gatukarta from '../../../data/gatukarta.json'
 import { EGNA, GEMENSAMT, TOMTER } from '../../varld/gata/data'
 import { hojd } from '../../varld/gata/hojd'
+import { HINDER, tillHinder } from '../../varld/gata/prylar/hinder'
 import { tillHus66, tillVarld } from '../../varld/plats'
 import { BILAR, HACK, KLOTBUSKE, PLANTERING_68, type Rekt } from '../../varld/tomt'
 import { MATT, takhojd } from '../../varld/hus/matt'
@@ -41,6 +42,9 @@ const HUSEN = karta.byggnader.filter((b) => b.nr !== 66 && b.horTill !== 66).map
   .filter(({ r }) => r.x1 > gatan.x0 - 60 && r.x0 < gatan.x1 + 60 && r.z1 > gatan.z0 - 60 && r.z0 < gatan.z1 + 60)
 const HUSKANT = 3.8, HACKKANT = 1.1
 const HACKAR = [...TOMTER.filter((t) => !EGNA.has(t.nr)), GEMENSAMT].flatMap((t) => t.hackar).map((h) => ({ linje: h.linje, r: lada(h.linje), halv: (h.bredd ?? 0.8) / 2, h: h.hojd + 0.4 }))
+/** Staket, murar, stenar och möbler. Stolpar är så smala att kameran får gå förbi dem, och det som är lägre än kamerans lägsta höjd syns inte. */
+const PRYLAR = HINDER.filter((h) => h.h > 0.3 && h.h < 2.55 && h.slag !== 'skylt').map((h) => ({ h, r: h.form === 'cirkel' ? h.r : Math.hypot(h.l, h.b) / 2, over: h.h + 0.35 }))
+const PRYLKANT = 0.9
 
 const klam = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const avstand = (r: Rekt, x: number, z: number) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1))
@@ -77,6 +81,7 @@ export function begransaKamera(p: Vector3, jul: boolean) {
   if (jul) for (const l of GRANAR) lyft(avstand(l.r, q.x, q.z), l.h, l.kant)
   for (const b of HUSEN) if (avstand(b.r, p.x, p.z) < HUSKANT) lyft(tillKontur(b.k, p.x, p.z), b.h, HUSKANT)
   for (const h of HACKAR) if (avstand(h.r, p.x, p.z) < h.halv + HACKKANT) for (let i = 1; i < h.linje.length; i++) lyft(tillLinje(...h.linje[i - 1], ...h.linje[i], p.x, p.z) - h.halv, h.h, HACKKANT)
+  for (const { h, r, over: o } of PRYLAR) if (Math.abs(h.x - p.x) < r + PRYLKANT && Math.abs(h.z - p.z) < r + PRYLKANT) lyft(tillHinder(h, p.x, p.z), o, PRYLKANT)
   q.y = Math.max(q.y, mark + over)
   // Nr 66: glid ut genom närmaste vägg, eller upp genom taket.
   for (let varv = 0; varv < 3; varv++) for (const { r, h } of HUS) {

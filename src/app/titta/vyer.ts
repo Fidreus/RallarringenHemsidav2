@@ -1,10 +1,9 @@
-import { Vector3 } from 'three/webgpu'
 import { tillVarld } from '../../varld/plats'
 import type { Lage } from '../../varld/typer'
 
 export type VyId = 'gatan' | 'entre' | 'uppfarten' | 'baksidan' | 'ovan' | 'hela' | 'granen'
-/** Kamera i husramen (plats.ts), meter: varifrån, mot vad, och lodrät bildvinkel i en bild på 16:9. Med `varld` i världens mått. */
-export interface Lagebild { fran: [number, number, number]; mot: [number, number, number]; fov: number; varld?: true }
+/** Kamera i husramen (plats.ts), meter: varifrån, mot vad, och lodrät bildvinkel i en bild på 16:9. */
+export interface Lagebild { fran: [number, number, number]; mot: [number, number, number]; fov: number }
 export interface Vy extends Lagebild {
   id: VyId
   namn: string
@@ -17,7 +16,7 @@ export interface Vy extends Lagebild {
 export const VYER: Vy[] = [
   {
     id: 'gatan', namn: 'Från gatan',
-    fran: [6.2, 1.75, 17.6], mot: [3, 2.6, 1.5], fov: 43,
+    fran: [1.2, 1.75, 18], mot: [3.6, 2.5, 1.5], fov: 43,
     hog: { fran: [-5.5, 5.2, 17.5], mot: [1.6, 2.2, 2], fov: 56 }
   },
   {
@@ -33,7 +32,7 @@ export const VYER: Vy[] = [
   {
     id: 'baksidan', namn: 'Baksidan',
     fran: [9.6, 4.6, -31], mot: [4.4, 2.2, -10], fov: 42,
-    hog: { fran: [7.5, 5.6, -34], mot: [4.2, 2.4, -10], fov: 52 }
+    hog: { fran: [8.6, 4.6, -31], mot: [4.2, 2.5, -10], fov: 55 }
   },
   {
     // Samma ställe som drönarfotot är taget från.
@@ -42,10 +41,10 @@ export const VYER: Vy[] = [
     hog: { fran: [-12.5, 20.5, 22.5], mot: [1.2, 2, 1.2], fov: 55 }
   },
   {
-    // Alla husen, sedda från sydost.
+    // Hela trekanten med gatan rakt in i bilden, sedd från nordost.
     id: 'hela', namn: 'Hela gatan',
-    fran: [128, 92, 128], mot: [4, 0, 4], fov: 47, varld: true,
-    hog: { fran: [150, 150, 170], mot: [6, 0, 14], fov: 62, varld: true }
+    fran: [72, 38, 94], mot: [-8, 1, -26], fov: 50,
+    hog: { fran: [84, 66, 112], mot: [6, 1, 6], fov: 62 }
   },
   {
     // Den stora granen på grönytan mitt emot, med huset bakom.
@@ -56,6 +55,6 @@ export const VYER: Vy[] = [
 ]
 
 /** En lägesbilds två punkter i världen. */
-export const punkter = (l: Lagebild) => (l.varld ? [new Vector3(...l.fran), new Vector3(...l.mot)] : [tillVarld(...l.fran), tillVarld(...l.mot)])
+export const punkter = (l: Lagebild) => [tillVarld(...l.fran), tillVarld(...l.mot)]
 export const vyerFor = (lage: Lage) => VYER.filter((v) => !v.bara || v.bara === lage)
 export const hittaVy = (id: string | null | undefined, lage: Lage) => vyerFor(lage).find((v) => v.id === id) ?? VYER[0]
