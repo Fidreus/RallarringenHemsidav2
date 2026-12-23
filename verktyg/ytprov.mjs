@@ -19,7 +19,7 @@ const VARLD = `import { PerspectiveCamera, Scene } from 'three/webgpu'
 export const harWebGL2 = () => true
 export class Varld {
   scen = new Scene(); kamera = new PerspectiveCamera(45, 1, 0.1, 600); duk = document.createElement('canvas'); takt = 60; fel = []; u = null
-  liv = { tomte: null, foljbara: [['sigge', 'Sigge', 'Sigge har satt sig mitt på vägen'], ['vegas', 'Vegas', 'Vegas kollar läget på 64:an'], ['skottare', 'Han på 7', 'Skottar taket'], ['traktor', 'Traktorn', 'Kaffepaus på 64'], ['nisse', 'En nisse', 'Kikar in genom ett fönster'], ['v70', 'V70:n', 'På väg hem']].map(([id, namn, gor], i) => ({ id, namn, plats: { x: -43 - i * 0.6, y: 0.2, z: i * 14 - 30, yaw: 0 }, hojd: 0.6, finns: () => true, gor: () => gor, intresse: () => 0.5 })) }
+  liv = { tomte: null, foljbara: [['sigge', 'Sigge', 'Sigge har satt sig mitt på vägen'], ['vegas', 'Vegas', 'Vegas kollar läget på 64:an'], ['skottare', 'Han på 7', 'Skottar taket'], ['lastare', 'Johnny i hjullastaren', 'Johnny tar kaffepaus på 64'], ['nisse', 'En nisse', 'Kikar in genom ett fönster'], ['v70', 'V70:n', 'På väg hem']].map(([id, namn, gor], i) => ({ id, namn, plats: { x: -43 - i * 0.6, y: 0.2, z: i * 14 - 30, yaw: 0 }, hojd: 0.6, finns: () => true, gor: () => gor, intresse: () => 0.5 })) }
   static async skapa(val) {
     const v = new Varld(); v.lage = val.lage; v.kvalitet = val.kvalitet; window.__varld = v
     v.duk.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;background:' + (val.lage === 'jul' ? '#1c2a40' : '#7f8f6c')

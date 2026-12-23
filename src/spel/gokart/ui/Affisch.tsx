@@ -40,8 +40,8 @@ const Skylt = ({ sno }: { sno: boolean }) => (
 /** Skatans mörkblå behöver ljusas upp mot nattens papper, de andra mörknas lite så att texten på dem syns. */
 const farg = (f: ForarId) => ({ '--rr-forare': FORARE[f].farg, '--rr-ljusning': f === 'skata' ? '#dfe8ff' : undefined }) as CSSProperties
 
-/** Färgfältet överst. Stolparna står i linje med l:en i ordmärket under. */
-export const Falt = ({ forare, arstid, vanster, hoger }: { forare: ForarId; arstid: Lage; vanster: ReactNode; hoger: ReactNode }) => (
+/** Färgfältet överst. Stolparna står i linje med l:en i ordmärket under. `children` ligger över föraren. */
+export const Falt = ({ forare, arstid, vanster, hoger, children }: { forare: ForarId; arstid: Lage; vanster: ReactNode; hoger: ReactNode; children?: ReactNode }) => (
   <div className="rr-falt" style={farg(forare)}>
     <Slinga />
     <div className="rr-bage" data-arstid={arstid}>
@@ -51,6 +51,7 @@ export const Falt = ({ forare, arstid, vanster, hoger }: { forare: ForarId; arst
     </div>
     <p className="rr-horn rr-vansterhorn">{vanster}</p>
     <p className="rr-horn rr-hogerhorn">{hoger}</p>
+    {children}
   </div>
 )
 

@@ -1,4 +1,4 @@
-/** Fordonen på gatan: V70:n och lådcykeln på 62, traktorn som kommer till 64, och bilar på besök. */
+/** Fordonen på gatan: V70:n och lådcykeln på 62, hjullastaren som plogar gatan, och bilar på besök. */
 import type { Sammanhang } from '../../typer'
 import type { Fordon } from '../typer'
 import { BESOK, V70 } from './bilar'
@@ -6,9 +6,9 @@ import { v3 } from './form'
 import { gloria, maskin, rok } from './fordon'
 import { byggBil, Skal, type Karossmatt } from './kaross'
 import { skapaLadcykel } from './ladcykel'
-import { skapaTraktor } from './traktor'
+import { skapaLastare } from './lastare'
 
-export { skapaLadcykel, skapaTraktor }
+export { skapaLadcykel, skapaLastare }
 export { mark } from './fordon'
 export type { Ladcykel, Last } from './ladcykel'
 

@@ -15,12 +15,16 @@ const VANTAR = 14, EFTER = 2.5
 /** Så långt ovanför den som visas hänger kameran, meter. */
 const OVAN = 2.7
 /** Och så långt bort, längs marken. */
-const BORT: Record<Foljbar['id'], number> = { sigge: 5, katt14: 5, vegas: 5.2, nisse: 5.6, skottare: 7.5, ladcykel: 7, v70: 9.5, traktor: 11.5, tomte: 17 }
+const BORT: Record<Foljbar['id'], number> = { sigge: 5, katt14: 5, vegas: 5.2, nisse: 5.6, skottare: 7.5, ladcykel: 7, v70: 9.5, lastare: 17, tomte: 17 }
+/** När han som kör hjullastaren tar kaffe är det han som visas. */
+const bort = (f: Foljbar) => (f.id === 'lastare' && f.hojd < 2.5 ? 8 : BORT[f.id])
 const RIKTNINGAR = 20
 /** Halva längden på det som är stort nog att skymma, meter. */
-const LANGD: Partial<Record<Foljbar['id'], number>> = { v70: 2.4, traktor: 3.6, ladcykel: 1.2 }
+const LANGD: Partial<Record<Foljbar['id'], number>> = { v70: 2.4, lastare: 4.2, ladcykel: 1.2 }
 /** Den som visas ligger så långt under bildens mitt, som del av bildvinkeln. Ovanför syns gatan och husen. */
 const UNDER = 0.2
+/** Hjullastaren är stor och har plogen fyra meter framför sig: den ligger närmare mitten, så att plogen är med. */
+const under = (f: Foljbar) => (f.id === 'lastare' && f.hojd > 2.5 ? 0.09 : UNDER)
 /** Så långt från gatan som tomten är värd att flyga till. */
 const TOMTEN = 150
 
@@ -46,6 +50,7 @@ export class Smyg {
   /** Riktningen just nu: den svänger mjukt till #v. */
   #vnu = 0
   #vfart = 0
+  #under = UNDER
   #r = 5
   #h = 3
   /** Punkten kameran hänger över. Den följer efter när den som visas gått en bit. */
@@ -87,7 +92,7 @@ export class Smyg {
       const { id, hojd: hog } = annan
       if (id === f.id || !(id in LANGD) || !annan.finns()) continue
       const b = annan.plats, s = Math.sin(b.yaw), c = Math.cos(b.yaw), n = Math.ceil(Math.hypot(x - px, z - pz) / 0.5), topp = hojd(b.x, b.z) + hog + 0.2
-      for (let i = 1; i <= n; i++) { const u = i / n, dx = px + (x - px) * u - b.x, dz = pz + (z - pz) * u - b.z; if (py + (y - py) * u < topp && Math.abs(dx * s + dz * c) < LANGD[id]! + 0.3 && Math.abs(dx * c - dz * s) < 1.3) return false }
+      for (let i = 1; i <= n; i++) { const u = i / n, dx = px + (x - px) * u - b.x, dz = pz + (z - pz) * u - b.z; if (py + (y - py) * u < topp && Math.abs(dx * s + dz * c) < LANGD[id]! + 0.3 && Math.abs(dx * c - dz * s) < (id === 'lastare' ? 1.8 : 1.3)) return false }
     }
     return true
   }
@@ -137,7 +142,7 @@ export class Smyg {
       const f = this.#valj(alla)
       if (!f) return null
       this.#sett.set(f.id, this.#tid)
-      const p = this.#mitt(f, k), fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), gata = narmasteGata(p.x, p.z).yaw, ruta = !!f.vidFonster?.(), bas = BORT[f.id] * (k.aspect < 1 ? 1.1 : 1), h = f.hojd / 2 + OVAN, c = this.#mal
+      const p = this.#mitt(f, k), fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), gata = narmasteGata(p.x, p.z).yaw, ruta = !!f.vidFonster?.(), bas = bort(f) * (k.aspect < 1 ? 1.1 : 1), h = f.hojd / 2 + OVAN, c = this.#mal
       const start = Math.random() * 2 * Math.PI, yaw = Math.atan2(k.getWorldDirection(c).x, c.z)
       let bast = -Infinity
       for (let i = 0; i < RIKTNINGAR; i++) for (const [r, hh] of [[bas, h], [bas * 1.25, h + 0.4], [bas * 0.8, h]]) {
@@ -218,11 +223,12 @@ export class Smyg {
       k.position.copy(hem)
       k.position.x += Math.sin(this.#t * 0.31) * 0.05; k.position.y += Math.sin(this.#t * 0.83) * 0.02 // den svävar
     }
+    this.#under += (under(f) - this.#under) * (1 - Math.exp(-dt * 1.5))
     const takt = this.#u < 1 ? 12 : luft ? 9 : 4, q = this.#ser2
     q.set(efter(q.x, p.x, takt, dt, far.x), efter(q.y, p.y, takt, dt, luft ? far.y : 0), efter(q.z, p.z, takt, dt, far.z))
     // På vägen vrids kameran mot det den kommer att se när den är framme, inte mot det den flyger förbi
     const s = this.#ser2, o = this.#u < 1 ? hem : k.position, vag = Math.max(0.5, Math.hypot(s.x - o.x, s.z - o.z)), u = this.#u < 1 ? mjuk(Math.min(1, this.#u * 1.15)) : 1
-    let yaw = Math.atan2(s.x - o.x, s.z - o.z), lut = Math.atan2(s.y - o.y, vag) + MathUtils.degToRad(fov) * UNDER
+    let yaw = Math.atan2(s.x - o.x, s.z - o.z), lut = Math.atan2(s.y - o.y, vag) + MathUtils.degToRad(fov) * this.#under
     if (this.#u < 1) { a.vrid += varv(yaw - a.yaw - a.vrid); yaw = a.yaw + a.vrid * u; lut = MathUtils.lerp(a.lut, lut, u) }
     const l = MathUtils.lerp(a.langd, Math.hypot(vag, s.y - o.y), u)
     mot.set(k.position.x + Math.sin(yaw) * Math.cos(lut) * l, k.position.y + Math.sin(lut) * l, k.position.z + Math.cos(yaw) * Math.cos(lut) * l)

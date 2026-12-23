@@ -25,6 +25,8 @@ const STEG = 340
 
 /** tur = kameran åker själv, fri = besökaren vrider kameran runt en punkt, folj = samma sak runt någon som rör sig, gar = besökaren går på gatan. */
 export type Laget = 'tur' | 'fri' | 'folj' | 'gar'
+/** De här kommer och åker. Den som valts innan den är här följs så fort den dyker upp. */
+const KOMMER: ReadonlySet<Foljbar['id']> = new Set(['tomte', 'lastare', 'v70', 'ladcykel'])
 export type Knapp = 'fram' | 'bak' | 'vanster' | 'hoger' | 'sidav' | 'sidah' | 'spring' | 'in' | 'ut'
 const TANGENT: Record<string, Knapp> = {
   KeyW: 'fram', ArrowUp: 'fram', KeyS: 'bak', ArrowDown: 'bak', KeyA: 'sidav', KeyD: 'sidah', ArrowLeft: 'vanster', ArrowRight: 'hoger',
@@ -144,8 +146,8 @@ export class Titta implements Upplevelse {
     this.#rord()
     this.#slappFoljd()
     if (!f.finns()) {
-      if (id !== 'tomte') return
-      this.#v.liv?.tomte?.kom()
+      if (!KOMMER.has(id)) return
+      if (id === 'tomte') this.#v.liv?.tomte?.kom()
       this.#vantar = id
       return this.val.foljer?.(id)
     }
@@ -381,7 +383,7 @@ export class Titta implements Upplevelse {
   /** Ett drag eller ett hack på hjulet: åkningen stannar. På väg till någon att följa: hoppa dit i stället för att tappa den. */
   #avbryt() {
     if (this.#folj && this.#flykt) { this.#flykt.t = Math.max(this.#flykt.t, 0.92); return }
-    this.#vantar = null
+    if (this.#vantar) this.#slappFoljd()
     this.#rord()
   }
   /** Besökaren tar över: åkningen eller turen stannar där den är. */

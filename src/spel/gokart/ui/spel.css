@@ -78,7 +78,7 @@
 
 .rr-val { display: flex; flex-direction: column; justify-content: space-evenly; flex: 1 0 auto; gap: 14px; padding: 8px var(--in) 12px; }
 .rr-rad { padding-top: 7px; color: var(--rr-tusch2); min-height: calc(1.3em + 7px); }
-.rr-segment + .rr-rad { min-height: calc(2.6em + 7px); }
+.rr-segment + .rr-lika > * { min-height: calc(2.6em + 7px); }
 .rr-rad b { color: var(--rr-tusch); font-weight: 700; }
 .rr-iladan { padding: 0; align-self: center; }
 
@@ -99,12 +99,15 @@
 .rr-rosett { position: absolute; top: 4px; right: 4px; width: 1.5em; height: 1.5em; display: grid; place-items: center; border-radius: 50%; background: #f0b429; color: var(--rr-mork); font-size: 0.86em; font-style: normal; font-weight: 700; line-height: 1; }
 .rr-rosett[data-plats='2'] { background: #dde2e6; }
 .rr-rosett[data-plats='3'] { background: #d79a68; }
-.rr-om-forare { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1em; }
+.rr-lika { display: grid; }
+.rr-lika > * { grid-area: 1 / 1; display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1em; }
+.rr-lika > :not(:first-child) { visibility: hidden; }
 .rr-forarrad label:not(:has(:checked)) .rr-portratt { opacity: 0.82; }
 .rr-forarrad label:has(:focus-visible), .rr[data-enhet='handkontroll'] .rr-forarrad label:has(:focus) { outline: 3px solid var(--rr-marke); outline-offset: 3px; z-index: 1; }
 
-.rr-sista { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 22px; }
-.rr-sista > :first-child { flex: 1 1 15em; max-width: 100%; min-height: 47px; }
+.rr-sista { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 22px; min-height: max(47px, 2.6em); } /* lika högt i alla tre lägena, så att inget hoppar när man byter */
+.rr-sista > :first-child { flex: 1 1 15em; max-width: 100%; min-height: max(47px, 2.6em); }
+.rr-sista > .rr-segment { height: 47px; min-height: 0; margin-block: calc((max(47px, 2.6em) - 47px) / 2); }
 .rr-kopplingar { display: flex; gap: 22px; }
 .rr-kopplare { position: relative; display: flex; align-items: center; gap: 0.6em; min-height: 44px; font-weight: 600; cursor: pointer; }
 .rr-kopplare span { display: flex; align-items: center; gap: 0.6em; }
@@ -343,7 +346,7 @@
   .rr-matare { --m: 20px; }
   .rr-meny .rr-stor, .rr-resultat .rr-stor { flex: 1 1 9.5em; }
   .rr-knapprad { padding-block: 14px 20px; }
-  .rr-segment + .rr-rad { min-height: calc(1.3em + 7px); }
+  .rr-segment + .rr-lika > * { min-height: calc(1.3em + 7px); }
 }
 @container rr (max-width: 639px) {
   .rr-vansterhorn span { display: none; }
@@ -394,7 +397,8 @@
   .rr-knapprad { grid-area: knapp; flex-wrap: nowrap; padding: 6px max(var(--in), env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) var(--in); }
   .rr-meny .rr-stor, .rr-resultat .rr-stor { flex: 1 1 auto; min-height: 48px; }
   .rr-liten { white-space: nowrap; }
-  .rr-rad, .rr-segment + .rr-rad { min-height: 0; }
+  .rr-rad, .rr-segment + .rr-lika > * { min-height: 0; }
+  .rr-meny .rr-om-svar { min-height: calc(1.3em + 7px); }
   .rr-horn { top: 12px; bottom: auto; font-size: 13px; max-width: 46%; }
   .rr-sista { flex-wrap: nowrap; gap: 14px; }
   .rr-sista > :first-child { flex: 1 1 auto; }
@@ -423,6 +427,12 @@
   .rr[data-enhet='pek'] .rr-snabb { bottom: calc(var(--sn) - 4px); }
   .rr[data-enhet='pek'] .rr-fart { left: 27cqw; } /* mellan ratten och karten */
   .rr[data-enhet='pek'] .rr-rader { left: 50%; top: var(--su); transform: translateX(-50%); align-items: center; width: max-content; max-width: 46cqw; }
+}
+/* Liten telefon på tvären: lägets rad på en rad och spöktexten på tre, så att inget hoppar när man byter läge. */
+@container rr (max-height: 520px) and (min-width: 560px) and (max-width: 759px) {
+  .rr-meny :is(.rr-segment + .rr-lika > *, .rr-iladan) { font-size: 13.4px; }
+  .rr-meny .rr-iladan { padding: 0; min-height: 0; }
+  .rr-meny .rr-sista { min-height: 53px; }
 }
 /* Smala rutor: stämpeln på egen rad, och inget som trängs. */
 @container rr (max-width: 419px) { .rr-stampel { flex: none; order: 2; margin-block: 2px 4px; } .rr-rubrikrad { flex-direction: column; align-items: flex-start; } }
@@ -519,7 +529,129 @@
   .rr-knapprad:has(.rr-prova) .rr-stor { padding: 0 66px 3px 14px; white-space: nowrap; }
 }
 
+/* Tavlan: topplistan över åkarna i startmenyn --------------------------------------------------------------
+   Tonen är så tunn att åkarna syns igenom. Den räcker till 4,5 till 1 mot snö, himmel och asfalt. Kanten runt bokstäverna tar resten: lyktor, moln
+   och vita väggar. Ingen oskärpa, för bilden bakom ritas om hela tiden. */
+.rr-tavla {
+  --ton: rgb(14 21 36 / 0.56);
+  --rad: 2.35em;
+  --glapp: 3px;
+  --besked: calc(2 * var(--rad) + var(--glapp)); /* går över två platser */
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-flow: column wrap; /* raden som inte får plats hamnar i en spalt utanför kanten, så ingen syns till hälften */
+  align-content: flex-start;
+  gap: var(--glapp);
+  overflow: hidden;
+  color: var(--rr-ljus);
+  text-shadow: 0 0 0.12em #0e1524, 0 0 0.3em #0e1524;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rr[data-arstid='jul'] .rr-tavla { --ton: rgb(14 21 36 / 0.5); }
+.rr > .rr-tavla { display: none; }
+.rr-tavla ol { display: contents; list-style: none; }
+.rr-tavla li { flex: none; display: flex; gap: var(--glapp); width: 100%; height: var(--rad); }
+.rr-tavlplats { flex: none; display: grid; place-items: center; width: var(--rad); background: var(--ton); font-style: italic; }
+.rr-tavla li:nth-child(-n + 3) .rr-tavlplats { background: #f0b429; color: var(--rr-mork); text-shadow: none; }
+.rr-tavla li:nth-child(2) .rr-tavlplats { background: #dde2e6; }
+.rr-tavla li:nth-child(3) .rr-tavlplats { background: #d79a68; }
+.rr-tavlrad, .rr-tavlnamn, .rr-tavlrubrik, .rr-tavlledig { display: flex; align-items: center; height: 100%; }
+.rr-tavlrad { justify-content: space-between; background: var(--ton); }
+.rr-tavlnamn { min-width: 0; padding-right: 0.7em; }
+.rr-tavlnamn .rr-mini { width: var(--rad); height: var(--rad); margin-right: 0.6em; }
+.rr-tavlnamn b { margin: -0.2em -0.35em; padding: 0.2em 0.35em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 1.06em; } /* luften inuti är till för kanten runt bokstäverna */
+.rr-tavltid { flex: none; padding: 0 0.7em; font-weight: 700; font-size: 1.12em; }
+.rr-tavlrad[data-min] { background: var(--rr-ljus); color: var(--rr-mork); text-shadow: none; }
+/* Lediga platser är streckade rader, som på en anmälningslista. */
+.rr-tavlledig { height: calc(100% - 0.4em); border-bottom: 2px dashed var(--rr-ljus); }
+.rr-tavlledig[data-nasta] { height: 100%; border: 0; padding: 0 0.7em; background: var(--ton); font-weight: 600; white-space: nowrap; }
+.rr-tavltom { display: flex; flex-direction: column; justify-content: center; height: 100%; padding: 0 0.7em; background: var(--ton); font-weight: 600; line-height: 1.2; text-wrap: balance; }
+.rr-tavla .rr-tavlkort { display: none; }
+.rr-tavlledig[data-under] { visibility: hidden; }
+/* Bytet: en våg uppifrån och ner. Tiderna hör ihop med STEG och KLAR i Tavla.tsx. */
+.rr-rulle { position: relative; flex: 1; min-width: 0; height: 100%; overflow: hidden; }
+.rr-tavla > .rr-rulle { flex: none; width: 100%; height: var(--rubrik); }
+.rr-rulle > div { height: var(--rad); }
+.rr-tavla > .rr-rulle > div { height: 100%; }
+.rr-rulle:has(.rr-tavltom) { --fran: var(--besked); z-index: 1; height: var(--besked); }
+.rr-rulle > :has(> .rr-tavltom) { height: var(--besked); }
+.rr-rulle > .rr-rullut { position: absolute; inset: 0 0 auto; animation: rr-rullut 0.18s calc(var(--nr) * 16ms) var(--rr-hast) forwards; }
+.rr-rulle[data-rullar] > :last-child { animation: rr-rullin 0.18s calc(var(--nr) * 16ms) var(--rr-hast) backwards; }
+@keyframes rr-rullut { to { transform: translateY(calc(-100% - 2px)); } } /* hela vägen ut, annars blir det kvar en hårfin linje av den vita raden */
+@keyframes rr-rullin { from { transform: translateY(calc(var(--fran, 100%) + 2px)); } }
+@container rr (min-width: 900px) and (min-height: 521px) {
+  .rr-falt .rr-tavla { display: none; }
+  .rr > .rr-tavla { --m: clamp(14px, 2.4cqw, 44px); --rubrik: 3.5em; display: flex; justify-content: center; inset: var(--m) var(--m) var(--m) auto; --fritt: calc(100cqw - clamp(560px, 50cqw, 47rem)); width: min(var(--fritt) - 2 * var(--m), max(18em, 0.4 * var(--fritt)), 22em); font-size: clamp(15.5px, min(2.1cqh, (var(--fritt) - 2 * var(--m)) / 18), 21px); animation: rr-in 0.4s 0.2s backwards; }
+  .rr > .rr-tavla .rr-tavlrubrik { flex-direction: column; align-items: flex-start; justify-content: center; padding: 0 calc(var(--rubrik) + 0.7em) 0.15em 0.7em; background: var(--rr-ruta) 100% 0 / var(--rubrik) var(--rubrik) no-repeat, var(--ton); line-height: 1.15; }
+  .rr > .rr-tavla .rr-tavlrubrik b { font-size: 1.5em; letter-spacing: -0.025em; white-space: nowrap; }
+}
+/* I affischen: de tre bästa, namnen på ena sidan om föraren och tiderna på den andra, så att ansiktet syns mellan dem. En tom lista får korta ord av samma skäl. */
+@container rr (max-width: 899px) or (max-height: 520px) {
+  .rr-falt .rr-tavla { --rad: 1.9em; --rubrik: var(--rad); --besked: var(--rad); justify-content: flex-end; inset: calc(9% + 5.6cqw) var(--in) 5px; font-size: clamp(13.5px, 2.2cqw, 17px); }
+  .rr-falt .rr-tavla li:nth-child(n + 4), .rr-falt .rr-tavltom { display: none; }
+  .rr-falt .rr-tavlkort { display: flex; }
+  .rr-falt .rr-tavlledig { visibility: visible; mask: linear-gradient(90deg, #000 30%, #0000 0 72%, #000 0); }
+  .rr-falt .rr-tavlledig[data-nasta] { mask: none; padding: 0; }
+  .rr-falt :is(.rr-tavlrad, .rr-tavlrubrik, .rr-tavlledig[data-nasta]) { justify-content: space-between; background: none; }
+  .rr-falt :is(.rr-tavlnamn, .rr-tavltid, .rr-tavlrubrik > *, .rr-tavlledig > *) { display: flex; align-items: center; height: 100%; background: var(--ton); white-space: nowrap; }
+  .rr-falt :is(.rr-tavlrubrik, .rr-tavlledig) > * { padding: 0 0.6em; }
+  /* Pappret och stolparna är vita, så där är den egna raden mörk med vit ram */
+  .rr-falt [data-min] > :is(.rr-tavlnamn, .rr-tavltid) { background: var(--rr-mork); color: var(--rr-ljus); outline: 2px solid; outline-offset: -2px; }
+  .rr-meny .rr-horn { display: none; }
+}
+@container rr (min-width: 640px) and (max-width: 899px) and (min-height: 800px) {
+  .rr-meny .rr-horn { display: block; top: 0.7em; bottom: auto; }
+}
+/* Vanliga telefoner med webbläsarens rader framme: två rader i stället för en, om de är lite lägre. */
+@container rr (min-width: 350px) and (max-width: 559px) and (min-height: 578px) and (max-height: 660px) {
+  .rr-falt .rr-tavla { --rad: 1.6em; top: calc(9% + 5.1cqw); }
+}
+/* Där färgfältet är lågt ryms bara den bästa. */
+@container rr ((max-width: 349px) and (max-height: 695px)) or ((max-width: 639px) and (max-height: 577px)) or ((min-width: 640px) and (max-width: 899px) and (min-height: 521px) and (max-height: 690px)) {
+  .rr-falt .rr-tavla { top: 0; }
+  .rr-falt .rr-tavla li:nth-child(n + 2) { display: none; }
+}
+@container rr (max-width: 299px) { .rr-falt .rr-tavlrubrik > span { display: none; } }
+/* Så lågt eller smalt att inte ens den bästa får plats. */
+@container rr ((max-width: 559px) and (max-height: 339px)) or ((max-width: 349px) and (max-height: 409px)) {
+  .rr-falt .rr-tavla { display: none; }
+  .rr-meny .rr-horn { display: block; }
+}
+/* Telefon på tvären: tavlan hänger i startbågen med föraren under. */
+@container rr (max-height: 520px) and (min-width: 560px) {
+  .rr-meny .rr-bage { height: calc(100% - 12px); }
+  .rr-falt .rr-tavla { --rubrik: 2.7em; justify-content: flex-start; inset: calc(12px + 9% + 1.4em) 8px 15% calc(8px + env(safe-area-inset-left)); font-size: 13px; }
+  .rr-falt .rr-tavla li:nth-child(n) { display: flex; }
+  .rr-falt li:nth-child(-n + 4) .rr-tavlledig { mask: none; }
+  .rr-falt .rr-tavlledig[data-nasta] { padding: 0 0.1em; }
+  .rr-falt :is(.rr-tavlrad, .rr-tavlrubrik, .rr-tavlledig[data-nasta]) { background: var(--ton); }
+  .rr-falt .rr-tavlrad[data-min] { background: var(--rr-ljus); }
+  .rr-falt [data-min] > :is(.rr-tavlnamn, .rr-tavltid) { color: inherit; outline: 0; }
+  .rr-falt :is(.rr-tavlrad, .rr-tavlrubrik, .rr-tavlledig) > :nth-child(n) { background: none; }
+  .rr-falt .rr-tavlrubrik { flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.2; }
+  .rr-falt .rr-tavlrubrik > * { height: auto; }
+  .rr-falt .rr-tavlrubrik b { font-size: 1.1em; }
+}
+@container rr (max-height: 520px) and (min-width: 800px) {
+  .rr-falt .rr-tavla { --besked: calc(2 * var(--rad) + var(--glapp)); }
+  .rr-falt .rr-tavltom { display: flex; }
+  .rr-falt .rr-tavlkort { display: none; }
+  .rr-falt .rr-tavlledig[data-under] { visibility: hidden; }
+}
+@container rr (max-height: 520px) and (min-width: 560px) and (max-width: 739px) {
+  .rr-falt .rr-tavlnamn { padding-right: 0.1em; }
+  .rr-falt .rr-tavlnamn .rr-mini { margin-right: 0.4em; }
+  .rr-falt .rr-tavltid { padding: 0 0.3em; }
+  .rr-falt .rr-tavlledig > * { padding: 0 0.4em; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rr *, .rr *::before, .rr *::after { transition-duration: 0.01s !important; animation-duration: 0.01s !important; animation-delay: 0s !important; }
+  .rr-rullut { display: none; }
+  .rr-rulle > div { animation: none !important; }
   .rr-matare[data-gasanu] .rr-snabb [data-gas] kbd, .rr-matare[data-gasanu] .rr-tumsladd { animation: none !important; background: var(--rr-marke); color: var(--rr-pa-marke); } /* lyser i stället för att blinka */
 }

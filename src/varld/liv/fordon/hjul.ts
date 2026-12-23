@@ -20,28 +20,35 @@ export function bilhjul(b: Bygge, h: { x: number; z: number; r: number; b: numbe
   })
 }
 
-/** Traktorhjul: grova ribbor i V, djup fälg och snökedjor som bara finns på vintern. */
-export function traktorhjul(b: Bygge, h: { x: number; z: number; r: number; b: number; falg: number; ribbor: number; styr: boolean; kedja: boolean }, niva: number) {
-  const { r, falg } = h, H = h.b / 2, D = r * 0.055, rc = r - D, n = [14, 24, 36][niva], falgyta: Yta = { f: 0xb9bab4, ra: 0.5, me: 0.2, slag: SLAG.plat }, gummi: Yta = { ...GUMMI, slag: SLAG.dack }, ribba: Yta = { f: 0x19191a, ra: 0.8, slag: SLAG.dack }
-  b.med(flytt(h.x, r, h.z), [h.x, r, h.z, h.styr ? LED.styrhjul : LED.hjul], () => {
-    b.svarv([[falg, -H + 0.05], [falg + 0.05, -H + 0.012], [(falg + rc) / 2, -H], [rc - 0.05, -H + 0.02], [rc - 0.01, -H + 0.07], [rc, 0], [rc - 0.01, H - 0.07], [rc - 0.05, H - 0.02], [(falg + rc) / 2, H], [falg + 0.05, H - 0.012], [falg, H - 0.05]], n, gummi, 1.2, undefined, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
-    // Ribborna: spetsen i mitten går först i marken
-    const sv = (Math.PI * 2) / h.ribbor, st = niva ? [[0.02, 0, 0], [H * 0.62, -0.62, 0], [H - 0.005, -1.05, 0.03], [H + 0.004, -1.12, 0.10]] : [[0.02, 0, 0], [H, -1.05, 0.03]], bred = (r * 0.052) / r, p = v3()
-    for (let i = 0; i < h.ribbor; i++) for (const s of [1, -1]) {
-      const v0 = (i + (s > 0 ? 0 : 0.5)) * sv
-      b.duk(st.length, 4, (a, q, ut) => {
-        const [x, dv, ner] = st[a], topp = q === 1 || q === 2, v = v0 + dv * sv * 0.95 + (q < 2 ? 1 : -1) * bred * (topp ? 0.72 : 1.25), rr = topp ? r - ner : rc - 0.02 - ner
-        ut.set(s * (x + (topp ? 0 : 0.004)), rr * Math.cos(v), rr * Math.sin(v))
-      }, ribba, { skarpJ: [1, 2], mitt: p.set(0, (rc - 0.12) * Math.cos(v0), (rc - 0.12) * Math.sin(v0)).clone(), uv: () => [v0, 1] })
+/**
+ * Lastarhjul 20.5 R25 med däck av typ L3: grova block tvärs över hela banan, böjda som en liggande våg, med smala djupa spår emellan. Djup gul fälg med bultring.
+ * `led` är hjulets led i maskinens mått. Däcket plattas mot marken i shadern, därför är radien större än navets höjd.
+ */
+export function lastarhjul(b: Bygge, h: { x: number; y: number; z: number; r: number; b: number; led: readonly [number, number, number, number]; gul: Yta }, d: { sidor: number; block: number; bult: number; enkel: boolean }) {
+  const { r, gul } = h, H = h.b / 2, falg = 0.363, grov = d.block > 0, rc = grov ? r - 0.036 : r - 0.006, n = d.sidor, gummi: Yta = { f: 0x151516, ra: 0.88, slag: SLAG.dack }, block: Yta = { f: 0x1b1b1c, ra: 0.84, slag: SLAG.dack }, djup: Yta = { ...gul, ao: 0.62 }
+  b.med(flytt(h.x, h.y, h.z), h.led, () => {
+    const t = grov ? 1 : 0.7
+    if (d.enkel) b.svarv([[falg, -H + 0.05], [0.52, -H], [r - 0.09, -H + 0.015], [rc, -H + 0.07], [rc, H - 0.07], [r - 0.09, H - 0.015], [0.52, H], [falg - 0.004, H - 0.045]], n, gummi, 1.2, undefined, [1.3, 1.15, 0.9, t, t, 0.9, 1.15, 1.3])
+    else b.svarv([[falg, -H + 0.06], [falg + 0.05, -H + 0.012], [0.52, -H], [r - 0.10, -H + 0.012], [r - 0.052, -H + 0.035], [rc, -H + 0.07], [rc, H - 0.07], [r - 0.052, H - 0.035], [r - 0.10, H - 0.012], [0.52, H], [falg + 0.05, H - 0.012], [falg - 0.004, H - 0.045]], n, gummi, 1.2, undefined, [1.35, 1.3, 1.15, 0.95, 0.85, t, t, 0.85, 0.95, 1.15, 1.3, 1.35])
+    if (grov) {
+      const sv = (Math.PI * 2) / d.block, fin = d.block > 23, B = H - 0.012
+      // Vågen tvärs över banan: [läge, hur långt fram i delar av delningen, radie]
+      const st: [number, number, number][] = fin
+        ? [[-B - 0.004, 0.02, r - 0.105], [-B + 0.008, 0.06, r - 0.03], [-0.80 * B, 0.18, r - 0.004], [-0.45 * B, 0.44, r], [-0.10 * B, 0.20, r], [0.25 * B, -0.20, r], [0.55 * B, -0.42, r], [0.82 * B, -0.20, r - 0.004], [B - 0.008, -0.06, r - 0.03], [B + 0.004, -0.02, r - 0.105]]
+        : [[-B, 0.02, r - 0.10], [-0.86 * B, 0.12, r - 0.008], [-0.45 * B, 0.44, r], [0.55 * B, -0.42, r], [0.86 * B, -0.12, r - 0.008], [B, -0.02, r - 0.10]]
+      for (let i = 0; i < d.block; i++) {
+        const v0 = i * sv
+        b.duk(st.length, 4, (a, q, ut) => {
+          const [x, dv, rr] = st[a], topp = q === 1 || q === 2, v = v0 + (dv + (q < 2 ? 1 : -1) * (topp ? 0.315 : 0.37)) * sv, R = topp ? rr : Math.min(rr, rc) - 0.012
+          ut.set(x, R * Math.cos(v), R * Math.sin(v))
+        }, block, { skarpJ: [1, 2], mitt: v3(0, (rc - 0.2) * Math.cos(v0), (rc - 0.2) * Math.sin(v0)), uv: () => [v0, 1] })
+      }
     }
-    b.svarv([[falg + 0.012, H - 0.045], [falg - 0.01, H - 0.05], [falg - 0.035, H - 0.10], [falg - 0.05, 0.02], [falg * 0.62, -0.01], [falg * 0.52, 0.045], [0.15, 0.05], [0.13, 0.12], [0, 0.13]], n, (i) => (i === 2 || i === 3 ? { ...falgyta, ao: 0.7 } : falgyta), 0.5)
-    b.svarv([[falg - 0.05, -0.02], [falg, -H + 0.05]], n, MORK)
-    if (niva) for (let i = 0; i < 8; i++) { const v = (i / 8) * Math.PI * 2; b.klot([0.016, 0.018, 0.018], 0, flytt(0.055, falg * 0.42 * Math.cos(v), falg * 0.42 * Math.sin(v)), { f: 0x55585a, ra: 0.5, me: 0.7 }) }
-    if (!h.kedja || !niva) return
-    const lank: Yta = { f: 0x9a9ea3, ra: 0.38, me: 0.95, slag: SLAG.snokedja }, tag = Math.round((niva === 2 ? 20 : 14) * Math.min(1, r / 0.8)), si = niva === 2 ? 4 : 3
-    for (const fas of [0, 1]) b.ror(Array.from({ length: tag * 4 + 1 }, (_, i): P3 => { const v = (i / (tag * 4)) * Math.PI * 2, q = (i + fas * 2) % 4, rr = r + (q % 2 ? 0.012 : -0.028); return [[1, 0, -1, 0][q] * (H - 0.015), rr * Math.cos(v), rr * Math.sin(v)] }), 0.0125, si, lank, { ring: true })
-    for (const s of [1, -1]) b.ror(Array.from({ length: tag + 1 }, (_, i): P3 => { const v = (i / tag) * Math.PI * 2; return [s * (H + 0.012), (r - 0.13) * Math.cos(v), (r - 0.13) * Math.sin(v)] }), 0.012, 3, lank, { ring: true })
-    for (let i = 0; i < tag; i++) for (const s of [1, -1]) { const v = (i / tag) * Math.PI * 2, p1 = (rr: number, x: number): P3 => [s * x, rr * Math.cos(v), rr * Math.sin(v)]; if ((i & 1) === (s > 0 ? 0 : 1)) b.ror([p1(r - 0.13, H + 0.012), p1(r - 0.02, H + 0.008), p1(r - 0.028, H - 0.015)], 0.011, 3, lank) }
+    // Fälgen: kant, djup bana in till skivan, bultring och nav
+    if (d.enkel) b.svarv([[falg + 0.004, H - 0.03], [falg - 0.022, H - 0.03], [0.292, H - 0.10], [0.275, H - 0.155], [0.170, H - 0.140], [0.145, H - 0.070], [0, H - 0.050]], n, (i) => (i === 3 ? djup : gul), 0.5)
+    else b.svarv([[falg + 0.006, H - 0.052], [falg + 0.002, H - 0.024], [falg - 0.018, H - 0.022], [falg - 0.030, H - 0.062], [0.300, H - 0.085], [0.288, H - 0.165], [0.262, H - 0.170], [0.250, H - 0.140], [0.176, H - 0.140], [0.160, H - 0.085], [0.140, H - 0.070], [0.082, H - 0.066], [0.076, H - 0.046], [0, H - 0.046]], n, (i) => (i > 3 && i < 7 ? djup : gul), 0.5)
+    if (grov) b.svarv([[falg - 0.06, 0], [falg, -H + 0.06]], n, MORK)
+    for (let i = 0; i < d.bult; i++) { const v = (i / d.bult) * Math.PI * 2; b.lada(0.03, 0.030, 0.030, flytt(H - 0.130, 0.213 * Math.cos(v), 0.213 * Math.sin(v), v), { f: 0x9a978c, ra: 0.45, me: 0.6, ao: 0.6 }) }
   })
 }
 

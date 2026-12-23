@@ -143,14 +143,18 @@ export interface Topplager extends Sparat {
   gata: Listor
   /** Det finns en server, men den svarade inte senast. */
   tyst: boolean
+  /** Listorna som servern varken svarat om eller låtit bli att svara om. */
+  vantar: readonly ListId[]
   utkast: string
   nya: Nya | null
 }
 
-/** Raderna att visa. Med server även de egna som väntar på att komma iväg. */
+/** Raderna att visa. Med server även de egna som väntar på att komma iväg. `vantar` = det går inte att säga än om listan är tom. */
 export function visad(s: Topplager, lista: ListId) {
   const g = s.gata[lista]
-  return g ? { gata: true, rader: ordna([...g, ...s.ko.filter((k) => k.lista === lista).map((k) => k.rad)]) } : { gata: false, rader: s.listor[lista] ?? [] }
+  if (g) return { gata: true, vantar: false, rader: ordna([...g, ...s.ko.filter((k) => k.lista === lista).map((k) => k.rad)]) }
+  const rader = s.listor[lista] ?? []
+  return { gata: false, vantar: !rader.length && s.vantar.includes(lista), rader }
 }
 
 /** Var en ny tid hamnade. Räcker den inte till hela gatans lista kan den ändå stå på enhetens. `kvar` = sekunder till plats tio, om alla tio är tagna. */
@@ -164,16 +168,16 @@ export const arMin = (s: Topplager, lista: ListId, rad: Topprad) => rad.namn ===
 
 export function skapaTopplista({ lagring = () => localStorage, server = null, klocka = Date.now }: { lagring?: Lagring; server?: Kalla | null; klocka?(): number } = {}) {
   const minne = skapaMinne(lagring), enhet = enheten(minne)
-  const lager = create<Topplager>(() => ({ ...minne.las(), gata: {}, tyst: false, utkast: minne.las().namn, nya: null }))
+  const lager = create<Topplager>(() => ({ ...minne.las(), gata: {}, tyst: false, vantar: server ? (['dag', 'jul'] as const).flatMap((a) => LISTSLAG.map((l) => `${a}-${l}` as const)) : [], utkast: minne.las().namn, nya: null }))
   const visa = (o: Partial<Topplager> = {}) => lager.setState({ ...minne.las(), ...o })
   let lopp: Lopp | null = null, nr = 0, skickar = false
 
   // Svaren kan komma i en annan ordning än frågorna: det som frågades sist gäller
-  const senast: Partial<Record<ListId, number>> = {}
+  const senast: Partial<Record<ListId, number>> = {}, utan = (lista: ListId) => lager.getState().vantar.filter((l) => l !== lista)
   const svarade = (lista: ListId, rader: Topprad[], fraga: number) => {
     if (fraga < (senast[lista] ?? 0)) return
     senast[lista] = fraga
-    visa({ gata: { ...lager.getState().gata, [lista]: rader }, tyst: false })
+    visa({ gata: { ...lager.getState().gata, [lista]: rader }, tyst: false, vantar: utan(lista) })
     // Nu går det att säga om den nya tiden räcker till gatan, vad enheten än sa
     const { nya } = lager.getState(), slag = LISTSLAG.find((l) => lista === `${nya?.arstid}-${l}`), rad = slag && nya!.rader[slag]
     if (rad && !nya!.klar) { koa({ lista, rad, oklar: true }, false); visa() }
@@ -244,7 +248,7 @@ export function skapaTopplista({ lagring = () => localStorage, server = null, kl
       if (!server) return
       await Promise.all(LISTSLAG.map(async (slag) => {
         const lista = `${arstid}-${slag}` as const, fraga = ++nr
-        try { svarade(lista, await server.hamta(lista), fraga) } catch { visa({ tyst: true }) }
+        try { svarade(lista, await server.hamta(lista), fraga) } catch { visa({ tyst: true, vantar: utan(lista) }) }
       }))
       if (!lager.getState().tyst) await tomKo()
     },

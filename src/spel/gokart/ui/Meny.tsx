@@ -1,17 +1,18 @@
 /** Startmenyn: en affisch för loppet, med valen tryckta på. */
-import { useEffect, useState } from 'react'
-import { andraVal, spel, useSpel, SVARIGHETER, type Arsrekord, type Val } from '../lager'
-import { arMin, topplista, useTopp, visad } from '../topplista'
-import { FORARE, type ForarId } from '../typer'
+import { useEffect, useState, type ReactNode } from 'react'
+import { andraVal, LAGEN, spel, useSpel, SVARIGHETER, type Arsrekord, type Val } from '../lager'
+import { topplista } from '../topplista'
+import { FORARE, type ForarId, type Spellage } from '../typer'
 import { Falt, Ordmarke } from './Affisch'
 import { Gomd, Portratt } from './Bilder'
 import { Ljudknapp, Omkopplare, Segment } from './Delar'
 import { useMenystyrning } from './fokus'
 import { Knapphjalp } from './Knapphjalp'
-import { GOMDA, HEMLIG, HJALPOM, LAGE, LAGLISTA, ORDNING, SVAR, SVAROM, tidtext } from './text'
+import { Tavla } from './Tavla'
+import { GOMDA, HJALPOM, LAGE, LAGLISTA, ORDNING, SVAR, SVAROM, tidtext } from './text'
 import { Topplista } from './Topplista'
 
-const LAGVAL = (['lopp', 'tid', 'fri'] as const).map((l) => [l, LAGE[l].namn] as const)
+const LAGVAL = LAGEN.map((l) => [l, LAGE[l].namn] as const)
 const FORAR_ID = Object.keys(FORARE) as ForarId[]
 const SVARVAL = SVARIGHETER.map((s) => [s, SVAR[s]] as const)
 
@@ -21,6 +22,9 @@ function egetBasta(f: ForarId, { lage, svarighet }: Val, r: Arsrekord) {
   if (lage === 'lopp') return l ? `${ORDNING[l.plats]} på ${tidtext(l.tid)}` : null
   return lage === 'tid' && m?.varv ? tidtext(m.varv) : null
 }
+
+/** Lika hög i alla tre lägena, så att inget hoppar när man byter: det som kan stå här ligger osynligt under det som gäller. */
+const Lika = ({ kan, children }: { kan: ReactNode[]; children: ReactNode }) => <div className="rr-lika">{children}{kan.map((t, i) => <div key={i} className="rr-rad" aria-hidden="true">{t}</div>)}</div>
 
 /** Det bästa man gjort i det valda läget. Står på affischen i stället för datum. */
 function hittills({ lage, svarighet }: Val, r: Arsrekord) {
@@ -44,28 +48,27 @@ function Hjalpark({ stang }: { stang(): void }) {
   return <section ref={ref} className="rr-ark rr-hjalpark" aria-label="Så kör du"><div className="rr-remsa" /><Knapphjalp klar={stang} /></section>
 }
 
-/** Den bästa tiden på topplistan för det valda läget. */
-function AttSla({ val, arstid }: { val: Val; arstid: 'dag' | 'jul' }) {
-  const s = useTopp(), lista = `${arstid}-${LAGLISTA[val.lage]}` as const, [b] = visad(s, lista).rader
-  if (!b) return null
-  return arMin(s, lista, b) ? <> Du leder med <b>{tidtext(b.tid)}</b>.</> : <> Att slå: <b>{tidtext(b.tid)}</b> av {b.namn || HEMLIG.toLowerCase()}.</>
-}
-
 function Valark({ val, arstid, fel, r, hjalp, topp, franTopp }: { val: Val; arstid: 'dag' | 'jul'; fel: string | null; r: Arsrekord; hjalp(): void; topp(): void; franTopp: boolean }) {
-  const ref = useMenystyrning<HTMLFormElement>(spel.avsluta), f = FORARE[val.forare], mitt = egetBasta(val.forare, val, r)
-  useEffect(() => void topplista.hamta(arstid), [arstid])
+  const ref = useMenystyrning<HTMLFormElement>(spel.avsluta), f = FORARE[val.forare], mitt = egetBasta(val.forare, val, r), mest = egetBasta(val.forare, { ...val, lage: 'lopp' }, r) ?? egetBasta(val.forare, { ...val, lage: 'tid' }, r), ratt = val.hjalpratt && ` ${HJALPOM}`, omLaget = (l: Spellage) => LAGE[l].om + (l === 'fri' ? ` ${GOMDA[arstid]}.` : ''), tavla = <Tavla slag={LAGLISTA[val.lage]} arstid={arstid} />
+  // En gång i minuten så länge menyn är uppe: då dyker grannens nya tid upp av sig själv
+  useEffect(() => {
+    void topplista.hamta(arstid)
+    const igen = setInterval(() => { if (!document.hidden) void topplista.hamta(arstid) }, 6e4)
+    return () => clearInterval(igen)
+  }, [arstid])
   // Den som stänger topplistan är kvar på knappen som öppnade den
   useEffect(() => { if (franTopp) ref.current?.querySelector<HTMLElement>('[data-topp]')?.focus({ preventScroll: true }) }, [franTopp, ref])
-  return (
+  // Tavlan finns på två ställen, bredvid arket och i affischens färgfält. Bara den som har plats syns (spel.css)
+  return <>
     <form ref={ref} className="rr-ark rr-meny" aria-label="Rallarrallyt" onSubmit={(e) => { e.preventDefault(); spel.starta() }}>
       <div className="rr-topp">
-        <Falt forare={val.forare} arstid={arstid} vanster={<><span>Gokart på gatan</span><b>{arstid === 'jul' ? 'Snö och is' : 'Torr asfalt'}</b></>} hoger={hittills(val, r)} />
+        <Falt forare={val.forare} arstid={arstid} vanster={<><span>Gokart på gatan</span><b>{arstid === 'jul' ? 'Snö och is' : 'Torr asfalt'}</b></>} hoger={hittills(val, r)}>{tavla}</Falt>
         <h1 className="rr-titel"><Ordmarke /></h1>
       </div>
       <div className="rr-val">
         <div>
           <Segment namn="lage" etikett="Läge" val={LAGVAL} nu={val.lage} valj={(lage) => andraVal({ lage })} />
-          <p className="rr-rad" aria-live="polite">{LAGE[val.lage].om}{val.lage === 'fri' && ` ${GOMDA[arstid]}.`}<AttSla val={val} arstid={arstid} /></p>
+          <Lika kan={LAGEN.map(omLaget)}><p className="rr-rad" aria-live="polite">{omLaget(val.lage)}</p></Lika>
         </div>
         <div>
           <fieldset className="rr-forarrad">
@@ -81,7 +84,9 @@ function Valark({ val, arstid, fel, r, hjalp, topp, franTopp }: { val: Val; arst
               )
             })}
           </fieldset>
-          <p className="rr-rad rr-om-forare" aria-hidden="true"><span><b>{f.namn}</b> {f.om}</span>{mitt && <span>{val.lage === 'tid' ? 'Bästa varv' : 'Ditt bästa'} <b>{mitt}</b></span>}</p>
+          <Lika kan={[<><span><b>{f.namn}</b> {f.om}</span>{mest && <span>Ditt bästa <b>{mest}</b></span>}</>]}>
+            <p className="rr-rad" aria-hidden="true"><span><b>{f.namn}</b> {f.om}</span>{mitt && <span>{val.lage === 'tid' ? 'Bästa varv' : 'Ditt bästa'} <b>{mitt}</b></span>}</p>
+          </Lika>
         </div>
         <div>
           <div className="rr-sista">
@@ -93,7 +98,7 @@ function Valark({ val, arstid, fel, r, hjalp, topp, franTopp }: { val: Val; arst
               <Ljudknapp />
             </div>
           </div>
-          <p className="rr-rad rr-om-svar" aria-live="polite">{val.lage === 'lopp' && SVAROM[val.svarighet]}{val.hjalpratt && ` ${HJALPOM}`}</p>
+          <Lika kan={[<>{SVAROM[val.svarighet]}{ratt}</>]}><p className="rr-rad rr-om-svar" aria-live="polite">{val.lage === 'lopp' && SVAROM[val.svarighet]}{ratt}</p></Lika>
         </div>
       </div>
       <div className="rr-knapprad">
@@ -104,5 +109,6 @@ function Valark({ val, arstid, fel, r, hjalp, topp, franTopp }: { val: Val; arst
         <button type="button" className="rr-liten" onClick={spel.avsluta}>Tillbaka<span className="rr-langt"> till gatan</span></button>
       </div>
     </form>
-  )
+    {tavla}
+  </>
 }

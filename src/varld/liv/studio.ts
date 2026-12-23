@@ -1,6 +1,6 @@
 /**
  * Livet på gatan i studion, på bar mark: studio.html?modul=liv,gata/mark&lage=jul&kam=x,y,z,målX,målY,målZ,fov i världens mått.
- * t=sekunder att spola fram innan bilden tas. Är `folj` satt (sigge, vegas, traktor ...) räknas kam från den: åt vänster, upp, framåt.
+ * t=sekunder att spola fram innan bilden tas. Är `folj` satt (sigge, vegas, lastare ...) räknas kam från den: åt vänster, upp, framåt.
  */
 import { Vector3 } from 'three/webgpu'
 import type { Sammanhang, StudioScen } from '../typer'

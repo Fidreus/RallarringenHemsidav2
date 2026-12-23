@@ -1,6 +1,6 @@
 """Räknar fram gatans markhöjder till data/hojd.json ur uppmätta nivåer (data/matning/niva.json, ur drönarfilmen).
 Vägar och tomter hålls på sina nivåer, marken emellan spänns som en duk (Laplace). Allt vid nr 66 är exakt 0, för där är världen byggd plan."""
-import base64, json, os
+import base64, json, os, sys
 import numpy as np
 from PIL import Image, ImageDraw
 R = os.path.join(os.path.dirname(__file__), '..')
@@ -50,3 +50,4 @@ for it in range(1500):
 # Lutningen får inte bli brantare än 1:2,2
 ut = yy[::2, ::2]; print('min/max', ut.min().round(2), ut.max().round(2), 'brantast', np.abs(np.diff(yy, axis=0)).max().round(2), np.abs(np.diff(yy, axis=1)).max().round(2))
 d = np.round(ut * 1000).astype('<i2'); json.dump({'x0': X0, 'z0': Z0, 'steg': 2, 'nx': d.shape[1], 'nz': d.shape[0], 'mm': base64.b64encode(d.tobytes()).decode()}, open(f'{R}/data/hojd.json', 'w'))
+if len(sys.argv) > 1: np.save(sys.argv[1], yy) # hela rutnätet, för den som vill räkna vidare

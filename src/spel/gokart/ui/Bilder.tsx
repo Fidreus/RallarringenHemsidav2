@@ -192,13 +192,15 @@ const Teckning = ({ id, jul }: { id: ForarId; jul: boolean }) => {
 /** Förarens porträtt. Teckningen ligger under tills bilden är hämtad. */
 export const Portratt = memo(({ id, arstid }: { id: ForarId; arstid: Lage }) => <Bild key={id + arstid} id={id} jul={arstid === 'jul'} />)
 
+/** De bilder som redan laddats visas direkt, så att den tecknade inte blinkar till när en rad byts. */
+const LADDADE = new Set<string>()
 /** Till jul provas bilden med luva först, sedan den vanliga. Tills någon av dem laddats syns den tecknade. */
 function Bild({ id, jul }: { id: ForarId; jul: boolean }) {
-  const namn = jul ? [`${id}_jul`, id] : [id], [nr, sattNr] = useState(0), [klar, sattKlar] = useState(false)
+  const namn = jul ? [`${id}_jul`, id] : [id], [nr, sattNr] = useState(0), [klar, sattKlar] = useState(() => LADDADE.has(namn[0]))
   return (
     <span className="rr-portratt" data-klar={klar ? 'ja' : nr < namn.length ? 'nej' : 'saknas'}>
       {!klar && <Teckning id={id} jul={jul} />}
-      {nr < namn.length && <img key={nr} src={`${import.meta.env.BASE_URL}tillgangar/spel/${namn[nr]}.webp`} alt="" decoding="async" draggable={false} onLoad={() => sattKlar(true)} onError={() => sattNr(nr + 1)} />}
+      {nr < namn.length && <img key={nr} src={`${import.meta.env.BASE_URL}tillgangar/spel/${namn[nr]}.webp`} alt="" decoding="async" draggable={false} onLoad={() => { LADDADE.add(namn[nr]); sattKlar(true) }} onError={() => sattNr(nr + 1)} />}
     </span>
   )
 }

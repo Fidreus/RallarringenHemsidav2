@@ -1,12 +1,14 @@
 /** Formbygge för fordonen: dukar, rör, lådor och svarvade former samlas till ett enda nät med färg, yta och rörlig led per hörn. */
-import { BufferAttribute, BufferGeometry, Color, IcosahedronGeometry, Matrix4, Sphere, Vector3 } from 'three/webgpu'
+import { BufferAttribute, BufferGeometry, Color, IcosahedronGeometry, Matrix4, ShapeUtils, Sphere, Vector2, Vector3 } from 'three/webgpu'
 
 /** Mönster som räknas i shadern. Från GLAS och uppåt bor de i det genomskinliga nätet. */
-export const SLAG = { slat: 0, lack: 1, dack: 2, tra: 3, tyg: 4, reflex: 5, sno: 6, galler: 7, plat: 8, gran: 9, kedja: 10, snokedja: 11, glas: 20, mark: 21, rok: 22, stank: 23, varnpol: 24, gloria: 25, lampglas: 26 } as const
+export const SLAG = { slat: 0, lack: 1, dack: 2, tra: 3, tyg: 4, reflex: 5, sno: 6, galler: 7, plat: 8, gran: 9, kedja: 10, maskin: 11, glas: 20, mark: 21, rok: 22, stank: 23, varnpol: 24, gloria: 25, lampglas: 26 } as const
 /** Vad som lyser. Från VINTER och uppåt: när delen finns. */
 export const LAMPA = { fram: 1, bak: 2, stopp: 3, vanster: 4, hoger: 5, back: 6, arbete: 7, varning: 8, vinter: 20, sommar: 21, forare: 22, gran: 23, paket: 24, kapell: 25, rulle: 26 } as const
-/** Hur delen rör sig. Alla utom hjulen gungar med karossen. */
-export const LED = { kaross: 0, hjul: 1, styrhjul: 2, styr: 3, blad: 4, arm: 5, vev: 6, pedal: 7, framvagn: 8, framhjul: 9, still: 10 } as const
+/** Hur delen rör sig. Alla utom hjulen gungar med karossen. `redskap` följer lastararmen utan att vridas, `vinge` vrids dessutom kring plogens mitt (led.x = vilken sida, och hur mycket den följer med). */
+export const LED = { kaross: 0, hjul: 1, styrhjul: 2, styr: 3, arm: 5, vev: 6, pedal: 7, framvagn: 8, framhjul: 9, still: 10, redskap: 11, vinge: 12, tunghjul: 13 } as const
+/** Läggs till leden på allt som sitter framför midjan på ett midjestyrt fordon. */
+export const FRAMFOR = 100
 
 export interface Yta { f: number; ra?: number; me?: number; ao?: number; slag?: number; lampa?: number }
 export type P3 = readonly [number, number, number]
@@ -52,6 +54,8 @@ export class Bygge {
   /** -1 = spegelvänt, för vänster och höger sida av samma sak. */
   sx = 1
   led: readonly [number, number, number, number] = [0, 0, 0, LED.kaross]
+  /** Mindre fasade kanter än så här blir raka, för en enklare form. */
+  minstaFas = 0
   get trianglar() { return this.#i.length / 3 }
 
   /** Bygger samma sak på båda sidor. */
@@ -114,6 +118,7 @@ export class Bygge {
 
   /** Låda med fasade kanter. fas = 0 ger tolv trianglar. uv i meter, u längs den längsta sidan. */
   lada(b: number, h: number, d: number, m: Matrix4, y: Yta, fas = 0) {
+    if (fas < this.minstaFas) fas = 0
     const H = [b / 2, h / 2, d / 2], f = Math.min(fas, H[0] * 0.49, H[1] * 0.49, H[2] * 0.49), lang = H.indexOf(Math.max(...H)), id: number[][] = [], p = v3(), n = v3()
     for (let k = 0; k < 8; k++) {
       const s = [k & 1 ? 1 : -1, k & 2 ? 1 : -1, k & 4 ? 1 : -1]
@@ -132,8 +137,26 @@ export class Bygge {
     if (f) for (let k = 0; k < 8; k++) { const neg = 3 - ((k & 1) + ((k >> 1) & 1) + ((k >> 2) & 1)); if (neg % 2) this.tri(id[k][0], id[k][2], id[k][1]); else this.tri(id[k][0], id[k][1], id[k][2]) }
   }
 
-  /** Rör längs punkter. uv: meter längs röret och varvet 0..1. */
-  ror(pkt: readonly (Vector3 | P3)[], r: number | ((t: number) => number), sidor: number, y: Yta, o: { lock?: boolean; platt?: number; upp?: Vector3; ring?: boolean } = {}) {
+  /** Skiva ur tjock plåt: konturen [z, y] med hål, `tjock` meter i sidled kring x. Kanterna är mjuka där konturen svänger lite. uv i meter, på maskinlack hur mycket snö som får ligga på kanterna. */
+  skiva(pkt: readonly (readonly [number, number])[], x: number, tjock: number, y: Yta, o: { hal?: readonly (readonly (readonly [number, number])[])[]; kant?: Yta; sno?: number } = {}) {
+    const vand = (k: readonly (readonly [number, number])[], moturs: boolean) => { const a = k.map((q) => new Vector2(q[0], q[1])); return ShapeUtils.isClockWise(a) === moturs ? a.reverse() : a }
+    const ut = vand(pkt, true), hal = (o.hal ?? []).map((h) => vand(h, false)), alla = [ut, ...hal], yk = o.kant ?? y, sno = o.sno ?? 0.85, lack = y.slag === SLAG.maskin, p = v3(), n = v3()
+    const tri = ShapeUtils.triangulateShape(ut, hal), P = alla.flat()
+    for (const s of [-1, 1]) {
+      const id = P.map((q) => this.horn(p.set(x + (s * tjock) / 2, q.y, q.x), n.set(s, 0, 0), lack ? 0 : q.x, lack ? 0 : q.y, y))
+      for (const [a, b, d] of tri) if (s < 0) this.tri(id[a], id[b], id[d]); else this.tri(id[a], id[d], id[b])
+    }
+    for (const k of alla) {
+      const m = k.length, nor = k.map((q, i) => { const r = k[(i + 1) % m]; return new Vector2(r.y - q.y, q.x - r.x).normalize() })
+      for (let i = 0; i < m; i++) {
+        const horn = (j: number, granne: number, s: number) => { const g = nor[(granne + m) % m], e = nor[i], mjukt = g.dot(e) > 0.78, q = k[j % m]; return this.horn(p.set(x + (s * tjock) / 2, q.y, q.x), n.set(0, e.y + (mjukt ? g.y : 0), e.x + (mjukt ? g.x : 0)).normalize(), sno, 0, yk) }
+        this.fyrkant(horn(i, i - 1, -1), horn(i, i - 1, 1), horn(i + 1, i + 1, 1), horn(i + 1, i + 1, -1))
+      }
+    }
+  }
+
+  /** Rör längs punkter. uv: meter längs röret och varvet 0..1. `led` = egen led längs röret, för en cylinder mellan två delar som rör sig olika. */
+  ror(pkt: readonly (Vector3 | P3)[], r: number | ((t: number) => number), sidor: number, y: Yta, o: { lock?: boolean; platt?: number; upp?: Vector3; ring?: boolean; led?: (t: number) => readonly [number, number, number, number] } = {}) {
     const P = pkt.map((q) => (q instanceof Vector3 ? q : v3(...q))), n = P.length, ringar: number[][] = [], forra = (o.upp ?? v3(0.13, 1, 0.21)).clone().normalize(), pl = o.platt ?? 1, p = v3(), q = v3()
     let langs = 0
     for (let j = 0; j < n; j++) {
@@ -147,13 +170,13 @@ export class Bygge {
       for (let k = 0; k <= sidor; k++) {
         const v = (k / sidor) * Math.PI * 2 + Math.PI / sidor, x = Math.cos(v), w = Math.sin(v)
         p.copy(P[j]).addScaledVector(s, x * R).addScaledVector(u, w * R * pl); q.set(0, 0, 0).addScaledVector(s, x * pl).addScaledVector(u, w).normalize()
-        ring.push(this.horn(p, q, langs, k / sidor, y))
+        ring.push(this.horn(p, q, langs, k / sidor, y, o.led?.(j / (n - 1))))
         if (j && k) { const f = ringar[j - 1]; this.fyrkant(f[k - 1], ring[k - 1], ring[k], f[k]) }
       }
       ringar.push(ring)
       if (o.lock && (j === 0 || j === n - 1)) {
         q.copy(D).multiplyScalar(j ? 1 : -1)
-        const id = Array.from({ length: sidor }, (_, k) => { const v = (k / sidor) * Math.PI * 2 + Math.PI / sidor; return this.horn(p.copy(P[j]).addScaledVector(s, Math.cos(v) * R).addScaledVector(u, Math.sin(v) * R * pl), q, 0, 0, y) })
+        const id = Array.from({ length: sidor }, (_, k) => { const v = (k / sidor) * Math.PI * 2 + Math.PI / sidor; return this.horn(p.copy(P[j]).addScaledVector(s, Math.cos(v) * R).addScaledVector(u, Math.sin(v) * R * pl), q, 0, 0, y, o.led?.(j / (n - 1))) })
         for (let k = 1; k < sidor - 1; k++) if (j) this.tri(id[0], id[k + 1], id[k]); else this.tri(id[0], id[k], id[k + 1])
       }
     }

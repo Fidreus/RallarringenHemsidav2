@@ -79,7 +79,7 @@ export const VEGAS: Utseende = {
   tofs: { kropp: 0.2, krage: 0.26 },
   farg: {
     rygg: '#51545b', sida: '#4d5057', mage: '#585b62', krage: '#55585f', hjassa: '#50535a', mask: '#484a51', kind: '#55585f',
-    ora: '#3c3e44', orainne: '#584f53', ben: '#565960', tass: '#575a61', svans: '#42444b', svanstopp: '#393b41', ogon: '#c9cf84', nos: '#1e1d22', halsband: '#26262a'
+    ora: '#3c3e44', orainne: '#584f53', ben: '#565960', tass: '#575a61', svans: '#53565d', svanstopp: '#53565d', ogon: '#c9cf84', nos: '#1e1d22', halsband: '#26262a'
   },
   hange: { slag: 'bricka', farg: '#62d977' },
   gang: { huvud: 0.16, hej: true },

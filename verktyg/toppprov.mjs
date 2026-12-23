@@ -1,8 +1,9 @@
 // Provar gokartspelets topplista: reglerna i node mot en låtsasserver, och rutorna i en webbläsare utan 3D-världen.
 //   node verktyg/toppprov.mjs                      reglerna, ett par sekunder
 //   node verktyg/toppprov.mjs --bilder [mapp]      även rutorna, med bilder. Standard: .foto/topp. Med storlekar sist (390x844 1280x720) bara de
+//   node verktyg/toppprov.mjs --tavlan [mapp]      bara tavlan i startmenyn. Ligger det bilder i .foto/tavla/bak (jul*.png, dag*.png, 1920x1080 ur menyn utan rutor) visas den mot dem
 // Låtsasservern följer kontraktet i docs/SPEL.md och kan gå ner, hänga sig och svara skräp.
-import { mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { createServer as webbserver } from 'node:http'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
@@ -16,7 +17,7 @@ const ok = (villkor, text) => { if (!villkor) fel++; console.log(`  ${villkor ? 
 
 const vite = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [], entries: [] }, cacheDir: resolve(rot, 'node_modules/.vite-toppprov') })
 const ladda = (f) => vite.ssrLoadModule(`/src/spel/gokart/${f}.ts`)
-const { rensaNamn, ordna, skapaTopplista, servern, visad, placering, MEST } = await ladda('topplista'), { minstaTider, skapaLopp } = await ladda('lopp'), { skapaBana } = await ladda('bana'), { dagtext } = await ladda('ui/text')
+const { rensaNamn, ordna, skapaTopplista, servern, visad, placering, MEST } = await ladda('topplista'), { minstaTider, skapaLopp } = await ladda('lopp'), { skapaBana } = await ladda('bana'), { dagtext, tidtext } = await ladda('ui/text')
 
 // --- Låtsasservern -----------------------------------------------------------------------------------------
 /** Så lite som en riktig server behöver göra. `hur`: uppe, nere (500), hanger (svarar aldrig), skrap (en webbsida). */
@@ -193,6 +194,7 @@ const PROV = {
     const s = latsasserver(), adress = await s.starta(), m = minnet(), ny = (minne = m) => skapaTopplista({ lagring: () => minne, server: servern(adress, 250) }), t = ny(), nu = () => t.lager.getState()
     s.listor['jul-varv'] = Array.from({ length: 10 }, (_, i) => rad(24 + i, { namn: `G${i}` }))
     kor(t, 25.5, null, undefined)
+    ok(visad(nu(), 'jul-lopp').vantar && !visad(nu(), 'jul-varv').vantar, 'innan servern svarat går det inte att säga att en lista är tom')
     ok(!visad(nu(), 'jul-varv').gata && placering(nu(), 'varv', nu().nya, nu().nya.rader.varv).plats === 1, 'enhetens lista visas direkt')
     await t.hamta('jul')
     const p = placering(nu(), 'varv', nu().nya, nu().nya.rader.varv)
@@ -228,6 +230,8 @@ const PROV = {
     ok(t2.lager.getState().ko.length === 2, 'kön överlever att sidan stängs')
     await t2.hamta('jul')
     ok(!t2.lager.getState().ko.length && s.listor['jul-varv'][0].namn === 'Sen' && s.listor['jul-lopp'][0].namn === 'Sen', 'och skickas nästa gång')
+    ok(!visad(t2.lager.getState(), 'jul-bullar').vantar && visad(t2.lager.getState(), 'dag-varv').vantar && !visad(skapaTopplista({ lagring: minnet }).lager.getState(), 'jul-varv').vantar, 'tom på riktigt när den svarat, och alltid utan server')
+    { s.hur = 'nere'; const t3 = ny(minnet()); await t3.hamta('jul'); s.hur = 'uppe'; ok(!visad(t3.lager.getState(), 'jul-varv').vantar && visad(t3.lager.getState(), 'dag-varv').vantar, 'svarar den inte gäller enhetens lista, även om den är tom') }
     // Samma rad två gånger: svaret kom bort på vägen
     const r = s.listor['jul-varv'][0], k = servern(adress, 250), svar = await k.skicka('jul-varv', r)
     ok(svar.plats === 1 && svar.rader.filter((o) => o.id === r.id).length === 1, 'samma rad två gånger blir en rad')
@@ -251,13 +255,13 @@ const PROV = {
 }
 for (const [namn, prov] of Object.entries(PROV)) { console.log(namn); try { await prov() } catch (e) { fel++; console.log('  FEL ', e) } }
 await vite.close()
-const bild = arg.indexOf('--bilder')
-if (bild >= 0) { console.log('rutorna'); await rutorna(resolve(arg[bild + 1] ?? `${rot}/.foto/topp`)) }
+const bild = arg.findIndex((a) => a === '--bilder' || a === '--tavlan')
+if (bild >= 0) { console.log('rutorna'); await rutorna(resolve(/^\d+x\d+$/.test(arg[bild + 1] ?? '1x1') ? `${rot}/.foto/topp` : arg[bild + 1]), arg[bild] === '--tavlan') }
 console.log(fel ? `\n${fel} fel` : '\nAllt stämmer')
 process.exit(fel ? 1 : 0)
 
 /** Rutorna i en tom sida, med riktiga tryck. Ett låtsaslopp går i mål genom samma väg som ett riktigt. */
-async function rutorna(mapp) {
+async function rutorna(mapp, baraTavlan) {
   const require = createRequire(import.meta.url), ut = `${mapp}/bygge`
   let pw
   try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
@@ -272,6 +276,7 @@ import { Spelrutor } from '/src/spel/gokart/ui/Spelrutor.tsx'
 const arstid = new URLSearchParams(location.search).get('arstid') ?? 'jul'
 document.documentElement.dataset.lage = arstid
 const ram = document.createElement('div')
+ram.id = 'ram'
 ram.style.cssText = 'position:fixed;inset:0;background:' + (arstid === 'jul' ? '#1c2a40' : '#7f8f6c')
 document.body.append(ram)
 lager.kopplaMotor({ starta() {}, paus() {}, fortsatt() {}, avsluta() {}, ljud() {} })
@@ -297,14 +302,15 @@ createRoot(ram).render(createElement(Spelrutor))`
   const SLAG = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', webp: 'image/webp', png: 'image/png' }, NAMN = ['Kalle', 'Lisa', 'Hemlig', 'Moa', 'Farfar Bengt', 'Ali', 'Nils-Christian', 'Tuva', '', 'Elsa']
   const lista = (forst, steg, svar) => NAMN.map((namn, i) => ({ id: `${svar}${i}`, namn: namn === 'Hemlig' ? '' : namn, forare: ['rav', 'ekorre', 'alg', 'skata', 'gravling', 'igelkott'][i % 6], tid: Math.round((forst + steg * i + (i % 3) * 0.11) * 1000) / 1000, nar: Date.now() - i * 864e5 * 3, svarighet: svar === 'lopp' || i % 2 ? ['vild', 'lagom', 'lugn'][i % 3] : null, hjalpratt: i % 4 === 3 }))
   const slapp = await taLas(), las = await pw.chromium.launch()
-  const oppna = async (w, h, { finger = w < 900, arstid = 'jul', minne, server } = {}) => {
-    const c = await las.newContext({ locale: 'sv-SE', viewport: { width: w, height: h }, hasTouch: finger, isMobile: finger }), s = await c.newPage()
+  const oppna = async (w, h, { finger = w < 900, arstid = 'jul', minne, server, lugn, klocka } = {}) => {
+    const c = await las.newContext({ locale: 'sv-SE', viewport: { width: w, height: h }, hasTouch: finger, isMobile: finger, reducedMotion: lugn ? 'reduce' : undefined }), s = await c.newPage()
+    if (klocka) await s.clock.install()
     s.setDefaultTimeout(8000)
     s.on('pageerror', (e) => ok(false, `kod: ${e.message}`))
     await s.addInitScript(([minne, server]) => { if (minne && !localStorage.getItem('rallarrallyt-topp')) localStorage.setItem('rallarrallyt-topp', JSON.stringify(minne)); if (server) globalThis.TOPPADRESS = '/topp' }, [minne, !!server])
     await s.route('**/*', async (r) => {
       const u = new URL(r.request().url()), f = u.pathname === '/' ? '/index.html' : u.pathname
-      if (f === '/topp') { const [status, body] = server.svara(r.request().method(), u.href, r.request().postData()); return r.fulfill({ status, body }) }
+      if (f === '/topp') { await server.drojer; const [status, body] = server.svara(r.request().method(), u.href, r.request().postData()); return r.fulfill({ status, body }) }
       for (const m of [ut, `${rot}/public`]) try { return await r.fulfill({ contentType: SLAG[f.split('.').pop()] ?? 'application/octet-stream', body: readFileSync(m + f) }) } catch { /* nästa */ }
       return r.fulfill({ status: 404 })
     })
@@ -331,6 +337,8 @@ createRoot(ram).render(createElement(Spelrutor))`
     return m.rullar
   }
   const matt = arg.filter((a) => /^\d+x\d+$/.test(a)).map((a) => a.split('x').map(Number))
+  try { await tavlan() } catch (e) { ok(false, `tavlan: ${e.stack}`) }
+  if (baraTavlan) { await las.close(); slapp(); return console.log(`       bilderna ligger i ${mapp}`) }
   for (const [w, h] of matt.length ? matt : [[390, 844], [844, 390], [1280, 720], [360, 640], [1600, 900], [667, 375], [320, 568]]) {
     const n = `${w}x${h}`, finger = w < 900, minne = { namn: 'Kalle', listor: { 'jul-varv': lista(24.4, 0.31, 'varv'), 'jul-lopp': lista(75.4, 0.93, 'lopp'), 'dag-lopp': lista(74.1, 1.1, 'lopp').slice(0, 4) }, ko: [] }
     const s = await oppna(w, h, { minne }), tryck = (namn) => s.getByRole('button', { name: namn, exact: true })[finger ? 'tap' : 'click']()
@@ -404,14 +412,14 @@ createRoot(ram).render(createElement(Spelrutor))`
     await s.evaluate(() => T.mal(92.31, null, 'fri', { forare: 'skata' })); await s.waitForSelector('.rr-toppruta'); await granska(s, 'bullarna'); await foto(s, 'bullar-tomt')
     await s.waitForTimeout(1300); await s.locator('#rr-toppnamn').focus(); await s.keyboard.press('Escape')
     ok((await laget(s)).skede === 'resultat', 'första Esc lämnar fältet'); await s.keyboard.press('Escape')
-    ok((await laget(s)).topp.listor['dag-bullar'][0].namn === '' && (await s.locator('.rr-meny').textContent()).includes('Du leder med 1:32,31'), 'utan namn: hemlig förare, och tiden att slå i menyn')
+    ok((await laget(s)).topp.listor['dag-bullar'][0].namn === '' && (await s.locator('.rr-meny').textContent()).includes('Hemlig förare (du) 1:32,31'), 'utan namn: hemlig förare, överst på tavlan i menyn')
     await s.context().close()
     // Med server
     const server = latsasserver()
     server.listor['jul-varv'] = lista(23.4, 0.3, 'varv'); server.listor['jul-lopp'] = lista(72, 0.5, 'lopp')
     s = await oppna(1280, 720, { server })
     await s.waitForFunction(() => T.topplista.lager.getState().gata['jul-lopp'])
-    ok((await s.locator('.rr-meny').textContent()).includes('Att slå: 1:12,00 av Kalle'), 'gatans ledare i menyn')
+    ok(/^Topplista\. Snabbaste loppet\. Hela gatan$/.test(await s.locator('.rr-tavla:visible').getAttribute('aria-label')) && (await s.locator('.rr-tavla:visible li').first().textContent()).includes('Kalle 1:12,00'), 'gatans ledare på tavlan i menyn')
     await s.evaluate(() => T.mal(77.123, 24.612)); await s.waitForSelector('.rr-toppruta'); await foto(s, 'server-resultat')
     { const t = await s.locator('.rr-topptext').textContent(); ok(/^Plats 5 på gatans topplista/.test(t) && !/Loppet/.test(t), `platsen gäller hela gatan, och det som bara räckte på enheten blandas inte in: ${t}`) }
     server.hur = 'nere'
@@ -426,4 +434,153 @@ createRoot(ram).render(createElement(Spelrutor))`
   await las.close()
   slapp()
   console.log(`       bilderna ligger i ${mapp}`)
+
+  /** Tavlan i startmenyn: rätt lista, bytet, och att den aldrig ligger i vägen. */
+  async function tavlan() {
+    const LAGEN = [['lopp', 'lopp', 'Snabbaste loppet'], ['tid', 'varv', 'Snabbaste varvet'], ['fri', 'bullar', 'Snabbast till alla tio']], bakmapp = `${rot}/.foto/tavla/bak`, bak = existsSync(bakmapp) ? readdirSync(bakmapp).sort() : []
+    const minne = { namn: 'Lisa', ko: [], listor: { 'jul-lopp': lista(75.4, 0.93, 'lopp').map((r, i) => (i === 5 ? { ...r, namn: 'W'.repeat(14) } : r)), 'jul-varv': lista(24.4, 0.31, 'varv').slice(0, 2), 'dag-lopp': lista(74.1, 1.1, 'lopp').slice(0, 4), 'dag-varv': lista(23.8, 0.4, 'varv').reverse().map((r, i, a) => ({ ...r, tid: a[9 - i].tid })), 'dag-bullar': lista(92.3, 7.7, 'bullar') } }
+    const tavla = (s) => s.locator('.rr-tavla:visible')
+    /** Det som syns på tavlan just nu, och var. */
+    const las = (s) => s.evaluate(() => {
+      const t = [...document.querySelectorAll('.rr-tavla')].filter((e) => e.getClientRects().length), ram = (e) => { const { left, top, right, bottom } = e.getBoundingClientRect(); return { left, top, right, bottom } }
+      if (t.length !== 1) return { antal: t.length }
+      const a = ram(t[0]), falt = t[0].closest('.rr-falt'), syns = (e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible' && !e.closest('.rr-dold'), li = [...t[0].querySelectorAll('li')].filter((e) => syns(e) && ram(e).left < a.right - 1), rubrik = t[0].querySelector('.rr-rulle > :not(.rr-rullut) > .rr-tavlrubrik')
+      const spill = [...t[0].querySelectorAll('.rr-tavltom, .rr-tavltom span, .rr-tavlledig span')].filter(syns).filter((e) => { const r = ram(e), i = ram(e.closest('.rr-rulle')); return i.left < a.right - 1 && (r.top < i.top - 0.6 || r.bottom > i.bottom + 0.6 || r.right > i.right + 0.6 || e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).display !== 'inline') }).map((e) => e.textContent)
+      const text = [rubrik, ...li].flatMap((e) => [...e.querySelectorAll('b, p, span')]).filter((e) => syns(e) && !e.children.length && e.textContent.trim()), hel = (e) => { const r = ram(e); return r.top >= a.top - 0.6 && r.bottom <= a.bottom + 0.6 && r.left >= a.left - 0.6 && r.right <= a.right + 0.6 }
+      const i = { rubrik: rubrik.querySelector('b').textContent, etikett: t[0].ariaLabel, gammalt: t[0].querySelectorAll('.rr-rullut').length, rader: li.map((e) => e.querySelector('.rr-rulle > :not(.rr-rullut)')).map((e) => [e.querySelector('.rr-tavlnamn b')?.textContent, e.querySelector('.rr-tavltid')?.textContent].filter(Boolean).join(' ')).filter(Boolean), min: li.flatMap((e, i) => (e.querySelector('[data-min]') ? [i + 1] : [])), platser: li.length }
+      const krock = (b) => [rubrik, ...li].some((e) => [e, ...e.querySelectorAll('.rr-tavlplats, .rr-tavlnamn, .rr-tavltid, .rr-tavlrubrik > *')].some((e) => { if (falt && e.matches('li, .rr-tavlrubrik')) return false; const r = ram(e); return r.left < b.right - 0.5 && r.right > b.left + 0.5 && r.top < b.bottom - 0.5 && r.bottom > b.top + 0.5 }))
+      return {
+        antal: 1, ...i, a, falt: !!falt, spill, tom: [...t[0].querySelectorAll('.rr-tavltom, .rr-tavlkort')].filter(syns).length, ut: [rubrik, ...li].filter((e) => !hel(e)).length, utanfor: falt ? !(a.bottom <= ram(falt).bottom + 0.6 && a.right <= ram(falt).right + 0.6 && a.top >= ram(falt).top - 0.6) : !(a.right <= innerWidth && a.bottom <= innerHeight && a.top >= 0 && a.left >= ram(document.querySelector('.rr-ark')).right),
+        kapat: text.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.parentElement.scrollWidth > e.parentElement.clientWidth + 1 && !e.matches('.rr-tavlnamn b')).map((e) => e.textContent).filter((t) => t.length < 14), brutet: text.filter((e) => e.getClientRects().length > 1 || ram(e).bottom - ram(e).top > parseFloat(getComputedStyle(e).fontSize) * 3).map((e) => e.textContent),
+        horn: falt ? [...falt.querySelectorAll('.rr-horn')].filter(syns).filter((e) => krock(ram(e))).length : 0, for_sma: text.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 13).map((e) => e.textContent),
+        stilla: ['.rr-falt', '.rr-titel', '.rr-segment', '.rr-forarrad', '.rr-sista', '.rr-knapprad'].map((q) => Object.values(ram(document.querySelector(`.rr-ark ${q}`))).map(Math.round).join()).join(' ') + ' ' + Object.values(a).map(Math.round).join(), kor: ram(document.querySelector('.rr-stor')).bottom <= innerHeight, under: t[0].contains(document.elementFromPoint((a.left + a.right) / 2, (a.top + a.bottom) / 2)) || !!t[0].querySelector('button, input, a, [tabindex]')
+      }
+    })
+    const ratt = (m, arstid, [, slag, namn]) => { const l = minne.listor[`${arstid}-${slag}`] ?? []; return m.rubrik === namn && m.rader.length === Math.min(l.length, m.platser) && m.rader.every((r, i) => r.startsWith(l[i].namn || 'Hemlig förare') && r.endsWith(tidtext(l[i].tid))) && m.min.join() === l.flatMap((r, i) => (r.namn === 'Lisa' && i < m.platser ? [i + 1] : [])).join() }
+    // Rutan på en telefon är lägre än skärmen när sidans rad syns under: 372x769, 357x592, 342x565, 302x493, 828x336 och 651x321 är 390x844, 375x667, 360x640, 320x568, 844x390 och 667x375 på riktigt, 624x306 en liten telefon på tvären. 1252x640 är 1280x720
+    for (const [w, h] of matt.length ? matt : [[1920, 1080], [1280, 720], [1252, 640], [1024, 768], [1000, 1300], [900, 521], [844, 390], [740, 360], [828, 336], [667, 375], [651, 321], [624, 306], [560, 320], [390, 844], [372, 769], [360, 640], [357, 592], [342, 565], [320, 568], [302, 493], [768, 1024], [700, 560]]) {
+      for (const arstid of ['jul', 'dag']) {
+        const n = `${w}x${h}-tavla-${arstid}`, s = await oppna(w, h, { minne, arstid }), start = (await lugnt(s), await las(s)), bakom = bak.filter((f) => f.startsWith(arstid))
+        if (start.antal !== 1) { ok(false, `${n}: ${start.antal} tavlor syns`); continue }
+        ok(start.falt === (w < 900 || h < 521) && (await fokus(s)) === 'Kör' && !start.under, `${n}: ${start.platser} platser ${start.falt ? 'i affischen' : 'bredvid arket'}, inget att trycka på och fokus på ${await fokus(s)}`)
+        await s.locator('.rr-meny input[name="rr-lage"]').first().focus()
+        for (const [i, l] of LAGEN.entries()) {
+          if (i) {
+            await s.keyboard.press('ArrowRight')
+            const vag = await s.evaluate(() => { const a = document.getAnimations().filter((a) => a.effect.target?.closest?.('.rr-tavla')); return [a.length, Math.max(...a.map((a) => a.effect.getComputedTiming().endTime))] })
+            ok(vag[0] > 0 && vag[1] <= 350, `${n}: ${l[2]} rullar in på ${Math.round(vag[1])} ms`)
+            await s.waitForTimeout(420)
+          }
+          const f = bakom[i % Math.max(1, bakom.length)]
+          if (f) await s.evaluate((b) => { ram.style.background = `url(${b}) -14px -14px / 1920px 1080px` }, `data:image/png;base64,${readFileSync(`${bakmapp}/${f}`).toString('base64')}`)
+          const m = await las(s)
+          ok(ratt(m, arstid, l) && !m.gammalt, `${n}: ${l[2]}, ${m.rader.length} rader${m.min.length ? `, min på plats ${m.min}` : ''}`)
+          for (const [vad, fel] of [['utanför', m.utanfor || m.ut], ['kapat', m.kapat.length], ['på två rader', m.brutet.length], ['som sticker ut ur raden', m.spill.length], ['för litet', m.for_sma.length], ['som krockar med hörnen', m.horn]]) if (fel) ok(false, `${n}: något ${vad} i ${l[2]} ${JSON.stringify([m.kapat, m.brutet, m.spill, m.for_sma, m.a])}`)
+          ok(m.kor && m.stilla === start.stilla, `${n}: inget annat flyttar sig, och Kör syns${m.stilla === start.stilla ? '' : `\n${start.stilla}\n${m.stilla}`}`)
+          await foto(s, `${n}-${l[0]}`)
+        }
+        // Tomma listor, som när gatan är ny, i samtliga lägen. Och med rekord, Vild och hjälpratt: då är texterna i menyn som längst
+        await s.evaluate((a) => {
+          T.topplista.lager.setState({ listor: {} })
+          T.lager.useSpel.setState((s) => ({ val: { ...s.val, svarighet: 'vild', hjalpratt: true, forare: 'igelkott' }, rekord: { ...s.rekord, [a]: { varv: { tid: 24.612, forare: 'igelkott' }, lopp: { vild: { plats: 1, tid: 77.123, forare: 'igelkott' } }, bullar: 10, bullartid: 101.22, med: { igelkott: { varv: 24.612, lopp: { vild: { plats: 1, tid: 77.123 } } } } } } }))
+        }, arstid)
+        const tomma = []
+        for (const [lage] of LAGEN) { await s.evaluate((lage) => T.lager.andraVal({ lage }), lage); await s.waitForTimeout(420); tomma.push(await las(s)); if (lage === 'fri') await foto(s, `${n}-tom`) }
+        const brister = tomma.flatMap((m) => [...m.spill, ...m.kapat, ...m.brutet, ...m.for_sma, ...(m.utanfor || m.ut ? ['utanför'] : []), ...(m.tom === 1 && !m.rader.length ? [] : ['inget besked'])])
+        ok(!brister.length, `${n}: tomma listor, beskedet får plats${brister.length ? ` INTE: ${brister.join(' | ')}` : ''}`)
+        ok(tomma.every((m) => m.stilla === tomma[0].stilla), `${n}: inget flyttar sig med rekord, Vild och hjälpratt${tomma.map((m) => (m.stilla === tomma[0].stilla ? '' : `\n${m.stilla}`)).join('')}`)
+        await s.context().close()
+      }
+    }
+    if (matt.length) return
+    // Avbruten växling: bara den valda listan får finnas kvar, hur fort man än bläddrar
+    let s = await oppna(1280, 720, { minne })
+    await s.locator('.rr-meny input[name="rr-lage"]').first().focus()
+    for (const [tangenter, l] of [['ArrowRight ArrowRight', 2], ['ArrowLeft ArrowLeft', 0], ['ArrowRight ArrowLeft', 0], ['ArrowRight ArrowRight ArrowLeft', 1]]) {
+      for (const t of tangenter.split(' ')) { await s.keyboard.press(t); await s.waitForTimeout(70) }
+      ok((await las(s)).rubrik === LAGEN[l][2], `rubriken är rätt mitt i vågen: ${LAGEN[l][2]}`)
+      await s.waitForTimeout(420)
+      const m = await las(s)
+      ok(ratt(m, 'jul', LAGEN[l]) && !m.gammalt && !(await s.evaluate(() => document.getAnimations().filter((a) => a.effect.target?.closest?.('.rr-tavla') && a.playState === 'running').length)), `avbruten växling: bara ${LAGEN[l][2]} är kvar`)
+    }
+    // Till och från en tom lista: raderna börjar rulla där de står, fast beskedet är två rader högt
+    const oversta = (del) => s.evaluate((del) => [...document.querySelectorAll('.rr > .rr-tavla li')].slice(0, 3).map((li) => { const e = li.querySelector(`.rr-rulle > ${del} > :is(.rr-tavlrad, .rr-tavltom)`), r = e?.getBoundingClientRect(), i = e?.closest('.rr-rulle').getBoundingClientRect(); return e ? [r.top, r.bottom, Math.min(i.bottom, r.bottom)].map(Math.round).join() : '' }).join(' '), del)
+    for (const [fran, till] of [['lopp', 'fri'], ['fri', 'lopp']]) {
+      await s.evaluate((lage) => T.lager.andraVal({ lage }), fran); await s.waitForTimeout(420)
+      const fore = await oversta('div')
+      await s.evaluate((lage) => { T.lager.andraVal({ lage }) }, till)
+      await s.evaluate(() => { for (const a of document.getAnimations()) if (a.effect.target?.closest?.('.rr-rulle')) { a.pause(); a.currentTime = 0 } })
+      const inne = await s.evaluate(() => [...document.querySelectorAll('.rr > .rr-tavla .rr-rulle[data-rullar]')].filter((e) => e.lastElementChild.getBoundingClientRect().top < e.getBoundingClientRect().bottom - 0.6).length)
+      ok(fore.length > 5 && (await oversta('.rr-rullut')) === fore && !inne, `från ${fran} till ${till} börjar utan ryck: ${fore}`)
+      await s.evaluate(() => document.getAnimations().forEach((a) => a.finish())); await s.waitForTimeout(420)
+    }
+    await s.evaluate(() => T.lager.andraVal({ lage: 'tid' })); await s.waitForTimeout(420)
+    // Handkontrollen, och sidans Dag och Jul
+    await s.evaluate(() => { const knappar = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })); window.PAD = knappar; navigator.getGamepads = () => [{ connected: true, buttons: knappar, axes: [0, 0, 0, 0] }] })
+    await s.waitForTimeout(100); await s.evaluate(() => { PAD[15] = { pressed: true, value: 1 } }); await s.waitForTimeout(120); await s.evaluate(() => { PAD[15] = { pressed: false, value: 0 } }); await s.waitForTimeout(420)
+    ok(ratt(await las(s), 'jul', LAGEN[2]), 'handkontrollen växlar tavlan')
+    await s.evaluate(() => T.lager.useSpel.setState({ arstid: 'dag' })); await s.waitForTimeout(420)
+    ok(ratt(await las(s), 'dag', LAGEN[2]), 'tavlan följer sidans Dag och Jul')
+    for (const namn of ['Topplista', 'Så kör du']) { await s.getByRole('button', { name: namn, exact: true }).click(); ok((await las(s)).antal === 0, `borta när ${namn} är öppen`); await s.keyboard.press('Escape'); await s.waitForSelector('.rr-meny') }
+    ok(await s.getByRole('region', { name: 'Topplista. Snabbast till alla tio. Den här enheten' }).getByRole('listitem').count() === 10 && !(await s.locator('.rr-tavla [aria-live], .rr-tavla [role=status]').count()), 'en märkt lista som inte läses upp av sig själv')
+    await s.context().close()
+    // Mindre rörelse
+    s = await oppna(1280, 720, { minne, lugn: true })
+    await s.locator('.rr-meny input[name="rr-lage"]').first().focus(); await s.keyboard.press('ArrowRight')
+    ok(ratt(await las(s), 'jul', LAGEN[1]) && await s.evaluate(() => !document.getAnimations().some((a) => a.effect.target?.closest?.('.rr-rulle')) && ![...document.querySelectorAll('.rr-rullut')].some((e) => e.getClientRects().length)), 'mindre rörelse: listan byts utan att rulla')
+    await s.context().close()
+    // Innan servern svarat står inget om att listan är tom
+    const server = latsasserver()
+    let svara; server.drojer = new Promise((r) => { svara = r })
+    server.listor['jul-lopp'] = lista(72, 0.5, 'lopp').slice(0, 4)
+    s = await oppna(1280, 720, { server })
+    await s.waitForTimeout(300)
+    { const m = await las(s); ok(!m.tom && !m.rader.length && m.etikett === 'Topplista. Snabbaste loppet. Hela gatan', `medan svaret dröjer: bara lediga platser, "${m.etikett}"`) }
+    svara(); await s.waitForFunction(() => document.querySelector('.rr > .rr-tavla li').textContent.includes('Kalle')); await s.waitForTimeout(420)
+    ok((await las(s)).rader.length === 4, 'sedan rullar gatans tider in')
+    await s.evaluate(() => T.lager.andraVal({ lage: 'fri' })); await s.waitForTimeout(420)
+    ok((await las(s)).tom === 1, 'och beskedet kommer när en lista är tom på riktigt')
+    await s.context().close()
+    // Grannens nya tid dyker upp av sig själv
+    server.listor['jul-lopp'] = lista(72, 0.5, 'lopp').slice(0, 4)
+    s = await oppna(1280, 720, { server, klocka: true })
+    const fragor = () => server.anrop.filter((a) => a === 'GET jul-lopp').length
+    await s.waitForFunction(() => T.topplista.lager.getState().gata['jul-lopp'])
+    server.listor['jul-lopp'] = [{ ...lista(70, 1, 'ny')[0], namn: 'Granne' }, ...server.listor['jul-lopp']]
+    const forst = fragor()
+    await s.clock.fastForward(5e4)
+    ok(fragor() === forst, 'listan hämtas inte om för ofta')
+    await s.clock.fastForward(11e3); await s.waitForFunction(() => document.querySelector('.rr > .rr-tavla li').textContent.includes('Granne'))
+    ok(fragor() === forst + 1, 'grannens nya tid dyker upp inom en minut')
+    await s.evaluate(() => Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })); await s.clock.fastForward(125e3)
+    ok(fragor() === forst + 1, 'men inte när fliken är gömd')
+    await s.context().close()
+    await kontrasten()
+  }
+
+  /** Textens kontrast mot det värsta som finns bakom: hela ytan i en enda färg. Bilden tas en gång med bokstäver och en gång utan, så att det syns vad som ligger under och intill dem. */
+  async function kontrasten() {
+    for (const [arstid, w, h, farger] of [['jul', 1280, 720, { 'snö i skymning': '#aeadc6', 'snö under lyktan': '#f7ebd4', natthimmel: '#1c2a40', vitt: '#fff' }], ['dag', 1280, 720, { 'ljus asfalt': '#c4bfb8', himmel: '#9fc0e6', gräsmatta: '#6f8a4c', 'moln och vita väggar': '#fff' }], ['jul', 390, 844, { 'affischen och stolparna': '' }], ['dag', 390, 844, { 'affischen och stolparna': '' }]]) {
+      const s = await oppna(w, h, { arstid, minne: { namn: 'x', ko: [], listor: { [`${arstid}-lopp`]: lista(75.4, 0.93, 'lopp') } } })
+      for (const [vad, farg] of Object.entries(farger)) {
+        if (farg) await s.evaluate((f) => { ram.style.background = f }, farg)
+        await lugnt(s); await s.waitForTimeout(100)
+        const rutor = await s.evaluate(() => [...document.querySelectorAll('.rr-tavla')].filter((e) => e.getClientRects().length).flatMap((t) => [...t.querySelectorAll('.rr-tavlnamn b, .rr-tavltid, .rr-tavlrubrik b, .rr-tavlrubrik span')]).filter((e) => { const r = e.getBoundingClientRect(), t = e.closest('.rr-tavla').getBoundingClientRect(); return r.width && r.left < t.right }).map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round) }))
+        const med = await s.screenshot({ scale: 'css' }), tag = await s.addStyleTag({ content: '.rr-tavla * { color: transparent !important }' }), utan = await s.screenshot({ scale: 'css' })
+        await tag.evaluate((e) => e.remove())
+        const minst = await s.evaluate(async ([bilder, rutor]) => {
+          const [med, utan] = await Promise.all(bilder.map(async (b64) => { const i = new Image(); i.src = `data:image/png;base64,${b64}`; await i.decode(); const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); return c }))
+          const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), ljus = (c, r) => { const d = c.getImageData(...r).data; return Array.from({ length: d.length / 4 }, (_, i) => 0.2126 * lin(d[i * 4]) + 0.7152 * lin(d[i * 4 + 1]) + 0.0722 * lin(d[i * 4 + 2])) }
+          return Math.min(...rutor.map((r) => {
+            const [, , b, h] = r, text = ljus(med, r), bak = ljus(utan, r), intill = []
+            for (let y = 1; y < h - 1; y++) for (let x = 1; x < b - 1; x++) if ([-1, 0, 1].some((v) => [-1, 0, 1].some((u) => { const i = (y + v) * b + x + u; return text[i] > 0.6 && text[i] - bak[i] > 0.3 }))) intill.push(bak[y * b + x])
+            intill.sort((a, b) => a - b)
+            return (0.955 + 0.05) / (intill[Math.floor(intill.length * 0.98)] + 0.05)
+          }))
+        }, [[med.toString('base64'), utan.toString('base64')], rutor])
+        ok(rutor.length > 5 && minst >= 4.5, `${arstid}: texten mot ${vad} har minst ${minst.toFixed(1)} till 1`)
+      }
+      await s.context().close()
+    }
+  }
 }

@@ -6,7 +6,9 @@ import { hittaVy, VYER, type VyId } from './titta/vyer'
 
 export type Kvalitetsval = Kvalitet | 'auto'
 export type FoljId = Foljbar['id']
-const FOLJ: FoljId[] = ['sigge', 'vegas', 'katt14', 'nisse', 'tomte', 'skottare', 'traktor', 'v70', 'ladcykel']
+const FOLJ: FoljId[] = ['sigge', 'vegas', 'katt14', 'nisse', 'tomte', 'skottare', 'lastare', 'v70', 'ladcykel']
+/** Hjullastaren var en traktor förut: gamla länkar leder rätt ändå. */
+const hittaFolj = (o: string | null) => FOLJ.find((f) => f === (o === 'traktor' ? 'lastare' : o)) ?? null
 const q = new URLSearchParams(location.search)
 const ettAv = <T extends string>(namn: string, giltiga: readonly T[], annars: T): T => {
   const v = q.get(namn) as T
@@ -23,7 +25,7 @@ export function lasHash() {
     lage: ord.includes('jul') ? 'jul' as const : ord.includes('dag') ? 'dag' as const : null,
     hus: hittaHus(Number(/^nr(\d+)$/.exec(ord.find((o) => o.startsWith('nr')) ?? '')?.[1] ?? 0)),
     spel: ord.includes('gokart'),
-    folj: FOLJ.find((f) => ord.includes(f)) ?? null
+    folj: ord.map(hittaFolj).find((f) => f) ?? null
   }
 }
 const hash = lasHash(), nr = tal('hus')
@@ -44,7 +46,7 @@ export const adress = {
   spel: q.get('spel') === 'gokart' || hash.spel,
   vy: hittaVy(vy, lage).id,
   /** Någon på gatan som kameran följer (varld/liv). */
-  folj: FOLJ.find((f) => f === q.get('folj')) ?? hash.folj,
+  folj: hittaFolj(q.get('folj')) ?? hash.folj,
   /** Ingen har bett om något särskilt, så kameran går över till "Livet på gatan" av sig själv. */
   livsstart: standardvy(lage) === 'livet' && !['vy', 'hus', 'folj', 'spel', 'kam', 'foto'].some((n) => q.has(n)) && !hash.ord.some((o) => !['jul', 'dag'].includes(o)),
   kvalitet: ettAv<Kvalitetsval>('kvalitet', ['auto', 'lag', 'mellan', 'hog'], 'auto'),

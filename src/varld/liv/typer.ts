@@ -1,5 +1,5 @@
 /**
- * Livet på gatan: katterna på 14, Vegas på 66, nissarna och tomten, V70:n och lådcykeln på 62, traktorn som kommer till 64,
+ * Livet på gatan: katterna på 14, Vegas på 66, nissarna och tomten, V70:n och lådcykeln på 62, hjullastaren från 64 som plogar gatan,
  * han på 7 som skottar allt, och andra bilar som kör förbi.
  * Figurerna (djur, nissar, fordon, manniska) vet hur de ser ut och rör sig. Regin (regi.ts) vet var de är och vad de vill, utan three.
  * index.ts sätter ihop dem till en del av världen.
@@ -49,20 +49,27 @@ export type Skapa = (ctx: Sammanhang) => Figur | Promise<Figur>
 export interface Korning {
   /** Meter per sekund, negativt bakåt. Hjulen rullar efter den. */
   fart: number
-  /** Framhjulens vinkel i radianer, positivt åt vänster. */
+  /** Framhjulens vinkel i radianer, positivt åt vänster. På ett midjestyrt fordon: hela ledvinkeln. */
   styr: number
   broms: boolean
   blinkers: -1 | 0 | 1
   /** Strålkastarna, 0 till 1. Följer uNatt i världen, men en parkerad bil är släckt. */
   ljus: number
-  /** Traktorns blad: 0 = lyft, 1 = nere i snön. Lådcykeln: trampornas fart sköts av `fart`. */
+  /** Lastarens plog: 0 = lyft, 1 = nere i snön. Lådcykeln: trampornas fart sköts av `fart`. */
   blad?: number
+  /** Vikplogens vingar, vänster och höger, i radianer: minus = ytteränden bakåt (V-form), plus = framåt (som en skopa). */
+  vingar?: [number, number]
+  /** Marken under redskapet mot den mark som hjulen står på: meter i mitten, och meter per meter åt vänster. Plogen flyter efter den när den är nere. */
+  under?: [number, number]
 }
-/** Bil, traktor eller lådcykel. Origo på marken mitt under fordonet, +z framåt. */
+/** Bil, hjullastare eller lådcykel. Origo på marken mitt under fordonet, +z framåt. */
 export interface Fordon {
   grupp: Object3D
-  /** Längd, bredd, hjulbas och höjd i meter. `fram` = från origo till framaxeln. */
-  matt: { langd: number; bredd: number; hjulbas: number; hojd: number; fram: number }
+  /**
+   * Längd, bredd, hjulbas och höjd i meter. `fram` = från origo till framaxeln.
+   * `midja` = från framaxeln bakåt till ledpunkten på ett midjestyrt fordon. `redskap` = det som sitter längst fram och är bredare än resten, och hur långt bakåt det räcker.
+   */
+  matt: { langd: number; bredd: number; hjulbas: number; hojd: number; fram: number; midja?: number; redskap?: { bredd: number; bak: number } }
   /** Här sitter föraren: lägg en människa med hållningen 'kora' eller 'cykla' i den. null = rutorna är för mörka för att någon ska synas. */
   sate: Object3D | null
   uppdatera(dt: number, k: Readonly<Korning>, avstand: number): void
@@ -92,7 +99,7 @@ export interface Tomte {
 
 /** Något som kameran kan följa. */
 export interface Foljbar {
-  id: 'sigge' | 'katt14' | 'vegas' | 'nisse' | 'tomte' | 'traktor' | 'skottare' | 'v70' | 'ladcykel'
+  id: 'sigge' | 'katt14' | 'vegas' | 'nisse' | 'tomte' | 'lastare' | 'skottare' | 'v70' | 'ladcykel'
   namn: string
   /** Mitten av kroppen i världen, och dit den är vänd. Samma objekt varje gång, uppdateras varje bild. */
   readonly plats: { x: number; y: number; z: number; yaw: number }

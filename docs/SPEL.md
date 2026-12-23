@@ -42,15 +42,19 @@ Allt ligger i reglerna (`sigge.ts`, `Lopp.sigge` och händelsen `sigge` i `typer
 
 Hjälpratten går att slå på i alla lägen. Den gasar och svänger med, likadant på tangentbord, handkontroll och telefon.
 
-Rekorden sparas i webbläsaren, dag och jul för sig: bästa varv, bästa placering och tid per svårighet, flest hittade bullar, och det bästa med var och en av förarna. I menyn sitter en rosett med placeringen på de förare man kommit på pallen med, och affischen räknar hur många av de sex man vunnit med. Första segern med en förare får en egen stämpel på resultatet.
+Rekorden sparas i webbläsaren, dag och jul för sig: bästa varv, bästa placering och tid per svårighet, flest hittade bullar, och det bästa med var och en av förarna. I menyn sitter en rosett med placeringen på de förare man kommit på pallen med, och affischen räknar hur många av de sex man vunnit med (på telefon har topplistan den platsen). Första segern med en förare får en egen stämpel på resultatet.
 
 ## Topplistan
 
 Tio platser på varje lista, dag och jul för sig: **snabbaste varvet** (lopp och tidskörning), **snabbaste loppet** (tre varv i lopp) och **snabbast till alla tio** gömda bullar i fri körning. Ett lopp ger högst en rad på varje lista. Svårigheten och hjälpratten hindrar ingen från att komma med men står på raden. Vid lika tid står den kvar som var först.
 
-Kom tiden med står platsen i resultatet, med ett namnfält som är ifyllt sedan förra gången. Fältet tar aldrig fokus själv, och Esc ångrar det man skrev och lämnar fältet. Den som kör vidare utan att trycka på Spara får det namn som står i fältet, och är det tomt står det "Hemlig förare". Varvet i ett lopp som avbryts räknas också. I menyn finns hela listan, och tiden att slå i det valda läget.
+Kom tiden med står platsen i resultatet, med ett namnfält som är ifyllt sedan förra gången. Fältet tar aldrig fokus själv, och Esc ångrar det man skrev och lämnar fältet. Den som kör vidare utan att trycka på Spara får det namn som står i fältet, och är det tomt står det "Hemlig förare". Varvet i ett lopp som avbryts räknas också.
 
-Koden är `topplista.ts` (listorna och var de bor) och `ui/Topplista.tsx`. En tid under det som banan medger tas aldrig in: `minstaTider` i `lopp.ts` räknar med högsta fart med turbo och vindsug hela vägen, och genvägen varje varv.
+I startmenyn ligger listan genomskinlig över åkarna, som i en tv-sändning: **tavlan**. Den visar listan för det valda läget (Lopp, Tidskörning, Fri körning) och sidans årstid, och byts i samma stund som man väljer, i en våg uppifrån och ner på en tredjedels sekund. Platserna som ingen tagit står kvar som streckade rader, som på en anmälningslista, så tavlan är alltid lika stor. Innan servern har svarat är alla platser streckade: att listan är tom står där först när det är säkert. På bred skärm hänger den bredvid arket med alla tio, och kameran lägger åkarna i det fria mellan arket och tavlan (`#skift` i `index.ts` räknar med samma mått som `.rr > .rr-tavla` i `spel.css`). På telefon och i små fönster täcker arket hela bilden, och då ligger de tre bästa över affischens färgfält, med namnen på ena sidan om föraren och tiderna på den andra. Med webbläsarens rader framme blir det ofta två eller en. På telefon på tvären hänger den i startbågen med fler rader, och där fältet är lågt ryms bara den bästa. Tavlan är bara till för att titta på. Knappen Topplista öppnar hela listan med datum, svårighet och hjälpratt. Så länge menyn är uppe hämtas listan om en gång i minuten, så att grannens nya tid dyker upp.
+
+Texten på tavlan ska gå att läsa mot allt som kan synas bakom, medan bilden rör sig. Tonen under raderna är tunn, och en mörk kant runt bokstäverna tar det som är ljusast (lyktor, moln, vita väggar). `toppprov.mjs` räknar kontrasten på en färdig bild, minst 4,5 till 1. Lägg aldrig `backdrop-filter` där: oskärpan skulle räknas om för varje bild i spelet bakom.
+
+Koden är `topplista.ts` (listorna och var de bor), `ui/Topplista.tsx` och `ui/Tavla.tsx`. En tid under det som banan medger tas aldrig in: `minstaTider` i `lopp.ts` räknar med högsta fart med turbo och vindsug hela vägen, och genvägen varje varv.
 
 ### Servern
 
@@ -119,7 +123,7 @@ Allt skapas i webbläsaren med Web Audio, inga ljudfiler: motorer, däck, studsa
 - **Reglerna** (`bana.ts`, `fysik.ts`, `lopp.ts`, `forare.ts`, `saker.ts`, `sigge.ts`) är ren TypeScript utan Three.js och utan DOM. Fasta steg på 1/120 s, slump bara genom `slump(frö)`. Samma knapptryckningar ger alltid samma lopp, så allt går att prova utan webbläsare med `node verktyg/spelprov.mjs`.
 - **Bilden** (`bild/`) läser reglernas läge och ritar: gokartar och förare, banans saker, effekter, kameran. Reglerna räknar med barmark även i jul. `snodjup.ts` läser av hur tjock snön är i världens egna marknät, så att kartar, halmbalar och skuggor står uppe på plogvallarna och inte inuti dem.
 - **Ljudet** (`ljud.ts`) och bildens effekter lyssnar på reglernas händelser.
-- **Rutorna** (`ui/`) är React: meny, mätare, minikarta, resultat, topplista, tumknappar. `lager.ts` håller skedet, valen och rekorden, `topplista.ts` topplistorna.
+- **Rutorna** (`ui/`) är React: meny, mätare, minikarta, resultat, topplista, tavlan i menyn, tumknappar. `lager.ts` håller skedet, valen och rekorden, `topplista.ts` topplistorna.
 - `index.ts` är en `Upplevelse` (se `varld.ts`) som knyter ihop allt. Där ett ark täcker en del av bilden (menyn, pausen, resultatet på bred skärm) glider motivet åt sidan så att karten syns bredvid. På telefon täcker arket allt, och då ritas ingenting förrän man kör igen eller vrider skärmen.
 
 Världens koordinater används överallt: x öster, y upp, z söder, meter. En kart med riktning 0 pekar mot -z (norr), och riktningen ökar moturs sett uppifrån (som `rotation.y`).
@@ -127,6 +131,6 @@ Världens koordinater används överallt: x öster, y upp, z söder, meter. En k
 ## Prova
 
 - `node verktyg/spelprov.mjs` kör alla regelprov utan webbläsare: varvtider, sladd, ramp, hårnål, tusentals slumpade körningar mot hindren, hela lopp. Provet `varlden` jämför hindren med det som står i världen, dag och jul: inget synligt får gå att köra rakt igenom, och ingen osynlig vägg får stå där det ser fritt ut. Kör det när något flyttats på gatan. Proven `sigge`, `siggefred` och `siggefri` provar katten: ingen får röra honom, ingen får fastna och tiderna får bli högst två procent sämre.
-- `node verktyg/toppprov.mjs` provar topplistan: ordningen, namnen, trasigt minne, gränserna och en låtsasserver som går ner och kommer upp igen. Med `--bilder` även rutorna, i sju storlekar och utan 3D-världen, med bilder i `.foto/topp`.
+- `node verktyg/toppprov.mjs` provar topplistan: ordningen, namnen, trasigt minne, gränserna och en låtsasserver som går ner och kommer upp igen. Med `--bilder` även rutorna, i sju storlekar och utan 3D-världen, med bilder i `.foto/topp`. Med `--tavlan` bara tavlan i startmenyn: varje läge och årstid i 22 storlekar, med fulla och tomma listor, växlingen med tangentbord och handkontroll, avbrutna byten, en server som dröjer, krockar, att inget annat i menyn flyttar sig, och kontrast. Ligger det stillbilder ur menyn i `.foto/tavla/bak` (`jul*.png`, `dag*.png`, 1920x1080) visas tavlan mot dem.
 - `node verktyg/spelfoto.mjs --prov "kvalitet=lag&lage=dag"` provar spelet i den riktiga sidan: bildtakter, paus, byte av årstid och kvalitet, läckor, att livet på gatan får veta när spelet öppnas och stängs, och att gatan är som förut efteråt. `SPEL_NIVA=mellan` provar i en annan nivå.
 - `node verktyg/spelfoto.mjs <mapp> "kvalitet=lag&lage=jul" 960x540 start hopp mal` tar bilder i valda ögonblick. Överst i filen står vilka som finns.

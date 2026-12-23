@@ -19,7 +19,7 @@ const markning = (r: Topprad, slag: Listslag) => {
 /** En lista med rader och inte en tabell, så att den kan stå i två spalter på en telefon på tvären. */
 export function Topplista({ slag: forst, stang }: { slag: Listslag; stang(): void }) {
   const ref = useMenystyrning<HTMLElement>(stang, true), har = useSpel((s) => s.arstid), s = useTopp()
-  const [slag, sattSlag] = useState(forst), [arstid, sattArstid] = useState(har), lista = `${arstid}-${slag}` as const, { rader, gata } = visad(s, lista)
+  const [slag, sattSlag] = useState(forst), [arstid, sattArstid] = useState(har), lista = `${arstid}-${slag}` as const, { rader, gata, vantar } = visad(s, lista)
   useEffect(() => void topplista.hamta(arstid), [arstid])
   return (
     <section ref={ref} className="rr-ark rr-topplista" role="dialog" aria-modal="true" aria-labelledby="rr-topplista">
@@ -30,7 +30,7 @@ export function Topplista({ slag: forst, stang }: { slag: Listslag; stang(): voi
         <Segment namn="listtid" etikett="Årstid" val={ARSTIDER} nu={arstid} valj={(l) => sattArstid(l)} />
         <button type="button" className="rr-kryss" data-forst aria-label="Stäng topplistan" onClick={stang}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19" /></svg></button>
       </header>
-      <p className="rr-rad" aria-live="polite"><b>{LISTA[slag].namn}</b> {gata ? 'på hela gatan' : 'på den här enheten'}.{!gata && s.tyst && ' Listan för hela gatan svarar inte just nu.'}</p>
+      <p className="rr-rad" aria-live="polite"><b>{LISTA[slag].namn}</b> {gata || vantar ? 'på hela gatan' : 'på den här enheten'}.{!gata && s.tyst && ' Listan för hela gatan svarar inte just nu.'}</p>
       {rader.length ? (
         <ol className="rr-topprader" role="list">
           {rader.map((r, i) => {
@@ -45,7 +45,7 @@ export function Topplista({ slag: forst, stang }: { slag: Listslag; stang(): voi
             )
           })}
         </ol>
-      ) : <div className="rr-topptom"><b aria-hidden="true">1</b><p>{LISTA[slag].tom[arstid]}</p></div>}
+      ) : <div className="rr-topptom">{!vantar && <><b aria-hidden="true">1</b><p>{LISTA[slag].tom[arstid]}</p></>}</div>}
     </section>
   )
 }

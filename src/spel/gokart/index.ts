@@ -145,7 +145,7 @@ export class Gokart implements Upplevelse {
     this.#v.duk.style.cursor = this.#v.duk.style.touchAction = ''
   }
 
-  /** Sigge kan inte vara på två ställen, och bilarna och traktorn får vänta: gatan är vår så länge spelet är öppet. */
+  /** Sigge kan inte vara på två ställen, och bilarna och hjullastaren får vänta: gatan är vår så länge spelet är öppet. */
   #sagLiv() {
     const { liv } = this.#v
     if (liv === this.#liv) return
@@ -352,8 +352,7 @@ export class Gokart implements Upplevelse {
     }
     const h = l.handelser(), jag = l.karts[0]
     this.#kam.bakat = kor && (this.bakat ?? this.#sista?.bakat === true)
-    const tackt = this.#tackt(skede)
-    this.#kam.skift = tackt < 1 ? tackt : 0
+    this.#kam.skift = this.#skift(skede)
     this.#kam.skjut(riktig)
     this.#rita(s, l, h, dt, this.#rest / STEG)
     rorelse.skuggor = gar
@@ -393,6 +392,16 @@ export class Gokart implements Upplevelse {
     if (!paus && skede !== 'meny' && skede !== 'resultat') return 0
     if (b < 900 || h <= 520) return 1
     return (paus ? Math.min(540, Math.max(430, b * 0.34)) : Math.min(752, Math.max(560, b / 2))) / b
+  }
+
+  /** Var i bilden kameran lägger motivet: 0 = mitten, 1 = högra kanten. Mitt på det arket lämnar fritt, och i menyn mellan arket och topplistan (.rr > .rr-tavla i spel.css, samma mått). */
+  #skift(skede: string) {
+    const tackt = this.#tackt(skede)
+    if (tackt === 1) return 0
+    if (skede !== 'meny') return tackt
+    const { clientWidth: b, clientHeight: h } = this.#v.duk, fritt = b * (1 - tackt), kant = Math.min(44, Math.max(14, b * 0.024))
+    const text = Math.min(21, Math.max(15.5, Math.min(h * 0.021, (fritt - 2 * kant) / 18))), tavla = kant + Math.min(fritt - 2 * kant, Math.max(18 * text, fritt * 0.4), 22 * text)
+    return tackt - Math.min(tavla, fritt * 0.5) / b // är remsan smal får motivet hellre gå in under listan än bakom arket
   }
 
   // Världen ändras under spelet ---------------------------------------------------------------------------

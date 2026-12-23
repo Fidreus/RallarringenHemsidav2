@@ -168,7 +168,7 @@ async function provkor(s) {
   console.log('\nöppna, köra och stänga')
   // Världens liv ska få veta det: då går Sigge på banan och inte på gatan samtidigt
   await i('(() => { const l = S.v.liv; S.sagt = []; if (l) { const f = l.lopp; l.lopp = (p) => { S.sagt.push(p); f.call(l, p) } } })()')
-  const gatan = () => i('(() => { S.v.steg(1 / 60); const l = S.v.liv; return l && { sigge: l.foljbara.find((f) => f.id === "sigge")?.finns(), bilar: l.foljbara.filter((f) => ["v70", "ladcykel", "traktor"].includes(f.id) && f.finns()).length } })()')
+  const gatan = () => i('(() => { S.v.steg(1 / 60); const l = S.v.liv; return l && { sigge: l.foljbara.find((f) => f.id === "sigge")?.finns(), bilar: l.foljbara.filter((f) => ["v70", "ladcykel", "lastare"].includes(f.id) && f.finns()).length } })()')
   const g0 = await gatan()
   await oppna()
   ok(await i('S.las().skede === "meny" && S.g.lopp === null'), 'menyn visas med ett lopp bakom')

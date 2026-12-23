@@ -18,7 +18,7 @@ export default (ctx: Sammanhang): StudioScen => {
   /** En rad figurer med mitten i (0, z). Var och en körs fram till sin fas och fryses där. */
   const rad = (visa: string, z: number, antal: number, avst: number, roll: Roll, r: Partial<Rorelse>, start: number, per: number, gir = 0) => {
     for (let i = 0; i < antal; i++) {
-      const t0 = performance.now(), m = skapaManniska(ctx, visa === 'roller' ? (['skottare', 'traktor', 'cyklist', 'granne', 'forare'] as Roll[])[i] : roll), ms = performance.now() - t0, x = (i - (antal - 1) / 2) * avst
+      const t0 = performance.now(), m = skapaManniska(ctx, visa === 'roller' ? (['skottare', 'lastare', 'cyklist', 'granne', 'forare'] as Roll[])[i] : roll), ms = performance.now() - t0, x = (i - (antal - 1) / 2) * avst
       const ror: Rorelse = { fart: 0, svang: 0, hallning: 'sta', blick: [0, 0], ...r }
       const y = ror.hallning === 'skottatak' ? 2.5 : 0
       m.grupp.position.set(x, y, z); m.grupp.rotation.y = gir
@@ -55,7 +55,7 @@ export default (ctx: Sammanhang): StudioScen => {
     else if (v === 'spring') rad(v, z, n || 8, 1.1, roll ?? 'granne', { hallning: 'spring', fart: fart ?? 3.2 }, 3, 1 / 1.444 / 8, Math.PI / 2)
     else if (v === 'skotta') rad(v, z, n || 8, 1.7, 'skottare', { hallning: 'skotta', takt }, 3 * 1.1 + 0.155, 1.1 / 8, 0)
     else if (v === 'tak') rad(v, z, n || 4, 1.6, 'skottare', { hallning: 'skottatak', takt, tak: { lutning: 0.667, kant: 2.4, fall: 2.5 } }, 3.4, 1.7 / 4, 0)
-    else if (v === 'fika') rad(v, z, n || 6, 1.0, roll ?? 'traktor', { hallning: 'fika' }, 1.0, 1.55)
+    else if (v === 'fika') rad(v, z, n || 6, 1.0, roll ?? 'lastare', { hallning: 'fika' }, 1.0, 1.55)
     else if (v === 'vinka') rad(v, z, n || 4, 1.1, roll ?? 'granne', { hallning: 'vinka', fart: fart ?? 0 }, 2, 0.145)
     else if (v === 'klattra') rad(v, z, n || 5, 1.2, 'skottare', { hallning: 'klattra', fart: 0.4 }, 0.8, 1.4 / 5, 0)
     else rad(v, z, n || 4, 1.3, roll ?? (v === 'cykla' ? 'cyklist' : 'forare'), { hallning: v as Hallning, fart: v === 'cykla' ? 4 : v === 'kora' ? 8 : 0 }, 1, 0.285)

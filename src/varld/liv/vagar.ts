@@ -343,6 +343,13 @@ export class Kurva {
     ut.x = f(this.x); ut.z = f(this.z); ut.rikt = f(this.rikt); ut.krok = f(this.krok)
     return ut
   }
+  /** Som `punkt`, men utanför ändarna går vägen rakt vidare. */
+  bortom(s: number, ut: { x: number; z: number; rikt: number; krok: number }) {
+    this.punkt(s, ut)
+    const ur = s < 0 ? s : Math.max(0, s - this.langd)
+    if (ur) { ut.x += Math.sin(ut.rikt) * ur; ut.z += Math.cos(ut.rikt) * ur; ut.krok = 0 }
+    return ut
+  }
   /** Var på vägen en punkt ligger närmast. */
   narmast(x: number, z: number, fran = 0, till = this.langd) {
     let d = 1e9, s = 0
@@ -430,6 +437,44 @@ export function infart(vagen: Kurva, f: Ficka, radie: number, fran = 0, till = v
   }
 }
 const punkt_ = { x: 0, z: 0, rikt: 0, krok: 0 }
+
+/** Hjullastarens varv: som i högerfilen, men den breda plogen håller sig en knapp halvmeter från allt som står i kanten. */
+export function plogvarvet(k: Kurva, f: Falt, halv = 1.78): Kurva {
+  const n = k.n, d = new Float32Array(n), fonster = (a: Float32Array, m: number, topp: boolean) => a.map((_, i) => { let v = 0, l = 0; for (let j = Math.max(0, i - m * 4); j <= Math.min(n - 1, i + m * 4); j++) { v = topp ? Math.max(v, a[j]) : v + a[j]; l++ } return topp ? v : v / l })
+  for (let i = 0; i < n; i++) {
+    const S = Math.sin(k.rikt[i]), C = Math.cos(k.rikt[i])
+    if (k.x[i] < -112) continue
+    for (let u = 0; u < 1.3; u += 0.05) { d[i] = u; let fri = true; for (let t = 0.9; fri && t <= halv + 0.01; t += 0.22) fri = f.fritt(k.x[i] + C * (u - t), k.z[i] - S * (u - t)) > 0.36; if (fri) break }
+  }
+  // Först brett, sedan jämnt: då är den ur vägen i god tid och svänger mjukt tillbaka
+  const e = fonster(fonster(fonster(d, 8, true), 4, false), 4, false)
+  return new Kurva(Array.from({ length: n }, (_, i): Pt => [k.x[i] + Math.cos(k.rikt[i]) * e[i], k.z[i] - Math.sin(k.rikt[i]) * e[i]]), 0.8)
+}
+/**
+ * Hjullastaren vid 64. Med plogen är den över åtta meter lång och uppfarten är sju meter djup, så den kör in med plogen och framvagnen och har bakvagnen kvar i gatan.
+ * Till kaffet står den längs gatan på husets sida, med stegen mitt för gången: då kommer andra förbi i sin fil. Måtten är husramens, i världen däremellan.
+ */
+export function lastarvagar(k: Kurva) {
+  const RADIE = 4.8, INFART = 28.1, DJUP = 6.2, STA: P2 = [21, 8.68], BAKOM = 7, IGEN = 36.5
+  const vid = (X: number) => { const [x, z] = ur66(X, 11.6), s = k.narmast(x, z, 200, k.langd - 120).s, p = k.punkt(s, punkt_); return { s, Z: till66(p.x, p.z)[1] } }
+  // In: framaxeln stannar på DJUP och bakaxeln följer efter i samma båge
+  const a = vid(INFART), sin = a.s - RADIE - 8, in_ = new Kurva([...k.bit(sin, a.s - RADIE - 0.3), ...horn(ur66(INFART, a.Z), [Math.cos(RAM.rotY), -Math.sin(RAM.rotY)], [-Math.sin(RAM.rotY), -Math.cos(RAM.rotY)], RADIE), ur66(INFART, DJUP - 0.8)], 0.8)
+  const djup = Math.floor((in_.narmast(...ur66(INFART, DJUP)).s - 3.05) / STEG) * STEG
+  // Från filen in till kanten, och ut igen: en mjuk våg i sidled
+  const vag_ = (X0: number, Z0: number, X1: number, Z1: number) => Array.from({ length: 41 }, (_, i): Pt => { const t = i / 40; return ur66(X0 + (X1 - X0) * t, Z0 + (Z1 - Z0) * t * t * t * (t * (6 * t - 15) + 10)) })
+  const b = vid(BAKOM), c = vid(IGEN)
+  return {
+    /** Här lämnar den filen, och hit kommer den tillbaka. */
+    sin, sut: c.s, /** Och här om den bara ska ställa sig. */ sbak: b.s,
+    in_, /** Så långt in på in_ kör den. */ djup,
+    /** Baklänges från uppfarten, ut i filen och ett stycke bakåt längs gatan. */
+    bak: new Kurva([...k.bit(b.s, sin), ...in_.bit(STEG, in_.langd)].reverse()), /** Där på den som bakaxeln står längst in. */ inne: Math.round((in_.langd - djup) / STEG) * STEG,
+    intill: new Kurva([ur66(BAKOM, b.Z), ...vag_(BAKOM + 3, b.Z, STA[0] - 0.2, STA[1]), ur66(...STA)], 0.5),
+    ivag: new Kurva([ur66(...STA), ...vag_(STA[0] + 1.6, STA[1], IGEN, c.Z)], 0.5),
+    /** Här står den, och så här långt från bakaxeln är stegen. */
+    sta: ur66(...STA)
+  }
+}
 
 /** Punkter i ett hus egen ram (typ A): X längs fasaden, Z ut mot gatan. */
 export const husram = (nr: number) => { const h = HUSA.find((q) => q.nr === nr); return h ? (X: number, Z: number): P2 => iVarlden(h.plats, X, Z) : null }
