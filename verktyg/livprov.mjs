@@ -9,8 +9,11 @@ const server = await createServer({ root: rot, server: { middlewareMode: true, w
 const { Regi } = await server.ssrLoadModule('/src/varld/liv/regi.ts'), { vaggarOchStolpar } = await server.ssrLoadModule('/src/varld/gata/vaggar.ts'), { vinkel } = await server.ssrLoadModule('/src/varld/liv/vagar.ts')
 const { vaggar, stolpar, husytor } = vaggarOchStolpar(lage), fel = new Map(), jul = lage === 'jul'
 const felet = (slag, text) => { const f = fel.get(slag) ?? fel.set(slag, { n: 0, ex: [] }).get(slag); f.n++; if (f.ex.length < 4) f.ex.push(text) }
+// Fordonens riktiga mått, som i världen
+globalThis.self ??= globalThis; globalThis.window ??= globalThis
+const F = await server.ssrLoadModule('/src/varld/liv/fordon/index.ts'), ctx = { lage, kvalitet: 'lag' }, matt = { v70: F.skapaV70(ctx).matt, traktor: F.skapaTraktor(ctx).matt, ladcykel: F.skapaLadcykel(ctx).matt, besok: Array.from({ length: { lag: 2, mellan: 3, hog: 4 }[kval] }, (_, i) => F.skapaBesoksbil(ctx, i).matt) }
 let t0 = performance.now()
-const R = new Regi(lage, kval), byggt = performance.now() - t0
+const R = new Regi(lage, kval, matt), byggt = performance.now() - t0
 const klocka = () => `${Math.floor(R.tid / 60)}:${String(Math.floor(R.tid % 60)).padStart(2, '0')}`, vid = (o) => `${klocka()} vid ${o.x.toFixed(1)},${o.z.toFixed(1)}`
 
 // Väggar och stolpar i rutor om 4 m, räknade på nytt ur grunddata: regins eget fält får inte rätta sig självt
@@ -33,8 +36,44 @@ function fritt(x, z) {
 const lada = (b, x, z) => { const S = Math.sin(b.yaw), C = Math.cos(b.yaw), l = Math.abs((x - b.x) * S + (z - b.z) * C) - b.matt.langd / 2, t = Math.abs((x - b.x) * C - (z - b.z) * S) - b.matt.bredd / 2; return l > 0 && t > 0 ? Math.hypot(l, t) : Math.max(l, t) }
 const kanter = (b, f) => { const S = Math.sin(b.yaw), C = Math.cos(b.yaw); for (const l of [-1, -0.5, 0, 0.5, 1]) for (const h of [-1, 1]) f(b.x + S * l * b.matt.langd / 2 + C * h * b.matt.bredd / 2, b.z + C * l * b.matt.langd / 2 - S * h * b.matt.bredd / 2) }
 
+// Fönstren så som husen är byggda, för nissarna som hoppar upp och hänger i blecket. 64, 66 och 68 ritas för sig (grannar/nara.ts) med öppningarnas egna matriser
+const rutorna = [], { formerna } = await server.ssrLoadModule('/src/varld/gata/husA/form.ts'), { punkt, riktning } = await server.ssrLoadModule('/src/varld/gata/husA/fasten.ts'), { oppningsfasten } = await server.ssrLoadModule('/src/varld/gata/husB/fasten.ts'), { hojd } = await server.ssrLoadModule('/src/varld/gata/hojd.ts')
+for (const { h, op } of formerna()) for (const o of op) { const n = riktning(h, o.n); rutorna.push({ nr: h.nr, slag: o.form || o.fylld ? 'annat' : o.slag, p: punkt(h, o.p), n: [n[0], n[2]], b: o.b }) }
+for (const o of oppningsfasten()) rutorna.push({ nr: o.nr, slag: o.form ? 'annat' : o.slag, p: o.underkant, n: o.normal, b: o.bredd })
+{
+  const { OPPNINGAR, oppningsMatris } = await server.ssrLoadModule('/src/varld/hus/matt.ts'), { husplan } = await server.ssrLoadModule('/src/varld/grannar/plan.ts'), { HUS66 } = await server.ssrLoadModule('/src/varld/plats.ts'), { HUSA } = await server.ssrLoadModule('/src/varld/gata/data.ts')
+  const nya = { 64: { 'gavel-n-3': { mitt: -5.12, y: 0.73, b: 0.77 }, 'bak-1': { mitt: 8.65, b: 1.05 } }, 68: { kontor: { b: 1.3 }, 'bak-1': { mitt: 8.2, y: 0.75, b: 1.4 } } }, S = Math.sin(HUS66.rotY), C = Math.cos(HUS66.rotY)
+  for (const nr of [64, 66, 68]) for (const q of OPPNINGAR) {
+    const pl = nr === 66 ? { o: [HUS66.x, HUS66.z], ex: [C, -S], ez: [S, C], s: 1 } : husplan(60).a.find((h) => h.nr === nr).plats, o = { ...q, ...nya[nr]?.[q.id] }, e = oppningsMatris(o).elements, V = (x, z) => [x * pl.s * pl.ex[0] + z * pl.ez[0], x * pl.s * pl.ex[1] + z * pl.ez[1]], p = V(e[12], e[14])
+    rutorna.push({ nr, slag: o.slag, p: [pl.o[0] + p[0], HUSA.find((h) => h.nr === nr).niva + e[13], pl.o[1] + p[1]], n: V(e[8], e[10]), b: o.b })
+  }
+}
+const hang = new Map(), hangt = { alla: 0, hus: new Set(), fonster: new Set(), avbrutna: 0, missar: 0, lagst: 9, hogst: 0 }
+/** Kollar en nisse i ett fönster: rätt sorts öppning, vantarna på blecket, ensam om det, och på marken innan den springer. */
+function provaHang(v) {
+  const h = v.hang, f = hang.get(v)
+  if (!h?.igang) { if (f) { hang.delete(v); if (f.y > 0.12) felet('landade aldrig', `${v.namn} ${f.y.toFixed(2)} m upp ${vid(v)}`); if (f.f > 0.12) felet('landade för nära väggen', `${v.namn} ${f.f.toFixed(2)} m ${vid(v)}`) } return }
+  if (v.ror.fart > 0.001 || v.ror.hallning !== 'hanga') felet('springer i luften', `${v.namn} ${v.ror.hallning} ${v.ror.fart.toFixed(1)} m/s, ${h.y.toFixed(2)} m upp ${vid(v)}`)
+  if (f && Math.hypot(v.x - f.x, v.z - f.z) > 0.001) felet('glider i fönstret', `${v.namn} ${vid(v)}`)
+  if (f && Math.abs(h.y - f.y) > 5.5 * DT * 4.2) felet('rycker i fönstret', `${v.namn} ${(h.y - f.y).toFixed(2)} m ${vid(v)}`)
+  if (!f) {
+    const sx = Math.sin(h.yaw), sz = Math.cos(h.yaw), x = v.x + sx * (h.vagg - h.handD), z = v.z + sz * (h.vagg - h.handD), y = hojd(v.x, v.z) + h.handY
+    hangt.alla++; hangt.lagst = Math.min(hangt.lagst, h.hojd); hangt.hogst = Math.max(hangt.hogst, h.hojd); if (h.miss) hangt.missar++
+    let bast = null, d = 9
+    for (const o of rutorna) { const dx = x - o.p[0], dz = z - o.p[2], ut = dx * o.n[0] + dz * o.n[1], langs = Math.abs(dx * o.n[1] - dz * o.n[0]), e = Math.abs(ut - h.handD) + Math.abs(y - o.p[1]) + Math.max(0, langs + 0.1 - o.b / 2); if (e < d) { d = e; bast = o } }
+    if (d < 0.6) {
+      hangt.hus.add(bast.nr); hangt.fonster.add(bast)
+      if (bast.slag !== 'fonster') felet('fel sorts öppning', `${v.namn} i ${bast.slag} på ${bast.nr} ${vid(v)}`)
+      else if (d > 0.09) felet('vantarna missar blecket', `${v.namn} ${(d * 100).toFixed(0)} cm fel på ${bast.nr} ${vid(v)}`)
+    } else felet('inget fönster', `${v.namn} ${fritt(v.x + sx * h.vagg, v.z + sz * h.vagg).toFixed(2)} m från väggen ${vid(v)}`)
+    if (h.hojd < 0.5 || h.hojd > 1.55) felet('fel höjd', `${v.namn} ${h.hojd.toFixed(2)} m ${vid(v)}`)
+    for (const [o] of hang) if (o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 0.7) felet('två i samma fönster', `${v.namn} och ${o.namn} ${vid(v)}`)
+  } else if (h.radd && !f.radd) hangt.avbrutna++
+  hang.set(v, { x: v.x, z: v.z, y: h.y, f: h.f, radd: h.radd })
+}
+
 // Kameran går runt som en besökare: högt upp, nere på gatan, och bredvid nissarna
-const kam = { x: 104, y: 58, z: -168 }, forra = new Map(), stilla = new Map(), matt = { bilbil: 9, bildjur: 9, varandra: 9, vagg: 9, bilvagg: 9 }, forsta = {}, sagda = new Map(), kort = {}
+const kam = { x: 104, y: 58, z: -168 }, forra = new Map(), stilla = new Map(), minst = { bilbil: 9, bildjur: 9, varandra: 9, vagg: 9, bilvagg: 9 }, forsta = {}, sagda = new Map(), kort = {}
 const missar = new Map()
 R.logg = (vad, v) => { if (v) { const k = `${vad} ${v.namn} ${v.x.toFixed(0)},${v.z.toFixed(0)} -> ${v.malPunkt.x.toFixed(0)},${v.malPunkt.z.toFixed(0)} (${v.gor})`; missar.set(k, (missar.get(k) ?? 0) + 1) } }
 let tid = 0, varst = 0, steg = 0, over = 0
@@ -47,6 +86,7 @@ for (; R.tid < sek; steg++) {
   tid += b; varst = Math.max(varst, b); if (b > 4) over++
   for (const v of R.alla) {
     if (!v.syns) { forra.delete(v); stilla.delete(v); continue }
+    if (v.hang) provaHang(v)
     if (!Number.isFinite(v.x + v.z + v.yaw + v.ror.fart + v.ror.svang + v.ror.blick[0] + v.ror.blick[1])) { felet('ogiltigt tal', `${v.namn} ${klocka()}`); break }
     const f = forra.get(v)
     // Långt bort flyttas de var fjärde bild
@@ -55,11 +95,11 @@ for (; R.tid < sek; steg++) {
     if (v.y !== null || v.rakt) { stilla.delete(v); continue }
     if (steg % 3 === 0) {
       const d = fritt(v.x, v.z)
-      if (d < matt.vagg) matt.vagg = d
+      if (d < minst.vagg) minst.vagg = d
       if (d < v.k.r * 0.75) felet('i väggen', `${v.namn} ${d.toFixed(2)} m ${vid(v)} (${v.gor})`)
-      for (const o of R.alla) if (o !== v && o.syns && o.y === null) { const e = Math.hypot(o.x - v.x, o.z - v.z) - o.k.r - v.k.r; if (e < matt.varandra) matt.varandra = e; if (e < -0.15) felet('i varandra', `${v.namn} och ${o.namn} ${e.toFixed(2)} m ${vid(v)}`) }
+      for (const o of R.alla) if (o !== v && o.syns && o.y === null) { const e = Math.hypot(o.x - v.x, o.z - v.z) - o.k.r - v.k.r; if (e < minst.varandra) minst.varandra = e; if (e < -0.15) felet('i varandra', `${v.namn} och ${o.namn} ${e.toFixed(2)} m ${vid(v)}`) }
     }
-    for (const q of R.bilar) if (q.syns) { const e = lada(q, v.x, v.z) - v.k.r * 0.6; if (q.v > 0.3) { if (e < matt.bildjur) { matt.bildjur = e; kort.bildjur = `${v.namn} (${v.gor}) och ${q.namn} ${q.v.toFixed(1)} m/s ${vid(v)}` } if (e < 0.05) felet('påkörd', `${v.namn} (${v.gor}) av ${q.namn} ${q.v.toFixed(1)} m/s ${vid(v)}`) } else if (e < -0.12) felet('i bilen', `${v.namn} i ${q.namn} ${e.toFixed(2)} ${vid(v)}`) }
+    for (const q of R.bilar) if (q.syns) { const e = lada(q, v.x, v.z) - v.k.r * 0.6; if (q.v > 0.3) { if (e < minst.bildjur) { minst.bildjur = e; kort.bildjur = `${v.namn} (${v.gor}) och ${q.namn} ${q.v.toFixed(1)} m/s ${vid(v)}` } if (e < 0.05) felet('påkörd', `${v.namn} (${v.gor}) av ${q.namn} ${q.v.toFixed(1)} m/s ${vid(v)}`) } else if (e < -0.12) felet('i bilen', `${v.namn} i ${q.namn} ${e.toFixed(2)} ${vid(v)}`) }
     // Fastnat: ska någonstans men kommer ingenstans
     const s = stilla.get(v) ?? stilla.set(v, { x: v.x, z: v.z, t: R.tid }).get(v)
     if (v.framme || v.vantar || Math.hypot(v.x - s.x, v.z - s.z) > 0.4) { s.x = v.x; s.z = v.z; s.t = R.tid } else if (R.tid - s.t > 12) { felet('fastnat', `${v.namn} ${vid(v)} (${v.gor}) på väg till ${v.malPunkt.x.toFixed(1)},${v.malPunkt.z.toFixed(1)}`); s.t = R.tid }
@@ -72,8 +112,8 @@ for (; R.tid < sek; steg++) {
     if (f) { const s = Math.hypot(b.x - f.x, b.z - f.z); if (s > (Math.max(b.v, f.v) + 0.8) * DT * 1.35 + 0.02) felet('bilen hoppar', `${b.namn} ${s.toFixed(2)} m ${vid(b)}`); const w = Math.abs(vinkel(b.yaw - f.yaw)); if (w > 0.05) felet('bilen vrider sig', `${b.namn} ${w.toFixed(2)} rad ${vid(b)}`) }
     const F = f ?? forra.set(b, {}).get(b); F.x = b.x; F.z = b.z; F.yaw = b.yaw; F.v = b.v
     if (steg % 3) continue
-    for (const o of R.bilar) if (o !== b && o.syns) kanter(o, (x, z) => { const e = lada(b, x, z); if (e < matt.bilbil) { matt.bilbil = e; kort.bilbil = `${b.namn} och ${o.namn} ${vid(b)}` } if (e < 0.12) felet('krock', `${b.namn} och ${o.namn} ${e.toFixed(2)} m ${vid(b)}`) })
-    if (b.x > -112 && b.z < 90) kanter(b, (x, z) => { const e = fritt(x, z); if (e < matt.bilvagg) { matt.bilvagg = e; kort.bilvagg = `${b.namn} ${vid(b)}` } if (e < 0.05) felet('bilen i väggen', `${b.namn} ${e.toFixed(2)} m ${vid(b)}`) })
+    for (const o of R.bilar) if (o !== b && o.syns) kanter(o, (x, z) => { const e = lada(b, x, z); if (e < minst.bilbil) { minst.bilbil = e; kort.bilbil = `${b.namn} och ${o.namn} ${vid(b)}` } if (e < 0.12) felet('krock', `${b.namn} och ${o.namn} ${e.toFixed(2)} m ${vid(b)}`) })
+    if (b.x > -112 && b.z < 90) kanter(b, (x, z) => { const e = fritt(x, z); if (e < minst.bilvagg) { minst.bilvagg = e; kort.bilvagg = `${b.namn} ${vid(b)}` } if (e < 0.05) felet('bilen i väggen', `${b.namn} ${e.toFixed(2)} m ${vid(b)}`) })
     const s = stilla.get(b) ?? stilla.set(b, { t: R.tid }).get(b)
     if (!b.igang || b.v > 0.05) s.t = R.tid; else if (R.tid - s.t > 60) { felet('bilen står still', `${b.namn} ${vid(b)} för ${b.stoppadAv?.namn ?? 'ingen'}. ${R.bilar.filter((q) => q.syns && q.igang && q !== b).map((q) => `${q.namn} vid ${q.x.toFixed(1)},${q.z.toFixed(1)} ${q.backar ? 'backar' : 'kör'} ${q.v.toFixed(1)} m/s för ${q.stoppadAv?.namn ?? 'ingen'}, sidan ${q.sidan.ut}`)}`); s.t = R.tid }
   }
@@ -87,7 +127,7 @@ for (; R.tid < sek; steg++) {
 }
 const n = R.rakning, h = sek / 3600, krav = (namn, minst) => { if ((n[namn] ?? 0) < minst * h) felet('för sällan', `${namn}: ${n[namn] ?? 0}, ska vara minst ${Math.ceil(minst * h)}`) }
 for (const [k, m] of [['sigge på vägen', 20], ['sigge stoppar', 5], ['sigge hälsar på', 6], ['sigge hemma', 3], ['katt14 på trappan', 8], ['katt14 smyger', 6], ['vegas vaktar', 15], ['vegas går rundan', 2], ['vegas utflykter', 12], ['v70 hem', 3], ['traktorn fikat', 3], ['lådcykeln en runda', 3], ['besöksbil', 18], ['besök parkerar', 2]]) krav(k, m)
-if (jul) for (const [k, m] of [['nisse framme', 200], ['nisse gömmer sig', 20], ['nisse antecknar', 100], ['nisse vinkar', 40], ['7 uppfarten', 8], ['7 taket', 8]]) krav(k, m)
+if (jul) for (const [k, m] of [['nisse hänger', kval === 'lag' ? 80 : 120], ['nisse antecknar vad den såg', kval === 'lag' ? 60 : 90], ['nisse framme', 200], ['nisse gömmer sig', 20], ['nisse antecknar', 100], ['nisse vinkar', 40], ['7 uppfarten', 8], ['7 taket', 8]]) krav(k, m)
 if ((n['vegas till 64'] ?? 0) * 2 < (n['vegas utflykter'] ?? 0)) felet('vegas', `bara ${n['vegas till 64']} av ${n['vegas utflykter']} utflykter till 64`)
 for (const k of ['sigge', 'vegas', 'traktor', ...(jul ? ['skottare', 'nissar'] : [])]) if (!forsta[k]) felet('första minuten', `${k} saknas`)
 if (sek >= 600) { // Ett lopp mitt i allt: ingen på gatan, och sedan tillbaka
@@ -97,7 +137,8 @@ if (sek >= 600) { // Ett lopp mitt i allt: ingen på gatan, och sedan tillbaka
   for (let i = 0; i < 30 / DT; i++) R.stega(DT * (i % 7 ? 1 : 7), kam)
 }
 console.log(`${lage}, ${kval}: ${(sek / 60).toFixed(0)} min på ${((performance.now() - t0) / 1000).toFixed(0)} s. Bygget ${byggt.toFixed(0)} ms. Regin ${(tid / steg).toFixed(3)} ms per bild i snitt, längst ${varst.toFixed(1)} ms, ${over} av ${steg} över 4 ms. ${R.sokare.sokningar} sökningar, ${(R.sokare.rutor / Math.max(1, R.sokare.sokningar)).toFixed(0)} rutor var.`)
-console.log(`Minsta avstånd: ${Object.entries(matt).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}\n  ${Object.values(kort).join('\n  ')}`)
+console.log(`Minsta avstånd: ${Object.entries(minst).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}\n  ${Object.values(kort).join('\n  ')}`)
+if (jul) console.log(`I fönstren: ${hangt.alla} hopp (${(hangt.alla / Math.max(1, sek / 60)).toFixed(1)} i minuten, ${hangt.missar} missade första gången, ${hangt.avbrutna} avbrutna) i ${hangt.fonster.size} olika fönster på ${hangt.hus.size} hus, blecket ${hangt.lagst.toFixed(2)} till ${hangt.hogst.toFixed(2)} m upp`)
 console.log('Första minuten:', JSON.stringify(forsta))
 console.log(Object.entries(n).map(([k, v]) => `${k} ${v}`).sort().join(', '))
 if (missar.size) console.log('Missar: ' + [...missar].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, n]) => `${k} x${n}`).join('; '))

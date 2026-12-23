@@ -1,10 +1,11 @@
 /** Materialen: bladkort (alla arter i ett), ved och häckarnas täta kärna. */
 import { DoubleSide, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu'
-import { attribute, cameraViewMatrix, color, cos, dFdx, dFdy, float, floor, fract, mix as mix0, mx_noise_float, normalize, normalWorldGeometry, positionLocal, positionWorld, sin, smoothstep, step, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { attribute, cameraViewMatrix, color, cos, dFdx, dFdy, float, floor, fract, frontFacing, interleavedGradientNoise, mix as mix0, mx_noise_float, normalize, normalWorldGeometry, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { uSkuggbrus } from '../../ljus/skuggor'
 import { SNOFARG, uSno } from '../../miljo'
 import { textur } from '../../texturer'
 import type { Kvalitet } from '../../typer'
-import { Genomlyst, mipniva, sattAlfa, skarpa, uVinter, vind, type N } from '../../vaxter/kort'
+import { Genomlyst, mipniva, sattAlfa, skarpa, tackMedProv, uVinter, vind, type N } from '../../vaxter/kort'
 
 const mix = mix0 as (...a: N[]) => N, A = (n: string, t = 'vec4'): N => attribute(n, t as 'vec4')
 /** Ett exemplar är 16 tal: läge och vridning, mått och bladstorlek, färgton och alfaskärpning, arterna för sommar och vinter (+0,5 = kal), andelen kort och lutningen längs klossens x. */
@@ -24,7 +25,7 @@ function kring(): (v: N) => N {
 }
 
 /** Det som är brunt eller kalt på vintern har kvistarnas färg, inte bladens. `art` = vinterns artnummer. */
-const vinterton = (ton: N, art: N): N => { const brun = step(0.9, art).mul(step(art, 1.4)) as N; return mix(ton, mix(mix(vec3(3.3, 2.75, 2.2), vec3(1.75, 1.65, 1.5), step(2.9, art)), vec3(1.35, 1.65, 1.9), brun), uVinter) }
+const vinterton = (ton: N, art: N): N => { const brun = step(0.9, art).mul(step(art, 1.4)) as N; return mix(ton, mix(mix(vec3(2.75, 2.65, 2.45), vec3(1.75, 1.65, 1.5), step(2.9, art)), vec3(1.35, 1.65, 1.9), brun), uVinter) }
 
 export function kortmaterial(kvalitet: Kvalitet) {
   const m = new MeshPhysicalNodeMaterial({ side: DoubleSide, metalness: 0 }), K = kring(), pos = A('position'), kO = A('kO'), kN = A('kN'), kT = A('kT'), kB = A('kB'), kU = A('kU'), f = iD().z, D = iB().xyz.abs()
@@ -70,19 +71,23 @@ export function vedmaterial() {
   // Ask och lönn: ljust grågrön, fårad bark. Tall: grå plattor nertill, rostgul flagnande upptill
   const gra = vec3(0.2, 0.185, 0.15).mul(fin.mul(0.45).add(1)).mul(stor.mul(0.2).add(1)), ta = mix(vec3(0.16, 0.125, 0.105), vec3(0.42, 0.2, 0.095), smoothstep(2.5, 5.5, h.add(stor))).mul(fin.mul(0.4).add(1))
   const stam = mix(mix(gra, bj, smoothstep(0.4, 0.6, bark)), ta, smoothstep(1.4, 1.6, bark))
-  const s = smoothstep(0.2, 0.55, n.y.add(mx_noise_float(w.mul(3.1) as N).mul(0.25)).add(n.x.mul(-0.32).sub(0.12).max(0).mul(step(0.03, r)))).mul(uSno as N)
-  m.colorNode = mix(mix(gren, stam, smoothstep(0.012, 0.045, r)), color(SNOFARG), s)
+  // Vid foten är barken mörk av jord och mossa, och där ligger en krage av snö. Så syns inte var stammen skär marken
+  const fot = h.add(stor.mul(0.1)), s = smoothstep(0.2, 0.55, n.y.add(mx_noise_float(w.mul(3.1) as N).mul(0.25)).add(n.x.mul(-0.32).sub(0.12).max(0).mul(step(0.03, r)))).max(smoothstep(0.36, 0.26, fot)).mul(uSno as N)
+  m.colorNode = mix(mix(gren, mix(stam, vec3(0.045, 0.05, 0.022), smoothstep(0.42, 0.17, fot).mul(0.85)), smoothstep(0.012, 0.045, r)), color(SNOFARG), s)
   m.roughnessNode = mix(float(0.85), float(0.9), s)
   return m
 }
 
-/** Häckarnas och klotens kärna: täta blad i en yta som speglas var meter, och snö som bygger på höjden. */
+/** Medelljuset i hackyta.webp:s ruta med kala kvistar. */
+const KVISTLJUS = 0.083
+/** Häckarnas och klotens kärna: täta blad i en yta som speglas var meter, och snö som bygger på höjden. En kal häck är ett grenverk som det går att se igenom, glesast upptill. */
 export function karnmaterial(kvalitet: Kvalitet) {
   const m = new MeshPhysicalNodeMaterial({ metalness: 0, side: DoubleSide }), kK = A('kK'), kF = A('kF'), wp = positionWorld as N, fl = mx_noise_float(wp.mul(2.1) as N) as N, stor = mx_noise_float(wp.mul(0.62) as N) as N, vag = (x: N): N => fract(x.mul(0.5)).mul(2).sub(1).abs()
   // Ytan speglas var meter: två svaga brus drar isär rutnätet utan att töja bladen
   const u = (uv() as N).add(vec2(stor.mul(0.34).add(fl.mul(0.05)), fl.mul(0.06).sub(stor.mul(0.24)))) as N
   // kK: ytan sommar och vinter, skuggan, hur mycket snön lyfter i decimeter
-  m.positionNode = (positionLocal as N).add(vec3(0, kK.w.mul(0.1).mul(uSno as N), 0))
+  const kal = varying(step(1.5, kK.y).mul(step(kK.y, 2.5)).mul(uVinter)) as N
+  m.positionNode = (positionLocal as N).add(vec3(0, kK.w.mul(kal.mul(-0.05).add(0.1)).mul(uSno as N), 0))
   const nr = varying(mix(kK.x, kK.y, uVinter)) as N, i = floor(nr.add(0.5)) as N, t = vec2(vag(u.x), vag(u.y)).mul(0.98).add(0.01)
   const k = vec2(fract(i.mul(0.5)).add(t.x.mul(0.5)), float(1).sub(floor(i.mul(0.5)).add(1).sub(t.y).div(3))) as N, d = [dFdx(u), dFdy(u)].map((q: N) => q.abs().mul(vec2(0.49, 0.3267))) as N[]
   const bias = kvalitet === 'hog' ? 0.5 : 0.75, f = (texture(textur('vaxter/hackyta.webp', { farg: true }), k) as N).grad(d[0].mul(bias), d[1].mul(bias)) as N, no = (texture(textur('vaxter/hackyta_nor.webp'), k) as N).grad(d[0].mul(bias), d[1].mul(bias)) as N
@@ -92,8 +97,13 @@ export function karnmaterial(kvalitet: Kvalitet) {
   const ao = varying(kK.z) as N, tj = varying(kK.w) as N, fin = mx_noise_float(wp.mul(26) as N) as N
   const kvist = step(0.5, kK.y).mul(step(kK.y, 2.5)) as N, blad = f.rgb.mul(varying(mix(kF.rgb.mul(2), vinterton(kF.rgb.mul(2), kK.y), kvist))).mul(no.z.mul(no.z).mul(0.85).add(0.36)).mul(ao.mul(0.6).add(0.4)).mul(vec3(0.3, 0.2, 0.24).mul(stor).add(fl.mul(0.16)).add(1)) as N
   // Ovansidan täcks helt, sidorna får bara det som fastnat i kvistarna
-  const s = smoothstep(0.42, 0.72, N0.y.add(fl.mul(0.22)).add(no.z.sub(0.5).mul(0.35))).max(smoothstep(0.35, 0.75, tj).mul(smoothstep(0.12, 0.4, N0.y))).mul(uSno as N) as N
-  m.colorNode = mix(blad, color(SNOFARG).mul(fin.mul(0.04).add(0.97)), s)
+  // På kala kvistar ligger snön kvar i fläckar, inte som ett lock
+  const flackvis = mix(float(1), smoothstep(-0.12, 0.1, fl.add(stor.mul(0.4)).add(fin.mul(0.12))), kal)
+  const s = smoothstep(0.42, 0.72, N0.y.add(fl.mul(0.22)).add(no.z.sub(0.5).mul(0.35))).max(smoothstep(0.35, 0.75, tj).mul(smoothstep(0.12, 0.4, N0.y))).mul(uSno as N).mul(flackvis) as N
+  // Grenverkets täckning: nära syns gluggarna mellan kvistarna, på håll bara hur mycket som släpps igenom
+  const tackt = mix(float(1), ao.mul(-0.42).add(1).add(f.g.sub(KVISTLJUS).mul(9)).clamp().max(s), kal) as N
+  m.colorNode = vec4(mix(blad.mul(mix(1, mix(0.45, 1, float(frontFacing as N)), kal)), color(SNOFARG).mul(fin.mul(0.04).add(0.97)), s), tackt)
+  if (kvalitet === 'hog') { m.alphaTest = 0.5; m.alphaTestNode = interleavedGradientNoise((screenCoordinate as N).xy.add((uSkuggbrus as N).mul(5.588238))).mul(0.98).add(0.01) as N } else tackMedProv(m)
   m.aoNode = mix(ao.mul(0.45).add(0.55).mul(no.z.mul(0.4).add(0.6)), float(1), s)
   m.roughnessNode = float(0.88)
   m.specularIntensityNode = mix(no.z.mul(0.35), float(0.5), s)

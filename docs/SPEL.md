@@ -20,6 +20,20 @@ Slingan i kartan (`data/karta.json`): från nr 66 norrut längs västra skänkel
 - Lösa saker som flyger när man kör på dem: koner, kartonger, bollar, tomma sopkärl. I julläget också snögubbar på triangeln som går i bitar. De kommer tillbaka efter en stund.
 - Vid starten kommer någon förbi. På dagen ska grannens robotgräsklippare över gatan mitt i nedräkningen, stannar framför kartarna, får bråttom och klipper sedan på gräset. I jul står en snögubbe där som vinkar när man kommer och hoppar när man går i mål. De är bara bild (`bild/gast.ts`) och håller sig utanför vägen när loppet är igång.
 
+## Sigge på banan
+
+Katten Sigge går över hela gatan och sätter sig gärna mitt på vägen även när någon kommer. Det gör han i loppet också, dag och jul: två eller tre gånger på tre varv, aldrig vid starten och aldrig på väg in i första kurvan. Då går han ut från kanten, sitter kvar ungefär nio sekunder, tvättar sig och går vidare till andra sidan.
+
+- **Platserna** står i `SIGGE` i `bana.ts`: på västra raksträckan (s 39, från varv två) och på östra (s 236,5). Båda har fri sikt minst 25 m och plats för en kart på var sida. Han går ut när den främsta är drygt hundra respektive sjuttio meter bort.
+- **I god tid**: en gul skylt med kattsiluett och "Sigge!" 27–28 m före, med två lampor som blinkar när han är ute, samma märke på skärmen när han är framför dig, en prick på kartan, och en ring på marken och ett svävande märke där han sitter.
+- **Ingen kan röra honom.** Kör man rakt på bromsar karten av sig själv och sladdar runt, med nosen rätt efteråt. Det kostar ungefär en sekund. Sigge tittar på dig och tvättar tassen. Regeln ligger sist i varje steg (`stegFredad` i `fysik.ts`), så den gäller även den som blivit knuffad, snurrar eller har turbo.
+- **Tätt förbi i fart** utan att störa: "Sigge spinner" och en liten turbo. En gång per besök.
+- Snöbollar och vattenballonger studsar mot en ring runt honom, robotgräsklipparen kör runt och fläckar glider åt sidan.
+- Datorförarna väljer sida i god tid och kör förbi i två köer. Hjälpratten väjer också.
+- I tidskörningen sitter han vid vägkanten och tittar på, så att tiderna går att jämföra. I fri körning promenerar han hela tiden längs gatan och sätter sig lite var som helst.
+
+Allt ligger i reglerna (`sigge.ts`, `Lopp.sigge` och händelsen `sigge` i `typer.ts`): samma frö ger samma promenad. `bild/sigge.ts` ställer bara dit samma figur som på gatan (`skapaSigge`). Så länge spelet är öppet får resten av livet på gatan veta det genom `liv.lopp(true)`, och `liv.lopp(false)` när det stängs, så att han inte är på två ställen.
+
 ## Lägen
 
 1. **Lopp**: du mot fem förare, tre varv, med paket att plocka. Svårighet: Lugn, Lagom, Vild.
@@ -98,7 +112,7 @@ Allt skapas i webbläsaren med Web Audio, inga ljudfiler: motorer, däck, studsa
 
 `src/spel/gokart/typer.ts` är avtalet mellan delarna.
 
-- **Reglerna** (`bana.ts`, `fysik.ts`, `lopp.ts`, `forare.ts`, `saker.ts`) är ren TypeScript utan Three.js och utan DOM. Fasta steg på 1/120 s, slump bara genom `slump(frö)`. Samma knapptryckningar ger alltid samma lopp, så allt går att prova utan webbläsare med `node verktyg/spelprov.mjs`.
+- **Reglerna** (`bana.ts`, `fysik.ts`, `lopp.ts`, `forare.ts`, `saker.ts`, `sigge.ts`) är ren TypeScript utan Three.js och utan DOM. Fasta steg på 1/120 s, slump bara genom `slump(frö)`. Samma knapptryckningar ger alltid samma lopp, så allt går att prova utan webbläsare med `node verktyg/spelprov.mjs`.
 - **Bilden** (`bild/`) läser reglernas läge och ritar: gokartar och förare, banans saker, effekter, kameran. Reglerna räknar med barmark även i jul. `snodjup.ts` läser av hur tjock snön är i världens egna marknät, så att kartar, halmbalar och skuggor står uppe på plogvallarna och inte inuti dem.
 - **Ljudet** (`ljud.ts`) och bildens effekter lyssnar på reglernas händelser.
 - **Rutorna** (`ui/`) är React: meny, mätare, minikarta, resultat, topplista, tumknappar. `lager.ts` håller skedet, valen och rekorden, `topplista.ts` topplistorna.
@@ -108,7 +122,7 @@ Världens koordinater används överallt: x öster, y upp, z söder, meter. En k
 
 ## Prova
 
-- `node verktyg/spelprov.mjs` kör alla regelprov utan webbläsare: varvtider, sladd, ramp, hårnål, tusentals slumpade körningar mot hindren, hela lopp. Provet `varlden` jämför hindren med det som står i världen, dag och jul: inget synligt får gå att köra rakt igenom, och ingen osynlig vägg får stå där det ser fritt ut. Kör det när något flyttats på gatan.
+- `node verktyg/spelprov.mjs` kör alla regelprov utan webbläsare: varvtider, sladd, ramp, hårnål, tusentals slumpade körningar mot hindren, hela lopp. Provet `varlden` jämför hindren med det som står i världen, dag och jul: inget synligt får gå att köra rakt igenom, och ingen osynlig vägg får stå där det ser fritt ut. Kör det när något flyttats på gatan. Proven `sigge`, `siggefred` och `siggefri` provar katten: ingen får röra honom, ingen får fastna och tiderna får bli högst två procent sämre.
 - `node verktyg/toppprov.mjs` provar topplistan: ordningen, namnen, trasigt minne, gränserna och en låtsasserver som går ner och kommer upp igen. Med `--bilder` även rutorna, i sju storlekar och utan 3D-världen, med bilder i `.foto/topp`.
 - `node verktyg/spelfoto.mjs --prov "kvalitet=lag&lage=dag"` provar spelet i den riktiga sidan: bildtakter, paus, byte av årstid och kvalitet, läckor, och att gatan är som förut efteråt. `SPEL_NIVA=mellan` provar i en annan nivå.
 - `node verktyg/spelfoto.mjs <mapp> "kvalitet=lag&lage=jul" 960x540 start hopp mal` tar bilder i valda ögonblick. Överst i filen står vilka som finns.

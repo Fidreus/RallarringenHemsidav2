@@ -4,6 +4,7 @@
  */
 import karta from '../../../data/karta.json'
 import type { Lage } from '../typer'
+import { BILCIRKLAR } from '../bilar/platser'
 import { BILAR, ELSKAP, GATLYKTA, HACK, HUS64, HUS68, KLOTBUSKE, MURAR, SOPKARL, STENBUMLINGAR, TRADGARDSLAMPA, type Rekt } from '../tomt'
 import { EGNA, GEMENSAMT, HUSA, HUSB, TOMTER, iVarlden, type Hack, type Trad } from './data'
 import { former, ruta as horn, tillVarlden } from './husB/form'
@@ -100,6 +101,7 @@ export function vaggarOchStolpar(arstid: Lage): { vaggar: Vagg[]; stolpar: Stolp
   for (const s of STENBUMLINGAR) st(s.x, s.z, s.r, 'sten')
   // Bilarna på uppfarten, 4,7 x 1,9 m: tre cirklar räcker
   for (const b of Object.values(BILAR)) for (const d of [-1.45, 0, 1.45]) st(b.x, b.z + d, 0.93, 'bil')
+  for (const [x, z, r] of BILCIRKLAR) stolpe(x, z, r, 'bil') // grannarnas
   if (arstid === 'jul') {
     JUL66.forEach(([X, Z, r], i) => st(X, Z, r, i < 2 ? 'trad' : 'annat'))
     for (const [nr, slag, x, z, matt] of PLATSER) if (slag !== 'marschall') stolpe(x, z, slag !== 'gran' ? JULMATT[slag] : nr ? matt * 0.3 : 2.1, slag === 'gran' ? 'trad' : 'annat')

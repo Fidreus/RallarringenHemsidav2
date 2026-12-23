@@ -1,11 +1,13 @@
 /**
  * Nissarna och tomten i studion.  studio.html?modul=liv/nissar&…
  * visa=hallningar (standard): alla hållningar i en rad, x = -4,2 till 4,2. visa=steg, ga eller smyg: åtta faser av samma steg. visa=sorter: alla sorter stående. visa=spring: springer förbi på riktigt
+ * visa=fonster: åtta nissar vid var sitt fönster, åtta ögonblick av samma hopp. vrid=0 bakifrån, 90 från sidan, 180 inifrån. fas=uppe: alla har hävt sig upp. kant= blecket över marken. gor=1: rörelsen går.
  * visa=tomte&bana=0&s=120,200: ekipaget så många meter in på banan, ett tal per bild. Då räknas kam från släden: åt vänster, upp, framåt.
  */
-import { Group, Quaternion, Vector3, type Camera } from 'three/webgpu'
+import { BoxGeometry, Color, Group, Mesh, MeshStandardNodeMaterial, Quaternion, Vector3, type Camera } from 'three/webgpu'
 import type { Sammanhang, StudioScen } from '../../typer'
 import type { Hallning, Rorelse } from '../typer'
+import { FALLER, Hang, HANGER, harLykta, HOPPAR, HUKAR, LANDAR, nisskala } from './hang'
 import { skapaNissar } from './nissar'
 import { skapaTomte } from './tomte'
 
@@ -28,6 +30,7 @@ export default (ctx: Sammanhang): StudioScen => {
   }
   const n = 8, f = skapaNissar(ctx, n), H: Hallning[] = ['sta', 'ga', 'spring', 'smyg', 'spana', 'anteckna', 'vinka', 'sitt']
   grupp.add(f.grupp)
+  if (visa === 'fonster') return fonster(ctx, f, grupp, q)
   const steg = visa === 'steg' || visa === 'ga' || visa === 'smyg', fart = { steg: 2.6, ga: 0.6, smyg: 0.35 }[visa] ?? 0, r: Rorelse = { fart: 0, svang: 0, hallning: 'sta', blick: [0, 0] }
   let t = 0
   const ett = (dt: number) => {
@@ -44,4 +47,42 @@ export default (ctx: Sammanhang): StudioScen => {
   // Åtta exemplar av samma steg i olika faser, annars några sekunder av rörelsen innan bilden tas
   if (steg) for (let i = 0; i < n; i++) f.fas(i, i / n); else for (let k = 0; k < 150; k++) ett(1 / 60)
   return { del: { grupp, uppdatera(dt) { ett(steg ? 0.0001 : Math.min(dt, 0.03)) }, kasta: f.kasta }, kamera: [0, 1.1, 4.6, 0, 0.4, 0, 42] }
+}
+
+/** Åtta väggbitar med fönster och bleck, och en nisse framför varje. Klockorna startas så att alla är framme vid sitt ögonblick samtidigt. */
+function fonster(ctx: Sammanhang, f: ReturnType<typeof skapaNissar>, grupp: Group, q: URLSearchParams): StudioScen {
+  const n = 8, kant = Number(q.get('kant') ?? 0.95), vrid = (Number(q.get('vrid') ?? 90) * Math.PI) / 180, gor = q.has('gor'), bit = Number(q.get('avst') ?? 1.2), B = 0.082, ut = 0.6
+  const m = (h: number, g: number, glod = 0) => { const y = new MeshStandardNodeMaterial({ color: new Color(h), roughness: g }); if (glod) { y.emissive = new Color(0xffb060); y.emissiveIntensity = glod } return y }
+  const M = [m(0xb8b4a8, 0.8), m(0xe4e4e0, 0.6), m(0x6a4a2a, 0.3, 0.5), m(0xe8f0ff, 0.9)], jul = q.get('lage') !== 'dag', vagg = q.get('vagg') !== '0'
+  const h: Hang[] = [], start: number[] = [], r: Rorelse = { fart: 0, svang: 0, hallning: 'hanga', blick: [0, 0] }
+  const mal: [number, number][] = q.get('fas') === 'uppe' ? Array.from({ length: n }, (_, i) => [HANGER, 1.95 + i * 0.07]) : q.get('fas') === 'lagt' ? Array.from({ length: n }, (_, i) => [HANGER, 0.05 + i * 0.09]) : [[HUKAR, 0.33], [HOPPAR, 0.17], [HANGER, 0.12], [HANGER, 1.15], [HANGER, 2.6], [HANGER, 3.6], [FALLER, 0.2], [LANDAR, 0.1]]
+  for (let i = 0; i < n; i++) {
+    const b = new Group(), lada = (x: number, y: number, z: number, bx: number, by: number, bz: number, k: number) => { const a = new Mesh(new BoxGeometry(bx, by, bz), M[k]); a.position.set(x, y, z); a.castShadow = a.receiveShadow = true; b.add(a) }
+    // Väggens utsida är z = 0 och fönstret 0,8 gånger 0,9
+    if (vagg) { lada(0, kant / 2, -0.06, 1.1, kant, 0.12, 0); lada(0, kant + 1.05, -0.06, 1.1, 0.3, 0.12, 0); for (const s of [-1, 1]) { lada(s * 0.475, kant + 0.45, -0.06, 0.15, 0.9, 0.12, 0); lada(s * 0.45, kant + 0.45, 0.018, 0.1, 1, 0.036, 1) } lada(0, kant + 0.45, -0.06, 0.8, 0.9, 0.01, 2) }
+    lada(0, kant - 0.004, 0.03, 0.82, 0.012, 0.104, 1); lada(0, kant - 0.02, 0.08, 0.82, 0.03, 0.004, 1)
+    if (jul) lada(0, kant + 0.012, 0.025, 0.8, 0.022, 0.1, 3)
+    b.position.set((i - (n - 1) / 2) * bit, 0, 0); b.rotation.y = -vrid; b.translateZ(-ut / 2)
+    grupp.add(b)
+    const H = new Hang(nisskala(i), harLykta(i)), U = { hojd: kant + 0.02, vagg: ut, bleck: B, yaw: Math.PI - vrid }, S = () => 0.4
+    // Provkör klockan för att veta när den är framme
+    H.borja(U, 4.2, false, S)
+    let t = 0
+    while (t < 20 && !(H.fas === mal[i][0] && H.t >= mal[i][1])) { H.stega(1 / 240); t += 1 / 240 }
+    H.nolla(); h.push(H); start.push(t); H.borja(U, 4.2, false, S)
+  }
+  const langst = Math.max(...start)
+  let t = 0
+  const ett = (dt: number, klocka: number) => {
+    t += dt
+    for (let i = 0; i < n; i++) {
+      const H = h[i]
+      if (t > langst - start[i] || gor) { H.stega(klocka); if (gor && !H.igang) H.borja(H, 4.2, i % 3 === 1 && Math.sin(t * 9) > 0, Math.random) }
+      r.fonster = H; r.hallning = H.igang ? 'hanga' : 'sta'
+      f.satt(i, (i - (n - 1) / 2) * bit + Math.sin(-vrid) * (ut / 2), 0, Math.cos(vrid) * (ut / 2), H.yaw, r, true)
+    }
+    f.uppdatera(dt, t)
+  }
+  for (let k = 0; t < langst + 0.001 && k < 4000; k++) ett(1 / 240, 1 / 240)
+  return { del: { grupp, uppdatera(dt) { ett(gor ? Math.min(dt, 0.03) : 0.0001, gor ? Math.min(dt, 0.03) : 0) }, kasta: f.kasta }, kamera: [0, 1.1, 5, 0, 0.7, 0, 42] }
 }

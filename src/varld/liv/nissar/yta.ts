@@ -120,6 +120,8 @@ export class Sken {
   }
   /** En fast ruta: fläck på marken (R0 tvärs, R1 längs, vriden) eller en rund glöd. rgb läggs till, täckning skymmer det som ligger bakom. */
   satt(i: number, x: number, y: number, z: number, r: number, g: number, b: number, tackning: number, R0: number, R1: number, slag: number, vrid = 0) { this.#skriv(i * FALT, x, y, z, -1, 0, 0, 0, 0, r, g, b, tackning, R0, R1, slag, vrid) }
+  /** Låter en fast fläck följa markens lutning längs x och z. Anropas efter `satt`. */
+  luta(i: number, x: number, z: number) { this.#d[i * FALT + 4] = x; this.#d[i * FALT + 5] = z }
   /** En bit som lever `liv` sekunder från nu. */
   ny(x: number, y: number, z: number, vx: number, vy: number, vz: number, liv: number, r: number, g: number, b: number, tackning: number, R0: number, R1: number, slag: number, vrid = 0) {
     if (!this.ring) return
@@ -156,9 +158,11 @@ function skensmaterial(hog: boolean) {
   const djup = p.sub(T.cameraPosition).length().toVar(), px = djup.mul(2).div(T.cameraProjectionMatrix.mul(T.vec4(0, 1, 0, 0)).y.mul(T.screenSize.y))
   const R0 = T.mix(d.x, d.y, mark.oneMinus().mul(T.float(1).sub(l.oneMinus().pow(3)))).toVar(), R = T.mix(R0.max(px.mul(0.8)), R0, mark), tunn = R0.div(R).toVar()
   const v = d.w.toVar(), co = v.cos(), si = v.sin(), lang = T.mix(R, d.y, mark)
-  const platt = T.vec3(q.x.mul(R).mul(co).add(q.y.mul(lang).mul(si)), 0, q.y.mul(lang).mul(co).sub(q.x.mul(R).mul(si)))
+  // En stor ljuspöl följer lutningen (b.xy) och dras lite mot kameran, annars skär snön av den i en rak kant
+  const px0 = q.x.mul(R).mul(co).add(q.y.mul(lang).mul(si)).toVar(), pz0 = q.y.mul(lang).mul(co).sub(q.x.mul(R).mul(si)).toVar(), platt = T.vec3(px0, px0.mul(b.x).add(pz0.mul(b.y)).mul(fast), pz0)
   const skarm = T.cameraWorldMatrix.mul(T.vec4(q.x.mul(R), q.y.mul(R), 0, 0)).xyz, syns = T.step(l, 0.999)
-  m.positionNode = p.add(T.mix(skarm, platt, mark).mul(syns))
+  const lage = p.add(T.mix(skarm, platt, mark).mul(syns)).toVar(), dit = T.cameraPosition.sub(lage), vagen = dit.length()
+  m.positionNode = lage.add(dit.div(vagen).mul(vagen.mul(0.06).min(0.3).mul(mark).mul(fast).mul(T.smoothstep(0.5, 0.9, R0))))
   // Nära marken får skuggfläcken inte skära genom gupp
   m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4
   const vq = T.varying(q.xy), r2 = vq.dot(vq).oneMinus().max(0).toVar(), skarp = T.varying(T.vec2(glitter, T.step(slag, 0.5)))

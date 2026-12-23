@@ -24,7 +24,7 @@ def bada(n): return n + Nat(n.v * SY, n.n * SY, n.t[:, ::-1], n.uv)
 
 
 def bygg(namn, grov=False, panelgrov=None):
-    M, Q = importlib.import_module(namn), importlib.import_module(namn + '_paneler'); F = M.kaross(); L = M.linjer(F)
+    M, Q = importlib.import_module(namn), importlib.import_module(namn + '_paneler'); F = M.kaross(); L = M.linjer(F); YTA.update(getattr(Q, 'YTOR', {})); eget = getattr(Q, 'hjul', None)  # bilen kan ha egna ytor och hjul
     paneler.ENKEL = grov; paneler.GROV = panelgrov or (3.6 if grov else 1.75); jobb = Q.paneler(F, L)
     P = paneler.kor(F, L, jobb); ut = {}
 
@@ -41,12 +41,12 @@ def bygg(namn, grov=False, panelgrov=None):
     # hjul: byggda med navet i origo och yttersidan mot +y. Höger sida är samma hjul vridet ett halvt varv.
     H = Q.hjulen(D); hj = {}
     for n in ('fram', 'bak'):
-        x, y, R, b, falg, Rf, rs = H[n]; d = D.hjul(R, b, falg, Rf, rs, grov=grov, slitbana=H.get('dack', 'sommar'))
-        if grov: d = {m: glesna(o, dict(gummi=.65, kant=.5, falg=.5).get(m, .4), 40) for m, o in d.items()}
+        x, y, R, b, falg, Rf, rs = H[n]; d = eget(D, R, b, Rf, rs) if eget else D.hjul(R, b, falg, Rf, rs, grov=grov, slitbana=H.get('dack', 'sommar'))
+        if grov and not eget: d = {m: glesna(o, dict(gummi=.65, kant=.5, falg=.5).get(m, .4), 40) for m, o in d.items()}
         nav = np.array((x, y, R)); hj[n] = dict(nav=nav, delar=[(m, o.flytta(nav) if s > 0 else Nat(o.v * [-1, -1, 1] + nav * [1, -1, 1], o.n * [-1, -1, 1], o.t)) for s in (1, -1) for m, o in d.items()])
         o = D.ok(rs - .032, b / 2 * .8 - .006 - .078, b=.090 if n == 'fram' else .078)
         lagg(H['ok'], bada(o.flytta((x, y, R))))
-    sno = U.sno(F, Q.sno_tjocklek, h=.065 if grov else .041, undvik=[(L[k], *v) for k, v in Q.SNOFRITT.items()] + [(vindrutekant(L), .004, .06)])
+    sno = U.sno(F, Q.sno_tjocklek, h=getattr(Q, 'SNORUTA', .065) if grov else .041, undvik=[(L[k], *v) for k, v in Q.SNOFRITT.items()] + [(vindrutekant(L), .004, .06)])
     for s in (Q.SPEGLAR if hasattr(Q, 'SPEGLAR') else [(0, 0, 0)]): sno = sno + bada(spegelsno(s))
     ut = {m: summa(v) for m, v in ut.items()}
     if grov:
@@ -63,7 +63,7 @@ def vindrutekant(L):
     a = np.arange(len(k)) * .02; b = .024 + .012 * np.sin(a * 9.1 + 1) + .009 * np.sin(a * 23.7) + .005 * np.sin(a * 51 + 2); d = (m - k) * [1, 1, 0]; k = k + d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6) * b[:, None] * np.where(k[:, 1:2] < .02, [[1, 0, 0]], 1.); k[-1] = k[0]; return k
 
 
-def skuggkropp(delar, h=.03, antal=1500, in_=.022, inre=.055):
+def skuggkropp(delar, h=.03, antal=1500, in_=.022, inre=.055, bredd=.9):
     """Sluten, grov kropp innanför karossen som bara används till skuggan: skärningen av bilens tre silhuetter med taket och underredet som höjdfält.
     Skuggkartan ritar baksidorna. Därför ligger ett vänt skal längre in, som stoppar solen innan den når kupén. Det ligger så djupt att det aldrig sticker ut genom lacken."""
     import bpy
@@ -85,7 +85,7 @@ def skuggkropp(delar, h=.03, antal=1500, in_=.022, inre=.055):
     me = bpy.data.meshes.new('k'); me.from_pydata(v.tolist(), [], t.tolist()); ob = bpy.data.objects.new('k', me); bpy.context.scene.collection.objects.link(ob)
     q = ob.modifiers.new('s', 'SMOOTH'); q.factor = .5; q.iterations = 6; q = ob.modifiers.new('d', 'DECIMATE'); q.ratio = min(1, antal / (len(t) * 2)); q.use_collapse_triangulate = True
     e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); v = np.empty(len(e.vertices) * 3); e.vertices.foreach_get('co', v); n = np.empty(len(e.vertices) * 3); e.vertex_normals.foreach_get('vector', n); e.calc_loop_triangles(); t = np.empty(len(e.loop_triangles) * 3, int); e.loop_triangles.foreach_get('vertices', t)
-    bpy.data.objects.remove(ob); v, n, t = v.reshape(-1, 3), n.reshape(-1, 3), t.reshape(-1, 3); skal = t[(np.abs(v[t][:, :, 1]) < .9).all(1)]  # utan speglarna
+    bpy.data.objects.remove(ob); v, n, t = v.reshape(-1, 3), n.reshape(-1, 3), t.reshape(-1, 3); skal = t[(np.abs(v[t][:, :, 1]) < bredd).all(1)]  # utan speglarna
     return Nat(v - n * in_, n, t) + Nat(v - n * (in_ + inre), -n, skal[:, ::-1])
 
 
@@ -144,7 +144,8 @@ class Glb:
         at = dict(POSITION=s.acc(np.c_[q[i], np.zeros(len(i), np.int16)].astype(np.int16), 'VEC3', 5122, True, steg=8, min=(q[i].min(0) / 32767).tolist(), max=(q[i].max(0) / 32767).tolist()), NORMAL=s.acc(np.c_[m[i], np.zeros(len(i), np.int16)].astype(np.int16), 'VEC3', 5122, True, steg=8))
         at['POSITION'] = at['POSITION']; s.j['accessors'][at['POSITION']]['min'] = [int(x) for x in q[i].min(0)]; s.j['accessors'][at['POSITION']]['max'] = [int(x) for x in q[i].max(0)]
         if farg is not None: at['COLOR_0'] = s.acc(farg[i].astype(np.uint8), 'VEC4', 5121, True, steg=4)
-        if extra is not None: at['TEXCOORD_0'] = s.acc(np.c_[extra[i], np.zeros((len(i), 2))].astype(np.uint8), 'VEC2', 5121, True, steg=4)
+        if extra is not None: at['TEXCOORD_0'] = s.acc(np.c_[extra[i], np.zeros((len(i), 2))][:, :4].astype(np.uint8), 'VEC2', 5121, True, steg=4)
+        if extra is not None and extra.shape[1] == 4: s.j['accessors'].append({**s.j['accessors'][at['TEXCOORD_0']], 'byteOffset': 2}); at['TEXCOORD_1'] = len(s.j['accessors']) - 1  # ligger i utfyllnaden och kostar inget
         ix = t.astype(np.uint16 if len(i) < 65535 else np.uint32).ravel()
         s.j['meshes'].append(dict(name=namn, primitives=[dict(attributes=at, indices=s.acc(ix, 'SCALAR', 5123 if ix.dtype == np.uint16 else 5125, mal=34963), material=s.material(mat))])); s.tri = getattr(s, 'tri', 0)
         return len(s.j['meshes']) - 1, S, len(t)
@@ -156,13 +157,15 @@ class Glb:
         open(fil, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(b)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(b), 0x004E4942) + b)
 
 
-def packa(d, nav=()):
-    """Alla täta småmaterial i ett nät: färg (roten ur, 8 bit) + råhet i COLOR_0, metall och skymning (0..100) eller lampa (255) i TEXCOORD_0."""
+def packa(d, nav=(), rulla=None):
+    """Alla täta småmaterial i ett nät: färg (roten ur, 8 bit) + råhet i COLOR_0, metall och skymning (0..100) eller lampa (255) i TEXCOORD_0.
+    rulla = {material: antal hörn sist i nätet som hör till hjulen}: de får 255 i TEXCOORD_1.x, så att en shader kan snurra dem kring navet."""
     n = summa(list(d.values())); f, e = [], []
     for m, o in d.items():
         a, r, me, la, sk = YTA[m]; f.append(np.tile(np.round(255 * np.r_[np.sqrt(a), r]), (len(o.v), 1))); sk = np.full(len(o.v), float(sk))
         if m == 'gummi': R = np.min([np.hypot(o.v[:, 0] - x, o.v[:, 2] - z) for x, z in nav], 0); sk = .72 * steg(nav[0][1] - .030, nav[0][1] - .012, R) + .15  # slitbanan sitter alltid inne i hjulhuset
         e.append(np.c_[np.full(len(o.v), 255 * me), np.full(len(o.v), 255) if la else sk * 100].round())
+        if rulla is not None: e[-1] = np.c_[e[-1], np.where(np.arange(len(o.v)) >= len(o.v) - rulla.get(m, 0), 255, 0), 0 * sk]
     return n, np.concatenate(f), np.concatenate(e)
 
 
@@ -174,10 +177,13 @@ def exportera(namn, fil, grov=False):
         m, S, t = g.nat(n, o, mat, *k); barn.append(g.nod(name=n, mesh=m, scale=[S] * 3, **(dict(extras=extra) if extra else {}))); tri[n] = t
     if '-v' in sys.argv: print({m: len(o.t) for m, o in sorted(d.items(), key=lambda q: -len(q[1].t))}, {n: {m: len(o.t) for m, o in h['delar']} for n, h in hj.items()})
     nav = [(H[0], H[2]) for H in (h['nav'] for h in hj.values())]
+    Q = importlib.import_module(namn + '_paneler'); rulla = {} if getattr(Q, 'RULLAR', False) else None
     for h in hj.values():
-        for m, o in h['delar']: d[m] = d[m] + o if m in d else o
-    ut('skuggkropp', skuggkropp(list(d.values())), 'skuggkropp'); ut('lack', d.pop('lack'), 'lack'); gl = {m: d.pop(m) for m in sorted(d, key=lambda m: not m.endswith('_in')) if m.removesuffix('_in') in GLAS}  # insidorna ritas först
-    ut('detalj', *(lambda n, f, e: (n, 'detalj', f, e))(*packa(d, nav)))
+        for m, o in h['delar']:
+            d[m] = d[m] + o if m in d else o
+            if rulla is not None: rulla[m] = rulla.get(m, 0) + len(o.v)
+    ut('skuggkropp', skuggkropp([o for m, o in d.items() if m not in getattr(Q, 'UTAN_SKUGGA', ())], antal=getattr(Q, 'SKUGGA', 1500), bredd=getattr(Q, 'SKALBREDD', .9)), 'skuggkropp'); ut('lack', d.pop('lack'), 'lack'); gl = {m: d.pop(m) for m in sorted(d, key=lambda m: not m.endswith('_in')) if m.removesuffix('_in') in GLAS}  # insidorna ritas först
+    ut('detalj', *(lambda n, f, e: (n, 'detalj', f, e))(*packa(d, nav, rulla)))
     ut('glas', summa(list(gl.values())), 'glas', np.concatenate([np.tile(np.round(255 * np.r_[np.sqrt(GLAS[m.removesuffix('_in')]), 0 if m.endswith('_in') else 1 if m == 'vindruta' else .6]), (len(o.v), 1)) for m, o in gl.items()]), vindruta=importlib.import_module(namn + '_paneler').VINDRUTA)
     ut('sno', sno, 'sno')
     g.skriv(fil); import os

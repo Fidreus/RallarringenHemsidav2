@@ -1,0 +1,15 @@
+# Allt är utestängt utom det som behövs för att bygga. Då kan inga foton, hemligheter eller annat följa med av misstag.
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!tsconfig.json
+!public
+!src
+!data
+data/matning
+!server
+**/.env*
+**/*.local
+**/.DS_Store

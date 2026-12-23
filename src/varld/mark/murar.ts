@@ -204,7 +204,7 @@ export function losgrus(kval: Kvalitet) {
       if (sdRabatt(x, z) > -0.02 || Math.hypot(x - KLOTBUSKE.x, z - KLOTBUSKE.z) < 0.85) continue
       if (x > 2.5 && z > 5) mork = 0.6
     } else if (val < 0.9) { x = GARAGEGANG.x0 + r() * 1.3; z = -0.7 - r() * 5; s *= 1.2 }
-    else { const sida = r() < 0.6; x = -2 + r() * 22; z = sida ? 6.95 + r() * r() * 0.6 : 13.5 - r() * r() * 0.5; s *= 0.5 } // enstaka småsten som dragits ut på gatan
+    else { const sida = r() < 0.6; x = -2 + r() * 22; z = sida ? 6.95 + r() * r() * 0.6 : 12.6 - r() * r() * 0.5; s *= 0.5 } // enstaka småsten som dragits ut på gatan
     q.setFromAxisAngle(Y, r() * 6.3).multiply(q2.setFromAxisAngle(new Vector3(r() - 0.5, 0, r() - 0.5).normalize(), r() * 0.5))
     o.setMatrixAt(i, M.compose(new Vector3(x, s * 0.35, z), q, new Vector3(s, s * (0.6 + r() * 0.4), s * (0.7 + r() * 0.4))))
     const v = (0.15 + r() * 0.2) * mork, rosa = r() * 0.05

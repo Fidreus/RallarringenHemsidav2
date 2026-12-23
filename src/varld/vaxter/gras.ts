@@ -91,10 +91,10 @@ export function skapaGras(kvalitet: Kvalitet) {
       const tomt = z < 7 && z > -40 && x > -4 && x < 13.6, vilt = z > 13, stort = brusCpu(1, x, z, 23), l0 = brusCpu(0, x, z, 3.7), s0 = brusCpu(0, x, z, 23)
       const [ft, ff, fj] = tomt ? flackar(x, z) : [0, 0, 0]
       if (fj > 0.25 && r() < fj * 0.8) continue
-      const torrt = Math.min(1, Math.max(0, (stort * 0.55 + l0 * 0.5 - 0.45) / 0.4)), tt = torrt * torrt * (3 - 2 * torrt) * (tomt ? 0.3 : 0.5) * (1 - ft) + ft * 0.72, kant = 1 - g, ljus = (s0 * 0.35 + 0.82) * (0.74 + r() * 0.46)
+      const torrt = Math.min(1, Math.max(0, (stort * 0.55 + l0 * 0.5 - 0.45) / 0.4)), tt = torrt * torrt * (3 - 2 * torrt) * (tomt ? 0.3 : 0.5) * (1 - ft) + ft * 0.72, kant = 1 - g, ljus = (s0 * 0.5 + 0.75) * (0.74 + r() * 0.46)
       const h = vilt ? 0.05 + 0.05 * brusCpu(2, x, z, 9) + 0.035 * r() * r() : tomt ? 0.036 + 0.014 * r() + 0.012 * l0 : 0.045 + 0.02 * r() + 0.02 * l0
       // Samma färgrecept som mattan (mark/ytor.ts), något mättat eftersom strån skuggar varandra
-      const f = [0, 1, 2].map((c) => { const a = [0.062, 0.115, 0.022][c], b = [0.105, 0.16, 0.036][c], e = a + (b - a) * l0; return (e + ([0.28, 0.25, 0.105][c] - e) * tt) * ljus * [0.6, 0.72, 0.5][c] * (1 - ff * [0.5, 0.3, 0.45][c]) * (vilt ? [0.85, 0.8, 0.76][c] : 1) })
+      const f = [0, 1, 2].map((c) => { const a = [0.062, 0.115, 0.022][c], b = [0.105, 0.16, 0.036][c], e = a + (b - a) * l0; return (e + ([0.28, 0.25, 0.105][c] - e) * tt) * ljus * [0.8, 0.95, 0.5][c] * (1 - ff * [0.5, 0.3, 0.45][c]) * (vilt ? [0.85, 0.8, 0.76][c] : 1) })
       P.push(x, niva(x, z) + markhojd(x, z) - 0.004, z, 0); F.push(...f.map((c) => Math.min(255, Math.round(c * 2 * 255))), Math.round(Math.min(1, (h * (1 + kant * 1.1 * v)) / 0.2) * 255))
     }
     const n = P.length / 4

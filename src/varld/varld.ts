@@ -475,6 +475,10 @@ export class Varld {
     try {
       await this.#tona(async () => {
         this.stopp()
+        // Det som byggs i bakgrunden hinner bli klart först. Annars läggs det i bildminnet efter rivningen och blir kvar där
+        this.#bygge++
+        await this.#resten
+        if (this.#kastad) return
         this.#riv()
         this.kvalitet = k
         ;(this.#r as unknown as { _samples: number })._samples = KANTPROV[k] // går annars bara att välja när renderaren skapas

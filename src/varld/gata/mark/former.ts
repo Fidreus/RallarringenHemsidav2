@@ -4,6 +4,7 @@
  * Ren räkning utan three, så att även spelets regler kan läsa den. Kartan ligger i husramen för nr 66 (se plats.ts), som den färdiga marken där.
  */
 import karta from '../../../../data/karta.json'
+import { klamp, sdTriangel, vidTriangeln } from '../../triangel'
 import type { Kvalitet } from '../../typer'
 import { GEMENSAMT, HUSA, HUSB, TOMTER, iVarlden, type P2, type Yta } from '../data'
 
@@ -18,7 +19,7 @@ export interface Hal { x0: number; x1: number; z0: number; z1: number }
 /** Den färdiga ytan runt nr 66: NARA i mark/former.ts. */
 export const NARA66: Hal = { x0: -25, x1: 38, z0: -14, z1: 22 }
 
-export const klamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
+export { klamp }
 export const mjuk = (a: number, b: number, v: number) => { const t = klamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 export const avstRekt = (x: number, z: number, r: Hal) => { const a = Math.max(r.x0 - x, x - r.x1), b = Math.max(r.z0 - z, z - r.z1); return a > 0 && b > 0 ? Math.sqrt(a * a + b * b) : Math.max(a, b) }
 
@@ -161,14 +162,14 @@ export interface Karta {
 export const MITT: P2 = [25, 45], RADIE = 500
 const INRE = { x0: -112, x1: 166, z0: -58, z1: 186 }, YTTRE = { x0: -300, x1: 340, z0: -300, z1: 340 }
 
-/** Husen runt om byggs bara så här nära gatans egna hus (gata/husB/index.ts och runtom.ts), meter. Längre bort ligger gräs och skog i stället för tomma grunder. */
-export const RACKVIDD: Record<Kvalitet, number> = { lag: 80, mellan: 130, hog: 150 }
+/** Husen runt om byggs så här nära gatans egna hus (gata/husB/index.ts och runtom.ts), meter. Längre bort ligger gräs och skog i stället för tomma grunder. */
+export const RACKVIDD = 175
 const GATANS_HUS: P2[] = [...HUSA.map((h) => h.plats.o), ...HUSB.map(({ delar: [{ poly: p }] }): P2 => [(p[0][0] + p[2][0]) / 2, (p[0][1] + p[2][1]) / 2])]
 /** Meter till närmaste hus på gatan (världens koordinater). */
 export const avstGatan = (x: number, z: number) => Math.min(...GATANS_HUS.map((h) => Math.hypot(h[0] - x, h[1] - z)))
 
 /** Taken: fram till dem ligger snön, och innanför är marken torr. */
-function takytor(kval: Kvalitet): P2[][] {
+function takytor(): P2[][] {
   const ut: P2[][] = []
   const egna = new Set([...HUSA, ...HUSB].map((h) => h.nr))
   for (const h of HUSA) {
@@ -182,7 +183,7 @@ function takytor(kval: Kvalitet): P2[][] {
   for (const t of TOMTER) for (const b of t.bodar) ut.push(b.poly.map(iRam))
   for (const b of karta.byggnader as { nr?: number; horTill?: number; kontur: number[][] }[]) {
     const mitt = (q: 0 | 1) => b.kontur.reduce((s, p) => s + p[q], 0) / b.kontur.length
-    if (!egna.has((b.nr ?? b.horTill)!) && avstGatan(mitt(0), mitt(1)) <= RACKVIDD[kval]) ut.push(b.kontur.map(iRam))
+    if (!egna.has((b.nr ?? b.horTill)!) && avstGatan(mitt(0), mitt(1)) <= RACKVIDD) ut.push(b.kontur.map(iRam))
   }
   return ut
 }
@@ -278,7 +279,7 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
   }
 
   // Husen har en smal grusremsa längs väggarna, som på gatan utanför nr 66
-  const tak = takytor(kval)
+  const tak = takytor()
   for (const t of tak) { mala(t, F.tak); yield }
   for (const t of tak) { mala(t, F.grus, 0, -0.12); yield }
   // Vägar som bara finns som linjer, sedan de avlästa ytorna i ritordning
@@ -298,11 +299,6 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
     const p = y.poly, mz = p.reduce((s, q) => s + q[1], 0) / p.length, mx = p.reduce((s, q) => s + q[0], 0) / p.length
     const q = bit(p, y.slag, y.farg, 0, y.slag === 'sten' ? (mx < -80 && mz > 60 ? 'overgang' : 'armerad') : 'vanlig')
     mala(q.p, y.slag === 'gras' ? -1 : F[y.slag], q.id)
-    // Den slutar tvärt vid den färdiga ytan, där den är övervuxen: gräset kryper in från båda håll
-    if (y.slag === 'sten') for (let j = ruta.j0; j <= ruta.j1; j++) for (let i = ruta.i0; i <= ruta.i1; i++) {
-      const v = avstRekt(X[i], Z[j], hal), k = (j * b + i) * 4 + 2
-      if (v > -1 && v < 7 && A[k] > 40) A[k] = Math.max(0, A[k] - 115 * mjuk(4.5, 0.2, v + (Math.sin(X[i] * 5.3 + Math.sin(Z[j] * 3.1) * 2) + Math.sin(Z[j] * 4.7 + Math.sin(X[i] * 2.3) * 2)) * 0.55))
-    }
     yield
   }
   // Marken i carportar och framför garage är stenlagd även där taket skymmer den i flygfotot
@@ -328,7 +324,7 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const w = mjuk(7, 0.4, avstRekt(X[i], Z[j], hal)), q = (j * b + i) * 4
       if (w <= 0) continue
-      const s = Math.round(A[q] + (kod(-sdLinjer(l, X[i], Z[j], false)) - A[q]) * w)
+      const s = Math.round(A[q] + (kod(-vidTriangeln(sdLinjer(l, X[i], Z[j], false), sdTriangel(X[i], Z[j]))) - A[q]) * w)
       A[q] = 0
       lagg(q, F.asfalt, s, 0)
     }

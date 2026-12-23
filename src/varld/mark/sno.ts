@@ -41,6 +41,8 @@ const tak66 = (x: number, z: number) => Math.min(
 const BILRUTA = [BILAR.model3, BILAR.modelY].map((c) => ({ x0: c.x - 0.95, x1: c.x + 0.95, z0: c.z - 2.35, z1: c.z + 2.35 }))
 /** Spår i sidled från gatans mitt. De två mittersta är mest körda. */
 const SPAR: [number, number, number][] = [[-1.95, 0.6, 0.17], [-0.62, 0.95, 0.24], [0.72, 1, 0.25], [2.15, 0.55, 0.17]]
+/** Så mycket av snön, i meter, som hjulen slitit bort mitt i spåren. */
+export const SLITET = 0.0024
 /** `a` = läge längs gatan. Spåren är olika breda och vandrar lite i sidled. */
 const spar = (l: number, a: number) => { let s = 0; for (const [c, v, b] of SPAR) { const d = (l - c - 0.16 * (brusCpu(1, a, c * 7, 13) - 0.5)) / (b * (0.62 + 0.8 * brusCpu(0, a, c * 5 + 2, 12))); s = Math.max(s, v * Math.exp(-d * d * d * d * 0.7)) } return s }
 const DX = 107.2 / 131.0, DZ = 76.2 / 131.0
@@ -64,14 +66,14 @@ function tjocklek(x: number, z: number, V: number, S: number, E: number, H: numb
     const huvud = x > -9 ? spar(z - 10.25 + sicksack, x) : 0
     const snett = Math.abs((x + 15) * DZ - (z - 10.25) * DX)
     const gren = z > 11 - 0 && snett < 3.4 ? spar((z - 10.25) * DX - (x + 15) * DZ + sicksack, x + z) : x < -9 ? spar((z - 10.25) * 0.83 - (x + 15) * 0.56 + sicksack, x + z) : 0
-    const kor = Math.max(huvud * mjuk(14, 13, z), gren), brott = brusCpu(1, x + 40, z * 1.7, 11) * 0.4 + brusCpu(2, x * 0.7, z, 6.7) * 0.6
-    const rand = kor * mjuk(0.27, 0.6, brott + (kor - 0.75) * 0.3)
-    // Packad snö med lös modd uppkastad bredvid spåren, bar asfalt i det mest körda
+    const kor = Math.max(huvud * mjuk(14, 13, z), gren), brott = brusCpu(1, x + 40, z + 40, 31) * 0.6 + brusCpu(2, x, z, 19) * 0.4
+    const rand = kor * mjuk(0.52, 0.86, brott + (kor - 0.75) * 0.2) * 0.85
+    // Packad snö med lös modd uppkastad bredvid spåren. I spåren är den brun och tunnsliten hela vägen, och bara här och där är asfalten bar
     const pack = 0.012 + 0.022 * b1 * b1 + 0.02 * Math.max(0, b2 - 0.42) + 0.004 * b3, modd = 0.014 * klamp(kor * 3) * (1 - kor) * b2
-    const g = (pack + modd) * (1 - kor * 0.55) * (1 - rand) - 0.0012 * rand + 0.004 * b3 * b2 * rand
+    const g = (pack + modd) * (1 - kor * 0.55) * (1 - rand) - SLITET * kor * kor - 0.0012 * rand + 0.004 * b3 * b2 * rand
     t = t * (1 - kv) + Math.max(0, g) * kv
     vall *= 1 - kv
-    smuts = smuts * (1 - kv) + kv * klamp(0.22 + 0.4 * b1 + 0.55 * kor)
+    smuts = smuts * (1 - kv) + kv * klamp(0.22 + 0.4 * b1 + 0.7 * kor)
   }
   // Plogvall, bruten vid infarter
   const vidMur = z > 5 && z < 8.5 && x > 0 && x < 13.6 ? 1 : 0, p = (V + (vidMur ? 0.3 : 0.1) + 0.25 * (b1 - 0.5)) / (vidMur ? 0.2 : 0.27)

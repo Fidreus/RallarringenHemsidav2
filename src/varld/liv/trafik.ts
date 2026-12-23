@@ -64,8 +64,8 @@ export class Bil {
   #f: Float32Array | null = null
   // Skillnaden mot kurvan när den byter ben, tonas bort medan den rullar
   #ox = 0; #oz = 0; #oy = 0
-  /** Går åt sidan runt någon: från, till och hur långt (positivt åt höger). */
-  sidan = { fran: 0, till: 0, ut: 0 }
+  /** Går åt sidan runt någon: från, till, hur långt (positivt åt höger) och på hur många meter den svänger tillbaka. */
+  sidan = { fran: 0, till: 0, ut: 0, ton: 5 }
   #p: Pose = { x: 0, z: 0, yaw: 0, krok: 0 }
   #r = { x: 0, z: 0, rikt: 0, krok: 0 }
 
@@ -89,7 +89,7 @@ export class Bil {
     const q = ben.k.punkt(s, this.#r), S = this.sidan
     ut.x = q.x; ut.z = q.z; ut.krok = q.krok; ut.yaw = q.rikt
     if (S.ut) {
-      const a = klamp((s - S.fran) / 5), b = klamp((S.till - s) / 5), d = S.ut * mjuk(a) * mjuk(b), e = (S.ut * ((6 * a * (1 - a) * mjuk(b)) - 6 * b * (1 - b) * mjuk(a))) / 5
+      const a = klamp((s - S.fran) / 5), b = klamp((S.till - s) / S.ton), d = S.ut * mjuk(a) * mjuk(b), e = S.ut * ((6 * a * (1 - a) * mjuk(b)) / 5 - (6 * b * (1 - b) * mjuk(a)) / S.ton)
       ut.x -= Math.cos(q.rikt) * d; ut.z += Math.sin(q.rikt) * d
       ut.yaw -= Math.atan(e)
     }

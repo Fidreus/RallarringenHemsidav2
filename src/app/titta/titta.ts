@@ -171,13 +171,10 @@ export class Titta implements Upplevelse {
     const k = this.#k, mot = this.#styr.target, g = this.#gang, bort = { x: mot.x - k.position.x, z: mot.z - k.position.z }
     let p = plats
     if (!p) {
-      const yaw = Math.atan2(bort.x, bort.z)
-      if (k.position.y - hojd(k.position.x, k.position.z) < 5) p = { x: k.position.x, z: k.position.z, yaw }
-      else {
-        const n = narmasteGata(mot.x, mot.z)
-        // Längs gatan, åt det håll man redan tittar
-        p = { x: n.x, z: n.z, yaw: Math.cos(n.yaw - yaw) < 0 ? n.yaw + Math.PI : n.yaw }
-      }
+      const yaw = Math.atan2(bort.x, bort.z), lagt = k.position.y - hojd(k.position.x, k.position.z) < 5, fran = lagt ? k.position : mot, n = narmasteGata(fran.x, fran.z)
+      // Redan på gatan: stå kvar. Annars till närmaste ställe på den, vänd mot huset som är valt eller längs gatan åt det håll man redan tittar
+      if (lagt && Math.hypot(n.x - fran.x, n.z - fran.z) < 5) p = { x: fran.x, z: fran.z, yaw }
+      else p = { x: n.x, z: n.z, yaw: this.#hus && lagt ? Math.atan2(mot.x - n.x, mot.z - n.z) : Math.cos(n.yaw - yaw) < 0 ? n.yaw + Math.PI : n.yaw }
     }
     this.#rord()
     this.#slappFoljd()

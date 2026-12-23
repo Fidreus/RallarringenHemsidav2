@@ -6,11 +6,14 @@
  */
 import type { Object3D } from 'three/webgpu'
 import type { Del, Sammanhang } from '../typer'
+import type { Hang } from './nissar/hang'
 
 /** Hur kroppen hålls. Övergången mellan två hållningar sköter figuren själv, mjukt. */
 export type Hallning = 'ga' | 'spring' | 'sta' | 'sitt' | 'ligg' | 'tvatta' | 'stracka' | 'spana' | 'smyg' | 'anteckna' | 'vinka'
   // Människor: skottar framför sig, skottar ner från ett tak, dricker kaffe stående, sitter på cykeln, sitter i en förarhytt, klättrar på stege
   | 'skotta' | 'skottatak' | 'fika' | 'cykla' | 'kora' | 'klattra'
+  // Nissar: hoppar upp och hänger i fönsterblecket för att kunna titta in
+  | 'hanga'
 
 /** Vad regin ber om, varje bild. */
 export interface Rorelse {
@@ -23,6 +26,10 @@ export interface Rorelse {
   blick: [number, number]
   /** Hur fort arbetet går, 1 = vanligt. Grannen på 7 skottar i ungefär 2. Benens takt följer fortfarande bara farten. */
   takt?: number
+  /** Bara 'spana', och bara nissar: fönstret sitter för högt, så den hoppar så här många meter då och då för att se in. */
+  hopp?: number
+  /** Bara 'hanga': underkantens höjd över marken, avståndet till väggen och hur långt i rörelsen den har kommit. Regin för klockan. */
+  fonster?: Hang
   /** Bara 'skottatak' och 'klattra': lutning = takets fall framåt i radianer (stegens lutning från lodlinjen), kant = meter framåt till takfoten, fall = meter ner från takfoten till marken. */
   tak?: { lutning: number; kant?: number; fall?: number }
 }

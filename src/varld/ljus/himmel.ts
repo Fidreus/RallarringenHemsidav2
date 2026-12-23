@@ -33,14 +33,16 @@ const VARDEN = {
 
 const RAD = 180 / Math.PI, SKOG_AVST = 650, LANGST = 9000, RADER = 9 // meter till det närmaste skogsbrynet på bakgrunden och till horisonten, och trädrader per fördubblat avstånd
 
+/** Från luften på dagen är diset tunnare, börjar längre bort och är blåare: man ser över det som ligger nere vid marken. */
+const uppe = smoothstep(12, 45, cameraPosition.y).mul(uSkymning.oneMinus())
 const disfarg = (rikt: V3) => {
   const mot = dot(normalize(rikt.xz.add(1e-5)), normalize(uSol.xz)).mul(0.5).add(0.5)
-  return mix(uDis, uDisSol, mot.pow(5)) as unknown as V3
+  return mix(mix(uDis, vec3(0.62, 0.76, 0.98), uppe), uDisSol, mot.pow(5)) as unknown as V3
 }
 
 /** Dis på ett visst avstånd: [färg, andel]. Nära har det grundfärgen, långt bort tar det upp skenet från solen. */
 const disVid = (rikt: V3, avst: F) => {
-  const andel = exp(avst.mul(uDisTathet).negate()).oneMinus()
+  const andel = exp(max(avst.sub(uppe.mul(70)), 0).mul(uDisTathet).mul(uppe.mul(-0.5).add(1)).negate()).oneMinus()
   return [mix(uDis, disfarg(rikt), andel.mul(1.6).min(1)), andel] as unknown as [V3, F]
 }
 

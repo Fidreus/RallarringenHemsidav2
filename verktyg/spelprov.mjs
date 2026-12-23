@@ -105,12 +105,12 @@ const PROV = {
   },
   /** Det som syns i världen ska gå att krocka med, och det man krockar med ska synas. Banans egna halmbalar och band ritar spelet. */
   async varlden() {
-    const { EGNA, GEMENSAMT, TOMTER, iVarlden } = await server.ssrLoadModule('/src/varld/gata/data.ts'), { HINDER } = await server.ssrLoadModule('/src/varld/gata/prylar/hinder.ts'), { PLATSER } = await server.ssrLoadModule('/src/varld/gata/jul/platser.ts')
+    const { EGNA, GEMENSAMT, TOMTER, iVarlden } = await server.ssrLoadModule('/src/varld/gata/data.ts'), { HINDER } = await server.ssrLoadModule('/src/varld/gata/prylar/hinder.ts'), { PLATSER } = await server.ssrLoadModule('/src/varld/gata/jul/platser.ts'), { GRANNBILAR } = await server.ssrLoadModule('/src/varld/bilar/platser.ts'), { BILMATT } = await server.ssrLoadModule('/src/varld/bilar/matt.ts')
     const klot = (vad, x, z, r) => ({ vad, x, z, d: (a, b) => Math.hypot(a - x, b - z) - r }), lada = (vad, x, z, v, l, b) => { const c = Math.cos(v), s = Math.sin(v); return { vad, x, z, d: (a, e) => { const u = Math.abs((a - x) * c + (e - z) * s) - l / 2, w = Math.abs((e - z) * c - (a - x) * s) - b / 2; return Math.hypot(Math.max(0, u), Math.max(0, w)) + Math.min(0, Math.max(u, w)) } } }
     const hack = (h) => h.linje.slice(1).map(([x, z], i) => { const [a, b] = h.linje[i]; return lada('häck', (a + x) / 2, (b + z) / 2, Math.atan2(z - b, x - a), Math.hypot(x - a, z - b), Math.max(0.55, h.bredd ?? 1.2)) })
     const stolpar = [...gata0.husA.flatMap((h) => (EGNA.has(h.nr) ? [] : (h.entre?.stolpar ?? []).map(([X, Z]) => iVarlden(h.plats, X, Z)))), ...husB.flatMap((f) => f.fack.flatMap((o) => o.stolpar.map((p) => tillVarlden(f.ram, p))))]
     for (const [arstid, lage] of [['dag', 'lopp'], ['jul', 'lopp'], ['dag', 'fri'], ['jul', 'fri']]) {
-      const b = bana(arstid, lage), ting = [...HINDER.filter((h) => h.h >= 0.16).map((h) => (h.form === 'cirkel' ? klot(h.slag, h.x, h.z, h.r) : lada(h.slag, h.x, h.z, h.v, h.l, h.b))), ...stolpar.map(([x, z]) => klot('stolpe', x, z, 0.1))]
+      const b = bana(arstid, lage), ting = [...HINDER.filter((h) => h.h >= 0.16).map((h) => (h.form === 'cirkel' ? klot(h.slag, h.x, h.z, h.r) : lada(h.slag, h.x, h.z, h.v, h.l, h.b))), ...stolpar.map(([x, z]) => klot('stolpe', x, z, 0.1)), ...GRANNBILAR.map((q) => lada('bil', q.x, q.z, Math.atan2(Math.cos(q.yaw), Math.sin(q.yaw)), BILMATT[q.modell].langd, BILMATT[q.modell].bredd))]
       for (const t of [...TOMTER, { ...GEMENSAMT, nr: 0, buskar: [] }]) {
         for (const q of t.trad) ting.push(klot('träd', q.x, q.z, q.slag === 'tuja' ? q.kronradie : 0.15))
         if (!EGNA.has(t.nr)) { ting.push(...t.hackar.flatMap(hack)); for (const q of t.buskar) if (q.hojd > 0.5 && !t.trad.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 0.8)) ting.push(klot('buske', q.x, q.z, q.art === 'tall' ? 0.2 : q.radie)) }

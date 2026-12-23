@@ -2,9 +2,8 @@
 import karta from '../../../data/karta.json'
 import { HUS66 } from '../plats'
 import { GATA, GRAS, HACK, HUS64, HUS68, KLOTBUSKE, MURAR, RABATT, TRIANGEL, UPPFART_KANT, type Rekt } from '../tomt'
+import { klamp, sdPoly, sdTriangel, vidTriangeln, type Pt } from '../triangel'
 
-export type Pt = readonly [number, number]
-export const klamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
 export const mjuk = (a: number, b: number, v: number) => { const t = klamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 
 const C = Math.cos(HUS66.rotY), S = Math.sin(HUS66.rotY)
@@ -14,16 +13,6 @@ export const kartaTillHus = (p: number[]): Pt => { const x = p[0] - HUS66.x, z =
 export const sdRekt = (x: number, z: number, r: Rekt, runt = 0) => {
   const dx = Math.abs(x - (r.x0 + r.x1) / 2) - (r.x1 - r.x0) / 2 + runt, dz = Math.abs(z - (r.z0 + r.z1) / 2) - (r.z1 - r.z0) / 2 + runt
   return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0) - runt
-}
-export function sdPoly(x: number, z: number, p: readonly Pt[]) {
-  let d = Infinity, inne = false
-  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-    const [ax, az] = p[i], [bx, bz] = p[j], ex = bx - ax, ez = bz - az, wx = x - ax, wz = z - az
-    const t = klamp((wx * ex + wz * ez) / (ex * ex + ez * ez)), qx = wx - ex * t, qz = wz - ez * t
-    d = Math.min(d, qx * qx + qz * qz)
-    if (az > z !== bz > z && x < (ex * (z - az)) / ez + ax) inne = !inne
-  }
-  return inne ? -Math.sqrt(d) : Math.sqrt(d)
 }
 const sdSegment = (x: number, z: number, a: Pt, b: Pt) => {
   const ex = b[0] - a[0], ez = b[1] - a[1], t = klamp(((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))
@@ -81,7 +70,8 @@ for (const v of karta.vagar as { slag: string; namn?: string; tunnel?: boolean; 
   }
 }
 /** Avstånd till närmaste asfaltkant (rätt ut till 6 m, sedan 99). */
-export function sdVag(x: number, z: number): number {
+export const sdVag = (x: number, z: number) => vidTriangeln(sdLinjer(x, z), sdTriangel(x, z))
+function sdLinjer(x: number, z: number): number {
   const l = vagnat.vid(x, z)
   let ut = 99, g = 99, nu = -1
   if (l) for (const b of l) {
@@ -211,4 +201,4 @@ export function sdGras(x: number, z: number): number {
   }
   return d
 }
-export { HUS68, TRIANGEL }
+export { HUS68, TRIANGEL, klamp, sdPoly, sdTriangel, type Pt }

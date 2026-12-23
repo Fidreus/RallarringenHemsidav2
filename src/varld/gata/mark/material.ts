@@ -6,6 +6,7 @@ import {
   ClampToEdgeWrapping, Color, DataArrayTexture, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, UnsignedByteType, type Texture
 } from 'three/webgpu'
 import { T, brus, lut, markTextur, type Nod } from '../../mark/brus'
+import { armering, GRASTON } from '../../mark/ytor'
 import { utanLampskugga } from '../../ljus/lampskugga'
 import { textur } from '../../texturer'
 import type { Kvalitet } from '../../typer'
@@ -48,7 +49,6 @@ export async function kartnoder(k: Karta, kval: Kvalitet, paus: () => Promise<vo
   satt(0, 0, [...GRUND.marksten, 0.4]); satt(0, 1, [1, 0, 0, 0]); satt(0, 2, [...GRUND.grus, 1])
   k.bitar.forEach((y, i) => {
     let f: number[] = [...GRUND[y.slag]]
-    if (y.typ === 'armerad') f = [0.2, 0.172, 0.138]
     if (y.typ === 'overgang') f = [0.43, 0.35, 0.25]
     if (y.farg) {
       // Avläst i foto med dagsljus: dra mot sortens egen ton, så att enstaka solblänk och skuggor inte slår igenom
@@ -155,28 +155,25 @@ export function stenmaterial(k: Kartnoder, kval: Kvalitet) {
   // Marksten: mönstret ligger i en platta
   const st = T.texture(k.sten, q.div(k.stensida)).toVar(), ton = st.y.mul(1.3), stenl = st.zw.sub(0.5).mul(2.4), fogM = st.x.oneMinus()
   let fM: Nod = T.mix(0.6, 1.27, T.smoothstep(0.1, 1.05, ton)).mul(farg)
-  // Plattor: kvadrater med smal fog. Den armerade kanten runt triangeln är små stenar med jord och mossa emellan
-  const rs = T.mix(T.vec2(r0.w, r0.w), T.vec2(0.21, 0.105), armerad).toVar(), rad = T.floor(q.y.div(rs.y)).toVar(), qx = q.x.div(rs.x).add(rad.mul(0.5).mul(armerad)).toVar(), kol = T.floor(qx), cell = T.vec2(T.fract(qx), T.fract(q.y.div(rs.y))).sub(0.5).toVar()
-  const till = T.vec2(0.5).sub(cell.abs()).mul(rs).toVar(), halvfog = T.mix(0.003, 0.0125, armerad), dk = T.min(till.x, till.y).sub(halvfog).add(fin.y.sub(0.5).mul(0.003)), fogP = T.smoothstep(px.mul(0.6).add(0.001), px.mul(-0.6).sub(0.001), dk).mul(T.mix(T.clamp(halvfog.mul(4).div(px), 0.05, 1), 1, armerad.mul(0.5))).mul(hel.oneMinus()).toVar()
+  // Plattor: kvadrater med smal fog
+  const rs = T.vec2(r0.w, r0.w), rad = T.floor(q.y.div(rs.y)).toVar(), qx = q.x.div(rs.x).toVar(), kol = T.floor(qx), cell = T.vec2(T.fract(qx), T.fract(q.y.div(rs.y))).sub(0.5).toVar()
+  const till = T.vec2(0.5).sub(cell.abs()).mul(rs).toVar(), dk = T.min(till.x, till.y).sub(0.003).add(fin.y.sub(0.5).mul(0.003)), fogP = T.smoothstep(px.mul(0.6).add(0.001), px.mul(-0.6).sub(0.001), dk).mul(T.clamp(T.float(0.012).div(px), 0.05, 1)).mul(hel.oneMinus()).toVar()
   const tonP = T.hash(kol.add(700).mul(3.7).add(rad.add(900).mul(91.3))), fP = farg.mul(tonP.mul(0.26).add(0.87))
-  const kantP = T.smoothstep(0.012, 0.001, dk).mul(fogP.oneMinus()).mul(hel.oneMinus()), riktP = T.mix(T.vec2(0, 1), T.vec2(1, 0), T.step(till.x, till.y)).mul(T.sign(cell))
+  const kantP = T.smoothstep(0.012, 0.001, dk).mul(fogP.oneMinus()).mul(hel.oneMinus()).mul(armerad.oneMinus()), riktP = T.mix(T.vec2(0, 1), T.vec2(1, 0), T.step(till.x, till.y)).mul(T.sign(cell))
   // Trall: brädor på 12 cm, gråa av väder, med skruvar ingen ser
   const BR = 0.125, br = T.floor(q.y.div(BR)).toVar(), bz = T.fract(q.y.div(BR)).sub(0.5).abs(), db = T.float(0.5).sub(bz).mul(BR).sub(0.003), ett = T.hash(br.add(311)), ande = T.fract(q.x.div(3.6).add(ett)).sub(0.5).abs(), da = T.float(0.5).sub(ande).mul(3.6).sub(0.002)
   const fogT = T.smoothstep(px.mul(0.6).add(0.001), px.mul(-0.6).sub(0.001), T.min(db, da)).mul(T.clamp(T.float(0.006).div(px), 0.05, 1)).toVar()
   const tra = T.texture(textur('texturer/fine_grained_wood/diff.jpg', { farg: true }), T.vec2(q.x.div(1.7).add(ett.mul(5)), q.y.div(0.9).add(ett.mul(3)))).g
   const fT = farg.mul(tra.mul(1.5).add(0.45)).mul(ett.mul(0.3).add(0.85)).mul(T.mix(T.vec3(1), T.vec3(0.95, 1, 1.03), stort.x))
 
-  const fog = T.mix(T.mix(fogP, fogT, arTra), fogM, arMark).toVar()
+  const arm = armering(p, grov, fin, stort), fog = T.mix(T.mix(T.mix(fogP, arm.fog, armerad), fogT, arTra), fogM, arMark).toVar()
   let f: Nod = T.mix(T.mix(fP, fT, arTra), fM, arMark)
   f = f.mul(T.mix(tf.sub(0.5).mul(1.35).add(1).max(0.2), T.vec3(1), arTra)).mul(stort.x.mul(0.3).add(0.84)).mul(grov.y.mul(0.24).add(0.88))
   // Mörkt där regnvattnet står och där däcken går
   f = f.mul(T.smoothstep(0.56, 0.8, stort.y.mul(0.7).add(grov.x.mul(0.3))).mul(0.2).oneMinus())
   const mossa = T.smoothstep(0.42, 0.7, stort.y.mul(0.55).add(grov.x.mul(0.55))), sand = T.mix(T.vec3(0.047, 0.043, 0.036), T.vec3(0.03, 0.041, 0.015), mossa).mul(fin.w.mul(0.9).add(0.5))
-  const jordfog = T.mix(T.vec3(0.075, 0.058, 0.04), T.vec3(0.052, 0.075, 0.022), T.smoothstep(0.35, 0.62, grov.z.mul(0.5).add(stort.z.mul(0.5)))).mul(fin.w.mul(0.9).add(0.5))
-  f = T.mix(f, T.mix(T.mix(sand, jordfog, armerad), T.vec3(0.012, 0.01, 0.008), arTra), fog)
-  // Den armerade kanten är till hälften övervuxen
-  const over = armerad.mul(T.smoothstep(0.5, 0.72, grov.x.mul(0.45).add(stort.w.mul(0.2)).add(stort.y.mul(0.45)).add(T.smoothstep(12, 1, utifran(k.hal, p)).mul(0.3)))).toVar()
-  f = T.mix(f, jordfog.mul(tf.add(0.55)), over.mul(0.85))
+  f = T.mix(f, T.mix(sand, T.vec3(0.012, 0.01, 0.008), arTra), fog)
+  f = T.mix(f, arm.f, armerad.mul(arMark.oneMinus()).mul(arTra.oneMinus()))
   // Smuts och mossa längs kanten
   f = f.mul(T.smoothstep(0.16, 0, hard.add(grov.z.sub(0.5).mul(0.12))).mul(0.3).oneMinus())
   const l = T.mix(T.mix(riktP.mul(kantP).mul(0.8).add(T.vec2(tonP, T.fract(tonP.mul(17))).sub(0.5).mul(0.03)), T.vec2(ett.sub(0.5).mul(0.03), T.sign(T.fract(q.y.div(BR)).sub(0.5)).mul(T.smoothstep(0.008, 0, db)).mul(0.7)), arTra), stenl, arMark).mul(nar)
@@ -198,10 +195,10 @@ export function gronmaterial(k: Kartnoder, kval: Kvalitet) {
   m.maskNode = hard.lessThan(0.07)
   const g = tvalager(markTextur('gras'), p, 1.2, litet.y, 1.9, lag), torrt = T.smoothstep(0.45, 0.85, stort.y.mul(0.55).add(litet.x.mul(0.5)))
   let f: Nod = T.mix(T.vec3(0.043, 0.092, 0.017), T.vec3(0.078, 0.132, 0.028), litet.x)
-  f = T.mix(f, T.vec3(0.19, 0.18, 0.065), torrt.mul(0.45)).mul(stort.x.mul(0.35).add(0.82))
+  f = T.mix(f, T.vec3(0.19, 0.18, 0.065), torrt.mul(0.45)).mul(stort.x.mul(0.5).add(0.75))
   // Klöver och småfläckar. Det gemensamma gräset är äldre och mörkare
   const sma = brus(p, 2.1).toVar(), tuv = brus(p, 0.85), stra = g.f.mul(2.1).add(0.12)
-  f = T.mix(f, f.mul(T.vec3(0.68, 0.9, 0.95)), T.smoothstep(0.5, 0.72, sma.x)).mul(sma.z.mul(0.5).add(0.75)).mul(tuv.z.mul(0.95).add(0.275)).mul(T.vec3(0.63, 0.77, 0.54)).mul(bort.mul(T.smoothstep(0, 14, utanfor).mul(0.08).add(0.2)).oneMinus()).mul(stra)
+  f = T.mix(f, f.mul(T.vec3(0.68, 0.9, 0.95)), T.smoothstep(0.5, 0.72, sma.x)).mul(sma.z.mul(0.5).add(0.75)).mul(tuv.z.mul(0.95).add(0.275)).mul(T.vec3(...GRASTON)).mul(bort.mul(T.smoothstep(0, 14, utanfor).mul(0.08).add(0.2)).oneMinus()).mul(stra)
   // Ängsmark och skogsbryn: torrare, brunare och ojämnare än gräsmattorna
   const fjarr = p.sub(T.vec2(25, 45)).length(), skog = T.smoothstep(0.4, 0.75, brus(p, 61).x.add(litet.y.sub(0.5).mul(0.2)))
   f = T.mix(f, T.mix(T.vec3(0.106, 0.116, 0.044), T.vec3(0.052, 0.066, 0.026), skog).mul(g.f.mul(1.9).add(0.2)).mul(litet.z.mul(0.7).add(0.65)), vild.mul(0.85))

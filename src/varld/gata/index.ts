@@ -11,5 +11,6 @@ export const GATUDELAR: { id: string; vad: string; skapa(ctx: Sammanhang): Del |
   { id: 'husB', vad: 'Bygger husen på östra sidan', skapa: async (ctx) => (await import('./husB')).skapaHusB(ctx) },
   { id: 'gatuvaxter', vad: 'Planterar längs gatan', skapa: async (ctx) => (await import('./vaxter')).skapaGatuvaxter(ctx) },
   { id: 'gatuprylar', vad: 'Sätter upp brevlådor och staket', skapa: async (ctx) => (await import('./prylar')).skapaGatuprylar(ctx) },
-  { id: 'gatujul', vad: 'Tänder ljusslingorna längs gatan', skapa: async (ctx) => (await import('./jul')).skapaGatujul(ctx) }
+  { id: 'gatujul', vad: 'Tänder ljusslingorna längs gatan', skapa: async (ctx) => (await import('./jul')).skapaGatujul(ctx) },
+  { id: 'grannbilar', vad: 'Parkerar grannarnas bilar', skapa: async (ctx) => (await import('../bilar/grannbilar')).skapaGrannbilar(ctx) }
 ]

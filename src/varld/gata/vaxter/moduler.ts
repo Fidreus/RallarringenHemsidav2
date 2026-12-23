@@ -129,10 +129,11 @@ function klot(antal: number): Kloss {
 function kon(antal: number): Kloss {
   const r = slump(692), k = new Kortnat(r)
   for (let i = 0; i < antal; i++) {
-    const h = 1 - Math.sqrt(r()) * 0.98, v = r() * 6.2832, R = Math.min(1, 1.12 * (1 - h) ** 0.72) * Math.min(1, 0.8 + h * 1.6), d: V3 = [Math.cos(v), 0, Math.sin(v)], n = norm(plus(d, UPP, 0.35)), djup = i % 4 === 0 ? spann(r, 0.03, 0.09) : spann(r, -0.02, 0.03)
+    const h = 1 - Math.sqrt(r()) * 0.98, v = r() * 6.2832, R = Math.min(1, 1.12 * (1 - h) ** 0.72) * Math.min(1, 0.8 + h * 1.6), d: V3 = [Math.cos(v), 0, Math.sin(v)], n = norm(plus(d, UPP, 0.35)), djup = i % 4 === 0 ? spann(r, 0.03, 0.09) : spann(r, -0.03, 0.02)
     k.lagg({ a: [d[0] * R, h, d[2] * R], y: norm(plus(plus(UPP, d, 0.45), sfar(r), 0.35)), z: norm(plus(d, sfar(r), 0.45)), n, s: spann(r, 0.17, 0.27), bas: 0.55 + djup * 4, ao: Math.max(0.15, (1 - djup * 5) * (0.5 + 0.5 * Math.min(1, h * 4))), vind: 0.25 })
   }
-  for (let i = 0; i < 7; i++) k.lagg({ a: [0, 0.96, 0], y: norm(plus(UPP, sfar(r), 0.22)), z: sfar(r), n: UPP, s: 0.24, bas: 0.4, ao: 1, vind: 0.5 }, true)
+  // Toppskottet: smala kort på höjden, för tujans kort är fyrkantiga
+  for (let i = 0; i < 5; i++) k.lagg({ a: [0, 0.95, 0], y: norm(plus(UPP, sfar(r), 0.1)), z: sfar(r), n: UPP, s: 0.2 + i * 0.03, bredd: 0.32, bas: 0.45, ao: 1, vind: 0.5 }, true)
   return k.bygg()
 }
 /** Högt prydnadsgräs: korten sträcks med måtten. */
@@ -170,7 +171,7 @@ export function byggKloss(namn: Klossnamn, buf: ArrayBuffer, t: number): Kloss {
     case 'buske': return buske(Math.round(840 * t))
     case 'sly': return sly(Math.round(110 * Math.max(0.6, t)))
     case 'klot': return klot(Math.round(620 * t))
-    case 'kon': return kon(Math.round(620 * t))
+    case 'kon': return kon(Math.round(1000 * Math.max(0.7, t)))
     case 'gras': return gras(Math.round(110 * Math.max(0.5, t)))
     case 'ort': return ort(Math.round(70 * Math.max(0.5, t)))
     default: return trad(namn, buf, Math.min(1, Math.max(0.35, t)))

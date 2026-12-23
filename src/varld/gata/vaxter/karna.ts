@@ -40,11 +40,12 @@ export async function byggKarnor(raka: Rak[], kroppar: Kropp[], m: Material, kva
     const sa = ger(q.fore), sb = ger(q.efter)
     // En fri ände smalnar av den sista decimetern, så att hörnet blir runt och inte skarpt som på en låda
     const rund = !lag && L > 0.7 ? 0.09 : 0, smal = 1 - rund / w
+    // Normalen följer geringen: ytan bukar längs den, och annars öppnar sig en springa mellan bitarna i böjen
     /** Ett tvärsnitt vid i, `inat` = det hela snittet strax innanför en fri ände. */
     const rad = (nat: Karnnat, i: number, inat = false) => {
-      const fri = i === 0 && !q.fore ? -1 : i === n && !q.efter ? 1 : 0, l = (i / n) * L - fri * (IN + (inat ? rund * 1.3 : 0)), x = q.a[0] + d[0] * l, z = q.a[1] + d[1] * l, tv = i === 0 ? sa : i === n ? sb : s, e = fri && rund && !inat ? fri : 0, o = nat.antal
+      const fri = i === 0 && !q.fore ? -1 : i === n && !q.efter ? 1 : 0, l = (i / n) * L - fri * (IN + (inat ? rund * 1.3 : 0)), x = q.a[0] + d[0] * l, z = q.a[1] + d[1] * l, tv = i === 0 ? sa : i === n ? sb : s, tl = Math.hypot(tv[0], tv[1]), e = fri && rund && !inat ? fri : 0, o = nat.antal
       let v = q.fro * 0.37
-      t.forEach((r, k) => { if (k) v += Math.hypot(r[0] - t[k - 1][0], r[1] - t[k - 1][1]); const b = e ? r[0] * smal : r[0], X = x + tv[0] * b, Z = z + tv[1] * b, sno = r[5] * (1 + buk(X * 2.3, 1, Z * 2.3) * 0.3); nat.horn(X, hojd(X, Z) + r[1] - (e && r[1] > 0.4 ? 0.02 : 0), Z, s[0] * r[2] + d[0] * e * 0.8, r[3], s[1] * r[2] + d[1] * e * 0.8, l + q.fro * 0.61, v, som, vin, r[4], sno, f) })
+      t.forEach((r, k) => { if (k) v += Math.hypot(r[0] - t[k - 1][0], r[1] - t[k - 1][1]); const b = e ? r[0] * smal : r[0], X = x + tv[0] * b, Z = z + tv[1] * b, sno = r[5] * (1 + buk(X * 2.3, 1, Z * 2.3) * 0.3); nat.horn(X, hojd(X, Z) + r[1] - (e && r[1] > 0.4 ? 0.02 : 0), Z, (tv[0] / tl) * r[2] + d[0] * e * 0.8, r[3], (tv[1] / tl) * r[2] + d[1] * e * 0.8, l + q.fro * 0.61, v, som, vin, r[4], sno, f) })
       return o
     }
     for (let i = 0; i < n;) {

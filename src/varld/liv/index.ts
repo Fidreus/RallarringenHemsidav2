@@ -152,10 +152,11 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
     intresse() { const v = regi.katt14; return v.gor === 'hälsar' ? 0.75 : v.snurr || v.ror.hallning === 'spring' ? 0.7 : v.ror.hallning === 'smyg' ? 0.45 : v.ror.hallning === 'ligg' ? 0.15 : 0.25 }
   })
   let nisse: Varelse | null = null
+  const upp = [0, 0] // så långt in mot väggen och upp siktpunkten har följt med en nisse i ett fönster
   till(flock, {
     id: 'nisse', namn: 'En nisse', plats: P.nisse, hojd: 0.75, finns: () => jul() && !!nisse?.syns,
-    gor: () => ({ springer: 'En nisse springer till nästa hus', spanar: 'En nisse kikar in och ser om barnen är snälla', antecknar: 'En nisse antecknar i sin bok', vinkar: 'En nisse vinkar till en annan', 'gömmer sig': 'En nisse gömmer sig', 'åskådare': 'En nisse tittar på loppet' })[nisse?.gor ?? ''] ?? 'En nisse väntar på de andra',
-    intresse: () => ({ springer: 0.6, spanar: 0.6, antecknar: 0.65, vinkar: 0.7, 'gömmer sig': 0.75 })[nisse?.gor ?? ''] ?? 0.4
+    gor: () => ({ springer: 'En nisse springer till nästa hus', spanar: 'En nisse kikar in och ser om barnen är snälla', siktar: 'En nisse spanar in ett fönster', 'hänger': 'En nisse hänger i fönsterblecket och kikar in', 'tittar på': 'En nisse hejar på en kompis i fönstret', antecknar: 'En nisse antecknar i sin bok', vinkar: 'En nisse vinkar till en annan', 'gömmer sig': 'En nisse gömmer sig', 'åskådare': 'En nisse tittar på loppet' })[nisse?.gor ?? ''] ?? 'En nisse väntar på de andra',
+    intresse: () => ({ springer: 0.6, spanar: 0.6, siktar: 0.82, 'hänger': 0.92, 'tittar på': 0.7, antecknar: 0.65, vinkar: 0.7, 'gömmer sig': 0.75 })[nisse?.gor ?? ''] ?? 0.4
   })
   till(tomte, { id: 'tomte', namn: 'Tomten', plats: tomte?.plats ?? punkt(), hojd: 3, finns: () => jul() && !!tomte?.plats.flyger, gor: () => 'Tomten flyger över gatan och kollar läget', intresse: () => 1 })
   till(skottare, {
@@ -196,13 +197,15 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
       if (sate) { const c = v === regi.bonde, b = c ? regi.traktor : regi.ladcykel; g.avstand = Math.hypot(k.x - b.x, k.y - hojd(b.x, b.z), k.z - b.z); KORD.fart = CYKLAD.fart = b.k.fart; KORD.blick[0] = CYKLAD.blick[0] = b.stoppadAv === regi.sigge ? 0 : MathUtils.clamp(b.k.styr * 0.7, -0.5, 0.5); g.stall(dt, k, grupp, sate, c ? KORD : CYKLAD) } else g.stall(dt, k, grupp, null, KORD)
     }
     for (const w of vagnar) w.stall(dt, k)
-    if (stege) stege.visible = jul() && Math.hypot(k.x - stege.position.x, k.z - stege.position.z) < sFolk + 30
+    if (stege) stege.visible = jul() && Math.hypot(k.x - stege.position.x, k.z - stege.position.z) < (kval === 'lag' ? 45 : sFolk + 30)
     for (let i = 0; i < besoksvagnar.length; i++) { const w = besoksvagnar[i], j = i % besok.length; if (w.b.sort === j && w.b.syns) w.stall(dt, k); else if (!regi.besok.some((b) => b.syns && b.sort === j)) w.gom() }
     if (flock && jul()) {
       for (let i = 0; i < regi.nissar.length; i++) { const v = regi.nissar[i]; flock.satt(i, v.x, mark(v.x, v.z), v.z, v.yaw, v.ror, v.syns) }
       flock.uppdatera(dt, tid)
-      nisse = regi.foljdNisse()
-      if (nisse) pa(P.nisse, nisse, mark(nisse.x, nisse.z) + 0.38)
+      const forra = nisse, h = (nisse = regi.foljdNisse())?.hang, a = nisse === forra ? 1 - Math.exp(-dt * 6) : 1
+      // Siktpunkten följer med upp i fönstret, mjukt
+      if (h) { upp[0] += (h.f - upp[0]) * a; upp[1] += (h.y - upp[1]) * a }
+      if (nisse) { pa(P.nisse, nisse, mark(nisse.x, nisse.z) + 0.38 + upp[1]); P.nisse.x += Math.sin(nisse.yaw) * upp[0]; P.nisse.z += Math.cos(nisse.yaw) * upp[0] }
     }
     if (tomte && jul()) tomte.uppdatera(dt, tid, k)
     const yta = (v: Varelse) => v.y ?? mark(v.x, v.z)

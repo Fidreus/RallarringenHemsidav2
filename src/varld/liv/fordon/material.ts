@@ -161,8 +161,8 @@ export function glasMaterial() {
     T.If(ar(SLAG.mark).or(ar(SLAG.varnpol)), () => {
       const z = p.z.sub(matt.y).max(0), t = z.div(14), k = mark.y.mul(0.357).sub(mark.x).div(0.2296)
       p.y.addAssign(k.mul(t).add(mark.y).sub(k).mul(t))
-      const mot = T.cameraPosition.sub(T.modelWorldMatrix.mul(T.vec4(p, 1)).xyz), avst = mot.length(), lyft = uSno.mul(0.03).add(0.012)
-      p.addAssign(T.modelWorldMatrix.transpose().mul(T.vec4(mot.div(avst).mul(avst.mul(0.03).min(0.3)).mul(T.select(ar(SLAG.mark), T.smoothstep(0.6, 2.2, z), 1)).add(T.vec3(0, lyft, 0)), 0)).xyz)
+      const mot = T.cameraPosition.sub(T.modelWorldMatrix.mul(T.vec4(p, 1)).xyz), avst = mot.length(), lyft = uSno.mul(T.select(ar(SLAG.mark), 0.03, 0.1)).add(0.012)
+      p.addAssign(T.modelWorldMatrix.transpose().mul(T.vec4(mot.div(avst).mul(T.select(ar(SLAG.mark), avst.mul(0.03).min(0.3).mul(T.smoothstep(0.6, 2.2, z)), avst.mul(0.06).min(0.6))).add(T.vec3(0, lyft, 0)), 0)).xyz)
       n.assign(T.vec3(0, 1, 0))
     })
     // Rök och snö: varje flinga räknar sin egen bana och börjar om
@@ -211,7 +211,7 @@ export function glasMaterial() {
       ao.assign(0)
       const r = uv.length(), v = T.atan(uv.x, uv.y)
       const k = svep(v, extra.z, 10).add(svep(v, extra.z, 1.2).mul(0.08)).mul(extra.w).mul(T.smoothstep(1, 0.15, r).pow(1.4)).mul(T.smoothstep(0.10, 0.30, r)).toVar()
-      glod.assign(T.vec3(1, 0.43, 0.03).mul(k).mul(uNatt.mul(0.27).add(0.012)).mul(uSno.mul(0.6).add(0.4))); alfa.assign(k.mul(uNatt).mul(0.42))
+      glod.assign(T.vec3(1, 0.43, 0.03).mul(k).mul(uNatt.mul(0.21).add(0.012)).mul(uSno.mul(0.6).add(0.4))); alfa.assign(k.mul(uNatt).mul(0.42))
     }).ElseIf(ar(SLAG.rok), () => {
       const n = T.mx_noise_float(T.vec3(uv.mul(1.6), led.x.mul(31).add(vAlder.mul(2))))
       farg.assign(c.xyz.mul(c.xyz)); alfa.assign(T.smoothstep(1, 0.05, r2.add(n.mul(0.45))).mul(T.smoothstep(1, 0.4, r2)).mul(c.w).mul(T.smoothstep(0, 0.12, vAlder)).mul(vAlder.oneMinus().pow(1.6)).mul(vKam))

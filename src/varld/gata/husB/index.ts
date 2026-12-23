@@ -8,6 +8,7 @@ import { uNatt, uSno } from '../../miljo'
 import type { Del, Lage, Sammanhang } from '../../typer'
 import { ruta } from '../data'
 import { LAKTAVSTAND } from '../husA/verktyg'
+import { RACKVIDD } from '../mark/former'
 import { Samnat } from '../samnat'
 import { bodlista, byggBod } from './bodar'
 import type { Grad } from './bygg'
@@ -46,8 +47,9 @@ export async function skapaHusB(ctx: Sammanhang): Promise<Del> {
   for (const b of bodlista()) { const [x, z] = b.poly[0], id = ruta(x, z); bodar.set(id, [...(bodar.get(id) ?? []), b]) }
   for (const rad of bodar.values()) { const l = medLakt(); for (const b of rad) byggBod(l, b, grad); klar(l, true, rad.flatMap((b) => b.poly)); await paus() }
 
-  const bak = bakhus([80, 130, 150][grad]), hall = (b: Bakhus) => (b.h.plats.o[1] < -62 ? 'norrut' : b.h.plats.o[0] > 0 ? 'osterut' : 'vasterut')
-  for (const h of ['norrut', 'osterut', 'vasterut']) { const l = new Lager(); for (const [i, b] of bak.filter((b) => hall(b) === h).entries()) { byggBakhus(l, b); if (i % 16 === 15) await paus() } klar(l, false); await paus() }
+  // Längst bort räcker väggar, tak och fönster
+  const bak = bakhus(RACKVIDD), nara = [80, 130, 150][grad], hall = (b: Bakhus) => (b.h.plats.o[1] < -62 ? 'norrut' : b.h.plats.o[0] > 0 ? 'osterut' : 'vasterut')
+  for (const h of ['norrut', 'osterut', 'vasterut']) { const l = new Lager(); for (const [i, b] of bak.filter((b) => hall(b) === h).entries()) { byggBakhus(l, b, b.avst > nara); if (i % 16 === 15) await paus() } klar(l, false); await paus() }
 
   const vaggnat = new Samnat(vagg, mat.vagg); await paus()
   const taknat = new Samnat(tak, mat.tak); await paus()

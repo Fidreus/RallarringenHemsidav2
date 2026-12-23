@@ -75,8 +75,8 @@ function rita(k: CanvasRenderingContext2D) {
     fyll(css(FARG.gul), 0, 0, b, h)
     trayta(b, h, 0, 0.05)
     k.strokeStyle = css(FARG.mork); k.lineWidth = 10; k.strokeRect(14, 14, b - 28, h - 28)
-    k.save(); k.translate(b / 2 - 62, 26); k.scale(1.3, 1.3); k.fillStyle = css(FARG.mork); k.fill(new Path2D(KATT)); k.restore()
-    text('Sigge!', b / 2, h - 46, 74, b - 60, css(FARG.mork))
+    k.save(); k.translate(b / 2 - 60, 24); k.scale(1.14, 1.14); k.fillStyle = css(FARG.mork); k.fill(new Path2D(KATT)); k.restore()
+    text('Sigge!', b / 2, h - 65, 68, b - 60, css(FARG.mork))
   })
   i('polka', (b, h) => { fyll(css(FARG.gradd), 0, 0, b, h); for (const y of [-h, 0, h]) poly('#b3261b', [[0, y + h * 0.5], [b, y - h * 0.5], [b, y], [0, y + h]]) })
   i('etikett', (b, h) => {

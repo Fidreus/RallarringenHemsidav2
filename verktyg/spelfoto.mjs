@@ -67,7 +67,7 @@ async function ladda(val) {
 }
 
 /** Varje bild har ett villkor och tas första gången det stämmer, i den ordning de händer. k = spelarens kart, h = händelser i steget. */
-const V = `({
+const V = `(() => { const sigge = (l, k, d) => { const S = l.sigge, f = S && (S.x - k.x) * -Math.sin(k.rikt) + (S.z - k.z) * -Math.cos(k.rikt); return S && S.ute && f > d - 2.5 && f < d + 2.5 && Math.hypot(S.x - k.x, S.z - k.z) < d + 4 }; return {
   flyg: (l) => l.fas === 'inflygning' && l.tid > -7.2, start: (l) => l.fas === 'nedrakning' && l.tid > -1.4, kor: (l) => l.tid > 0.35, falt: (l) => l.tid > 3.2,
   sladd: (l, k) => k.sladd && k.sladdtid > 0.35 && k.gnista === 0, gnista: (l, k) => k.gnista === 1 && k.sladdtid > 1, orange: (l, k) => k.gnista === 2 && k.sladdtid > 1.6,
   turbo: (l, k, h) => k.turbo > 0.4 && h.length === 0 && l.tid > 4, hopp: (l, k) => k.luft && k.y - l.bana.hojd(k.x, k.z) > 0.4, landning: (l, k, h) => h.some((e) => e.typ === 'landning' && e.kart === 0),
@@ -77,8 +77,11 @@ const V = `({
   fika: (l, k) => l.karts.some((o) => o.fika > 0.5 && Math.hypot(o.x - k.x, o.z - k.z) < 9 && o !== k) || k.fika > 1, boll: (l, k) => l.foremal.some((f) => f.slag === 'boll' && Math.hypot(f.x - k.x, f.z - k.z) < 7), klippare: (l, k) => l.foremal.some((f) => f.slag === 'klippare' && Math.hypot(f.x - k.x, f.z - k.z) < 7 && (f.x - k.x) * -Math.sin(k.rikt) + (f.z - k.z) * -Math.cos(k.rikt) > 2), pol: (l, k) => l.foremal.some((f) => f.slag === 'pol' && Math.hypot(f.x - k.x, f.z - k.z) < 7 && (f.x - k.x) * -Math.sin(k.rikt) + (f.z - k.z) * -Math.cos(k.rikt) > 3),
   paus: (l) => l.tid > 10, spoke: (l, k) => l.spokeLage && l.tid > 28 && Math.hypot(l.spokeLage.x - k.x, l.spokeLage.z - k.z) > 2, bulle: (l, k) => l.bana.gomda.some(([x, z], i) => !l.hittade?.[i] && Math.hypot(x - k.x, z - k.z) < 8 && (x - k.x) * -Math.sin(k.rikt) + (z - k.z) * -Math.cos(k.rikt) > 4),
   vastpa: (l, k) => k.vast > 2, losdel: (l, k, h) => h.some((e) => e.typ === 'krock' && e.kart === 0 && e.mot === 'losdel'), bakat: (l) => l.tid > 6, narkamp: (l, k) => l.tid > 5 && l.karts.filter((o) => o !== k && Math.hypot(o.x - k.x - Math.sin(k.rikt) * -5, o.z - k.z - Math.cos(k.rikt) * -5) < 3.5).length > 1,
+  siggeskylt: (l, k) => { const p = l.bana.sigge.find((p) => { const d = Math.hypot(p.skylt.x - k.x, p.skylt.z - k.z); return d > 6 && d < 9 && (p.skylt.x - k.x) * -Math.sin(k.rikt) + (p.skylt.z - k.z) * -Math.cos(k.rikt) > 4 }); return !!p && l.sigge?.ute }, sigge: (l, k) => sigge(l, k, 16), siggenara: (l, k) => sigge(l, k, 6.5), siggeko: (l, k) => l.sigge?.ute && l.sigge.fart === 0 && l.karts.filter((o) => Math.hypot(o.x - l.sigge.x, o.z - l.sigge.z) < 11).length > 2,
+  spinner: (l, k, h) => h.some((e) => e.typ === 'sigge' && e.kart === 0 && e.vad === 'spinner'), stopp: (l, k) => k.snurr > 0.35 && k.snurr < 0.6 && Math.hypot(l.sigge.x - k.x, l.sigge.z - k.z) < 3,
+  platta: (l, k) => l.bana.turbo.some((p) => { const f = (p.x - k.x) * -Math.sin(k.rikt) + (p.z - k.z) * -Math.cos(k.rikt); return f > 5.5 && f < 8 && Math.abs(Math.hypot(p.x - k.x, p.z - k.z) ** 2 - f * f) > 1.4 }),
   varv: (l, k, h) => h.some((e) => e.typ === 'varv' && e.kart === 0), sista: (l, k, h) => h.some((e) => e.typ === 'sistaVarvet' && e.kart === 0), mal: (l, k) => k.mal !== null && l.tid - k.mal > 0.9, runda: (l, k) => k.mal !== null && l.tid - k.mal > 3
-})`
+} })()`
 
 let kod = 0
 const lasare = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] })

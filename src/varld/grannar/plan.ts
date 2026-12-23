@@ -28,11 +28,11 @@ function riktning(k: number[][]) {
 
 /** Nr 68, passat in mot både drönarfotot och kvällsfotot (fel cirka 0,3 m). Marken där ligger drygt en halvmeter högre än vid 66, vilket världens plana mark inte visar. */
 const H68 = { x: -14.43, z: -1.5, v: (34.36 * Math.PI) / 180 }
-function plats68(): Plats {
+export function plats68(): Plats {
   const o = tillVarld(H68.x, 0, H68.z), n = tillVarld(H68.x - Math.sin(H68.v), 0, H68.z + Math.cos(H68.v)).sub(o), ez: P2 = [n.x, n.z]
   return { o: [o.x, o.z], ez, ex: hoger(ez), s: -1 }
 }
-function plats64(): Plats {
+export function plats64(): Plats {
   const o = tillVarld(HUS64.spegel, 0, 0), ez: P2 = [Math.sin(HUS66.rotY), Math.cos(HUS66.rotY)]
   return { o: [o.x, o.z], ez, ex: hoger(ez), s: -1 }
 }

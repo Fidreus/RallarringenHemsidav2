@@ -28,7 +28,8 @@ export function bakhus(rackvidd: number): Bakhus[] {
 
 interface Stil { fasad: V3; foder: V3; tak: V3; plat: Platar; vind: V3; dorrar: string[]; vaningar: 1 | 2; steg: number }
 
-export function byggBakhus(till: Lager, b: Bakhus) {
+/** `enkel` = bara det som syns på ett par hundra meters håll: väggar, tak, dörrar och fönster. */
+export function byggBakhus(till: Lager, b: Bakhus, enkel = false) {
   const { h, trakt } = b, r = slump(h.id % 100003), smatt = b.yta < 45, [x, z] = h.plats.o, y0 = hojd(x, z), vit = malat('#efeee9')
   let s: Stil, lador: Lada[]
   if (trakt === 'radhus') {
@@ -49,13 +50,13 @@ export function byggBakhus(till: Lager, b: Bakhus) {
   k.kupor = 'inga'
   for (const v of f.vaggar) k.panelyta(k.vaggram(v), v.bitar, s.fasad)
   k.tak(f, s.plat)
-  if (trakt !== 'radhus') nockar(k, f)
+  if (trakt !== 'radhus' && !enkel) nockar(k, f)
   // Takkanter som en enda bräda, och nockens krön på papptaken
-  for (const e of takkanter(f)) {
+  for (const e of enkel ? [] : takkanter(f)) {
     const n: V3 = [e.n[0], 0, e.n[1]], q = (p: P2, y: number, ut: number) => k.W([p[0] + n[0] * ut, y, p[1] + n[2] * ut]), N = k.D(n), hj = trakt === 'radhus' ? 0.24 : 0.2
     l.vagg.yta([q(e.a, e.ya - hj, 0.02), q(e.b, e.yb - hj, 0.02), q(e.b, e.yb + 0.03, 0.02), q(e.a, e.ya + 0.03, 0.02)], N, kryss(Y, N), Y, s.vind, [0, 0.4, 0.92, 0.55])
   }
-  if (!smatt && trakt !== 'radhus') knutar(k, f, s)
+  if (!smatt && trakt !== 'radhus' && !enkel) knutar(k, f, s)
 
   // Dörr mot gatan eller parkeringen, fönster i jämna rader
   let dorr = smatt ? 1 : 1 + Math.floor(b.yta / 90)
@@ -73,6 +74,7 @@ export function byggBakhus(till: Lager, b: Bakhus) {
       if (ryms(v, m, { y: yy, b: bredd, h: hj })) flat(k, v, m, yy, bredd, hj, null, s, r)
     }
   }
+  if (enkel) return k.klar()
   if (!smatt && b.yta > 150 && trakt === 'falu') balkonger(k, f, s)
   if (!smatt && b.yta > 150 && trakt === 'langa') loftgang(k, f, s)
   if (!smatt) {

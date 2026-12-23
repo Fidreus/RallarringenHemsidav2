@@ -1,4 +1,4 @@
-/** Läser och skriver sidans adress: ?lage=dag&vy=langs&kvalitet=hog, ?hus=40, ?folj=sigge och ?spel=gokart. Går bara #-delen fram (inbäddad sida) duger #dag, #jul, #gokart, #sigge och #nr40, hopsatta med bindestreck. */
+/** Läser och skriver sidans adress: ?lage=dag&vy=langs&kvalitet=hog, ?hus=40, ?folj=sigge och ?spel=gokart. Går bara #-delen fram (inbäddad sida) duger #dag, #jul, #gokart, #sigge och #nr40, hopsatta med bindestreck. När besökaren väljer något försvinner #-delen, för då står allt före den. */
 import gatukarta from '../../data/gatukarta.json'
 import type { Kvalitet, Lage } from '../varld/typer'
 import type { Foljbar } from '../varld/liv/typer'
@@ -14,25 +14,39 @@ const ettAv = <T extends string>(namn: string, giltiga: readonly T[], annars: T)
 }
 const tal = (namn: string) => (q.has(namn) && q.get(namn) !== '' ? Number(q.get(namn)) : null)
 
-const ord = location.hash.slice(1).toLowerCase().split('-'), nr = tal('hus') ?? Number(/^nr(\d+)$/.exec(ord.find((o) => o.startsWith('nr')) ?? '')?.[1] ?? 0)
+const hittaHus = (nr: number) => (gatukarta.hus.some((h) => h.nr === nr) ? nr : null)
+/** Orden i #-delen. Läses också när någon byter den på en sida som redan är öppen. */
+export function lasHash() {
+  const ord = location.hash.slice(1).toLowerCase().split('-').filter(Boolean)
+  return {
+    ord,
+    lage: ord.includes('jul') ? 'jul' as const : ord.includes('dag') ? 'dag' as const : null,
+    hus: hittaHus(Number(/^nr(\d+)$/.exec(ord.find((o) => o.startsWith('nr')) ?? '')?.[1] ?? 0)),
+    spel: ord.includes('gokart'),
+    folj: FOLJ.find((f) => ord.includes(f)) ?? null
+  }
+}
+const hash = lasHash(), nr = tal('hus')
 
 /** Läget som sidan börjar i: jul från första advent till tjugondag Knut. Räknat i index.html, så att laddningsbilden har rätt färg direkt. */
 const sasong: Lage = document.documentElement.dataset.sasong === 'jul' ? 'jul' : 'dag'
-const lage = ettAv<Lage>('lage', ['dag', 'jul'], ord.includes('jul') ? 'jul' : ord.includes('dag') ? 'dag' : sasong)
+const lage = ettAv<Lage>('lage', ['dag', 'jul'], hash.lage ?? sasong)
 const vy = ettAv<VyId>('vy', VYER.map((v) => v.id), 'hela')
 /** Vyn man möts av. Under julen är det "Livet på gatan", efter en kort titt över hela gatan (livsstart, se styr.ts). */
 const standardvy = (l: Lage): VyId => (l === 'jul' && sasong === 'jul' ? 'livet' : 'hela')
 export const adress = {
   lage,
+  /** Någon har bett om just den årstiden. Då står den kvar i adressen, så att en delad länk visar samma sak också när säsongen byts. */
+  lageValt: q.has('lage') || !!hash.lage,
   /** Husnumret som kameran står framför. */
-  hus: gatukarta.hus.some((h) => h.nr === nr) ? nr : null,
+  hus: nr === null ? hash.hus : hittaHus(nr),
   /** Öppnar gokartspelet när världen är klar. */
-  spel: q.get('spel') === 'gokart' || ord.includes('gokart'),
+  spel: q.get('spel') === 'gokart' || hash.spel,
   vy: hittaVy(vy, lage).id,
   /** Någon på gatan som kameran följer (varld/liv). */
-  folj: FOLJ.find((f) => f === q.get('folj') || ord.includes(f)) ?? null,
+  folj: FOLJ.find((f) => f === q.get('folj')) ?? hash.folj,
   /** Ingen har bett om något särskilt, så kameran går över till "Livet på gatan" av sig själv. */
-  livsstart: standardvy(lage) === 'livet' && !['vy', 'hus', 'folj', 'spel', 'kam', 'foto'].some((n) => q.has(n)) && !ord.some((o) => o && !['jul', 'dag'].includes(o)),
+  livsstart: standardvy(lage) === 'livet' && !['vy', 'hus', 'folj', 'spel', 'kam', 'foto'].some((n) => q.has(n)) && !hash.ord.some((o) => !['jul', 'dag'].includes(o)),
   kvalitet: ettAv<Kvalitetsval>('kvalitet', ['auto', 'lag', 'mellan', 'hog'], 'auto'),
   webgpu: q.has('webgpu'),
   /** För verktyg/foto.mjs. */
@@ -52,12 +66,12 @@ export function skrivAdress(v: { lage: Lage; vy: VyId | null; hus: number | null
   if (adress.foto) return
   const n = new URLSearchParams(location.search)
   const satt = (namn: string, varde: string | null, standard: string) => (varde === null || varde === standard ? n.delete(namn) : n.set(namn, varde))
-  satt('lage', v.lage, sasong)
+  satt('lage', v.lage, adress.lageValt ? '' : sasong)
   satt('vy', v.vy, standardvy(v.lage))
   satt('spel', v.spel ? 'gokart' : null, '')
   satt('folj', v.folj, '')
   satt('hus', v.hus ? String(v.hus) : null, '')
   satt('kvalitet', v.kvalitet, 'auto')
   const s = n.toString()
-  try { history.replaceState(null, '', `${location.pathname}${s ? `?${s}` : ''}${location.hash}`) } catch { /* inbäddad sida som inte får ändra adressen */ }
+  try { history.replaceState(history.state, '', `${location.pathname}${s ? `?${s}` : ''}`) } catch { /* inbäddad sida som inte får ändra adressen */ }
 }

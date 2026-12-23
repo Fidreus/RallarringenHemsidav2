@@ -79,7 +79,7 @@ export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
   fjarran.visible = false
   grupp.add(svav.mesh)
   const p = new Vector3(), v = new Vector3(), forra = new Vector3(), bladfart = new Vector3()
-  const luftnara = kval === 'lag' ? 50 : 90 // längre bort ritas bara kroppen
+  const luftnara = kval === 'lag' ? 26 : 90 // längre bort ritas bara kroppen
   let takgir = 0, snoSkuld = 0, andSkuld = 0, rokSkuld = 0
   const tathet = kval === 'lag' ? 0.45 : kval === 'mellan' ? 1 : 1.6
 

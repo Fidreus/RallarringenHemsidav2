@@ -3,6 +3,7 @@ import { Quaternion, Vector3 } from 'three/webgpu'
 import kameror from '../../data/kameror.json'
 import { sattMiljo } from '../varld/miljo'
 import { tillVarld } from '../varld/plats'
+import { alltLaddat } from '../varld/texturer'
 import type { Varld } from '../varld/varld'
 import type { Lage } from '../varld/typer'
 import { adress } from './adress'
@@ -88,6 +89,7 @@ async function rita(v: Varld, bilder: number) {
     if (akning) akning(bilder > 1 ? n / (bilder - 1) : 1)
     v.steg(adress.tid !== null ? 1 / 60 : Math.min(0.1, (nu - forra) / 1000))
     forra = nu
+    if (!n) await alltLaddat() // grannarnas bilar hämtas först när kameran kommer nära
   }
   return { ms: Math.round((performance.now() - t0) / bilder), ...v.info, delar: kort(bild), skugga: kort(skugga), over: overTaket(bild, skugga, v.kvalitet, v.lage) }
 }

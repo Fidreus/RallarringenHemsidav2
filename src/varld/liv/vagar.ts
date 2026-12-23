@@ -4,7 +4,15 @@
  */
 import karta from '../../../data/karta.json'
 import type { Lage } from '../typer'
-import { HUSA, HUSB, iVarlden, type P2 } from '../gata/data'
+import { HUSA, HUSB, iVarlden, TOMTER, type P2 } from '../gata/data'
+import { plats64, plats68, type Plats } from '../grannar/plan'
+import { OPPNINGAR, type Oppning } from '../hus/matt'
+import { hojd } from '../gata/hojd'
+import { punkt, riktning } from '../gata/husA/fasten'
+import { formerna } from '../gata/husA/form'
+import { oppningsfasten } from '../gata/husB/fasten'
+import { PLATSER as JULPLATSER } from '../gata/jul/platser'
+import { HINDER, tillHinder } from '../gata/prylar/hinder'
 import { vaggarOchStolpar, type Pt, type Stolpe, type Vagg } from '../gata/vaggar'
 
 export const klamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
@@ -166,6 +174,7 @@ export class Sokare {
   #nu: Fraga | null = null
   #mal = 0
   #utvidgade = 0
+  #tak = 25000
   /** Räknat sedan start, för provet. */
   rutor = 0
   sokningar = 0
@@ -188,10 +197,28 @@ export class Sokare {
     }
     return m
   }
+  /** Kartorna räknas medan världen byggs: första sökningen ska inte märkas. */
+  forbered(...r: number[]) { for (const v of r) this.#karta(v) }
   /** Går det att gå från a till b, om inga bilar står i vägen? */
   nar(ax: number, az: number, bx: number, bz: number, r: number) {
     const a = this.#cell(ax, az, r), b = this.#cell(bx, bz, r), m = this.#karta(r)
     return a >= 0 && b >= 0 && m[a] === m[b]
+  }
+  /** Närmaste punkt rakt fram åt något håll, med minst `smal` åt sidorna, som hänger ihop med målet. */
+  utvag(ax: number, az: number, bx: number, bz: number, r: number, smal: number): { x: number; z: number } | null {
+    const b = this.#cell(bx, bz, r), m = this.#karta(r), { grov, fritt, rakt } = this.#f, har = Math.min(smal, fritt(ax, az) - 0.03)
+    let ut: { x: number; z: number } | null = null, bast = 12
+    if (b >= 0) for (let n = 0; n < 160; n++) {
+      const S = Math.sin((n / 160) * Math.PI * 2), C = Math.cos((n / 160) * Math.PI * 2)
+      for (let s = 0.3; s < bast; s += 0.15) {
+        const x = ax + S * s, z = az + C * s
+        if (fritt(x, z) < (s < 0.7 ? har : smal)) break
+        const i = Math.round((x - X0) / GROV), j = Math.round((z - Z0) / GROV), k = j * GX + i
+        if (fritt(x, z) < r || grov[k] < r || m[k] !== m[b] || langd(X0 + i * GROV - x, Z0 + j * GROV - z) > 0.3 || !rakt(ax, az, x, z, har)) continue
+        ut = { x, z }; bast = s
+      }
+    }
+    return ut
   }
   get vantar() { return this.#ko.length + (this.#nu ? 1 : 0) }
   fraga(q: Fraga) { this.#ko.push(q); return q }
@@ -237,6 +264,8 @@ export class Sokare {
         const a = this.#cell(q.ax, q.az, vana.r), b = this.#cell(q.bx, q.bz, vana.r)
         if (a < 0 || b < 0 || this.#karta(vana.r)[a] !== this.#karta(vana.r)[b]) { q.svar(null); continue }
         this.#nu = q; this.#mal = b; this.#n = 0; this.#nr++; this.#utvidgade = 0; this.sokningar++
+        // En bil kan ha stängt in målet. Är det nära ger den upp tidigare, annars får de andra i kön vänta länge på svar
+        this.#tak = Math.min(25000, 7000 + 260 * langd(q.bx - q.ax, q.bz - q.az))
         // Rutorna under en parkerad bil räknas som klara redan från början
         for (const c of this.#f.bilar) { const m = c.l + 1, ax = q.ax - c.x, az = q.az - c.z, luft = Math.max(Math.abs(ax * c.s + az * c.c) - c.l, Math.abs(ax * c.c - az * c.s) - c.b), mr = luft < vana.r + 0.05 ? luft - 0.35 : vana.r; for (let j = Math.floor((c.z - m - Z0) / GROV); j <= (c.z + m - Z0) / GROV; j++) for (let i = Math.floor((c.x - m - X0) / GROV); i <= (c.x + m - X0) / GROV; i++) { const x = X0 + i * GROV - c.x, z = Z0 + j * GROV - c.z, k = j * GX + i; if (k >= 0 && k < tur.length && k !== b && Math.abs(x * c.s + z * c.c) < c.l + mr && Math.abs(x * c.c - z * c.s) < c.b + mr) tur[k] = this.#nr * 2 + 1 } }
         g[a] = 0; tur[a] = this.#nr * 2; this.#fran[a] = -1; this.#in(a, 0)
@@ -244,7 +273,7 @@ export class Sokare {
       const q = this.#nu, { vana } = q, r = vana.r, m = this.#mal, mi = m % GX, mj = (m - mi) / GX, oppen = this.#nr * 2
       let klar = q.avbruten ?? false
       while (antal > 0 && !klar) {
-        if (!this.#n || this.#utvidgade > 25000) { this.#nu = null; q.svar(null); klar = true; break }
+        if (!this.#n || this.#utvidgade > this.#tak) { this.#nu = null; q.svar(null); klar = true; break }
         const k = this.#ut()
         if (tur[k] === oppen + 1) continue
         tur[k] = oppen + 1
@@ -387,12 +416,14 @@ export function infart(vagen: Kurva, f: Ficka, radie: number, fran = 0, till = v
   // Där infartens linje skär filen
   let s0 = 0, d = 1e9
   for (let s = fran; s < till; s += STEG) { const p = vagen.punkt(s, punkt_), a = p.x - f.x, b = p.z - f.z, tv = Math.abs(a * uz - b * ux), l = -(a * ux + b * uz); if (l > 0 && l < 40 && tv < d) { d = tv; s0 = s } }
-  const p = vagen.punkt(s0, { x: 0, z: 0, rikt: 0, krok: 0 }), t: Pt = [Math.sin(p.rikt), Math.cos(p.rikt)], h: Pt = [p.x, p.z], r = radie
-  const slut: Pt = [f.x, f.z], inat = horn(h, t, [ux, uz], r), utat = horn(h, [-ux, -uz], [-t[0], -t[1]], r)
-  const vin = Math.abs(vinkel(f.in_ - p.rikt)), Tin = r * Math.tan(vin / 2), Tut = r * Math.tan((Math.PI - vin) / 2)
+  const p = vagen.punkt(s0, { x: 0, z: 0, rikt: 0, krok: 0 }), t: Pt = [Math.sin(p.rikt), Math.cos(p.rikt)], h: Pt = [p.x, p.z], slut: Pt = [f.x, f.z]
+  // Svängen ska vara klar en bit innan bilen står: är uppfarten kort svänger den snävare
+  const vin = Math.abs(vinkel(f.in_ - p.rikt)), rakt = (f.x - p.x) * ux + (f.z - p.z) * uz - 0.8, snav = (v: number) => Math.min(radie, rakt / Math.tan(v / 2))
+  const rin = snav(vin), rut = snav(Math.PI - vin), inat = horn(h, t, [ux, uz], rin), utat = horn(h, [-ux, -uz], [-t[0], -t[1]], rut)
+  const Tin = rin * Math.tan(vin / 2), Tut = rut * Math.tan((Math.PI - vin) / 2)
   return {
     /** Här lämnar man filen, och hit kommer man tillbaka. */
-    s: s0 - Tin, sut: s0 - Tut - 1.5,
+    s: s0 - Tin, sut: s0 - Tut - 1.5, snavast: Math.min(rin, rut),
     in_: new Kurva([...vagen.bit(s0 - Tin - 6, s0 - Tin - 0.3), ...inat, slut], 0.7),
     /** Körs baklänges. */
     ut: new Kurva([slut, ...utat, [h[0] - t[0] * (Tut + 1.5), h[1] - t[1] * (Tut + 1.5)]], 0.7)
@@ -405,17 +436,61 @@ export const husram = (nr: number) => { const h = HUSA.find((q) => q.nr === nr);
 /** Riktningen rakt ut från framsidan, 0 = +z. */
 export const husut = (nr: number) => { const h = HUSA.find((q) => q.nr === nr)!; return Math.atan2(h.plats.ez[0], h.plats.ez[1]) }
 
-export interface Fonsterplats { nr: number; x: number; z: number; /** Dit man tittar. */ yaw: number }
-/** Var man kan stå och titta in: 0,6 m från ett fönster på nedre våningen, där det finns plats för fötterna. */
+export interface Fonsterplats {
+  nr: number; x: number; z: number
+  /** Dit man tittar. */
+  yaw: number
+  /** Meter upp till glaset. */
+  kant?: number
+  /** Går att hänga i: blecket är på rätt höjd för en nisse och inget står i vägen. y = blecket i världen, vagg = meter till väggen, bleck = så långt det sticker ut. */
+  hang?: { y: number; vagg: number; bleck: number }
+}
+/** Så högt upp över marken ska ett bleck sitta för att en nisse ska behöva hoppa, och kunna. */
+export const HANGHOJD = [0.65, 1.45] as const
+/** En öppning på nedre våningen: mitt i underkanten på väggens utsida, normalen utåt, och hur många rutor den har i bredd. */
+interface Ruta { nr: number; x: number; y: number; z: number; nx: number; nz: number; b: number; rutor: number; bleck: number }
+
+/** Var man kan stå och titta in: 0,6 m från ett fönster på nedre våningen, där det finns plats för fötterna. Läst ur husen så som de är byggda. */
 export function fonsterplatser(f: Falt): Fonsterplats[] {
-  const ut: Fonsterplats[] = [], M: Record<string, [axel: 'x' | 'z', fast: number, at: 1 | -1]> = { fram: ['x', 0, 1], 'utbygg-fram': ['x', 2.72, 1], 'utbygg-syd': ['z', 0, -1], 'utbygg-nord': ['z', 4.23, 1], 'gavel-fri': ['z', 9.97, 1], bak: ['x', -10.39, -1] }
-  const lagg = (nr: number, x: number, z: number, nx: number, nz: number) => { const px = x + nx * 0.6, pz = z + nz * 0.6; if (f.fritt(px, pz) > 0.33) ut.push({ nr, x: px, z: pz, yaw: Math.atan2(-nx, -nz) }) }
-  for (const h of HUSA) for (const o of h.oppningar ?? []) {
-    const m = M[o.vagg]
+  const ut: Fonsterplats[] = [], R: Ruta[] = [], M: Record<string, [axel: 'x' | 'z', fast: number, at: 1 | -1]> = { fram: ['x', 0, 1], 'utbygg-fram': ['x', 2.72, 1], 'utbygg-syd': ['z', 0, -1], 'utbygg-nord': ['z', 4.23, 1], 'gavel-nord': ['z', 9.97, 1], bak: ['x', -10.39, -1] }
+  // 64, 66 och 68 ritas för sig ur OPPNINGAR (grannar/nara.ts), med ett smalare bleck. Runda fönster och dörrar har inget att hålla i
+  const EGNA: [nr: number, plats: Plats, byt: Record<string, Partial<Oppning>>][] = [[66, { o: ur66(0, 0), ex: [C, -S], ez: [S, C], s: 1 }, {}], [64, plats64(), { 'gavel-n-3': { mitt: -5.12, y: 0.73, b: 0.77 }, 'bak-1': { mitt: 8.65, b: 1.05 }, 'bak-dorr': { mitt: 7.5 } }], [68, plats68(), { kontor: { luft: 2, b: 1.3 }, 'bak-1': { mitt: 8.2, y: 0.75, b: 1.4, luft: 2 } }]]
+  for (const [nr, plats, byt] of EGNA) for (const q of OPPNINGAR) {
+    const o = { ...q, ...byt[q.id] }, m = M[o.vagg]
     if (!m || (o.slag !== 'fonster' && o.slag !== 'altandorr') || o.y > 1.7) continue
-    const [a, b] = m[0] === 'x' ? [iVarlden(h.plats, o.mitt, m[1]), iVarlden(h.plats, o.mitt, m[1] + m[2])] : [iVarlden(h.plats, m[1], o.mitt), iVarlden(h.plats, m[1] + m[2], o.mitt)]
-    lagg(h.nr, a[0], a[1], b[0] - a[0], b[1] - a[1])
+    const [a, b] = m[0] === 'x' ? [iVarlden(plats, o.mitt, m[1]), iVarlden(plats, o.mitt, m[1] + m[2])] : [iVarlden(plats, m[1], o.mitt), iVarlden(plats, m[1] + m[2], o.mitt)]
+    R.push({ nr, x: a[0], y: HUSA.find((h) => h.nr === nr)!.niva + o.y, z: a[1], nx: b[0] - a[0], nz: b[1] - a[1], b: o.b, rutor: o.luft ?? 1, bleck: o.slag === 'fonster' && o.y > 0.36 ? 0.0545 : 0 })
   }
-  for (const h of HUSB) for (const o of h.oppningar ?? []) if (o.slag === 'fonster' && o.y <= 1.7) lagg(h.nr, o.p[0], o.p[1], o.n[0], o.n[1])
+  for (const { h, op } of formerna()) for (const o of op) if ((o.slag === 'fonster' || o.slag === 'altandorr') && o.p[1] <= 1.7) {
+    const p = punkt(h, o.p), n = riktning(h, o.n)
+    R.push({ nr: h.nr, x: p[0], y: p[1], z: p[2], nx: n[0], nz: n[2], b: o.b, rutor: (o.luft ?? 1) * (o.sprojs?.[0] ?? 1), bleck: o.slag === 'fonster' && !o.form && !o.fylld && o.p[1] > 0.36 ? 0.082 : 0 })
+  }
+  for (const o of oppningsfasten()) if (o.slag === 'fonster') {
+    const [x, y, z] = o.underkant, niva = HUSB.find((h) => h.nr === o.nr)!.niva
+    if (y - niva <= 1.7) R.push({ nr: o.nr, x, y, z, nx: o.normal[0], nz: o.normal[1], b: o.bredd, rutor: o.luft * (o.sprojs?.[0] ?? 1), bleck: !o.form && y - niva > 0.36 ? 0.082 : 0 })
+  }
+  const buskar = TOMTER.flatMap((t) => t.buskar)
+  for (const r of R) {
+    // Mitt för en ruta, inte för posten mellan två. Väggen kan stå längre in än hinderfältet tror: då står man ett steg längre ut
+    const steg = r.b / r.rutor, forsta = r.rutor % 2 ? 0 : steg / 2, sidor = r.rutor > 1 ? [forsta, forsta - steg, forsta + steg] : [0]
+    let bast: Fonsterplats | null = null
+    for (const s of sidor) for (let d = 0.6; d < 0.96 && Math.abs(s) < r.b / 2 - 0.12; d += 0.05) {
+      const x = r.x + r.nx * d + r.nz * s, z = r.z + r.nz * d - r.nx * s
+      if (f.fritt(x, z) <= 0.33) continue
+      const kant = r.y - hojd(x, z), p: Fonsterplats = { nr: r.nr, x, z, yaw: Math.atan2(-r.nx, -r.nz), kant }
+      if (r.bleck && r.b > 0.45 && kant > HANGHOJD[0] - 0.02 && kant < HANGHOJD[1] + 0.02 && fri(x, z, r, s)) p.hang = { y: r.y, vagg: d, bleck: r.bleck }
+      if (!bast || (p.hang && !bast.hang)) bast = p
+      break
+    }
+    if (bast) ut.push(bast)
+  }
   return ut
+  /** Är det tomt hela vägen från platsen in till väggen? Hinderfältet vet inget om låga buskar, krukor och grenar. */
+  function fri(x: number, z: number, r: Ruta, s: number) {
+    const vx = r.x + r.nz * s - x, vz = r.z - r.nx * s - z, till = (px: number, pz: number) => { const u = klamp(((px - x) * vx + (pz - z) * vz) / (vx * vx + vz * vz)); return langd(px - x - vx * u, pz - z - vz * u) }
+    if (f.stolpar.some((q) => till(q.x, q.z) < q.r + (q.slag === 'trad' ? 0.55 : 0.26)) || buskar.some((b) => till(b.x, b.z) < b.radie + 0.2)) return false
+    if (JULPLATSER.some((q) => till(q[2], q[3]) < 0.35)) return false
+    for (let u = 0; u <= 1; u += 0.25) for (const h of HINDER) if (h.h > 0.1 && tillHinder(h, x + vx * u, z + vz * u) < 0.26) return false
+    return true
+  }
 }

@@ -22,54 +22,74 @@ const TRAD: Record<'gran' | 'tall' | 'bjork' | 'rund', { kort: [K, K][]; h: [num
 const SORT = 230 // hur stora områden som har samma slags skog, meter
 
 export function skapaFjarrskog(k: Karta, kval: Kvalitet) {
-  const grans = RACKVIDD[kval] + 14 // husen är en bit längre än till sin mitt
+  const grans = RACKVIDD + 14 // husen är en bit längre än till sin mitt
   /** Hårda ytor i kartan här omkring: en väg, en parkering eller en grund. */
   const hart = (X: number, Z: number) => [F.asfalt, F.marksten, F.grus].some((f) => [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]].some(([a, b]) => k.prov(f, X + a, Z + b) > -1.2))
   /** 0 = öppet, 1 = tät skog. Vägarna löper en bit in i skogen, och här och där ligger en äng. */
   const skog = (X: number, Z: number) => {
-    const d = avstGatan(...urRam(X, Z)), kant = mjuk(grans, grans + 24, d + 26 * (brusCpu(0, X, Z, 150) - 0.5))
+    const d = avstGatan(...urRam(X, Z)), kant = mjuk(grans, grans + 16, d + 40 * (brusCpu(0, X, Z, 150) - 0.5) + 14 * (brusCpu(2, X, Z, 37) - 0.5))
     if (!kant) return 0
-    const fri = Math.max(mjuk(3, 9, avstVag(X, Z)), mjuk(130, 190, d)), ang = mjuk(0.63, 0.68, brusCpu(1, X, Z, 620)) * mjuk(RADIE - 50, RADIE - 80, Math.hypot(X - MITT[0], Z - MITT[1]))
+    const fri = Math.max(mjuk(3, 9, avstVag(X, Z)), mjuk(grans + 15, grans + 45, d)), ang = mjuk(0.63, 0.68, brusCpu(1, X, Z, 620)) * mjuk(RADIE - 50, RADIE - 80, Math.hypot(X - MITT[0], Z - MITT[1]))
     return kant * fri * (ang && !hart(X, Z) ? 1 - ang : 1)
   }
 
-  // --- Krontaket ---
-  const steg = kval === 'hog' ? 9 : 13, n = Math.floor(RADIE / steg), r = slump(4711), pos: number[] = [], idx: number[] = [], id = new Map<number, number>(), tat = new Map<number, number>()
-  const nyckel = (i: number, j: number) => (j + n) * (2 * n + 1) + i + n, tathet = (i: number, j: number) => { const q = nyckel(i, j); let v = tat.get(q); if (v === undefined) tat.set(q, (v = skog(MITT[0] + i * steg, MITT[1] + j * steg))); return v }
-  const horn = (i: number, j: number) => {
+  // --- Krontaket. Inne i skogen är rutorna stora. I brynet delas de i DEL x DEL, så att kanten blir en brant och ojämn vägg av kronor och inte en flack kil ---
+  const steg = kval === 'hog' ? 9 : 13, DEL = kval === 'hog' ? 3 : 4, fin = steg / DEL, n = Math.floor(RADIE / steg), r = slump(4711), pos: number[] = [], fot: number[] = [], idx: number[] = [], id = new Map<number, number>(), tat = new Map<number, number>()
+  const nyckel = (i: number, j: number) => (j + n * DEL) * (2 * n * DEL + 1) + i + n * DEL, tathet = (i: number, j: number) => { const q = nyckel(i, j); let v = tat.get(q); if (v === undefined) tat.set(q, (v = skog(MITT[0] + i * fin, MITT[1] + j * fin))); return v }
+  const TAT = 0.95, full = (i: number, j: number) => tathet(i * DEL, j * DEL) > TAT
+  const horn = (i: number, j: number): number => {
     const q = nyckel(i, j); let v = id.get(q)
-    if (v === undefined) {
-      const X = MITT[0] + (i + (r() - 0.5) * 0.5) * steg, Z = MITT[1] + (j + (r() - 0.5) * 0.5) * steg, t = mjuk(0.3, 1, tathet(i, j))
-      id.set(q, (v = pos.length / 3)); pos.push(X, hojdRam(X, Z) - 0.4 + t * (6 + 4 * brusCpu(0, X, Z, 90) + 3 * r()), Z)
+    if (v !== undefined) return v
+    // På en kant mot en stor ruta följer de små hörnen den, annars blir det springor
+    const a = ((i % DEL) + DEL) % DEL, b = ((j % DEL) + DEL) % DEL, I = Math.floor(i / DEL), J = Math.floor(j / DEL), hel = !a && !b
+    if (!hel && (!a || !b) && full(I, J) && full(I + +!!a, J + +!!b)) {
+      const p = horn(I * DEL, J * DEL) * 3, s = horn((I + +!!a) * DEL, (J + +!!b) * DEL) * 3, t = (a || b) / DEL
+      v = pos.length / 3; for (let e = 0; e < 3; e++) pos.push(pos[p + e] * (1 - t) + pos[s + e] * t); fot.push(1)
+    } else {
+      const skak = (hel ? steg : fin) * 0.5, X = MITT[0] + i * fin + (r() - 0.5) * skak, Z = MITT[1] + j * fin + (r() - 0.5) * skak, t = mjuk(0.3, 0.6, tathet(i, j))
+      v = pos.length / 3; pos.push(X, hojdRam(X, Z) - 1 + t * (7 + 4 * brusCpu(0, X, Z, 90) + (hel ? 3 : 4.5) * r()), Z); fot.push(t)
     }
+    id.set(q, v)
     return v
   }
+  const ruta = (i: number, j: number, s: number) => { const a = horn(i, j), b = horn(i + s, j), c = horn(i, j + s), d = horn(i + s, j + s); if ((i / s + j / s) & 1) idx.push(a, c, b, b, c, d); else idx.push(a, c, d, a, d, b) }
   for (let j = -n; j < n; j++) for (let i = -n; i < n; i++) {
-    if (Math.hypot(i + 0.5, j + 0.5) * steg > RADIE || tathet(i, j) + tathet(i + 1, j) + tathet(i, j + 1) + tathet(i + 1, j + 1) < 1.3) continue
-    const a = horn(i, j), b = horn(i + 1, j), c = horn(i, j + 1), d = horn(i + 1, j + 1)
-    if ((i + j) & 1) idx.push(a, c, b, b, c, d)
-    else idx.push(a, c, d, a, d, b)
+    if (Math.hypot(i + 0.5, j + 0.5) * steg > RADIE) continue
+    const antal = +full(i, j) + +full(i + 1, j) + +full(i, j + 1) + +full(i + 1, j + 1)
+    if (antal === 4) { ruta(i * DEL, j * DEL, DEL); continue }
+    if (!antal && Math.max(tathet(i * DEL, j * DEL), tathet((i + 1) * DEL, j * DEL), tathet(i * DEL, (j + 1) * DEL), tathet((i + 1) * DEL, (j + 1) * DEL), tathet(i * DEL + 2, j * DEL + 2)) < 0.3) continue
+    for (let b = 0; b < DEL; b++) for (let a = 0; a < DEL; a++) { const u = i * DEL + a, v = j * DEL + b; if (Math.max(tathet(u, v), tathet(u + 1, v), tathet(u, v + 1), tathet(u + 1, v + 1)) > 0.3) ruta(u, v, 1) }
   }
   const g = new BufferGeometry()
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals()
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('fot', new BufferAttribute(new Float32Array(fot), 1)); g.setIndex(idx); g.computeVertexNormals()
   const m = new MeshStandardNodeMaterial({ roughness: 0.95 }), p: Nod = T.positionGeometry.xz, krona = brus(p, 104).toVar(), lut = (x: number, z: number) => krona.z.sub(brus(p.add(T.vec2(x, z)), 104).z)
   const lov = T.smoothstep(0.42, 0.6, brus(p, SORT).x.add(krona.w.sub(0.5).mul(0.3))), ljus = T.smoothstep(0.3, 0.95, krona.z.mul(0.85).add(brus(p, 31).z.mul(0.45))).toVar() // kronorna är ljusa, mellan dem är det mörkt
   const sommar = T.mix(T.vec3(0.026, 0.044, 0.018), T.vec3(0.062, 0.092, 0.024), lov).mul(ljus.mul(1.15).add(0.1)), vinter = T.mix(T.vec3(0.02, 0.028, 0.024), T.vec3(0.1, 0.09, 0.085), lov)
   const sno = T.mix(0.42, 0.55, lov).mul(T.smoothstep(0.1, 0.8, ljus)).mul(uSno)
-  m.colorNode = T.mix(T.mix(sommar, vinter, uSno), T.color(SNOFARG), sno)
+  // I brynet är det mörkt nere vid marken, och där ligger ingen snö
+  const upp = T.smoothstep(0.15, 1, T.attribute('fot', 'float')).toVar()
+  m.colorNode = T.mix(T.mix(sommar, vinter, uSno).mul(upp.mul(0.7).add(0.3)), T.color(SNOFARG), sno.mul(upp))
   m.normalNode = T.transformNormalToView(T.normalize(T.normalGeometry.add(T.vec3(lut(1.5, 0), 0, lut(0, 1.5)).mul(4))))
   const tak = new Mesh(g, m)
   tak.receiveShadow = false
 
   // --- Träden ---
-  const avst = { lag: 11, mellan: 10, hog: 9 }[kval], N = Math.floor(RADIE / avst), P: number[] = [], C: number[] = [], V: number[] = [], L: number[] = []
-  for (let j = -N; j <= N; j++) for (let i = -N; i <= N; i++) {
-    const X = MITT[0] + (i + (j & 1) * 0.5 + (r() - 0.5) * 0.8) * avst, Z = MITT[1] + (j + (r() - 0.5) * 0.8) * avst, v = r(), s = r()
-    if (Math.hypot(X - MITT[0], Z - MITT[1]) > RADIE - 8 || skog(X, Z) < 0.1) continue
-    const lovskog = mjuk(0.42, 0.6, brusCpu(0, X, Z, SORT)), slag = TRAD[v < 0.12 + lovskog * 0.76 ? (s < 0.75 ? 'bjork' : 'rund') : s < 0.62 ? 'gran' : 'tall'], [so, vi] = slag.kort[Math.floor(r() * slag.kort.length)].map((q) => KORT[q]), w = urRam(X, Z), t = 0.72 + r() * 0.45
-    P.push(w[0], hojdRam(X, Z) - 0.2, w[1], slag.h[0] + (slag.h[1] - slag.h[0]) * r())
-    C.push(so.x, 1 - so.y - so.h, so.b, so.h); V.push(vi.x, 1 - vi.y - vi.h, vi.b, vi.h); L.push(t, (r() < 0.5 ? -1 : 1) * (0.9 + r() * 0.25))
+  const avst = { lag: 11, mellan: 10, hog: 9 }[kval], P: number[] = [], C: number[] = [], V: number[] = [], L: number[] = []
+  /** Sätter träd med `glest` meter emellan där skogen är så tät som `min`..`max`. */
+  const plantera = (glest: number, min: number, max: number, hojd: number, unga: boolean) => {
+    const N = Math.floor(RADIE / glest)
+    for (let j = -N; j <= N; j++) for (let i = -N; i <= N; i++) {
+      const X = MITT[0] + (i + (j & 1) * 0.5 + (r() - 0.5) * 0.8) * glest, Z = MITT[1] + (j + (r() - 0.5) * 0.8) * glest, v = r(), s = r()
+      if (Math.hypot(X - MITT[0], Z - MITT[1]) > RADIE - 8) continue
+      const q = skog(X, Z)
+      if (q < min || q > max) continue
+      const lovskog = mjuk(0.42, 0.6, brusCpu(0, X, Z, SORT)), slag = TRAD[v < 0.12 + lovskog * 0.76 + (unga ? 0.2 : 0) ? (s < (unga ? 0.45 : 0.75) ? 'bjork' : 'rund') : s < 0.62 ? 'gran' : 'tall'], [so, vi] = slag.kort[Math.floor(r() * slag.kort.length)].map((q) => KORT[q]), w = urRam(X, Z), t = 0.72 + r() * 0.45
+      P.push(w[0], hojdRam(X, Z) - 0.2, w[1], (slag.h[0] + (slag.h[1] - slag.h[0]) * r()) * hojd * (unga ? 0.75 + r() * 0.5 : 1))
+      C.push(so.x, 1 - so.y - so.h, so.b, so.h); V.push(vi.x, 1 - vi.y - vi.h, vi.b, vi.h); L.push(t, (r() < 0.5 ? -1 : 1) * (0.9 + r() * 0.25))
+    }
   }
+  plantera(avst, 0.1, 1, 1, false)
+  plantera(avst * 0.5, 0.12, 0.8, 0.6, true) // yngre träd tätt i brynet döljer kronornas fot
   const kort = new InstancedBufferGeometry(), bas = new PlaneGeometry(1, 1).translate(0, 0.5, 0)
   kort.setIndex(bas.index); for (const a of ['position', 'uv']) kort.setAttribute(a, bas.getAttribute(a))
   for (const [namn, d, s] of [['sP', P, 4], ['sC', C, 4], ['sV', V, 4], ['sL', L, 2]] as const) kort.setAttribute(namn, new InstancedBufferAttribute(new Float32Array(d), s))

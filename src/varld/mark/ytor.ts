@@ -4,6 +4,7 @@ import { slump } from '../slump'
 import type { Kvalitet } from '../typer'
 import { T, brus, lut, markTextur, type Nod } from './brus'
 import { FLACK, flacktextur } from './flackar'
+import { REMSA, sdTriangel } from '../triangel'
 import { NARA, klamp, sdGras, sdGrus, sdHus, sdJord, sdSten, sdVag } from './former'
 import { markhojd } from './hojd'
 import { snoPaMark, type Snokarta } from './sno'
@@ -155,6 +156,8 @@ export function asfalt(sno: Snokarta, kval: Kvalitet) {
 }
 
 // --- Gräsmark ---
+/** Gräsets grundton i solen, samma på hela gatan (gata/mark/material.ts). Avläst ur drönarfotona: gulgrön, inte blågrön. */
+export const GRASTON = [0.86, 1.03, 0.54] as const
 /** Gräsytans färg. Gulnar i fläckar som på fotot (mest mot häcken), mörkare grönt annars. */
 function grasfarg(p: Nod, tx: { f: Nod; n: Nod }, enkel = false) {
   const stort = brus(p, 23).toVar(), litet = brus(p, 3.7).toVar()
@@ -162,22 +165,34 @@ function grasfarg(p: Nod, tx: { f: Nod; n: Nod }, enkel = false) {
   const torrt = T.smoothstep(0.45, 0.85, stort.y.mul(0.55).add(litet.x.mul(0.5))).toVar()
   let f: Nod = T.mix(T.vec3(0.043, 0.092, 0.017), T.vec3(0.078, 0.132, 0.028), litet.x)
   f = T.mix(f, T.vec3(0.19, 0.18, 0.065), torrt.mul(0.45))
-  f = f.mul(stort.x.mul(0.35).add(0.82))
+  f = f.mul(stort.x.mul(0.5).add(0.75))
   // Klöver och småfläckar, en till fem decimeter
   const sma = brus(p, 2.1), tuv = brus(p, 0.85)
-  f = T.mix(f, f.mul(T.vec3(0.68, 0.9, 0.95)), T.smoothstep(0.5, 0.72, sma.x)).mul(sma.z.mul(0.8).add(0.6)).mul(tuv.z.mul(0.95).add(0.275)).mul(T.vec3(0.63, 0.77, 0.54))
+  f = T.mix(f, f.mul(T.vec3(0.68, 0.9, 0.95)), T.smoothstep(0.5, 0.72, sma.x)).mul(sma.z.mul(0.8).add(0.6)).mul(tuv.z.mul(0.95).add(0.275)).mul(T.vec3(...GRASTON))
   // Den gemensamma ytan på andra sidan gatan är äldre, mörkare gräs
   f = f.mul(T.smoothstep(13, 13.8, p.y).mul(0.2).oneMinus())
   return { f: f.mul(t.f.mul(2.1).add(0.12)), l: t.l, torrt }
 }
+/**
+ * Den armerade remsan runt triangeln, där det parkeras: små marksten med jord, mossa och gräs i fogarna, till hälften övervuxna. Samma i den färdiga ytan
+ * och i gatan runt om. `grov`, `fin`, `stort` = brus på 1,1, 0,42 och 7,3 meter.
+ */
+export function armering(p: Nod, grov: Nod, fin: Nod, stort: Nod) {
+  const px = T.fwidth(p.x).add(T.fwidth(p.y)).mul(0.5).add(1e-5), rad = T.floor(p.y.div(0.105)).toVar(), qx = p.x.div(0.21).add(rad.mul(0.5)).toVar(), cell = T.vec2(T.fract(qx), T.fract(p.y.div(0.105))).sub(0.5)
+  const till = T.vec2(0.5).sub(cell.abs()).mul(T.vec2(0.21, 0.105)), fog = T.smoothstep(px.add(0.012), px.negate().add(0.012), T.min(till.x, till.y).add(fin.y.sub(0.5).mul(0.012))).mul(T.clamp(T.float(0.05).div(px), 0.3, 1)).toVar()
+  const jord = T.mix(T.vec3(0.1, 0.08, 0.052), T.vec3(0.072, 0.092, 0.026), T.smoothstep(0.35, 0.62, grov.z.mul(0.5).add(stort.z.mul(0.5)))).mul(fin.w.mul(0.9).add(0.55))
+  const sten = T.vec3(0.2, 0.172, 0.138).mul(T.hash(T.floor(qx).add(700).mul(3.7).add(rad.add(900).mul(91.3))).mul(0.26).add(0.8)).mul(grov.y.mul(0.3).add(0.8))
+  const over = T.smoothstep(0.44, 0.66, grov.x.mul(0.5).add(stort.w.mul(0.25)).add(stort.y.mul(0.3))).toVar()
+  return { f: T.mix(sten, jord, T.max(fog.mul(0.9), over.mul(0.85))), fog: fog.mul(over.oneMinus()) }
+}
 export function gras(sno: Snokarta, kval: Kvalitet) {
-  const med = (x: number, z: number) => sdGras(x, z) < 0.35 && sdHus(x, z) > -0.3, att = { namn: 'kant', n: 1, f: (x: number, z: number) => [klamp(sdGras(x, z), -2, 1)] }
+  const med = (x: number, z: number) => sdGras(x, z) < 0.35 && sdHus(x, z) > -0.3, att = { namn: 'kant', n: 2, f: (x: number, z: number) => [klamp(sdGras(x, z), -2, 1), klamp(sdTriangel(x, z) + REMSA, -1, 1)] }
   const narmast = (x: number, z: number) => x > 5 && x < 15 && z > -4 && z < 8
   const g1 = rutmark(NARA.x0, NARA.x1, NARA.z0, NARA.z1, 0.5, (x, z) => med(x, z) && !narmast(x, z), markhojd, att), g2 = rutmark(5, 15, -4, 8, kval === 'lag' ? 0.5 : 0.25, med, markhojd, att)
-  const m = new MeshStandardNodeMaterial({ metalness: 0 }), p = P(), tx = markTextur('gras') as never as { f: Nod; n: Nod }, y = grasfarg(p, tx), b = brus(p, 0.8), kant = T.attribute('kant', 'float')
+  const m = new MeshStandardNodeMaterial({ metalness: 0 }), p = P(), tx = markTextur('gras') as never as { f: Nod; n: Nod }, y = grasfarg(p, tx), b = brus(p, 0.8), kr = T.attribute('kant', 'vec2'), kant = kr.x
+  const ute = T.smoothstep(-0.28, 0, kant).mul(b.y), bort = T.step(12.2, p.y)
   // Fransig kant: enstaka tuvor når ut över stenen och asfalten
-  m.maskNode = kant.add(brus(p, 2.7).x.sub(0.5).mul(T.step(13, p.y).mul(0.1).add(0.08))).add(b.x.sub(0.5).mul(0.09)).add(b.w.sub(0.5).mul(0.08)).lessThan(0.03)
-  const ute = T.smoothstep(-0.28, 0, kant).mul(b.y), bort = T.step(13, p.y)
+  m.maskNode = kant.add(brus(p, 2.7).x.sub(0.5).mul(bort.mul(0.1).add(0.08))).add(b.x.sub(0.5).mul(0.09)).add(b.w.sub(0.5).mul(0.08)).lessThan(0.03)
   const fl = T.texture(flacktextur(), p.sub(T.vec2(FLACK.x0, FLACK.z0)).div(T.vec2(FLACK.x1 - FLACK.x0, FLACK.z1 - FLACK.z0))).toVar(), stra = y.f.g.mul(6).clamp(0.45, 1.4)
   const glest = brus(p, 1.3)
   let f: Nod = T.mix(y.f, T.vec3(0.2, 0.185, 0.078).mul(stra).mul(glest.z.mul(0.5).add(0.75)), fl.x.mul(T.smoothstep(0.12, 0.62, glest.x.mul(0.6).add(glest.z.mul(0.5)))).mul(0.85))
@@ -186,7 +201,9 @@ export function gras(sno: Snokarta, kval: Kvalitet) {
   const jordig = T.max(fl.z.mul(0.85), bort.mul(T.smoothstep(-0.55, -0.02, kant.add(b.x.sub(0.5).mul(0.5)))).mul(0.8)).toVar()
   const torrkant = T.mix(T.vec3(0.13, 0.108, 0.05), T.vec3(0.085, 0.1, 0.034), T.smoothstep(0.4, 0.6, b.z)) // gulnat gräs mot asfalten
   f = T.mix(f, T.mix(T.mix(T.vec3(0.062, 0.046, 0.03), T.vec3(0.045, 0.058, 0.02), T.smoothstep(0.45, 0.7, b.z)), torrkant, bort).mul(stra), jordig)
-  m.colorNode = T.mix(f, f.mul(T.vec3(1.5, 1.1, 1)), ute.mul(0.5).mul(bort.oneMinus())).mul(T.smoothstep(0.06, -0.12, kant).mul(0.45).add(0.55))
+  const remsa = kr.y.add(b.x.sub(0.5).mul(0.45)).add(b.w.sub(0.5).mul(0.3)) // gräset kryper in över den
+  f = T.mix(T.mix(f, f.mul(T.vec3(1.5, 1.1, 1)), ute.mul(0.5).mul(bort.oneMinus())), armering(p, brus(p, 1.1), brus(p, 0.42), brus(p, 7.3)).f, T.smoothstep(-0.08, 0.1, remsa).mul(bort))
+  m.colorNode = f.mul(T.smoothstep(0.06, -0.12, kant).mul(0.45).add(0.55))
   m.roughnessNode = T.float(0.96)
   snoPaMark(m, sno, p, T.vec2(T.normalGeometry.x, T.normalGeometry.z).add(y.l.mul(0.8)), 0.62, 0.8)
   return [yta(g1, m), yta(g2, m)]

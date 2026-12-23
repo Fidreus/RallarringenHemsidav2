@@ -1,48 +1,62 @@
-import { CustomBlending, DoubleSide, FrontSide, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, type Node } from 'three/webgpu'
+import { Color, CustomBlending, DoubleSide, FrontSide, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, Vector4, type Node, type Object3D } from 'three/webgpu'
 import {
-  atan, attribute, cameraPosition, color, float, floor, fract, fwidth, max, min, mix, modelScale, modelWorldMatrix, mx_noise_float, normalize, normalView, normalWorldGeometry, positionLocal, positionWorld, reflect, smoothstep, sin, step, uniform, vec2, vec3, vec4
+  atan, attribute, cameraPosition, color, cos, float, floor, Fn, fract, fwidth, If, max, min, mix, modelScale, modelWorldMatrix, mx_noise_float, normalGeometry, normalize, normalLocal, normalView, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, reflect, sign, smoothstep, sin, step, uniform, vec2, vec3, vec4
 } from 'three/tsl'
 import { SNOFARG, uSno } from '../miljo'
+import type { Lack } from './matt'
 
 type Tal = Node<'float'>
 type Vek = Node<'vec3'>
 
-/** 0 = släckta lampor, 1 = halv- och bakljus tända. Parkerade bilar har dem släckta. */
-export const nyLampa = () => uniform(0)
+/** Vad ett nät kan ha i sin userData. */
+export interface Bilvarden { lack: Exclude<Lack, 'rod'>; lampa: number; vindruta: Vindruta; kor: Vector4; nav: Vector4 }
+type Egna = Partial<Bilvarden>
+const STILLA = new Vector4()
+/** Det som skiljer bilarna åt ligger i nätens userData och läses när nätet ritas. Då räcker ett material, och en shader, till alla. */
+const eget = <V, S extends string>(v: V, las: (d: Egna) => V) => (uniform(v as never) as unknown as { onObjectUpdate(f: (r: { object: Object3D }) => V): Node<S> }).onObjectUpdate(({ object }) => las(object.userData as Egna))
 
 /** Slumptal per cell, utan textur. */
 const slump3 = (c: Vek) => fract(sin(vec3(c.dot(vec3(12.99, 78.23, 37.72)), c.dot(vec3(39.35, 11.14, 83.16)), c.dot(vec3(73.16, 52.24, 9.15)))).mul(43758.545))
 
-export type Lack = 'rod' | 'vit'
+type Rgb = [number, number, number]
+/** Kulören i kanten och rakt på, metall och råhet i grundskiktet, hur mycket flingorna vrider ytan och hur mycket de glittrar. */
+export const LACKER: Record<Exclude<Lack, 'rod'>, { kant: Rgb; rakt: Rgb; metall: number; rahet: number; flinga: number; glitter: number }> = {
+  vit: { kant: [0.66, 0.71, 0.77], rakt: [0.83, 0.825, 0.805], metall: 0.04, rahet: 0.42, flinga: 0.06, glitter: 0.05 },
+  gradd: { kant: [0.62, 0.57, 0.44], rakt: [0.8, 0.745, 0.58], metall: 0, rahet: 0.45, flinga: 0, glitter: 0 }, // enfärgad, utan flingor
+  silver: { kant: [0.34, 0.355, 0.37], rakt: [0.56, 0.565, 0.565], metall: 0.55, rahet: 0.36, flinga: 0.14, glitter: 0.12 },
+  gra: { kant: [0.027, 0.028, 0.03], rakt: [0.068, 0.07, 0.072], metall: 0.45, rahet: 0.36, flinga: 0.14, glitter: 0.04 }
+}
 
 /**
  * Billack: grundfärg med metallflingor under klarlack. Flingorna ligger bara i grundskiktet, klarlacken är spegelblank.
- * Rött är en djup, genomskinlig kulör som mörknar mot kanterna. Vitt är pärlemor som drar åt blått på samma sätt.
+ * Rött är en djup, genomskinlig kulör som mörknar mot kanterna. De andra delar ett material: nätets userData.lack säger vilken av LACKER det är.
  */
-export function lackMaterial(slag: Lack) {
-  const m = new MeshPhysicalNodeMaterial({ clearcoat: 1, clearcoatRoughness: 0.03, metalness: slag === 'rod' ? 0.24 : 0.04, roughness: slag === 'rod' ? 0.36 : 0.42 })
-  const rakt = normalView.dot(vec3(0, 0, 1)).clamp(0, 1).pow(slag === 'rod' ? 1.3 : 1.6)
+export function lackMaterial(slag: 'rod' | 'ovriga') {
+  const rod = slag === 'rod', m = new MeshPhysicalNodeMaterial({ clearcoat: 1, clearcoatRoughness: 0.03, metalness: 0.24, roughness: 0.36 })
+  const ur = (las: (l: (typeof LACKER)['vit']) => number) => eget<number, 'float'>(0, (d) => las(LACKER[d.lack ?? 'vit'])), kulor = (k: 'kant' | 'rakt') => { const f = new Color(); return eget<Color, 'vec3'>(f, (d) => f.setRGB(...LACKER[d.lack ?? 'vit'][k])) }
+  const rakt = normalView.dot(vec3(0, 0, 1)).clamp(0, 1).pow(rod ? 1.3 : 1.6)
   const p = positionLocal, punkt = fwidth(positionWorld).length() // meter per bildpunkt
   // flingor: två storlekar som tonas bort när de blir mindre än en bildpunkt
   const lager = (mm: number) => {
     const h = slump3(floor(p.mul(1000 / mm * SKALA)))
     return { h, syns: smoothstep(mm / 700, mm / 2600, punkt) }
   }
-  const a = lager(1.1), b = lager(2.2), styrka = slag === 'rod' ? 0.17 : 0.06
+  const a = lager(1.1), b = lager(2.2), styrka = rod ? float(0.17) : ur((l) => l.flinga)
   const vrid = a.h.sub(0.5).mul(a.syns).add(b.h.sub(0.5).mul(b.syns).mul(0.4)).mul(styrka)
   m.normalNode = normalize(normalView.add(vrid))
   m.clearcoatNormalNode = normalView
   const glitter = a.h.x.pow(6).mul(a.syns).add(b.h.y.pow(9).mul(b.syns))
-  const farg = slag === 'rod'
+  const farg = rod
     ? mix(vec3(0.26, 0.003, 0.009), vec3(0.50, 0.0055, 0.015), rakt).mul(glitter.mul(0.55).add(0.96))
-    : mix(vec3(0.66, 0.71, 0.77), vec3(0.83, 0.825, 0.805), rakt).add(glitter.mul(0.05))
+    : mix(kulor('kant'), kulor('rakt'), rakt).add(glitter.mul(ur((l) => l.glitter)))
+  if (!rod) { m.metalnessNode = ur((l) => l.metall); m.roughnessNode = ur((l) => l.rahet) }
   // vintersmuts och rimfrost: matt slöja nedtill och på ovansidorna
-  const y = positionWorld.y, brus = mx_noise_float(positionWorld.mul(5)).mul(0.5).add(0.5)
+  const y = positionLocal.y.mul(modelScale.y), brus = mx_noise_float(positionWorld.mul(5)).mul(0.5).add(0.5)
   const salt = smoothstep(0.62, 0.12, y.add(brus.mul(0.22))).mul(uSno).mul(0.42)
   m.colorNode = mix(farg, vec3(0.42, 0.42, 0.41), salt)
   m.clearcoatNode = float(1).sub(salt.mul(0.9))
   m.clearcoatRoughnessNode = float(0.028).add(uSno.mul(0.10)).add(salt.mul(0.4))
-  if (slag === 'rod') {
+  if (rod) {
     // Åt sidorna och bakåt står den andra bilen, häcken och garaget i skugga. Där skulle omgivningskartans soliga gata annars göra sidan grå i flack vinkel.
     const r = reflect(positionWorld.sub(cameraPosition).normalize(), normalWorldGeometry), framat = r.dot(modelWorldMatrix.mul(vec4(0, 0, 1, 0)).xyz.normalize())
     const skymd = smoothstep(0.55, 0.12, r.y).mul(smoothstep(0.55, -0.15, framat).mul(0.45).add(0.55))
@@ -53,14 +67,33 @@ export function lackMaterial(slag: Lack) {
 }
 const SKALA = 2.36 // lägena är packade till -1..1 av en halv billängd
 
-/** Allt tätt utom lacken i ett enda material. Färg, råhet, metall, lampmask och skymning ligger i hörnen (se verktyg/blender/bygg.py). */
-export function detaljMaterial(uLampa: Tal) {
+/**
+ * Allt tätt utom lacken i ett enda material. Färg, råhet, metall, lampmask och skymning ligger i hörnen (se verktyg/blender/bygg.py). userData.lampa = 1 tänder halv- och bakljus.
+ * `rullar` = hjulen (hörnen med uv1.x = 1) vrids efter userData.kor: [rullad vinkel, framhjulens vinkel, 0, 0], med naven i userData.nav: [höjd, halva axelavståndet, från mitten i sidled, 0].
+ */
+export function detaljMaterial(rullar = false) {
   const m = new MeshStandardNodeMaterial({ side: DoubleSide }), c = attribute('color', 'vec4'), e = attribute('uv', 'vec2'), farg = c.xyz.mul(c.xyz)
   m.colorNode = farg
   m.roughnessNode = c.w
   m.metalnessNode = e.x
   m.aoNode = float(1).sub(e.y.mul(step(e.y, 0.5)).mul(2.25)) // springor, hjulhus och kupé ser nästan ingen himmel
-  m.emissiveNode = farg.mul(step(0.5, e.y)).mul(uLampa).mul(14)
+  m.emissiveNode = farg.mul(step(0.5, e.y)).mul(eget<number, 'float'>(0, (d) => d.lampa ?? 0)).mul(14)
+  if (rullar) {
+    const kor = eget<Vector4, 'vec4'>(new Vector4(), (d) => d.kor ?? STILLA), nav = eget<Vector4, 'vec4'>(new Vector4(), (d) => d.nav ?? STILLA)
+    m.positionNode = Fn(() => {
+      const p = positionGeometry.toVar(), n = normalGeometry.toVar(), N = nav.div(modelScale.x).toVar() // lägena är packade
+      If((attribute('uv1', 'vec2') as Node<'vec2'>).x.greaterThan(0.5), () => {
+        const fram = sign(p.z), z0 = fram.mul(N.y), s = sin(kor.x), k = cos(kor.x), y = p.y.sub(N.x).toVar(), z = p.z.sub(z0).toVar(), ny = n.y.toVar(), nz = n.z.toVar()
+        p.y.assign(y.mul(k).sub(z.mul(s)).add(N.x)); z.assign(y.mul(s).add(z.mul(k)))
+        n.y.assign(ny.mul(k).sub(nz.mul(s))); nz.assign(ny.mul(s).add(nz.mul(k)))
+        const v = kor.y.mul(step(0, fram)), sv = sin(v), kv = cos(v), x0 = sign(p.x).mul(N.z), x = p.x.sub(x0).toVar(), nx = n.x.toVar()
+        p.x.assign(x.mul(kv).add(z.mul(sv)).add(x0)); p.z.assign(z.mul(kv).sub(x.mul(sv)).add(z0))
+        n.x.assign(nx.mul(kv).add(nz.mul(sv))); n.z.assign(nz.mul(kv).sub(nx.mul(sv)))
+      })
+      normalLocal.assign(n)
+      return p
+    })()
+  }
   return m
 }
 
@@ -70,12 +103,12 @@ export type Vindruta = [number, number, number, number, number]
 /**
  * Tonat glas: speglingen läggs ovanpå och resten dämpas med glasets ton. Ingen genomskinlighetspass behövs.
  * color = roten ur andelen ljus som släpps igenom. Alfa 0 = rutans insida, som speglar den mörka kupén i stället för himlen, 1 = vindrutan.
- * I jul är rutorna frostiga och torkarna har gjort två solfjädrar rena på vindrutan.
+ * userData.vindruta har rutans mått (Vindruta). I jul är rutorna frostiga och torkarna har gjort två solfjädrar rena på vindrutan.
  */
-export function glasMaterial(ruta: Vindruta) {
+export function glasMaterial() {
   const m = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 0.02, metalness: 0, transparent: true, depthWrite: false, side: FrontSide })
   const c = attribute('color', 'vec4'), ndv = normalView.dot(vec3(0, 0, 1)).clamp(0, 1), f = float(1).sub(ndv).pow(5).mul(0.93).add(0.07)
-  const [ner, over, langd, bredd, midja] = ruta.map((v) => uniform(v)), p = positionLocal.mul(modelScale)
+  const [ner, over, langd, bredd, midja] = [0, 1, 2, 3, 4].map((i) => eget<number, 'float'>(1, (d) => d.vindruta?.[i] ?? 1)), p = positionLocal.mul(modelScale)
   const grov = mx_noise_float(p.mul(9)), fin = mx_noise_float(p.mul(vec3(95, 95, 40))), t = ner.sub(p.z).div(ner.sub(over)), upp = t.mul(langd)
   // vad ett torkarblad sveper: vridpunkt, innersta och yttersta radie. Bladet lämnar tunna ränder efter sig och tar sämre mot ändarna.
   const svep = (y: number, r0: Tal, r1: Tal, slut: number) => {
@@ -109,21 +142,40 @@ export function snoMaterial() {
   return m
 }
 
-/** Mjuk kontaktskugga: mörkast under tröskeln och däcken, borta en bit utanför karossen. */
-export function skuggMaterial(langd: number, bredd: number, axlar: [number, number], spar: number) {
-  const m = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
-  const p = positionLocal, hx = bredd / 2 - 0.30, hz = langd / 2 - 0.42
-  const qx = max(p.x.abs().sub(hx), 0), qz = max(p.z.abs().sub(hz), 0), d = qx.mul(qx).add(qz.mul(qz)).sqrt()
+/** Mjuk kontaktskugga: mörkast under tröskeln och däcken, borta en bit utanför karossen. x och z från bilens mitt, hx och hz = halva kroppen, axlar = hjulparens z. */
+function skuggtathet(x: Tal, z: Tal, hx: Tal, hz: Tal, axlar: Tal[], spar: Tal) {
+  const qx = max(x.abs().sub(hx), 0), qz = max(z.abs().sub(hz), 0), d = qx.mul(qx).add(qz.mul(qz)).sqrt()
   const kropp = smoothstep(0.62, 0, d).pow(1.5).mul(0.80)
-  const dack = axlar.map((z) => {
-    const a = p.x.abs().sub(spar).div(0.24), b = p.z.sub(z).div(0.30), r = a.mul(a).add(b.mul(b))
+  const dack = axlar.map((q) => {
+    const a = x.abs().sub(spar).div(0.24), b = z.sub(q).div(0.30), r = a.mul(a).add(b.mul(b))
     return r.negate().exp().mul(0.75)
-  }).reduce((s, x) => max(s, x))
+  }).reduce((s, q) => max(s, q))
+  return float(1).sub(float(1).sub(kropp).mul(float(1).sub(dack)))
+}
+function skuggyta(tat: Tal) {
+  const m = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
   m.colorNode = vec3(0)
-  m.opacityNode = float(1).sub(float(1).sub(kropp).mul(float(1).sub(dack)))
+  m.opacityNode = tat
   m.blending = CustomBlending
   m.blendSrc = OneFactor
   m.blendDst = OneMinusSrcAlphaFactor
-  m.outputNode = vec4(0, 0, 0, m.opacityNode as Node<'float'>)
+  m.outputNode = vec4(0, 0, 0, tat)
+  return m
+}
+export const skuggMaterial = (langd: number, bredd: number, axlar: [number, number], spar: number) => skuggyta(skuggtathet(positionLocal.x, positionLocal.z, float(bredd / 2 - 0.30), float(langd / 2 - 0.42), axlar.map((z) => float(z)), float(spar)))
+/** Samma skugga för många bilar i ett nät: `lokal` = [x, z, främre och bakre axelns z] från bilens mitt, `kropp` = [halva bredden, halva längden, spårvidden från mitten]. */
+export function skuggMaterialMang() {
+  const l = attribute('lokal', 'vec4') as Node<'vec4'>, k = attribute('kropp', 'vec3') as Node<'vec3'>
+  return skuggyta(skuggtathet(l.x, l.y, k.x.sub(0.30), k.y.sub(0.42), [l.z, l.w], k.z))
+}
+
+/** Bilarna på håll (fjarr.glb), alla sorter och färger i ett material. `farg` = roten ur färgen + råhet, `egen` = metall, snö, frost på rutan, salt nertill. */
+export function fjarrMaterial() {
+  const m = new MeshStandardNodeMaterial(), c = attribute('farg', 'vec4') as Node<'vec4'>, e = attribute('egen', 'vec4') as Node<'vec4'>
+  const sno = smoothstep(0.35, 0.65, e.y).mul(uSno), salt = e.w.mul(uSno).mul(0.42), frost = e.z.mul(uSno), matt = max(sno, max(salt, frost))
+  m.colorNode = mix(mix(mix(c.xyz.mul(c.xyz), vec3(0.42, 0.42, 0.41), salt), vec3(0.66, 0.70, 0.76), frost), color(SNOFARG), sno)
+  m.roughnessNode = mix(c.w, float(0.85), matt)
+  m.metalnessNode = e.x.mul(float(1).sub(matt))
+  m.positionNode = positionLocal.add(vec3(0, e.y.mul(uSno).mul(0.045), 0))
   return m
 }

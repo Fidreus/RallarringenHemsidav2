@@ -72,7 +72,7 @@ export function planera(kval: Kvalitet = 'mellan'): Plan {
     const typ: Tradslag = slag === 'björk' ? (H >= 13.5 ? 'bjork1' : 'bjork2') : slag === 'tall' ? (H >= 9 ? 'tall' : 'talltat') : slag === 'gran' ? 'talltat' : slag === 'frukt' ? 'frukt' : H >= 15 ? 'ask' : H >= 7.5 ? (R > 3.4 && r() < 0.5 ? 'rund' : 'asp') : R < 1.35 ? 'ungt' : R / H > 0.52 && H < 5.2 ? 'frukt' : 'rund'
     const m = tradmatt(typ), s = H / m.hojd, b = Math.min(1.5, Math.max(0.72, R / (m.krona * s))) * s, som: Art = typ === 'bjork1' || typ === 'bjork2' ? 'bjork' : typ === 'tall' || typ === 'talltat' ? 'tall' : typ === 'frukt' ? 'hack' : 'lov'
     const pal: V3[] = [[0.86, 0.92, 0.78], [0.98, 0.98, 0.7], [0.72, 0.84, 0.8], [0.92, 0.95, 0.82]], ton = som === 'tall' ? [0.86, 0.92, 0.85] as V3 : som === 'bjork' ? [0.95, 0.98, 0.84] as V3 : typ === 'ungt' ? [1.12, 1.08, 0.66] as V3 : pal[Math.floor(r() * 4)]
-    satt(typ, x, y - 0.03, z, v, [b * m.skala, s * m.skala, b * m.skala], Math.min(1.25, Math.max(typ === 'talltat' ? 0.55 : 0.7, (s * 1.4 + b * 0.6) / 2)), tontal(r, ton, 0.1), som, vinterart[som], 0, [x, y + H * 0.55, z], Math.hypot(R, H * 0.5))
+    satt(typ, x, y - 0.15, z, v, [b * m.skala, s * m.skala, b * m.skala], Math.min(1.25, Math.max(typ === 'talltat' ? 0.55 : 0.7, (s * 1.4 + b * 0.6) / 2)), tontal(r, ton, 0.1), som, vinterart[som], 0, [x, y + H * 0.55, z], Math.hypot(R, H * 0.5))
     const f = fjarran.get(typ) ?? fjarran.set(typ, []).get(typ)!, sort = som === 'bjork' ? 'b' : som === 'tall' ? 't' : 'r'
     f.push({ x, y, z, h: H / { b: 0.95, r: 0.73, t: 0.95 }[sort], sort })
   }
@@ -132,7 +132,8 @@ export function planera(kval: Kvalitet = 'mellan'): Plan {
     }
   }
   for (const h of GEMENSAMT.hackar) hack(100, h)
-  for (const q of GEMENSAMT.trad) trad(q.x, q.z, q.kronradie, q.hojd, q.slag ?? 'lövträd')
+  // Runt stammarna på den gemensamma gräsmattan når inte klipparen in
+  for (const q of GEMENSAMT.trad) { trad(q.x, q.z, q.kronradie, q.hojd, q.slag ?? 'lövträd'); for (let k = 0; k < 3; k++) ort(q.x + Math.cos(k * 2.1) * 0.13, q.z + Math.sin(k * 2.1) * 0.13, 0.2, 0.2, 'stra', [0.62, 0.72, 0.6]) }
   // Vallen mot Kungsgårdsvägen (vall.ts): fjolårsgräs i tuvor överallt och låga kala buskar, tätast i diket och slänten mot vägen
   const paVallen = (x: number, z: number) => ovardat(x, z) > 0.4 && lagePaVallen(x, z)[0] > 1.6
   /** Marknätets rutor (vallruta) ligger lite under hojd() där marken är kullrig och lite över i svackorna. Växterna följer med, så att inget svävar eller sjunker. */

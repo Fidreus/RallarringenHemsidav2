@@ -44,6 +44,11 @@ export const mipniva = (koord: N, matt: N): N => {
 }
 /** Kala kvistar läses skarpare än normalt. Den tidsvägda kantutjämningen i hog tål mer, eftersom den ändå provar flera punkter. */
 export const skarpa = (k: Kvalitet) => (k === 'hog' ? -1.3 : -0.6)
+/** Alfan blir andelen av bildpunktens prov (MSAA). Den styr bara täckningen och får inte följa med ut i bilden. */
+export function tackMedProv(m: MeshStandardNodeMaterial) {
+  m.alphaToCoverage = true
+  m.blending = CustomBlending; m.blendSrc = OneFactor; m.blendDst = ZeroFactor; m.blendSrcAlpha = ZeroFactor; m.blendDstAlpha = OneFactor
+}
 /**
  * Färg och alfa. `kal` 0..1 = tunna kvistar, som på håll täcker bara en del av varje bildpunkt.
  * hog: gränsen rastreras och byts varje bild, så att den tidsvägda kantutjämningen jämnar ut den. Annars: täckningen går till MSAA.
@@ -58,9 +63,7 @@ export function sattAlfa(m: MeshStandardNodeMaterial, rgb: N, a: N, mip: N, kal:
     return
   }
   const skarp = a.sub(0.5).div((fwidth(a as never) as N).max(0.02)).add(0.5).clamp() as N
-  m.alphaToCoverage = true
-  // Alfan styr bara täckningen och får inte följa med ut i bilden
-  m.blending = CustomBlending; m.blendSrc = OneFactor; m.blendDst = ZeroFactor; m.blendSrcAlpha = ZeroFactor; m.blendDstAlpha = OneFactor
+  tackMedProv(m)
   m.colorNode = vec4(rgb, mix(skarp, a.mul(1.35).clamp(), smalt))
   m.maskShadowNode = a.greaterThan(0.5)
 }

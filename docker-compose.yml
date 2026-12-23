@@ -1,0 +1,63 @@
+# Rallarringen på Unraid, bakom Traefik. Inställningarna står i .env (kopiera .env.example) och stegen i docs/DRIFT.md.
+name: rallarringen
+
+services:
+  sida:
+    build: .
+    image: rallarringen:senaste
+    pull_policy: never # bilden byggs här och finns inte på nätet
+    container_name: rallarringen
+    restart: unless-stopped
+    user: "${PUID:-99}:${PGID:-100}" # nobody och users, som Unraids egna containrar
+    environment:
+      TZ: ${TZ:-Europe/Stockholm}
+      LITA_PA_PROXY: ${LITA_PA_PROXY-cloudflare}
+      PER_MINUT: ${PER_MINUT:-120}
+      PER_DYGN: ${PER_DYGN:-3000}
+    volumes:
+      - type: bind
+        source: ${DATAMAPP:-/mnt/user/appdata/rallarringen}
+        target: /data
+        bind:
+          create_host_path: false # annars skapar Docker en mapp som bara root får skriva i
+    networks: [traefik]
+
+    # Inget annat än /data och /tmp går att skriva i
+    read_only: true
+    tmpfs: ["/tmp:size=8m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 100
+    logging:
+      driver: json-file
+      options: { max-size: 1m, max-file: "3" }
+    # Traefik visar bara sidan medan den här provningen går bra. Porten nås bara inifrån containern
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+    labels:
+      traefik.enable: "${TRAEFIK_ETIKETTER:-true}"
+      traefik.docker.network: ${TRAEFIK_NAT:-proxy}
+      traefik.http.services.rallarringen.loadbalancer.server.port: "8080"
+
+      # Med och utan www visar samma sida. Ingen av dem skickar vidare till den andra: webbläsare minns en gammal omdirigering, och går den åt andra hållet blir det en ring
+      traefik.http.routers.rallarringen.rule: Host(`${DOMAN:-rallarringen.se}`) || Host(`www.${DOMAN:-rallarringen.se}`)
+      traefik.http.routers.rallarringen.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.rallarringen.tls: "true"
+      traefik.http.routers.rallarringen.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-}
+      traefik.http.routers.rallarringen.middlewares: rallarringen-slapp-in
+      traefik.http.routers.rallarringen.service: rallarringen
+
+      # Bara Cloudflare och det egna nätet släpps in. Annars går det att gå runt Cloudflare och hitta på vilken adress man kommer ifrån.
+      # Listan kommer från cloudflare.com/ips och ändras sällan. Kollad i december 2026
+      traefik.http.middlewares.rallarringen-slapp-in.ipallowlist.sourcerange: "${SLAPP_IN:-173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32},${EGET_NAT:-127.0.0.1/32}"
+
+networks:
+  traefik:
+    name: ${TRAEFIK_NAT:-proxy}
+    external: true

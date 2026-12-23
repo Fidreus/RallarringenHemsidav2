@@ -1,0 +1,14 @@
+# För att prova containern på det egna nätet, utan Traefik. Används ihop med den vanliga filen:
+#   docker compose -f docker-compose.yml -f docker-compose.lokal.yml up -d
+# Sidan finns sedan på http://adressen-till-servern:8088. När Traefik tar över startar man om utan den här filen, och porten försvinner.
+services:
+  sida:
+    ports: ["${LOKAL_PORT:-8088}:8080"]
+    environment:
+      LITA_PA_PROXY: ""
+    labels: !reset {}
+    networks: !override [lokal]
+
+networks:
+  lokal: {}
+  traefik: !reset null

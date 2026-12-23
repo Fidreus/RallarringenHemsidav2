@@ -1,7 +1,9 @@
 /** En tomtenisse: nätet, lederna och hur den rör sig. Måtten gäller en nisse på 78 cm med luva, skalan gör resten. */
 import type { Hallning, Rorelse } from '../typer'
+import { HANGER, hangpose, harLykta, LANDAR, LYKTPLATS, nisskala, type Hang } from './hang'
 import { bland, Form, kurva, kurvtal, steg, ton, yta, type P3, type Yta } from './form'
 import { huvudform, P_RAND, P_ROCK, P_STRUMPA, P_VANTE, TOFS, ur } from './huvud'
+import { AH, ANTAL, AV, AXEL, BOKV, FVX, H, HALS, HP, HR, HX, HY, HYA, HZ, KIKV, KJ, LYFT, NP, NR, NYA, PENV, RP, RR, RYA, SKAGGET, V } from './reglage'
 import { Fjader, LAMPA, mot, PALETT, RADER, REGLAGE, Skelett } from './skelett'
 
 // Lederna -----------------------------------------------------------------------------------------------
@@ -18,18 +20,18 @@ const OL = 0.085, UL = 0.108, LL = 0.09, SL = 0.09, ANKEL = 0.045, TRAMP = 0.042
 
 // Utseendet ---------------------------------------------------------------------------------------------
 
-interface Sort { palett: readonly number[]; skala: number; bred: number; skagg: number; flator: number; lykta: boolean; kikare: boolean; kant: number }
+interface Sort { palett: readonly number[]; bred: number; skagg: number; flator: number; kikare: boolean; kant: number }
 const ROD = 0xa8161a, GRA = 0x74706a
-/** luva, rock, strumpa, rand, hår, vante */
+/** luva, rock, strumpa, rand, hår, vante. Hur långa de är och vilka som bär lykta står i hang.ts, för det behöver regin veta. */
 const SORTER: readonly Sort[] = [
-  { palett: [ROD, GRA, 0xb01c20, 0xe9e2d3, 0xe6e0d4, 0x7d1a1c], skala: 1, bred: 1.08, skagg: 1, flator: 0, lykta: true, kikare: false, kant: 1 }, //            gubben: grå vadmal, vitt skägg, lykta
-  { palett: [0xb3181c, 0xa3191c, 0xe8e1d2, 0x2f5d3a, 0xc98a3c, 0xe5dccb], skala: 0.86, bred: 1, skagg: 0, flator: 1, lykta: false, kikare: false, kant: 1 }, // flickan med linblonda flätor
-  { palett: [0x9c1418, 0x59646b, 0x2c3f63, 0xddd5c4, 0x9b5a2a, 0x8f1b1d], skala: 0.92, bred: 0.96, skagg: 0, flator: 0, lykta: false, kikare: true, kant: 0.7 }, // pojken med tubkikare
-  { palett: [0xa01a1c, 0x5d4a37, 0x54633f, 0xd9cfb9, 0xa9a297, 0x3d4a35], skala: 1.04, bred: 1.14, skagg: 1.12, flator: 0, lykta: false, kikare: true, kant: 0.8 }, // den tjocke, brun rock och långt skägg
-  { palett: [0xb91d20, 0x6f7d86, 0xb5201f, 0xe6ddcc, 0x5b3520, 0xddd3c0], skala: 0.88, bred: 0.98, skagg: 0, flator: 0.9, lykta: true, kikare: false, kant: 0.9 }, // flicka med bruna flätor och lykta
-  { palett: [0x8f1317, 0x9d1b1c, 0x4a4a4c, 0xcfc6b4, 0xc7bfae, 0x4f4a44], skala: 0.97, bred: 1.04, skagg: 0.8, flator: 0, lykta: false, kikare: false, kant: 0.9 }, // röd kolt, kort skägg
-  { palett: [0x3f6b45, 0x8a8478, 0xa81e20, 0xe5ddcd, 0xd9a24e, 0xa11d1f], skala: 0.84, bred: 1, skagg: 0, flator: 0, lykta: false, kikare: true, kant: 1 }, //      minst, grön luva
-  { palett: [0xad191c, 0x4c5560, 0xd8cfbd, 0x9d1b1c, 0xb8b0a4, 0x9d1b1c], skala: 1.06, bred: 1.02, skagg: 1, flator: 0, lykta: true, kikare: false, kant: 0.8 }
+  { palett: [ROD, GRA, 0xb01c20, 0xe9e2d3, 0xe6e0d4, 0x7d1a1c], bred: 1.08, skagg: 1, flator: 0, kikare: false, kant: 1 }, //            gubben: grå vadmal, vitt skägg, lykta
+  { palett: [0xb3181c, 0xa3191c, 0xe8e1d2, 0x2f5d3a, 0xc98a3c, 0xe5dccb], bred: 1, skagg: 0, flator: 1, kikare: false, kant: 1 }, // flickan med linblonda flätor
+  { palett: [0x9c1418, 0x59646b, 0x2c3f63, 0xddd5c4, 0x9b5a2a, 0x8f1b1d], bred: 0.96, skagg: 0, flator: 0, kikare: true, kant: 0.7 }, // pojken med tubkikare
+  { palett: [0xa01a1c, 0x5d4a37, 0x54633f, 0xd9cfb9, 0xa9a297, 0x3d4a35], bred: 1.14, skagg: 1.12, flator: 0, kikare: true, kant: 0.8 }, // den tjocke, brun rock och långt skägg
+  { palett: [0xb91d20, 0x6f7d86, 0xb5201f, 0xe6ddcc, 0x5b3520, 0xddd3c0], bred: 0.98, skagg: 0, flator: 0.9, kikare: false, kant: 0.9 }, // flicka med bruna flätor och lykta
+  { palett: [0x8f1317, 0x9d1b1c, 0x4a4a4c, 0xcfc6b4, 0xc7bfae, 0x4f4a44], bred: 1.04, skagg: 0.8, flator: 0, kikare: false, kant: 0.9 }, // röd kolt, kort skägg
+  { palett: [0x3f6b45, 0x8a8478, 0xa81e20, 0xe5ddcd, 0xd9a24e, 0xa11d1f], bred: 1, skagg: 0, flator: 0, kikare: true, kant: 1 }, //      minst, grön luva
+  { palett: [0xad191c, 0x4c5560, 0xd8cfbd, 0x9d1b1c, 0xb8b0a4, 0x9d1b1c], bred: 1.02, skagg: 1, flator: 0, kikare: false, kant: 0.8 }
 ]
 export const sort = (i: number) => SORTER[i % SORTER.length]
 
@@ -96,12 +98,11 @@ export function nissform(d: number) {
 
 // Rörelsen ----------------------------------------------------------------------------------------------
 
-/** Kroppens reglage. Varje hållning fyller i alla, och de vägs ihop: då blir alla övergångar mjuka. Händerna räknas från axeln, fötterna från roten, i nissens egna mått. */
-const HX = 0, HY = 1, HZ = 2, HP = 3, HYA = 4, HR = 5, RP = 6, RYA = 7, RR = 8, NP = 9, NYA = 10, NR = 11, V = 12, H = 15, FVX = 18, AV = 26, AH = 27, BOKV = 28, PENV = 29, KIKV = 30, LYFT = 31, ANTAL = 32
-const LAGEN: readonly Hallning[] = ['sta', 'ga', 'spring', 'smyg', 'spana', 'anteckna', 'vinka', 'sitt'], NL = LAGEN.length, IGA = 1, ISPRING = 2, ISMYG = 3, ISPANA = 4
+/** Varje hållning fyller i alla reglagen (reglage.ts), och de vägs ihop: då blir alla övergångar mjuka. */
+const LAGEN: readonly Hallning[] = ['sta', 'ga', 'spring', 'smyg', 'spana', 'anteckna', 'vinka', 'sitt', 'hanga'], NL = LAGEN.length, IGA = 1, ISPRING = 2, ISMYG = 3, ISPANA = 4, IHANG = 8
 const lage = (h: Hallning) => { const i = LAGEN.indexOf(h); return i < 0 ? 0 : i }
 const { sin, cos, PI, max, min, abs, floor, hypot } = Math, TVA = PI * 2
-const tmp = new Float64Array(ANTAL), pt = new Float64Array(6), hand = new Float64Array(6), fot = new Float64Array(6), rk = new Float64Array(3)
+const tmp = new Float64Array(ANTAL), pt = new Float64Array(6), hand = new Float64Array(6), fot = new Float64Array(6), rk = new Float64Array(3), LP = new Float64Array(3)
 
 /** Fotens väg: u = 0 till 1 genom ett steg, `b` = andelen den står stilla mot marken, `hel` = stegcykelns längd, `lyft` = så högt den lyfts. Skriver z, y och tåvinkel. */
 function steget(u: number, b: number, hel: number, lyft: number, ta: number, o: number, ut: Float64Array) {
@@ -128,6 +129,18 @@ export class Nisse {
   /** Lyktans mitt i världen, och hur starkt den lyser. */
   readonly lampa = new Float64Array(4)
   fart = 0
+  /** Mitten under kroppen, och hur högt över marken fötterna är. */
+  mx = 0
+  mz = 0
+  luft = 0
+  /** 1 i den bild då den tar tag i blecket, och då den landar efter hoppet. */
+  tag = 0
+  duns = 0
+  /** Lyktan står på snön. Då hålls glöden liten, annars skär marken av den. */
+  nere = false
+  /** Vantarna på blecket, i världen: vänster, höger. */
+  readonly kant = new Float64Array(6)
+  readonly lykta: boolean
   readonly #sk = new Skelett(LED)
   readonly #p = new Float64Array(ANTAL)
   readonly #w = new Float64Array(NL)
@@ -140,6 +153,14 @@ export class Nisse {
   #blick = [0, 0]
   #blickN = [0, 0]
   #malfart = 0
+  #hopp = 0
+  // I fönstret: var i rörelsen den är, hållningen utjämnad, och ljuset inifrån på ansiktet
+  #hang: Hang | null = null
+  readonly #hp = new Float64Array(ANTAL)
+  #hangde = false
+  #tag = 0
+  #duns = 0
+  #inne = 0
   #acc = 0
   #fas: number
   #u = 0
@@ -149,7 +170,7 @@ export class Nisse {
 
   constructor(i: number) {
     this.sort = sort(i)
-    this.s = this.sort.skala * (1 + ((i * 0.37) % 1) * 0.05 - 0.025)
+    this.s = nisskala(i); this.lykta = harLykta(i)
     this.#fas = i * 1.713 + 0.4
     this.#blink = 1 + (i % 5) * 0.6
     const f = nyPalett(this.sort)
@@ -158,7 +179,7 @@ export class Nisse {
   satt(x: number, y: number, z: number, yaw: number, r: Readonly<Rorelse>, syns: boolean) {
     if (!this.syns || hypot(x - this.x, z - this.z) > 3) this.#ny = true
     this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.syns = syns
-    this.#malfart = r.fart; this.#svang = r.svang; this.#hall = lage(r.hallning); this.#blick[0] = r.blick[0]; this.#blick[1] = r.blick[1]
+    this.#malfart = r.fart; this.#svang = r.svang; this.#hall = lage(r.hallning); this.#blick[0] = r.blick[0]; this.#blick[1] = r.blick[1]; this.#hopp = r.hopp ?? 0; this.#hang = r.hallning === 'hanga' ? (r.fonster ?? null) : null
   }
   /** Ställer figuren i en bestämd fas av steget, för studion. */
   fas(u: number) { this.#u = u }
@@ -191,7 +212,14 @@ export class Nisse {
       p[HX] = 0; p[HY] = -0.166; p[HP] = -0.08; p[HR] = 0; p[RP] = 0.16 - andas * 0.03
       for (let k = 0; k < 2; k++) { const s = k ? -1 : 1, h = V + k * 3, o = FVX + k * 4; p[h] = s * -0.01; p[h + 1] = -0.118; p[h + 2] = 0.125; p[o] = s * 0.055; p[o + 1] = 0.03 + (k ? -d : d) * 0.5; p[o + 2] = 0.2; p[o + 3] = -0.55 + (k ? -d : d) * 6 }
     }
-    void dt
+    if (i === IHANG) {
+      const h = this.#hang, u = this.#hp
+      // När den är klar tonas det sista läget bort
+      if (!h) { p.set(u); return }
+      hangpose(h, p, q, t)
+      const a = this.#hangde ? 1 - Math.exp(-dt * 26) : 1
+      for (let j = 0; j < ANTAL; j++) p[j] = u[j] += (p[j] - u[j]) * a
+    }
   }
   /** Gående, springande eller smygande, i den fas benen är i. */
   #gang(i: number, p: Float64Array, t: number) {
@@ -216,6 +244,7 @@ export class Nisse {
 
   rakna(dt: number, t: number) {
     const w = this.#w, p = this.#p, s = this.s, k = this.#sk, S = this.sort, ny = this.#ny, forr = this.fart
+    const hg = this.#hang, syaw = sin(hg ? hg.yaw : this.yaw), cyaw = cos(hg ? hg.yaw : this.yaw)
     if (ny) { this.fart = this.#malfart; w.fill(0); this.#tofs.borja(); this.#dingel.borja(); this.#flat.borja() }
     this.fart = mot(this.fart, this.#malfart, 11, dt)
     this.#acc = ny ? 0 : mot(this.#acc, max(-6, min(6, (this.fart - forr) / max(dt, 0.004))), 9, dt)
@@ -224,6 +253,8 @@ export class Nisse {
     let vill = this.#hall
     if (rorsig && vill !== ISMYG) vill = v > 1.5 || (vill === ISPRING && v > 0.7) ? ISPRING : IGA
     else if (!rorsig && (vill === IGA || vill === ISPRING)) vill = 0
+    // Från hoppet till landningen är det bara fönstret som gäller
+    if (hg?.uppe) { w.fill(0); w[IHANG] = 1 }
     let summa = 0
     for (let i = 0; i < NL; i++) { w[i] = ny ? (i === vill ? 1 : 0) : mot(w[i], i === vill ? 1 : 0, i === ISPRING || i === IGA ? 9 : 6.5, dt); if (w[i] < 0.004) w[i] = 0; summa += w[i] }
     p.fill(0)
@@ -232,22 +263,59 @@ export class Nisse {
     const takt = abs(v) / hel + (rorsig ? 0 : min(1.6, abs(this.#svang) * 0.8) * (w[0] + w[ISPANA]))
     this.#u = (this.#u + takt * dt * (v < 0 ? -1 : 1) + 1) % 1
     for (let i = 0; i < NL; i++) if (w[i]) { this.#hallning(i, tmp, t, dt); const a = w[i] / summa; for (let j = 0; j < ANTAL; j++) p[j] += tmp[j] * a }
+    this.#hangde = !!hg
+    const wh = w[IHANG] / summa
     // Vänder den sig på stället trampar den runt
-    const vander = rorsig ? 0 : min(1, abs(this.#svang) * 1.2)
+    const vander = rorsig || wh > 0.5 ? 0 : min(1, abs(this.#svang) * 1.2)
     if (vander > 0.05) for (let j = 0; j < 2; j++) p[FVX + j * 4 + 1] += max(0, sin(TVA * (this.#u + j * 0.5))) * 0.03 * vander
-    const bara = w[ISPRING] / summa, bar = this.sort.lykta ? 1 : 0
+    const bara = w[ISPRING] / summa, bar = this.lykta ? 1 : 0
     for (let j = 0; j < 2; j++) { const f = (u: number) => (u + j * 0.5) % 1; this.ned[j] = rorsig && f(this.#u) < f(forrU) && !ny ? (bara > 0.5 ? 1 : 0.4) : 0 }
     if (bar) { // Lyktarmen hålls ut från kroppen, och lite högre när det går fort
-      const a = 1 - p[BOKV]
+      const a = (1 - p[BOKV]) * (1 - wh)
       p[V] = bland(p[V], 0.075, 0.85 * a); p[V + 1] = bland(p[V + 1], -0.105 + bara * 0.03 + p[LYFT] * 0.1, 0.85 * a); p[V + 2] = bland(p[V + 2], 0.095, 0.75 * a)
+    }
+    // Fönstret sitter för högt: hukar sig, hoppar och tar emot med knäna
+    let luft = 0
+    const hop = this.#hopp * (w[ISPANA] / summa)
+    if (hop > 0.02) {
+      const T = Math.sqrt((8 * hop) / 9.81), per = 2.9 + (this.#fas % 1.3), a = ((t + this.#fas * 2.1) % per) - 1, u = max(0, min(1, a / T)), uppe = sin(PI * u)
+      luft = 4 * hop * u * (1 - u)
+      const huk = steg(-0.3, -0.07, a) * steg(0.03, -0.05, a) + 0.8 * steg(T - 0.01, T + 0.08, a) * steg(T + 0.42, T + 0.1, a)
+      p[HY] -= 0.062 * huk; p[HP] += 0.12 * huk; p[RP] += 0.3 * huk - 0.06 * uppe; p[NP] -= 0.3 * huk
+      for (let j = 0; j < 2; j++) { const o = FVX + j * 4; p[o + 1] += 0.03 * uppe * (j ? 1 : 0.5); p[o + 3] = bland(p[o + 3] * (1 - huk), 0.95, uppe) }
+      if (!this.sort.kikare) { p[H] += 0.02 * uppe; p[H + 1] = bland(p[H + 1], 0.03, uppe); p[V + 1] = bland(p[V + 1] - 0.03 * huk, 0.03, uppe); p[V] += 0.03 * uppe }
+    }
+    // I fönstret är det roten som flyger: in mot väggen och upp
+    const golv = this.y + luft + (hg ? hg.y : 0), rx = this.x + (hg ? syaw * hg.f : 0), rz = this.z + (hg ? cyaw * hg.f : 0), gr = hg ? hg.grepp : 0, bars = hg ? hg.bar : 0, gl = hg && bar ? hg.lyktgrepp : 0, K = this.kant, nere = (this.nere = !!hg && bar > 0 && hg.nere)
+    this.mx = rx; this.mz = rz; this.luft = golv - this.y
+    // Bara när det händer just nu: en som varit utom synhåll ska inte ta igen gamla snöpuffar
+    this.tag = hg && !ny && hg.tag !== this.#tag && hg.fas === HANGER && hg.t < 0.2 ? 1 : 0; this.duns = hg && !ny && hg.duns !== this.#duns && hg.fas === LANDAR && hg.t < 0.2 ? 1 : 0
+    if (hg) {
+      this.#tag = hg.tag; this.#duns = hg.duns
+      for (let j = 0; j < 2; j++) { const a = (j ? -1 : 1) * 0.087 * s, d = hg.vagg - hg.handD; K[j * 3] = this.x + syaw * d + cyaw * a; K[j * 3 + 1] = this.y + hg.handY; K[j * 3 + 2] = this.z + cyaw * d - syaw * a }
+      LP[0] = this.x + (cyaw * LYKTPLATS[0] + syaw * LYKTPLATS[1]) * s; LP[1] = this.y + LYKTPLATS[2] * s; LP[2] = this.z + (cyaw * LYKTPLATS[1] - syaw * LYKTPLATS[0]) * s
     }
     const b = this.#blickN
     b[0] = mot(b[0], max(-1.5, min(1.5, this.#blick[0])), 5.5, dt); b[1] = mot(b[1], max(-0.8, min(1.1, this.#blick[1])), 5.5, dt)
-    const skriver = w[5] / summa, blick = 1 - skriver * 0.75, lut = max(-0.32, min(0.32, this.#svang * this.fart * 0.075))
+    const skriver = w[5] / summa, blick = (1 - skriver * 0.75) * (1 - wh), lut = max(-0.32, min(0.32, this.#svang * this.fart * 0.075))
 
-    k.rot(HOFT, this.x + (cos(this.yaw) * p[HX] + sin(this.yaw) * p[HZ]) * s, this.y + (LED[HOFT][1] + p[HY]) * s, this.z + (cos(this.yaw) * p[HZ] - sin(this.yaw) * p[HX]) * s, this.yaw + p[HYA], p[HP] + max(-0.2, min(0.25, this.#acc * 0.045)), p[HR] - lut, s)
-    k.hang(BROST, HOFT, p[RP], p[RYA] + b[0] * 0.28 * blick + this.#svang * 0.05, p[RR] - lut * 0.3, S.bred, 1 + p[HY] * 0.1, S.bred)
-    k.hang(HUVUD, BROST, p[NP] - b[1] * blick, p[NYA] + b[0] * 0.66 * blick, p[NR] + lut * 0.6, 1 / S.bred, 1, 1 / S.bred)
+    // Håller den i något som inte rör sig flyttas kroppen så att armarna räcker, aldrig vantarna
+    for (let n = 0, ox = 0, oy = 0, oz = 0; ; n++) {
+      k.rot(HOFT, rx + (cos(this.yaw) * p[HX] + sin(this.yaw) * p[HZ]) * s + ox, golv + (LED[HOFT][1] + p[HY]) * s + oy, rz + (cos(this.yaw) * p[HZ] - sin(this.yaw) * p[HX]) * s + oz, this.yaw + p[HYA], p[HP] + max(-0.2, min(0.25, this.#acc * 0.045)), p[HR] - lut, s)
+      k.hang(BROST, HOFT, p[RP], p[RYA] + b[0] * 0.28 * blick + this.#svang * 0.05 * (1 - wh), p[RR] - lut * 0.3, S.bred, 1 + p[HY] * 0.1, S.bred)
+      if (n > 2 || (!bars && gl < 0.5)) break
+      let mest = 1e-4
+      for (let j = 0; j < 2; j++) {
+        const a = OARM + j * 2, g = j || !gl ? bars : gl * 2 - 1, q = gl > gr ? LP : K, i = q === K ? j * 3 : 0
+        if (g <= 0) continue
+        k.punkt(BROST, LED[a][0], LED[a][1] - LED[BROST][1] + p[AXEL], 0, pt)
+        const x = q[i] - pt[0], y = q[i + 1] - pt[1], z = q[i + 2] - pt[2], l = hypot(x, y, z), over = (l - 0.1915 * s) * g
+        if (over > mest) { mest = over; rk[0] = (x / l) * over; rk[1] = (y / l) * over; rk[2] = (z / l) * over }
+      }
+      if (mest <= 1e-4) break
+      ox += rk[0]; oy += rk[1]; oz += rk[2]
+    }
+    k.hang(HUVUD, BROST, p[NP] - b[1] * blick, p[NYA] + b[0] * 0.66 * blick, p[NR] + lut * 0.6, 1 / S.bred, 1, 1 / S.bred, 0, 0, p[HALS])
 
     // Luvan släpar efter huvudet
     k.punkt(HUVUD, TOFS[0] - LED[HUVUD][0], TOFS[1] - LED[HUVUD][1], TOFS[2] - LED[HUVUD][2], pt)
@@ -259,7 +327,7 @@ export class Nisse {
       k.hang(led, foralder, (y * rk[2] - z * rk[1]) * q, (z * rk[0] - x * rk[2]) * q, (x * rk[1] - y * rk[0]) * q)
     }
     vrid(LUVA, 0.45, HUVUD); vrid(TOPP, 0.62, LUVA)
-    k.hang(SKAGG, HUVUD, max(-0.35, min(0.5, rk[1] * 1.6 - p[NP] * 0.35)), 0, rk[0] * 1.2, S.skagg || 0.0001)
+    k.hang(SKAGG, HUVUD, max(-0.35, min(0.5 + p[HALS] * 14, rk[1] * 1.6 - p[NP] * 0.35 + p[HALS] * 14)), 0, rk[0] * 1.2, S.skagg || 0.0001, (S.skagg || 0.0001) * (1 - p[SKAGGET]))
     // Flätorna svänger som en pendel under öronen
     k.punkt(HUVUD, 0, -0.03, 0.02, pt); const F = this.#flat
     F.folj(pt[0], pt[1], pt[2], dt, 0.09 * s)
@@ -271,25 +339,34 @@ export class Nisse {
     const lock = this.#blink < 0 ? 0.1 + 0.9 * abs(1 + this.#blink / 0.065) : 1
     k.hang(OGON, HUVUD, 0, 0, 0, 1, max(0.1, min(1, lock)) * (1 - p[KIKV] * 0.2), 1, b[0] * 0.004, b[1] * 0.004, 0)
     // Kjolen: vaggar med höften och slår bakåt i språnget
-    k.hang(KJOL, HOFT, -p[HP] * 0.8 + bara * (0.1 + 0.09 * sin(2 * TVA * this.#u)) + p[HY] * -0.5, 0, sin(TVA * this.#u) * 0.07 * min(1, v) * (rorsig ? 1 : 0), S.bred * (1 + bara * 0.05), 1 - 0.45 * (w[7] / summa) - 0.2 * bara, S.bred * (1 + bara * 0.2 + 0.2 * (w[ISMYG] / summa)))
+    k.hang(KJOL, HOFT, -p[HP] * 0.8 + bara * (0.1 + 0.09 * sin(2 * TVA * this.#u)) + p[HY] * -0.5 + p[KJ], 0, sin(TVA * this.#u) * 0.07 * min(1, v) * (rorsig ? 1 : 0), S.bred * (1 + bara * 0.05), 1 - 0.45 * (w[7] / summa) - 0.2 * bara, S.bred * (1 + bara * 0.2 + 0.2 * (w[ISMYG] / summa)))
 
     // Armar och ben: axeln och höften ger platsen, handen och foten målet
     for (let j = 0; j < 2; j++) {
       const y = j ? -1 : 1, a = OARM + j * 2, h = V + j * 3, ax = LED[a][0], ay = LED[a][1] - LED[BROST][1]
-      k.punkt(BROST, ax, ay, 0, pt); k.punkt(BROST, ax + p[h] / S.bred, ay + p[h + 1], p[h + 2] / S.bred, pt, 3); k.riktning(BROST, y * 0.55 * p[AV + j], -0.62, -0.62, rk)
+      k.punkt(BROST, ax, ay + p[AXEL], 0, pt); k.punkt(BROST, ax + p[h] / S.bred, ay + p[h + 1], p[h + 2] / S.bred, pt, 3)
+      if (gr) for (let n = 0; n < 3; n++) pt[3 + n] = bland(pt[3 + n], K[j * 3 + n], gr)
+      if (gl && !j) for (let n = 0; n < 3; n++) pt[3 + n] = bland(pt[3 + n], LP[n], gl)
+      k.riktning(BROST, y * 0.55 * p[AV + j], -0.62, -0.62, rk)
       k.boj(a, a + 1, pt, 0, pt[3], pt[4], pt[5], rk[0], rk[1], rk[2], OL * s, UL * s, s, -1, hand, j * 3)
       const l = LAR + j * 3, o = FVX + j * 4, lx = LED[l][0], pit = p[o + 3], ca = cos(pit), sa = sin(pit), cy = cos(this.yaw), sy = sin(this.yaw)
       // p pekar ut trampdynan: ankeln vrids upp kring den när hälen lyfter
       const fx = p[o], fz = p[o + 2] - TRAMP * ca + ANKEL * sa, fy = p[o + 1] + ANKEL * ca + TRAMP * max(0, sa) + 0.002
       k.punkt(HOFT, lx, 0, 0, pt)
-      k.boj(l, l + 1, pt, 0, this.x + (cy * fx + sy * fz) * s, this.y + fy * s, this.z + (cy * fz - sy * fx) * s, sy + cy * y * 0.22, 0.12, cy - sy * y * 0.22, LL * s, SL * s, s, 1, fot, j * 3)
+      k.boj(l, l + 1, pt, 0, rx + (cy * fx + sy * fz) * s, golv + fy * s, rz + (cy * fz - sy * fx) * s, sy + cy * y * 0.22, 0.12, cy - sy * y * 0.22, LL * s, SL * s, s, 1, fot, j * 3)
       const ut = y * 0.16, fram = hypot(sy, cy)
       k.lem(l + 2, fot[j * 3], fot[j * 3 + 1], fot[j * 3 + 2], -sy * sa / fram, -ca, -cy * sa / fram, (sy + cy * ut) * ca, -sa, (cy - sy * ut) * ca, s)
       this.fotplats[j * 3] = this.x + (cy * p[o] + sy * p[o + 2]) * s; this.fotplats[j * 3 + 1] = this.y; this.fotplats[j * 3 + 2] = this.z + (cy * p[o + 2] - sy * p[o]) * s
     }
     // Lyktan dinglar i handen
     const L = this.lampa, hv = hand
-    if (bar) {
+    if (nere) {
+      // Den står på snön bredvid medan båda händerna behövs
+      this.#dingel.borja()
+      k.lem(LYKTA, LP[0], LP[1], LP[2], 0, -1, 0, syaw, 0, cyaw, s)
+      this.#glans = mot(this.#glans, 0.86 + 0.16 * sin(t * 13.1 + this.#fas) * sin(t * 7.7) + 0.08 * sin(t * 31), 14, dt)
+      L[0] = LP[0]; L[1] = LP[1] - 0.08 * s; L[2] = LP[2]; L[3] = this.#glans
+    } else if (bar) {
       const D = this.#dingel, l = 0.08 * s
       D.folj(hv[0], hv[1] - l, hv[2], dt, l * 0.8)
       const dx = D.p[0] - hv[0], dy = min(-0.3 * l, D.p[1] - hv[1]), dz = D.p[2] - hv[2]
@@ -309,6 +386,8 @@ export class Nisse {
     const kv = p[KIKV] > 0.02 ? p[KIKV] : 0.0001
     k.punkt(HUVUD, -0.03, LED[OGON][1] - LED[HUVUD][1], 0.083, pt); k.riktning(HUVUD, 0, -1, 0, rk); k.riktning(HUVUD, 0.05, 0, 1, pt, 3)
     k.lem(KIKARE, bland(hand[3], pt[0], steg(0.4, 0.9, kv)), bland(hand[4], pt[1], steg(0.4, 0.9, kv)), bland(hand[5], pt[2], steg(0.4, 0.9, kv)), rk[0], rk[1], rk[2], pt[3], pt[4], pt[5], s * kv)
+    // Ljuset inifrån rummet, när ansiktet är framme vid rutan. Släpper den taget slocknar det fort, annars far lampan förbi skorna på väg till lyktan
+    this.#inne = hg?.fas === HANGER ? mot(this.#inne, 0.45 + 0.55 * hg.u, 5, dt) : mot(this.#inne, 0, 18, dt)
     this.#ny = false
   }
   skriv(ut: Float32Array, i: number) {
@@ -316,6 +395,11 @@ export class Nisse {
     this.#sk.skriv(ut, r)
     ut.set(this.#palett, (r + PALETT) * 4)
     ut[o] = L[0]; ut[o + 1] = L[1]; ut[o + 2] = L[2]; ut[o + 3] = L[3] * 0.05
+    if (this.#inne > 0.01) {
+      // Samma lampa lyser från fönstret i stället: en halvmeter in och en bit upp
+      const K = this.kant, a = this.#inne, sy = sin(this.yaw), cy = cos(this.yaw)
+      ut[o] = bland(ut[o], (K[0] + K[3]) / 2 + sy * 0.42, a); ut[o + 1] = bland(ut[o + 1], K[1] + 0.34, a); ut[o + 2] = bland(ut[o + 2], (K[2] + K[5]) / 2 + cy * 0.42, a); ut[o + 3] = bland(ut[o + 3], 0.17, a)
+    }
     const q = (r + REGLAGE) * 4
     ut[q] = 0; ut[q + 1] = 0.34; ut[q + 2] = 0.05; ut[q + 3] = 0
   }

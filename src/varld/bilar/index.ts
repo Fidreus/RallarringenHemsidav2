@@ -4,12 +4,12 @@ import { niva } from '../mark/hojd'
 import { placera66 } from '../plats'
 import { BILAR } from '../tomt'
 import type { Del, Sammanhang } from '../typer'
-import { laddaBil, type Bil, type BilModell } from './bil'
+import { laddaBil, type Bil } from './bil'
 
 export { BILMATT, laddaBil, type Bil, type BilModell } from './bil'
 
 export async function skapaBilar(ctx: Sammanhang): Promise<Del> {
-  const grupp = placera66(new Group()), namn = Object.keys(BILAR) as BilModell[], bilar: Bil[] = [], skuggor: Object3D[] = []
+  const grupp = placera66(new Group()), namn = Object.keys(BILAR) as (keyof typeof BILAR)[], bilar: Bil[] = [], skuggor: Object3D[] = []
   const svar = await Promise.allSettled(namn.map((m) => laddaBil(m, ctx)))
   svar.forEach((s, i) => {
     if (s.status === 'rejected') return console.error(`Bilen ${namn[i]} kunde inte laddas`, s.reason)

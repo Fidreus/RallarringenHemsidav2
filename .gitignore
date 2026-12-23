@@ -4,3 +4,4 @@ dist/
 *.local
 *.blend1
 __pycache__/
+.env

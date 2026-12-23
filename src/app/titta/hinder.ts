@@ -1,9 +1,11 @@
 /** Håller kameran ovan marken och utanför hus, häckar och bilar på hela gatan. In och ut i världen, meter. Nr 66 räknas i sin husram. */
 import karta from '../../../data/karta.json'
 import gatukarta from '../../../data/gatukarta.json'
+import { BILMATT } from '../../varld/bilar/matt'
+import { GRANNBILAR } from '../../varld/bilar/platser'
 import { EGNA, GEMENSAMT, TOMTER } from '../../varld/gata/data'
 import { hojd } from '../../varld/gata/hojd'
-import { HINDER, tillHinder } from '../../varld/gata/prylar/hinder'
+import { HINDER, tillHinder, type Hinder } from '../../varld/gata/prylar/hinder'
 import { tillHus66, tillVarld } from '../../varld/plats'
 import { BILAR, HACK, KLOTBUSKE, PLANTERING_68, type Rekt } from '../../varld/tomt'
 import { MATT, takhojd } from '../../varld/hus/matt'
@@ -42,8 +44,9 @@ const HUSEN = karta.byggnader.filter((b) => b.nr !== 66 && b.horTill !== 66).map
   .filter(({ r }) => r.x1 > gatan.x0 - 60 && r.x0 < gatan.x1 + 60 && r.z1 > gatan.z0 - 60 && r.z0 < gatan.z1 + 60)
 const HUSKANT = 3.8, HACKKANT = 1.1
 const HACKAR = [...TOMTER.filter((t) => !EGNA.has(t.nr)), GEMENSAMT].flatMap((t) => t.hackar).map((h) => ({ linje: h.linje, r: lada(h.linje), halv: (h.bredd ?? 0.8) / 2, h: h.hojd + 0.4 }))
-/** Staket, murar, stenar och möbler. Stolpar är så smala att kameran får gå förbi dem, och det som är lägre än kamerans lägsta höjd syns inte. */
-const PRYLAR = HINDER.filter((h) => h.h > 0.3 && h.h < 2.55 && h.slag !== 'skylt').map((h) => ({ h, r: h.form === 'cirkel' ? h.r : Math.hypot(h.l, h.b) / 2, over: h.h + 0.35 }))
+const BILARNA = GRANNBILAR.map(({ modell, x, z, yaw }): Hinder => { const m = BILMATT[modell]; return { form: 'rekt', slag: 'mobel', x, z, l: m.langd, b: m.bredd, v: Math.atan2(Math.cos(yaw), Math.sin(yaw)), h: m.hojd } })
+/** Staket, murar, stenar, möbler och grannarnas bilar. Stolpar är så smala att kameran får gå förbi dem, och det som är lägre än kamerans lägsta höjd syns inte. */
+const PRYLAR = [...HINDER, ...BILARNA].filter((h) => h.h > 0.3 && h.h < 2.55 && h.slag !== 'skylt').map((h) => ({ h, r: h.form === 'cirkel' ? h.r : Math.hypot(h.l, h.b) / 2, over: h.h + 0.35 }))
 const PRYLKANT = 0.9
 
 const klam = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))

@@ -450,6 +450,12 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
   polar.renderOrder = 3
   stad.push(gPol)
   const gast = skapaGast(bana, ctx.lage === 'jul', n, (namn, g) => { stad.push(g); return rorlig(namn, g, mSak, 1) })
+  // Märket ovanför Sigge: skylten i litet format, svävande, så att han syns även bakom en kart
+  const mf = new Form(!n)
+  mf.lada(0.74, 0.53, 0.03, new Matrix4(), { farg: 0x2a201a, grov: 0.6 }, 0.006)
+  for (const v of [0, PI]) mf.bild(0.71, 0.507, RUTA.sigge, new Matrix4().makeRotationY(v).multiply(flytt(0, 0, 0.018)), { farg: 0xffffff, grov: 0.45, glod: 0.75 })
+  const gMarke = mf.klar(), marke = rorlig('siggemärke', gMarke, mSak, 1)
+  stad.push(gMarke)
   const flackar = new Flackar(antalP + antalB + MAXFOREMAL + 2), sist = flackar.mesh.count - 2 // sedan gästens, och ringen runt Sigge
   grupp.add(flackar.mesh)
   grupp.updateMatrixWorld(true)
@@ -552,7 +558,14 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
     const S = lopp.sigge, puls = 0.5 + 0.5 * sin(klocka * 5.5)
     ute += ((S?.ute ? 1 : 0) - ute) * (1 - Math.exp(-5 * dt))
     uBlink.value = ute * (puls > 0.5 ? 1 : 0.05) * (0.7 + 0.5 * (uNatt.value as number))
-    if (S && ute > 0.02) { const x = S.x - S.vx * bak, z = S.z - S.vz * bak; lutning(bana, x, z); flackar.satt(sist + 1, x, bana.hojd(x, z) + snodjup(x, z), z, ute * (0.92 + 0.06 * puls), ute * (0.75 + 0.35 * puls), 0, 1, LUT.x, LUT.z) } else flackar.satt(sist + 1, 0, LAGST, 0, 0, 0, 0)
+    if (S && ute > 0.02) {
+      const x = S.x - S.vx * bak, z = S.z - S.vz * bak, langs = bana.punkt(S.s, 0, SIGGEP).rikt
+      lutning(bana, x, z)
+      flackar.satt(sist + 1, x, bana.hojd(x, z) + snodjup(x, z), z, ute * (0.92 + 0.06 * puls), ute * (0.75 + 0.35 * puls), 0, 1, LUT.x, LUT.z)
+      const m = min(1, ute * 1.05), gung = sin(klocka * 2.6)
+      satt(marke, 0, x, bana.hojd(x, z) + 1.32 + 0.05 * gung, z, 0, langs + 0.12 * sin(klocka * 1.7), 0.04 * gung, m)
+    } else { flackar.satt(sist + 1, 0, LAGST, 0, 0, 0, 0); marke.setMatrixAt(0, EJ) }
+    marke.instanceMatrix.needsUpdate = true
     bollar.instanceMatrix.needsUpdate = polar.instanceMatrix.needsUpdate = klipp.instanceMatrix.needsUpdate = true
   }
 
@@ -561,5 +574,6 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
     kasta() { grupp.removeFromParent(); karta.kasta(); flackar.kasta(); for (const s of stad) s.dispose() }
   }
 }
+const SIGGEP = { x: 0, z: 0, rikt: 0 }
 /** Pölens halva bredd i meter. */
 const POLR = 1.35
