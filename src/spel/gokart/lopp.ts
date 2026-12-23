@@ -15,6 +15,7 @@ import { skapaBana } from './bana'
 import { TURBOFART, nyKart, skapaFysik, vinkel } from './fysik'
 import { skapaForare, type Synfalt } from './forare'
 import { TRE, skapaSaker } from './saker'
+import { skapaSiggerunda } from './sigge'
 import { FORARE, STEG, TOPPFART, type Bana, type Fas, type ForarId, type Handelse, type Kart, type Lopp, type Loppval, type Spoke, type Styrning } from './typer'
 import { slump } from '../../varld/slump'
 
@@ -56,6 +57,8 @@ export function minstaTider(b: Bana, varv: number) {
 export interface Extra {
   /** Även kart 0 körs av datorn: för provkörningar, eller ett lopp att titta på bakom menyn. */
   dator?: boolean
+  /** Ett lopp utan Sigge, för jämförelser i proven. */
+  utanSigge?: boolean
 }
 
 /** Det loppet minns om en kart. */
@@ -82,6 +85,7 @@ interface Minne {
 export function skapaLopp(val: Loppval, bana: Bana = skapaBana(val.arstid, val.lage), extra: Extra = {}): Lopp {
   const rnd = slump(val.fro), tavling = val.lage === 'lopp', fri = val.lage === 'fri', L = bana.langd
   const fysik = skapaFysik(bana, { arstid: val.arstid, hjalpratt: val.hjalpratt }), saker = skapaSaker(bana, fysik, { lage: val.lage, svarighet: val.svarighet }, rnd)
+  const katt = extra.utanSigge ? null : skapaSiggerunda(bana, val.lage, tavling ? val.varv : 1, slump(val.fro + 1414)), sigge = (fysik.fredad = katt?.lage ?? null)
   const gang = skapaForare(bana, { arstid: val.arstid, svarighet: val.svarighet, fro: val.fro })
   const varv = (d: number) => { d %= L; return d > L / 2 ? d - L : d < -L / 2 ? d + L : d }
 
@@ -103,7 +107,7 @@ export function skapaLopp(val: Loppval, bana: Bana = skapaBana(val.arstid, val.l
   let ut: Handelse[] = [], gamla: Handelse[] = []
   const tid = () => nu * STEG
   const hittade = bana.gomda.map(() => false)
-  const syn: Synfalt = { karts, foremal: saker.foremal, paket: saker.paket, traffad: saker.traffad, tid: 0, manniska: extra.dator ? null : jag }
+  const syn: Synfalt = { karts, foremal: saker.foremal, paket: saker.paket, traffad: saker.traffad, tid: 0, manniska: extra.dator ? null : jag, sigge }
 
   // --- Styrningen ----------------------------------------------------------------------------------------------------
   const TOMMA: Styrning = { styr: 0, gas: 0, broms: 0, sladd: false, sak: false, bakat: false, tillbaka: false }, vantar: Styrning = { ...TOMMA }, rullar: Styrning = { ...TOMMA, broms: 0.25 }
@@ -134,14 +138,16 @@ export function skapaLopp(val: Loppval, bana: Bana = skapaBana(val.arstid, val.l
   const ledigt = (k: Kart, x: number, z: number, r: number) => {
     for (const o of karts) if (o !== k && Math.hypot(o.x - x, o.z - z) < r) return false
     for (const f of saker.foremal) if (f.slag === 'pol' && Math.hypot(f.x - x, f.z - z) < 2.2) return false
+    if (sigge && Math.hypot(sigge.x - x, sigge.z - z) < 3.5) return false
     return true
   }
   function lyft(k: Kart) {
     const m = minnen[k.id]
     if (fri) {
       // Där man senast körde på asfalten, en liten stund innan det gick fel
-      const p = m.plats[0] ?? bana.start[0]
+      let p = m.plats[0] ?? bana.start[0]
       m.plats.length = Math.min(1, m.plats.length) // den platsen är bra, spara den om det går fel igen
+      if (sigge && Math.hypot(sigge.x - p.x, sigge.z - p.z) < 3) p = bana.punkt(sigge.s - 6) // om inte Sigge satt sig där
       fysik.placera(k, p.x, p.z, p.rikt)
     } else {
       let s = m.vags - 1.5
@@ -287,7 +293,7 @@ export function skapaLopp(val: Loppval, bana: Bana = skapaBana(val.arstid, val.l
   rangordna()
   stegSpoke()
   return {
-    val, bana, karts, foremal: saker.foremal, losa: fysik.losa, paket: saker.paket, hittade, ordning,
+    val, bana, karts, sigge, foremal: saker.foremal, losa: fysik.losa, paket: saker.paket, hittade, ordning,
     get fas() { return fas },
     get tid() { return tid() },
     get spokeLage() { return spokeSyns ? S : null },
@@ -324,6 +330,7 @@ export function skapaLopp(val: Loppval, bana: Bana = skapaBana(val.arstid, val.l
         m.sak = s.sak
       }
 
+      katt?.steg(karts, fas === 'kor' || fas === 'mal')
       fysik.steg(karts, styrningar, ut)
       if (igang) {
         for (const k of karts) { rakna(k); passa(k, styrningar[k.id]) }

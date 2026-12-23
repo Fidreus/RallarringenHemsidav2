@@ -7,7 +7,7 @@
  *
  * Ingen träff kostar mer än en dryg sekund, den som just träffats är fredad en stund, och reflexvästen stoppar allt.
  */
-import { korsar, tryckUt, vinkel, type Fysik } from './fysik'
+import { korsar, studsa, tryckUt, vinkel, type Fysik } from './fysik'
 import { STEG, type Bana, type Foremal, type Handelse, type Kart, type Narmast, type SakId, type Spellage, type Svarighet } from './typer'
 
 // --- Talen -----------------------------------------------------------------------------------------
@@ -203,6 +203,7 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
     // Studsar i låga skutt längs vägen, så att den alltid är i höjd med kartarna
     if (f.y < g) { f.y = g; f.vy = 2.1; f.vx *= 0.97; f.vz *= 0.97 }
     if (tryckUt(bana, f, BOLLR, f.y - g + BOLLR, 3.4)) { if (++f.rakna > BOLLSTUDSAR) return false; f.liv = Math.min(f.liv, 2) }
+    if (fysik.fredad && studsa(fysik.fredad, f, BOLLR)) f.offer = -1
     if (fart < 4) return false
     f.rikt = Math.atan2(-f.vx, -f.vz)
     if (fysik.stot(f.x, f.y - BOLLR, f.z, BOLLR, f.vx * 0.5, f.vz * 0.5, f.agare, ut)) return false
@@ -214,6 +215,9 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
   }
 
   function stegPol(f: Sak, karts: readonly Kart[], tid: number, ut: Handelse[]) {
+    // En fläck där Sigge vill sitta glider undan
+    const S = fysik.fredad
+    if (S) { const dx = f.x - S.x, dz = f.z - S.z, d = Math.hypot(dx, dz) || 1; if (d < POLR + 0.5) { f.x += (dx / d) * 2 * STEG; f.z += (dz / d) * 2 * STEG } }
     // Den sista stunden torkar den upp. Den som skuttar klarar sig, och den som har väst
     if (f.liv < 0.7) return true
     for (const k of karts) {
@@ -249,6 +253,10 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
     f.vz = -Math.cos(f.rikt) * f.fart
     f.x += f.vx * STEG
     f.z += f.vz * STEG
+    // Runt Sigge i en båge i god tid, och studsar den ändå blir det åt sidan
+    const S = fysik.fredad, bort = S && Math.hypot(S.x - f.x, S.z - f.z)
+    if (S && bort! < 7) { const a = vinkel(Math.atan2(f.x - S.x, f.z - S.z) - f.rikt); if (Math.abs(a) < 0.9 && bort! * Math.abs(Math.sin(a)) < 1.5) f.rikt = vinkel(f.rikt - (a < 0 ? -1 : 1) * 5 * STEG) }
+    if (S && studsa(S, f, 0.35)) f.rikt = Math.atan2(-f.vx, -f.vz)
     if (tryckUt(bana, f, 0.35, 0, 0)) { f.rikt = Math.atan2(-f.vx, -f.vz); f.fart = Math.max(5, Math.hypot(f.vx, f.vz)) }
     f.y = bana.hojd(f.x, f.z)
     fysik.stot(f.x, f.y, f.z, 0.35, f.vx * 0.5, f.vz * 0.5, f.agare, ut)

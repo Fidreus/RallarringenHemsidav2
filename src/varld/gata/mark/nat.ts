@@ -47,7 +47,7 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
   await paus()
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const n = j * nx + i, d = vagnara[n], ytter = avstRekt(x0 + i, z0 + j, inre) > 0, w = urRam(x0 + i + 0.5, z0 + j + 0.5)
-    vill[n] = Math.min(vill[n], ytter ? (d < 1 ? (hog ? 8 : 16) : 32) : d < 9 ? (hog ? 2 : 4) : d < (hog ? 24 : 14) ? 4 : 8, vallruta(w[0], w[1], hog))
+    vill[n] = Math.min(vill[n], ytter ? (d < 1 ? (hog ? 8 : 16) : 32) : d < 9 ? (hog ? 2 : 4) : d < (hog ? 24 : 14) ? 4 : 8, vallruta(w[0], w[1], kval))
   }
   /** Minsta önskade ruta och alla ytslag inom en stor ruta. */
   const samla = (X: number, Z: number, s: number): [number, number] => {
@@ -71,7 +71,7 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
     if (s <= FIN) return false
     if (s > (s >= 1 ? samla(X, Z, s)[0] : vill[(Math.floor(Z) - z0) * nx + Math.floor(X) - x0])) return true
     // Husen, häckarna och stolparna står på hojd(x, z): nätet får inte avvika så att de svävar eller sjunker
-    return s > 1 && fel(X, Z, s) > (hog ? 0.02 : 0.06) * (avstRekt(X + s / 2, Z + s / 2, inre) > 0 ? 6 : 1)
+    return s > 1 && fel(X, Z, s) > (hog ? 0.02 : 0.06) * (avstRekt(X + s / 2, Z + s / 2, inre) > 0 ? 6 : ovardat(...urRam(X + s / 2, Z + s / 2)) > 0.3 ? (hog ? 4 : 5.5) : 1)
   }
   const inuti = (L: number, i: number, j: number) => { const s = sida(L), X = i * s - HALV, Z = j * s - HALV; return X >= hal.x0 && X + s <= hal.x1 && Z >= hal.z0 && Z + s <= hal.z1 }
   const i_ = (L: number, i: number, j: number, r: Hal, helt: boolean) => { const s = sida(L), X = i * s - HALV, Z = j * s - HALV; return helt ? X >= r.x0 && X + s <= r.x1 && Z >= r.z0 && Z + s <= r.z1 : X < r.x1 && X + s > r.x0 && Z < r.z1 && Z + s > r.z0 }

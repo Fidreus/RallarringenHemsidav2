@@ -16,7 +16,7 @@
  */
 import type { Lage } from '../../varld/typer'
 import {
-  FORARE, STEG, TOPPFART, type Bana, type ForarId, type Handelse, type Kart, type Losdel, type LosdelLage, type Narmast, type Stolpe, type Styrning, type Underlag, type Vagg
+  FORARE, STEG, TOPPFART, type Bana, type ForarId, type Handelse, type Kart, type Losdel, type LosdelLage, type Narmast, type SiggeLage, type Stolpe, type Styrning, type Underlag, type Vagg
 } from './typer'
 
 // --- Talen -----------------------------------------------------------------------------------------
@@ -60,6 +60,12 @@ const HJALPMINST = 0.6 //     så mycket av ratten har hjälpratten alltid, så 
 const HJALPFART = 10.5
 const KILAD = 0.35 //         sekunder stilla mot en vägg med gasen nere, sedan vrider sig karten loss
 const SUGTID = 1 //           sekunder bakom någon innan suget ger en liten turbo
+/** Sigge: så nära honom kommer axlarnas mitt aldrig, i luften inte heller. Kroppen är då minst sju decimeter bort. */
+export const SIGGER = 1.3
+/** Den som är på väg rakt på (inom så många meter från mitt på) i fart bromsar av sig själv och sladdar ett varv runt honom. Det kostar ungefär en sekund. */
+const VAJ = 1, VAJMINST = 6, VAJFART = 5.2, VAJBROMS = 42, VAJTID = 0.95, VAJRADIE = 1.95
+/** Så nära ska axeln komma, och så fort ska det gå, för att det ska vara tätt förbi. Turbon man får för det. */
+const SPINNER = 1.8, SPINNFART = 8, SPINNTURBO = 0.6
 
 interface Yta { grepp: number; topp: number; drag: number }
 /** Sidan om asfalten ska kosta, men aldrig stoppa. Turbo tar bort två tredjedelar av bromsningen. */
@@ -109,6 +115,16 @@ export function ratt(k: Kart, gir: number, arstid: Lage): number {
   return Math.sign(u) * ((-0.62 + Math.sqrt(0.3844 + 1.52 * Math.abs(u))) / 0.76)
 }
 
+/** Så långt från honom ska kartens mitt vara när man kör förbi. */
+export const FORBI = 1.95
+/** Smidigaste sidan att sikta på i sträckan `s` för den som är vid `k`, om man helst vill till `vill`. För hjälpratten och provens förare. */
+export function runtSigge(S: Pick<SiggeLage, 's' | 'sida'>, langd: number, k: { s: number; sida: number }, s: number, vill: number) {
+  const varv = (d: number) => { d %= langd; return d > langd / 2 ? d - langd : d < -langd / 2 ? d + langd : d }, kvar = varv(S.s - k.s)
+  if (kvar < -1.5 || kvar > 32) return vill
+  const sida = S.sida > 1.1 ? -1 : S.sida < -1.1 ? 1 : k.sida > S.sida ? 1 : -1, grans = S.sida + sida * (FORBI - Math.max(0, varv(S.s - s) - 2) * 0.18)
+  return sida > 0 ? Math.max(vill, grans) : Math.min(vill, grans)
+}
+
 // --- Kartarna ----------------------------------------------------------------------------------------
 
 export function nyKart(id: number, forare: ForarId, manniska: boolean, plats: { x: number; z: number; rikt: number }): Kart {
@@ -126,16 +142,23 @@ interface Minne {
   snurrtid: number; snurrfran: number; krockvila: number; knuffvila: number; plattvila: number; bakvand: number; spinn: number; accel: number; x0: number; z0: number
   /** Så länge karten stått och tryckt mot en vägg, och åt vilket håll väggarna trycker tillbaka. */
   kil: number; kx: number; kz: number
+  /** Snurrets hela vinkel, och åt vilket håll karten sladdar runt Sigge (0 = vanligt snurr). */
+  varv: number; vaj: number
+  /** Närmast honom den här gången, om den störde honom, och vilket av hans besök som redan är räknat. */
+  katt: number; stord: boolean; kattbesok: number
 }
 const nyttMinne = (): Minne => ({
   gir: 0, knapp: false, nar: { s: 0, sida: 0, i: -1 }, hopp: false, trick: false, hogt: 0, over: false, markvy: 0, lufttid: 0,
-  snurrtid: 0, snurrfran: 0, krockvila: 0, knuffvila: 0, plattvila: 0, bakvand: 0, spinn: 0, accel: 0, x0: NaN, z0: NaN, kil: 0, kx: 0, kz: 0
+  snurrtid: 0, snurrfran: 0, krockvila: 0, knuffvila: 0, plattvila: 0, bakvand: 0, spinn: 0, accel: 0, x0: NaN, z0: NaN, kil: 0, kx: 0, kz: 0,
+  varv: 2 * Math.PI, vaj: 0, katt: 99, stord: false, kattbesok: 0
 })
 /** Lös sak i rörelse. */
 interface Lost extends LosdelLage { slag: Losdel['slag']; x0: number; z0: number; rikt: number; vx: number; vy: number; vz: number; gx: number; gy: number; gz: number; ror: boolean; borta: number }
 
 export interface FysikVal { arstid: Lage; hjalpratt?: boolean }
 export interface Fysik {
+  /** Sigge. Ingen kart kommer in i ringen runt honom, vad den än gör. */
+  fredad: SiggeLage | null
   /** Koner, kartonger, bollar ... med läge just nu. */
   readonly losa: readonly LosdelLage[]
   /** Flyttar allt ett steg. Händelser läggs till sist i `ut`. */
@@ -201,9 +224,21 @@ function ut(p: Kropp, dx: number, dz: number, r: number, slag: string, studs: nu
   if (-vn > traff.fart || traff.fart < 0) { traff.slag = slag; traff.nx = nx; traff.nz = nz; traff.djup = r - d; traff.fart = Math.max(0, -vn) }
 }
 
+/** Det som kastas eller rullar studsar mjukt på en osynlig ring runt Sigge. Ger true när det studsade. */
+export function studsa(S: { x: number; z: number }, p: Kropp, r: number, ring = 0.75) {
+  const dx = p.x - S.x, dz = p.z - S.z, d = Math.hypot(dx, dz), R = ring + r
+  if (d >= R) return false
+  const nx = d > 1e-6 ? dx / d : 1, nz = d > 1e-6 ? dz / d : 0, vn = p.vx * nx + p.vz * nz
+  p.x += nx * (R - d); p.z += nz * (R - d)
+  if (vn >= 0) return false
+  p.vx -= 1.7 * nx * vn; p.vz -= 1.7 * nz * vn
+  return true
+}
+
 export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
   const ytor = YTOR[val.arstid], vinter = val.arstid === 'jul', minnen: Minne[] = [], P = { x: 0, z: 0, rikt: 0 }
   const minne = (k: Kart) => (minnen[k.id] ??= nyttMinne())
+  let katt: SiggeLage | null = null
   const losa: Lost[] = bana.losa.filter((l) => !l.bara || l.bara === val.arstid).map((l) => ({
     id: l.id, slag: l.slag, x: l.x, y: 0, z: l.z, rx: 0, ry: l.rikt, rz: 0, hel: true, x0: l.x, z0: l.z, rikt: l.rikt, vx: 0, vy: 0, vz: 0, gx: 0, gy: 0, gz: 0, ror: false, borta: 0
   }))
@@ -234,6 +269,8 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
     const m = minne(k)
     k.snurr = m.snurrtid = sek
     m.snurrfran = k.rikt
+    m.varv = 2 * Math.PI
+    m.vaj = 0
     k.turbo = 0
     slappSladd(k, null)
   }
@@ -250,7 +287,7 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
     const n = bana.punkter.length, p = bana.punkter[m.nar.i < 0 ? 0 : m.nar.i]
     if (k.sladd || st.broms > 0.1 || k.fart < 1 || Math.abs(k.sida) > 9 || k.felhall) return
     const fram = 3 + 0.42 * k.fart, ds = bana.langd / n, q = bana.punkter[Math.floor((k.s + fram) / ds) % n]
-    bana.punkt(k.s + fram, q.spar, P)
+    bana.punkt(k.s + fram, katt ? runtSigge(katt, bana.langd, k, k.s + fram, q.spar) : q.spar, P)
     const dx = P.x - k.x, dz = P.z - k.z, d = Math.hypot(dx, dz) || 1, fel = vinkel(Math.atan2(-dx, -dz) - k.rikt)
     if (Math.abs(fel) > 2) return
     const auto = klamp((-(2 * Math.sin(fel)) / d) * k.fart / maxGir(k.fart, ytor[k.underlag].grepp) * 1.15, -1, 1)
@@ -306,10 +343,10 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
 
     // Nosen
     if (snurrar) {
-      if (m.snurrtid <= 0) { m.snurrtid = k.snurr; m.snurrfran = k.rikt }
+      if (m.snurrtid <= 0) { m.snurrtid = k.snurr; m.snurrfran = k.rikt; m.varv = 2 * Math.PI; m.vaj = 0 }
       k.snurr = Math.max(0, k.snurr - dt)
       const t = 1 - k.snurr / m.snurrtid
-      k.rikt = vinkel(m.snurrfran + 2 * Math.PI * (1 - (1 - t) ** 2.2))
+      k.rikt = vinkel(m.snurrfran + m.varv * (1 - (1 - t) ** 2.2))
       if (!k.snurr) m.snurrtid = 0
       m.gir = 0
     } else {
@@ -328,7 +365,8 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
     fx = -Math.sin(k.rikt); fz = -Math.cos(k.rikt)
     F = k.vx * fx + k.vz * fz; H = k.vx * -fz + k.vz * fx
     const F0 = F
-    if (snurrar) { const d = Math.exp(-1.9 * dt); k.vx *= d; k.vz *= d } else if (flyger) {
+    if (snurrar && m.vaj && katt) runt(k, m, katt)
+    else if (snurrar) { const d = Math.exp(-1.9 * dt); k.vx *= d; k.vz *= d } else if (flyger) {
       // I luften går det att sikta lite, inte mer
       const a = -m.gir * 0.35 * dt, c = Math.cos(a), s = Math.sin(a), vx = k.vx * c + k.vz * s
       k.vz = -k.vx * s + k.vz * c
@@ -551,6 +589,58 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
     }
   }
 
+  // --- Sigge ---------------------------------------------------------------------------------------------------------------
+  /** Sladdar runt honom: farten ner till en löpares, åt sidan tills det är fritt och sedan vidare längs banan. */
+  function runt(k: Kart, m: Minne, S: SiggeLage) {
+    const p = bana.punkter[Math.max(0, m.nar.i)], dx = k.x - S.x, dz = k.z - S.z, fram = dx * p.tx + dz * p.tz, sida = -dx * p.tz + dz * p.tx
+    const v = mot(Math.hypot(k.vx, k.vz), VAJFART, VAJBROMS * STEG), ut = fram > 0.6 ? 0 : klamp((m.vaj * VAJRADIE - sida) * 2.2, -1.35, 1.35)
+    const nu = Math.atan2(k.vz * p.tx - k.vx * p.tz, k.vx * p.tx + k.vz * p.tz), ny = nu + klamp(vinkel(ut - nu), -14 * STEG, 14 * STEG), c = Math.cos(ny), s = Math.sin(ny)
+    k.vx = (p.tx * c - p.tz * s) * v
+    k.vz = (p.tz * c + p.tx * s) * v
+  }
+  /** Karten får aldrig röra honom. Rakt på i fart: sladda runt. Snett på eller sakta: glid längs ringen. Tätt förbi utan att störa: en liten turbo. */
+  function stegFredad(k: Kart, h: Handelse[]) {
+    const S = katt!, m = minne(k), dx = S.x - k.x, dz = S.z - k.z, d2 = dx * dx + dz * dz
+    if (d2 > 196) { m.katt = 99; m.stord = false; return }
+    const v = Math.hypot(k.vx, k.vz), p = bana.punkter[Math.max(0, m.nar.i)]
+    if (v > VAJMINST && k.snurr <= 0) {
+      const fram = (dx * k.vx + dz * k.vz) / v, sida = (dx * k.vz - dz * k.vx) / v
+      if (fram > 0 && Math.abs(sida) < VAJ && fram - SIGGER - AXEL < (v * v - VAJFART * VAJFART) / (2 * VAJBROMS) + 0.5) {
+        // Åt den sida man redan lutar, om det är väg där
+        const vid = -(k.x - S.x) * p.tz + (k.z - S.z) * p.tx
+        const at = S.sida > 1.2 ? -1 : S.sida < -1.2 ? 1 : Math.abs(vid) > 0.1 ? Math.sign(vid) : k.hjul < 0 ? -1 : 1
+        snurra(k, VAJTID)
+        m.vaj = at
+        m.varv = -at * 2 * Math.PI + vinkel(Math.atan2(-p.tx, -p.tz) - k.rikt)
+        k.fred = Math.max(k.fred, VAJTID + 0.8)
+        m.stord = true
+        if (m.kattbesok !== S.besok || !S.ute) h.push({ typ: 'sigge', kart: k.id, vad: 'stopp' })
+        m.kattbesok = S.besok
+      }
+    }
+    const fx = -Math.sin(k.rikt), fz = -Math.cos(k.rikt)
+    for (let a = 1; a >= -1; a -= 2) {
+      const ex = k.x + fx * AXEL * a - S.x, ez = k.z + fz * AXEL * a - S.z, e = Math.hypot(ex, ez)
+      if (e < m.katt) m.katt = e
+      if (e >= SIGGER) continue
+      const nx = e > 1e-6 ? ex / e : 1, nz = e > 1e-6 ? ez / e : 0, vn = k.vx * nx + k.vz * nz
+      k.x += nx * (SIGGER - e)
+      k.z += nz * (SIGGER - e)
+      if (vn < 0) { k.vx -= nx * vn; k.vz -= nz * vn }
+      m.stord = true
+      if (a > 0) vridNos(k, m, nx, nz, Math.max(0, -vn), fx * nx + fz * nz, fx, fz)
+    }
+    // Förbi honom
+    if (m.katt < 98 && dx * p.tx + dz * p.tz < -0.7) {
+      if (m.katt < SPINNER && !m.stord && S.ute && !k.felhall && m.kattbesok !== S.besok && v > SPINNFART && k.snurr <= 0) {
+        m.kattbesok = S.besok
+        k.turbo = Math.max(k.turbo, SPINNTURBO)
+        h.push({ typ: 'sigge', kart: k.id, vad: 'spinner' })
+      }
+      m.stord = true // räknas en gång per förbifart
+    }
+  }
+
   /** Vindsug: ligg nära och rakt bakom någon i en sekund, så kommer en liten turbo. */
   function stegSug(karts: readonly Kart[], h: Handelse[]) {
     for (const k of karts) {
@@ -610,6 +700,7 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
           if (l.vy === 0 && v < 0.15) { l.ror = false; l.vx = l.vz = 0 }
         }
         tryckUt(bana, l, L.r, l.y - g, 2)
+        if (katt) studsa(katt, l, L.r)
       }
       if (l.borta > 0 && (l.borta -= dt) <= 0) {
         // Kommer tillbaka när ingen är i närheten
@@ -625,9 +716,12 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
 
   return {
     losa,
+    get fredad() { return katt },
+    set fredad(s) { katt = s },
     steg(karts, styrningar, h) {
       for (let i = 0; i < karts.length; i++) stegKart(karts[i], styrningar[karts[i].id] ?? TOM, h)
       stegKnuffar(karts, h)
+      if (katt) for (let i = 0; i < karts.length; i++) stegFredad(karts[i], h)
       for (let i = 0; i < karts.length; i++) hallInne(karts[i])
       stegSug(karts, h)
       stegLosa(karts, h)

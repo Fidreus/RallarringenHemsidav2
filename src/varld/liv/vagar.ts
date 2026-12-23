@@ -1,0 +1,421 @@
+/**
+ * Var man kan gå och köra: hinderfältet (avstånd till närmaste vägg, häck eller stolpe), sökaren som hittar en väg mellan två punkter,
+ * och körvägarna för bilarna. Byggs en gång per årstid. Ren räkning utan three, så att regin går att prova i node.
+ */
+import karta from '../../../data/karta.json'
+import type { Lage } from '../typer'
+import { HUSA, HUSB, iVarlden, type P2 } from '../gata/data'
+import { vaggarOchStolpar, type Pt, type Stolpe, type Vagg } from '../gata/vaggar'
+
+export const klamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
+export const mjuk = (t: number) => { const u = klamp(t); return u * u * (3 - 2 * u) }
+/** Vinkeln mellan -pi och pi. */
+export const vinkel = (a: number) => { const b = (a + Math.PI) % (Math.PI * 2); return (b < 0 ? b + Math.PI * 2 : b) - Math.PI }
+export const langd = (x: number, z: number) => Math.sqrt(x * x + z * z)
+/** Riktningen från en punkt till en annan: 0 = mot +z, växer åt +x, som rotation.y i three. */
+export const mot = (x: number, z: number, tx: number, tz: number) => Math.atan2(tx - x, tz - z)
+
+/** Husramen för nr 66 till världen. Samma tal som HUS66 i varld/plats.ts, som inte går att läsa härifrån utan three. */
+const RAM = { x: -53.092, z: 29.774, rotY: 1.647 }, C = Math.cos(RAM.rotY), S = Math.sin(RAM.rotY)
+export const ur66 = (X: number, Z: number): P2 => [X * C + Z * S + RAM.x, -X * S + Z * C + RAM.z]
+const till66 = (x: number, z: number): P2 => { const a = x - RAM.x, b = z - RAM.z; return [a * C - b * S, a * S + b * C] }
+
+// --- Gatans mittlinjer -------------------------------------------------------------------------------------------------------------
+const vag = (id: number): Pt[] => (karta.vagar as { id: number; linje: number[][] }[]).find((v) => v.id === id)!.linje.map((p) => {
+  // Kartans mittlinje ligger en halv meter fel förbi 62 till 68, som i spelets bana
+  const [X, Z] = till66(p[0], p[1])
+  return X > -20 && X < 60 && Z > 9 && Z < 11.2 ? ur66(X, 10.25) : [p[0], p[1]]
+})
+/** De nio första punkterna är slingan moturs från spetsen i söder, resten är infarten. */
+const RINGEN = vag(56087463), INFART = RINGEN.slice(8), KUNGSG = [...vag(237049105).filter((p) => p[1] < 215), ...vag(237051548).slice(1, 4)]
+export const HALVBREDD = 3.25
+/** Slingan medurs från spetsen: upp längs 66 till 56, förbi 50 till 44, och ner längs 22 till 14. */
+export const SLINGA: Pt[] = RINGEN.slice(0, 9).reverse()
+const GATOR: { l: Pt[]; b: number }[] = [{ l: RINGEN, b: HALVBREDD }, { l: vag(56087466), b: HALVBREDD }, { l: vag(56476316), b: HALVBREDD }, { l: vag(82234890), b: HALVBREDD }, { l: KUNGSG, b: 4 }]
+
+// --- Hinderfältet --------------------------------------------------------------------------------------------------------------------
+const X0 = -140, Z0 = -150, FIN = 0.25, NX = 1040, NZ = 1140, LANGST = 1.8
+/** Rutnätet som sökaren går på. */
+const GROV = 0.6, GX = Math.floor((NX * FIN) / GROV), GZ = Math.floor((NZ * FIN) / GROV)
+const inne = (p: readonly (readonly number[])[], x: number, z: number) => { let i = false; for (let a = 0, b = p.length - 1; a < p.length; b = a++) if (p[a][1] > z !== p[b][1] > z && x < ((p[b][0] - p[a][0]) * (z - p[a][1])) / (p[b][1] - p[a][1]) + p[a][0]) i = !i; return i }
+
+/** En bil som står still, eller är på väg in dit (`dit`). s och c = sinus och cosinus för riktningen, l och b = halva längden och bredden. */
+export interface Lada { vem: unknown; dit?: boolean; x: number; z: number; s: number; c: number; l: number; b: number }
+export interface Falt {
+  stolpar: Stolpe[]; vaggar: Vagg[]
+  /** Bilar som står still just nu: sökaren går runt dem. */
+  bilar: Lada[]
+  /** Meter till närmaste hinder, högst 1,8. 0 inne i ett hus och utanför kartan. */
+  fritt(x: number, z: number): number
+  /** Flyttar ut punkten så att den är minst r från allt. Svarar i `ut`. */
+  putta(x: number, z: number, r: number, ut: { x: number; z: number }): void
+  /** Meter till asfaltens kant, negativt på gatan, högst 12. */
+  gata(x: number, z: number): number
+  /** Går det att gå rakt från a till b med r meter fritt på var sida? */
+  rakt(ax: number, az: number, bx: number, bz: number, r: number): boolean
+  /** Närmaste punkt inom `langst` där det är r meter fritt (och minst `gata` meter från gatan). */
+  plats(x: number, z: number, r: number, langst?: number, gata?: number): { x: number; z: number } | null
+  /** Vilken sida om gatorna man är på: samma tal = man slipper gå över. 0 = på gatan. */
+  sida(x: number, z: number): number
+  /** Avstånden på det grova nätet, för sökaren. */
+  grov: Float32Array; vagen: Float32Array
+}
+
+/** Bygger fältet. Tar några tiotal millisekunder. */
+export function skapaFalt(lage: Lage): Falt {
+  const { vaggar, stolpar, husytor } = vaggarOchStolpar(lage), d = new Float32Array(NX * NZ).fill(LANGST)
+  const lada = (x0: number, x1: number, z0: number, z1: number, f: (x: number, z: number) => number) => {
+    const a = Math.max(0, Math.ceil((x0 - X0) / FIN)), b = Math.min(NX - 1, Math.floor((x1 - X0) / FIN)), c = Math.max(0, Math.ceil((z0 - Z0) / FIN)), e = Math.min(NZ - 1, Math.floor((z1 - Z0) / FIN))
+    for (let j = c; j <= e; j++) for (let i = a, k = j * NX + a; i <= b; i++, k++) { const v = f(X0 + i * FIN, Z0 + j * FIN); if (v < d[k]) d[k] = v < 0 ? 0 : v }
+  }
+  for (const w of vaggar) {
+    const t = w.tjock ?? 0.05, m = LANGST + t, [ax, az] = w.a, ex = w.b[0] - ax, ez = w.b[1] - az, l2 = ex * ex + ez * ez || 1
+    lada(Math.min(ax, ax + ex) - m, Math.max(ax, ax + ex) + m, Math.min(az, az + ez) - m, Math.max(az, az + ez) + m, (x, z) => { const u = klamp(((x - ax) * ex + (z - az) * ez) / l2), px = x - ax - ex * u, pz = z - az - ez * u; return Math.sqrt(px * px + pz * pz) - t })
+  }
+  for (const s of stolpar) { const m = LANGST + s.r; lada(s.x - m, s.x + m, s.z - m, s.z + m, (x, z) => langd(x - s.x, z - s.z) - s.r) }
+  for (const p of husytor) { const xs = p.map((q) => q[0]), zs = p.map((q) => q[1]); lada(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), (x, z) => (inne(p, x, z) ? 0 : LANGST)) }
+
+  // Det grova nätet: hur fritt det är, och hur långt det är till gatan
+  const grov = new Float32Array(GX * GZ), vagen = new Float32Array(GX * GZ).fill(12)
+  for (const { l, b } of GATOR) for (let n = 1; n < l.length; n++) {
+    const [ax, az] = l[n - 1], ex = l[n][0] - ax, ez = l[n][1] - az, l2 = ex * ex + ez * ez, m = 12 + b
+    const i0 = Math.max(0, Math.ceil((Math.min(ax, ax + ex) - m - X0) / GROV)), i1 = Math.min(GX - 1, Math.floor((Math.max(ax, ax + ex) + m - X0) / GROV)), j0 = Math.max(0, Math.ceil((Math.min(az, az + ez) - m - Z0) / GROV)), j1 = Math.min(GZ - 1, Math.floor((Math.max(az, az + ez) + m - Z0) / GROV))
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = X0 + i * GROV - ax, z = Z0 + j * GROV - az, u = klamp((x * ex + z * ez) / l2), v = langd(x - ex * u, z - ez * u) - b, k = j * GX + i; if (v < vagen[k]) vagen[k] = v }
+  }
+  const las = (f: Float32Array, steg: number, nx: number, nz: number, utanfor: number) => (x: number, z: number) => {
+    const u = (x - X0) / steg, v = (z - Z0) / steg, i = Math.floor(u), j = Math.floor(v)
+    if (!(i >= 0 && j >= 0 && i < nx - 1 && j < nz - 1)) return utanfor
+    const a = u - i, b = v - j, k = j * nx + i
+    return (f[k] * (1 - a) + f[k + 1] * a) * (1 - b) + (f[k + nx] * (1 - a) + f[k + nx + 1] * a) * b
+  }
+  const fritt = las(d, FIN, NX, NZ, 0), gata = las(vagen, GROV, GX, GZ, 12)
+  for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) grov[j * GX + i] = fritt(X0 + i * GROV, Z0 + j * GROV)
+
+  const putta: Falt['putta'] = (x, z, r, ut) => {
+    for (let n = 0; n < 6; n++) {
+      const v = fritt(x, z)
+      if (v >= r) break
+      const e = 0.13, gx = fritt(x + e, z) - fritt(x - e, z), gz = fritt(x, z + e) - fritt(x, z - e), l = langd(gx, gz)
+      if (l < 1e-4) break
+      const s = Math.min(0.2, r - v + 0.003)
+      x += (gx / l) * s; z += (gz / l) * s
+    }
+    ut.x = x; ut.z = z
+  }
+  const bilar: Lada[] = []
+  const rakt: Falt['rakt'] = (ax, az, bx, bz, r) => {
+    for (const q of bilar) {
+      // Sträckan i bilens ram mot en låda som är r större
+      const x = ax - q.x, z = az - q.z, dx = bx - ax, dz = bz - az, l0 = x * q.s + z * q.c, t0 = x * q.c - z * q.s, l1 = dx * q.s + dz * q.c, t1 = dx * q.c - dz * q.s
+      // Står man redan tätt intill får man gå därifrån, men inte rakt igenom
+      const nara = Math.abs(l0) < q.l + r && Math.abs(t0) < q.b + r, m = nara ? Math.min(r, Math.max(Math.abs(l0) - q.l, Math.abs(t0) - q.b) - 0.02) : r
+      let a = 0, b = 1
+      for (const [p, d, h] of [[l0, l1, q.l + m], [t0, t1, q.b + m]]) { if (Math.abs(d) < 1e-6) { if (Math.abs(p) > h) b = -1 } else { const u = (-h - p) / d, v = (h - p) / d; a = Math.max(a, Math.min(u, v)); b = Math.min(b, Math.max(u, v)) } }
+      if (a < b) return false
+    }
+    const l = langd(bx - ax, bz - az), ux = (bx - ax) / (l || 1), uz = (bz - az) / (l || 1)
+    for (let s = 0; ;) {
+      const v = fritt(ax + ux * s, az + uz * s)
+      if (v < r) return false
+      if (s >= l) return true
+      s = Math.min(l, s + Math.max(0.12, v - r))
+    }
+  }
+  const plats: Falt['plats'] = (x, z, r, langst = 4, g = -99) => {
+    for (let q = 0; q <= langst; q += 0.3) for (let n = q ? Math.ceil(q * 14) : 1, i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, px = x + Math.sin(a) * q, pz = z + Math.cos(a) * q; if (fritt(px, pz) >= r && gata(px, pz) >= g) return { x: px, z: pz } }
+    return null
+  }
+  // Sidorna räknas först när någon frågar: bara loppet behöver dem
+  let sidor: Uint8Array | null = null
+  const sida: Falt['sida'] = (x, z) => {
+    if (!sidor) {
+      sidor = new Uint8Array(GX * GZ)
+      const ko = new Int32Array(GX * GZ)
+      let nr = 0
+      for (let s = 0; s < GX * GZ; s++) {
+        if (sidor[s] || vagen[s] < 1.5 || grov[s] < 0.42) continue
+        let a = 0, b = 0
+        nr = Math.min(255, nr + 1)
+        ko[b++] = s; sidor[s] = nr
+        while (a < b) { const k = ko[a++], i = k % GX; for (const n of [i ? k - 1 : -1, i < GX - 1 ? k + 1 : -1, k - GX, k + GX]) if (n >= 0 && n < GX * GZ && !sidor[n] && vagen[n] >= 1.5 && grov[n] >= 0.42) { sidor[n] = nr; ko[b++] = n } }
+      }
+    }
+    const i = Math.round((x - X0) / GROV), j = Math.round((z - Z0) / GROV)
+    for (let r = 0; r < 3; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const v = sidor[(j + b) * GX + i + a]; if (v) return v }
+    return 0
+  }
+  return { stolpar, vaggar, bilar, fritt, putta, gata, rakt, plats, sida, grov, vagen }
+}
+
+// --- Sökaren ---------------------------------------------------------------------------------------------------------------------------
+/** Vad som är jobbigt för den som går. `gata` = hur många gånger längre en meter på gatan känns, `hinder` = lägsta avståndet till gatan. */
+export interface Vana { r: number; gata: number; hinder?: number }
+export interface Fraga { ax: number; az: number; bx: number; bz: number; vana: Vana; /** null = det går inte. Punkterna ligger som x, z, x, z ... utan den första. */ svar(vag: Float32Array | null): void; avbruten?: boolean }
+
+/** A* på det grova nätet. En fråga i taget, några hundra rutor per bild, så att ingen bild blir lång. */
+export class Sokare {
+  #f: Falt
+  #g = new Float32Array(GX * GZ)
+  #fran = new Int32Array(GX * GZ)
+  #tur = new Uint32Array(GX * GZ) // 2n = öppen i sökning n, 2n + 1 = klar
+  #hog = new Int32Array(1 << 17)
+  #vikt = new Float32Array(1 << 17)
+  #n = 0
+  #nr = 0
+  #ko: Fraga[] = []
+  #nu: Fraga | null = null
+  #mal = 0
+  #utvidgade = 0
+  /** Räknat sedan start, för provet. */
+  rutor = 0
+  sokningar = 0
+  /** Vilka rutor som hänger ihop, en karta per kroppsbredd: en plats bakom en häck utan öppning får svar direkt i stället för efter en lång sökning. */
+  #delar = new Map<number, Uint16Array>()
+  constructor(f: Falt) { this.#f = f }
+  #karta(r: number) {
+    let m = this.#delar.get(r)
+    if (m) return m
+    this.#delar.set(r, (m = new Uint16Array(GX * GZ)))
+    const { grov } = this.#f, ko = this.#hog
+    for (let s = GX + 1, nr = 0; s < GX * (GZ - 1); s++) {
+      if (m[s] || grov[s] < r) continue
+      m[s] = ++nr
+      let n = 0
+      for (ko[n++] = s; n;) {
+        const k = ko[--n], i = k % GX
+        for (const d of [1, -1, GX, -GX]) { const q = k + d, x = q % GX; if (!m[q] && grov[q] >= r && q >= GX && q < GX * (GZ - 1) && Math.abs(x - i) <= 1 && n < ko.length) { m[q] = nr; ko[n++] = q } }
+      }
+    }
+    return m
+  }
+  /** Går det att gå från a till b, om inga bilar står i vägen? */
+  nar(ax: number, az: number, bx: number, bz: number, r: number) {
+    const a = this.#cell(ax, az, r), b = this.#cell(bx, bz, r), m = this.#karta(r)
+    return a >= 0 && b >= 0 && m[a] === m[b]
+  }
+  get vantar() { return this.#ko.length + (this.#nu ? 1 : 0) }
+  fraga(q: Fraga) { this.#ko.push(q); return q }
+
+  #cell(x: number, z: number, r: number) {
+    const i = Math.round((x - X0) / GROV), j = Math.round((z - Z0) / GROV), { grov } = this.#f
+    let bast = -1, d = 1e9
+    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
+      const p = i + a, q = j + b, k = q * GX + p
+      if (p < 1 || q < 1 || p > GX - 2 || q > GZ - 2 || grov[k] < r) continue
+      const e = langd(X0 + p * GROV - x, Z0 + q * GROV - z)
+      if (e < d && this.#f.rakt(x, z, X0 + p * GROV, Z0 + q * GROV, Math.min(r, this.#f.fritt(x, z)) - 0.06)) { d = e; bast = k }
+    }
+    return bast
+  }
+  #in(k: number, v: number) {
+    if (this.#n >= this.#hog.length - 1) return
+    let i = this.#n++
+    while (i > 0) { const p = (i - 1) >> 1; if (this.#vikt[p] <= v) break; this.#vikt[i] = this.#vikt[p]; this.#hog[i] = this.#hog[p]; i = p }
+    this.#vikt[i] = v; this.#hog[i] = k
+  }
+  #ut() {
+    const k = this.#hog[0], n = --this.#n, v = this.#vikt[n], q = this.#hog[n]
+    let i = 0
+    for (;;) { let c = i * 2 + 1; if (c >= n) break; if (c + 1 < n && this.#vikt[c + 1] < this.#vikt[c]) c++; if (this.#vikt[c] >= v) break; this.#vikt[i] = this.#vikt[c]; this.#hog[i] = this.#hog[c]; i = c }
+    this.#vikt[i] = v; this.#hog[i] = q
+    return k
+  }
+  #pris(v: Vana, vagen: number, fritt: number) {
+    return (vagen < 0 ? v.gata : 1) * (fritt < v.r + 0.3 ? 1.5 : 1) * (v.hinder !== undefined && vagen < v.hinder ? 40 : 1)
+  }
+  /** Arbetar vidare, högst `antal` rutor. */
+  stega(antal: number) {
+    const { grov, vagen } = this.#f, g = this.#g, tur = this.#tur
+    while (antal > 0) {
+      if (!this.#nu) {
+        const q = this.#ko.shift()
+        if (!q) return
+        if (q.avbruten) continue
+        antal -= 20
+        const { vana } = q
+        if (this.#f.rakt(q.ax, q.az, q.bx, q.bz, vana.r) && vana.gata <= 1.01 && vana.hinder === undefined) { q.svar(new Float32Array([q.bx, q.bz])); continue }
+        const a = this.#cell(q.ax, q.az, vana.r), b = this.#cell(q.bx, q.bz, vana.r)
+        if (a < 0 || b < 0 || this.#karta(vana.r)[a] !== this.#karta(vana.r)[b]) { q.svar(null); continue }
+        this.#nu = q; this.#mal = b; this.#n = 0; this.#nr++; this.#utvidgade = 0; this.sokningar++
+        // Rutorna under en parkerad bil räknas som klara redan från början
+        for (const c of this.#f.bilar) { const m = c.l + 1, ax = q.ax - c.x, az = q.az - c.z, luft = Math.max(Math.abs(ax * c.s + az * c.c) - c.l, Math.abs(ax * c.c - az * c.s) - c.b), mr = luft < vana.r + 0.05 ? luft - 0.35 : vana.r; for (let j = Math.floor((c.z - m - Z0) / GROV); j <= (c.z + m - Z0) / GROV; j++) for (let i = Math.floor((c.x - m - X0) / GROV); i <= (c.x + m - X0) / GROV; i++) { const x = X0 + i * GROV - c.x, z = Z0 + j * GROV - c.z, k = j * GX + i; if (k >= 0 && k < tur.length && k !== b && Math.abs(x * c.s + z * c.c) < c.l + mr && Math.abs(x * c.c - z * c.s) < c.b + mr) tur[k] = this.#nr * 2 + 1 } }
+        g[a] = 0; tur[a] = this.#nr * 2; this.#fran[a] = -1; this.#in(a, 0)
+      }
+      const q = this.#nu, { vana } = q, r = vana.r, m = this.#mal, mi = m % GX, mj = (m - mi) / GX, oppen = this.#nr * 2
+      let klar = q.avbruten ?? false
+      while (antal > 0 && !klar) {
+        if (!this.#n || this.#utvidgade > 25000) { this.#nu = null; q.svar(null); klar = true; break }
+        const k = this.#ut()
+        if (tur[k] === oppen + 1) continue
+        tur[k] = oppen + 1
+        antal--; this.rutor++; this.#utvidgade++
+        if (k === m) { this.#nu = null; klar = true; q.svar(this.#rata(q)); break }
+        const i = k % GX, j = (k - i) / GX
+        for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+          if (!a && !b) continue
+          const p = i + a, s = j + b, n = s * GX + p
+          if (p < 1 || s < 1 || p > GX - 2 || s > GZ - 2 || tur[n] === oppen + 1 || grov[n] < r) continue
+          if (a && b && (grov[k + a] < r || grov[k + b * GX] < r)) continue
+          const kostar = g[k] + (a && b ? 1.4142 : 1) * GROV * this.#pris(vana, vagen[n], grov[n])
+          if (tur[n] === oppen && kostar >= g[n]) continue
+          tur[n] = oppen; g[n] = kostar; this.#fran[n] = k
+          const dx = Math.abs(p - mi), dz = Math.abs(s - mj)
+          this.#in(n, kostar + 1.25 * GROV * (Math.max(dx, dz) + 0.4142 * Math.min(dx, dz)))
+        }
+      }
+      if (q.avbruten) this.#nu = null
+    }
+  }
+  /** Rätar ut kedjan av rutor till några få raka bitar, men aldrig så att den blir dyrare (rakt ut på gatan). */
+  #rata(q: Fraga) {
+    const l: number[] = []
+    for (let k = this.#mal; k >= 0; k = this.#fran[k]) l.push(k)
+    l.reverse()
+    const { r } = q.vana, X = (k: number) => X0 + (k % GX) * GROV, Z = (k: number) => Z0 + Math.floor(k / GX) * GROV, ut: number[] = []
+    const dyr = (a: number, b: number) => {
+      const n = Math.ceil(langd(X(b) - X(a), Z(b) - Z(a)) / GROV)
+      let s = 0
+      for (let i = 1; i <= n; i++) { const t = i / n, x = X(a) + (X(b) - X(a)) * t, z = Z(a) + (Z(b) - Z(a)) * t; s += this.#pris(q.vana, this.#f.gata(x, z), this.#f.fritt(x, z)) }
+      return (s / n) * langd(X(b) - X(a), Z(b) - Z(a))
+    }
+    let i = 0
+    while (i < l.length - 1) {
+      let b = i + 1
+      for (let steg = 32; steg >= 1; steg >>= 1) while (b + steg < l.length && this.#f.rakt(X(l[i]), Z(l[i]), X(l[b + steg]), Z(l[b + steg]), r) && dyr(l[i], l[b + steg]) <= (this.#g[l[b + steg]] - this.#g[l[i]]) * 1.02 + 0.1) b += steg
+      ut.push(X(l[b]), Z(l[b])); i = b
+    }
+    // Den sista rutan ligger intill målet
+    if (ut.length >= 4 && this.#f.rakt(ut[ut.length - 4], ut[ut.length - 3], q.bx, q.bz, r)) ut.length -= 2
+    ut.push(q.bx, q.bz)
+    return new Float32Array(ut)
+  }
+}
+
+// --- Körvägarna ------------------------------------------------------------------------------------------------------------------------
+const STEG = 0.25
+/** En väg för bakaxelns mitt, med riktning och krökning i varje punkt. */
+export class Kurva {
+  readonly n: number
+  readonly langd: number
+  readonly x: Float32Array
+  readonly z: Float32Array
+  readonly rikt: Float32Array // utan hopp mellan pi och -pi
+  readonly krok: Float32Array
+  constructor(l: readonly Pt[], slat = 0) {
+    const p = jamna(tata(l, STEG), slat / STEG), n = (this.n = p.length)
+    this.langd = (n - 1) * STEG
+    this.x = Float32Array.from(p, (q) => q[0]); this.z = Float32Array.from(p, (q) => q[1]); this.rikt = new Float32Array(n); this.krok = new Float32Array(n)
+    for (let i = 0; i < n; i++) { const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)], v = mot(a[0], a[1], b[0], b[1]); this.rikt[i] = i ? this.rikt[i - 1] + vinkel(v - this.rikt[i - 1]) : v }
+    for (let i = 0; i < n; i++) this.krok[i] = (this.rikt[Math.min(n - 1, i + 2)] - this.rikt[Math.max(0, i - 2)]) / ((Math.min(n - 1, i + 2) - Math.max(0, i - 2)) * STEG)
+  }
+  /** Läget s meter in. rikt = åt vilket håll vägen går, krok = 1/radien, positivt åt vänster. */
+  punkt(s: number, ut: { x: number; z: number; rikt: number; krok: number }) {
+    const u = klamp(s / STEG, 0, this.n - 1.0001), i = Math.floor(u), t = u - i, f = (a: Float32Array) => a[i] + (a[i + 1] - a[i]) * t
+    ut.x = f(this.x); ut.z = f(this.z); ut.rikt = f(this.rikt); ut.krok = f(this.krok)
+    return ut
+  }
+  /** Var på vägen en punkt ligger närmast. */
+  narmast(x: number, z: number, fran = 0, till = this.langd) {
+    let d = 1e9, s = 0
+    for (let i = Math.max(0, Math.floor(fran / STEG)), e = Math.min(this.n - 1, Math.ceil(till / STEG)); i <= e; i++) { const a = x - this.x[i], b = z - this.z[i], v = a * a + b * b; if (v < d) { d = v; s = i } }
+    return { s: s * STEG, d: Math.sqrt(d) }
+  }
+  bit(fran: number, till: number): Pt[] { const l: Pt[] = []; for (let i = Math.max(0, Math.round(fran / STEG)), e = Math.min(this.n - 1, Math.round(till / STEG)); i <= e; i++) l.push([this.x[i], this.z[i]]); return l }
+}
+/** Lika långt mellan alla punkter. */
+function tata(l: readonly Pt[], steg: number): Pt[] {
+  const ut: Pt[] = [[l[0][0], l[0][1]]]
+  let kvar = steg
+  for (let i = 1; i < l.length; i++) {
+    let [ax, az] = l[i - 1], d = langd(l[i][0] - ax, l[i][1] - az)
+    const ux = (l[i][0] - ax) / (d || 1), uz = (l[i][1] - az) / (d || 1)
+    while (d >= kvar) { ax += ux * kvar; az += uz * kvar; d -= kvar; ut.push([ax, az]); kvar = steg }
+    kvar -= d
+  }
+  return ut
+}
+/** Rundar hörnen med en klockkurva. Ändarna ligger kvar: där räknas linjen som rak vidare utanför. */
+function jamna(p: Pt[], s: number): Pt[] {
+  if (s < 0.5) return p
+  const K = Math.ceil(s * 2.6), n = p.length, w = Array.from({ length: K * 2 + 1 }, (_, i) => Math.exp(-((i - K) ** 2) / (2 * s * s))), sum = w.reduce((a, b) => a + b)
+  const P = (i: number): Pt => (i < 0 ? [2 * p[0][0] - p[Math.min(n - 1, -i)][0], 2 * p[0][1] - p[Math.min(n - 1, -i)][1]] : i >= n ? [2 * p[n - 1][0] - p[Math.max(0, 2 * n - 2 - i)][0], 2 * p[n - 1][1] - p[Math.max(0, 2 * n - 2 - i)][1]] : p[i])
+  return tata(p.map((_, i): Pt => { let x = 0, z = 0; for (let j = -K; j <= K; j++) { const q = P(i + j); x += q[0] * w[j + K]; z += q[1] * w[j + K] } return [x / sum, z / sum] }), STEG)
+}
+
+export type Hall = 'medurs' | 'moturs'
+/** Rundar varje hörn med en cirkelbåge, så stor som sträckorna mellan hörnen tillåter. */
+function runda(l: readonly Pt[], hogst = 12): Pt[] {
+  const n = l.length, ut: Pt[] = [l[0]], v = (i: number) => mot(l[i][0], l[i][1], l[i + 1][0], l[i + 1][1])
+  const tan = l.map((_, i) => (i && i < n - 1 ? Math.tan(Math.abs(vinkel(v(i) - v(i - 1))) / 2) : 0)), e = l.map((p, i) => (i < n - 1 ? langd(l[i + 1][0] - p[0], l[i + 1][1] - p[1]) : 0))
+  for (let i = 1; i < n - 1; i++) {
+    const a = v(i - 1), b = v(i), r = Math.min(hogst, (e[i - 1] * 0.98) / (tan[i - 1] + tan[i] + 1e-6), (e[i] * 0.98) / (tan[i] + tan[i + 1] + 1e-6))
+    if (tan[i] < 0.002) ut.push(l[i])
+    else ut.push(...horn(l[i], [Math.sin(a), Math.cos(a)], [Math.sin(b), Math.cos(b)], r))
+  }
+  return [...ut, l[n - 1]]
+}
+/** En linje `f` meter till höger om en annan. 1,55 m = mitt i högerfilen. */
+function fil(mitt: readonly Pt[], f = 1.55): Kurva {
+  const k = new Kurva(runda(mitt), 0.8), l: Pt[] = []
+  for (let i = 0; i < k.n; i++) l.push([k.x[i] - Math.cos(k.rikt[i]) * f, k.z[i] + Math.sin(k.rikt[i]) * f])
+  return new Kurva(l, 1)
+}
+const KORS = KUNGSG.findIndex((p) => langd(p[0] - INFART[INFART.length - 1][0], p[1] - INFART[INFART.length - 1][1]) < 1), UTE_N = KUNGSG.slice(KORS + 1).reverse(), UTE_S = KUNGSG.slice(0, KORS)
+/** Hela varvet i högerfilen: in från Kungsgårdsvägen, slingan runt, och ut igen. */
+export function varvet(hall: Hall, fran: 'norr' | 'soder', ut: 'norr' | 'soder'): Kurva {
+  const s = hall === 'medurs' ? SLINGA : [...SLINGA].reverse()
+  return fil([...(fran === 'norr' ? UTE_N : UTE_S), ...[...INFART].reverse(), ...s.slice(1), ...INFART.slice(1), ...[...(ut === 'norr' ? UTE_N : UTE_S)].reverse()].filter((p, i, a) => !i || langd(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 0.5))
+}
+/** Bara slingan, från och till en punkt på den. För lådcykeln, som håller sig till höger. */
+export function slingan(hall: Hall, sida = 2.1): Kurva {
+  const s = hall === 'medurs' ? SLINGA : [...SLINGA].reverse()
+  return fil([...s, ...s.slice(1), s[1]], sida)
+}
+
+/** En parkering vid ett hus: bakaxeln ställs i (x, z) med nosen åt `in_`. */
+export interface Ficka { nr: number; x: number; z: number; in_: number }
+/** Rundat hörn mellan två linjer: från a genom hörnet h till b, med radien r. */
+function horn(h: Pt, da: Pt, db: Pt, r: number): Pt[] {
+  const v = Math.abs(vinkel(Math.atan2(db[0], db[1]) - Math.atan2(da[0], da[1]))), t = r * Math.tan(v / 2), l: Pt[] = [], n = Math.max(2, Math.ceil((v * r) / STEG))
+  const s = Math.sign(da[1] * db[0] - da[0] * db[1]), c: Pt = [h[0] - da[0] * t + da[1] * r * s, h[1] - da[1] * t - da[0] * r * s], a0 = Math.atan2(h[0] - da[0] * t - c[0], h[1] - da[1] * t - c[1])
+  for (let i = 0; i <= n; i++) { const a = a0 + (s * v * i) / n; l.push([c[0] + Math.sin(a) * r, c[1] + Math.cos(a) * r]) }
+  return l
+}
+/** In till vänster från filen, och ut igen baklänges med aktern bakåt i samma fil. Då pekar nosen åt samma håll som förut. */
+export function infart(vagen: Kurva, f: Ficka, radie: number, fran = 0, till = vagen.langd) {
+  const ux = Math.sin(f.in_), uz = Math.cos(f.in_)
+  // Där infartens linje skär filen
+  let s0 = 0, d = 1e9
+  for (let s = fran; s < till; s += STEG) { const p = vagen.punkt(s, punkt_), a = p.x - f.x, b = p.z - f.z, tv = Math.abs(a * uz - b * ux), l = -(a * ux + b * uz); if (l > 0 && l < 40 && tv < d) { d = tv; s0 = s } }
+  const p = vagen.punkt(s0, { x: 0, z: 0, rikt: 0, krok: 0 }), t: Pt = [Math.sin(p.rikt), Math.cos(p.rikt)], h: Pt = [p.x, p.z], r = radie
+  const slut: Pt = [f.x, f.z], inat = horn(h, t, [ux, uz], r), utat = horn(h, [-ux, -uz], [-t[0], -t[1]], r)
+  const vin = Math.abs(vinkel(f.in_ - p.rikt)), Tin = r * Math.tan(vin / 2), Tut = r * Math.tan((Math.PI - vin) / 2)
+  return {
+    /** Här lämnar man filen, och hit kommer man tillbaka. */
+    s: s0 - Tin, sut: s0 - Tut - 1.5,
+    in_: new Kurva([...vagen.bit(s0 - Tin - 6, s0 - Tin - 0.3), ...inat, slut], 0.7),
+    /** Körs baklänges. */
+    ut: new Kurva([slut, ...utat, [h[0] - t[0] * (Tut + 1.5), h[1] - t[1] * (Tut + 1.5)]], 0.7)
+  }
+}
+const punkt_ = { x: 0, z: 0, rikt: 0, krok: 0 }
+
+/** Punkter i ett hus egen ram (typ A): X längs fasaden, Z ut mot gatan. */
+export const husram = (nr: number) => { const h = HUSA.find((q) => q.nr === nr); return h ? (X: number, Z: number): P2 => iVarlden(h.plats, X, Z) : null }
+/** Riktningen rakt ut från framsidan, 0 = +z. */
+export const husut = (nr: number) => { const h = HUSA.find((q) => q.nr === nr)!; return Math.atan2(h.plats.ez[0], h.plats.ez[1]) }
+
+export interface Fonsterplats { nr: number; x: number; z: number; /** Dit man tittar. */ yaw: number }
+/** Var man kan stå och titta in: 0,6 m från ett fönster på nedre våningen, där det finns plats för fötterna. */
+export function fonsterplatser(f: Falt): Fonsterplats[] {
+  const ut: Fonsterplats[] = [], M: Record<string, [axel: 'x' | 'z', fast: number, at: 1 | -1]> = { fram: ['x', 0, 1], 'utbygg-fram': ['x', 2.72, 1], 'utbygg-syd': ['z', 0, -1], 'utbygg-nord': ['z', 4.23, 1], 'gavel-fri': ['z', 9.97, 1], bak: ['x', -10.39, -1] }
+  const lagg = (nr: number, x: number, z: number, nx: number, nz: number) => { const px = x + nx * 0.6, pz = z + nz * 0.6; if (f.fritt(px, pz) > 0.33) ut.push({ nr, x: px, z: pz, yaw: Math.atan2(-nx, -nz) }) }
+  for (const h of HUSA) for (const o of h.oppningar ?? []) {
+    const m = M[o.vagg]
+    if (!m || (o.slag !== 'fonster' && o.slag !== 'altandorr') || o.y > 1.7) continue
+    const [a, b] = m[0] === 'x' ? [iVarlden(h.plats, o.mitt, m[1]), iVarlden(h.plats, o.mitt, m[1] + m[2])] : [iVarlden(h.plats, m[1], o.mitt), iVarlden(h.plats, m[1] + m[2], o.mitt)]
+    lagg(h.nr, a[0], a[1], b[0] - a[0], b[1] - a[1])
+  }
+  for (const h of HUSB) for (const o of h.oppningar ?? []) if (o.slag === 'fonster' && o.y <= 1.7) lagg(h.nr, o.p[0], o.p[1], o.n[0], o.n[1])
+  return ut
+}

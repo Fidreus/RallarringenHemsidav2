@@ -4,6 +4,7 @@ import { T, brus, brusTextur, type Nod } from '../../../varld/mark/brus'
 import { SNOFARG, uNatt, uSno } from '../../../varld/miljo'
 import { slump } from '../../../varld/slump'
 import type { Kvalitet } from '../../../varld/typer'
+import { KATT } from './katt'
 import { METER, type Ruta } from './sakform'
 
 export const FARG = { rod: 0x9c2b1b, gradd: 0xf7ead0, gul: 0xf0b02c, bla: 0x1f5c8f, gron: 0x2f7347, mork: 0x2a201a, tra: 0xb98a55, plywood: 0xd0a468, sliper: 0x3d2f25, kraft: 0xc39a68, orange: 0xe8551a }
@@ -14,7 +15,7 @@ const css = (f: number) => `#${f.toString(16).padStart(6, '0')}`
 const KB = 2048, KH = 1024
 const PLATS = {
   skylt: [0, 0, 2048, 288], pil: [8, 304, 336, 240], polka: [360, 304, 240, 240], etikett: [616, 304, 336, 224], ramp: [968, 304, 480, 480],
-  genvag: [616, 560, 336, 240], kartongA: [1464, 304, 288, 224], kartongB: [1768, 304, 272, 224], julpapper: [8, 560, 256, 256], klister: [1464, 544, 224, 160], schack: [280, 560, 320, 80]
+  genvag: [616, 560, 336, 240], kartongA: [1464, 304, 288, 224], kartongB: [1768, 304, 272, 224], julpapper: [8, 560, 256, 256], klister: [1464, 544, 224, 160], schack: [280, 560, 320, 80], sigge: [1704, 544, 336, 240]
 } as const
 export type Bildnamn = keyof typeof PLATS
 /** Rutan i uv. Två bildpunkter in, så att grannen inte läcker på håll. */
@@ -68,6 +69,14 @@ function rita(k: CanvasRenderingContext2D) {
     k.strokeStyle = 'rgba(42,32,26,0.55)'; k.lineWidth = 4; for (const x of [236, 258]) { k.beginPath(); k.moveTo(x, 163); k.lineTo(x, 201); k.stroke() }
     k.strokeStyle = css(FARG.rod); k.lineWidth = 20; k.lineCap = 'butt'; k.beginPath(); k.moveTo(170, 200); k.quadraticCurveTo(178, 92, 262, 84); k.stroke()
     poly(css(FARG.rod), [[250, 44], [310, 86], [248, 126]])
+  })
+  // Varningen för Sigge, i god tid före de ställen där han brukar sätta sig
+  i('sigge', (b, h) => {
+    fyll(css(FARG.gul), 0, 0, b, h)
+    trayta(b, h, 0, 0.05)
+    k.strokeStyle = css(FARG.mork); k.lineWidth = 10; k.strokeRect(14, 14, b - 28, h - 28)
+    k.save(); k.translate(b / 2 - 62, 26); k.scale(1.3, 1.3); k.fillStyle = css(FARG.mork); k.fill(new Path2D(KATT)); k.restore()
+    text('Sigge!', b / 2, h - 46, 74, b - 60, css(FARG.mork))
   })
   i('polka', (b, h) => { fyll(css(FARG.gradd), 0, 0, b, h); for (const y of [-h, 0, h]) poly('#b3261b', [[0, y + h * 0.5], [b, y - h * 0.5], [b, y], [0, y + h]]) })
   i('etikett', (b, h) => {
@@ -167,7 +176,7 @@ function sno(m: MeshStandardNodeMaterial, styrka: Nod | number) {
 }
 
 /** Allt byggt med `Form`: färg och yta per hörn, bilder ur kartan, ådring i trä och fibrer i papper. */
-export function sakmaterial(karta: Texture, o: { sno?: number; /** x, y, z = lampa 1 till 3, w = 1 när de är gröna */ lampor?: Nod; skiftning?: number } = {}) {
+export function sakmaterial(karta: Texture, o: { sno?: number; /** x, y, z = lampa 1 till 3, w = 1 när de är gröna */ lampor?: Nod; /** Blinket på Sigges skyltar, 0 till 1 */ blink?: Nod; skiftning?: number } = {}) {
   const m = new MeshStandardNodeMaterial(), uv = T.uv(), y = T.attribute('yta', 'vec3'), f = T.attribute('color', 'vec4'), ritad = T.step(METER / 2, uv.x).toVar(), mu = uv.sub(METER)
   const tra = T.step(f.w.sub(1).abs(), 0.1).toVar(), papper = T.step(1.9, f.w).toVar()
   const d = T.texture(brusTextur(), T.mix(mu.mul(1.7), mu.mul(T.vec2(0.33, 3.1)), tra)).toVar(), korn = d.z.mul(0.55).add(d.w.mul(0.45)).sub(0.5).mul(ritad.oneMinus()).toVar()
@@ -184,6 +193,7 @@ export function sakmaterial(karta: Texture, o: { sno?: number; /** x, y, z = lam
     // Starkast mitt i glaset. Ljusare än så här blir rött och grönt vitt i tonkurvan
     glod = glod.add(T.mix(T.vec3(2.1, 0.02, 0.01), T.vec3(0.02, 1.5, 0.2), o.lampor.w).mul(T.normalViewGeometry.z.max(0).pow(6).mul(1.1).add(0.5)).mul(nr(0).mul(o.lampor.x).add(nr(1).mul(o.lampor.y)).add(nr(2).mul(o.lampor.z))))
   }
+  if (o.blink) glod = glod.add(T.vec3(3.2, 1.25, 0.12).mul(T.normalViewGeometry.z.max(0).pow(3).mul(0.8).add(0.35)).mul(T.step(y.z.sub(13).abs(), 0.1)).mul(o.blink))
   m.emissiveNode = glod
   if (o.sno) sno(m, T.step(-0.5, y.y).mul(o.sno))
   return m

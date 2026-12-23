@@ -3,13 +3,13 @@
  * En resa är en rad ben: fram i filen, in på en uppfart, ut igen baklänges. Ren räkning utan three.
  */
 import type { Fordon, Korning } from './typer'
-import { klamp, Kurva, mjuk, vinkel } from './vagar'
+import { klamp, Kurva, langd, mjuk, vinkel } from './vagar'
 
 export type Matt = Fordon['matt']
 /** Så länge de riktiga modellerna inte finns. */
 export const MATT: Record<'v70' | 'traktor' | 'ladcykel' | 'besok', Matt> = {
-  v70: { langd: 4.82, bredd: 1.86, hjulbas: 2.82, hojd: 1.55, fram: 1.44 }, traktor: { langd: 4.6, bredd: 2.1, hjulbas: 2.3, hojd: 2.6, fram: 1.1 },
-  ladcykel: { langd: 2.5, bredd: 0.86, hjulbas: 1.75, hojd: 1.15, fram: 0.8 }, besok: { langd: 4.4, bredd: 1.8, hjulbas: 2.6, hojd: 1.5, fram: 1.35 }
+  v70: { langd: 4.71, bredd: 1.804, hjulbas: 2.755, hojd: 1.49, fram: 1.45 }, traktor: { langd: 5, bredd: 2.15, hjulbas: 2.5, hojd: 2.95, fram: 0.98 },
+  ladcykel: { langd: 2.24, bredd: 0.9, hjulbas: 1.44, hojd: 1.38, fram: 0.66 }, besok: { langd: 4.79, bredd: 1.71, hjulbas: 2.65, hojd: 1.46, fram: 1.475 }
 }
 
 /** Det bilen ser framför sig. `r` = radien, `lat` = så mycket plats den vill ha i sidled. */
@@ -41,6 +41,8 @@ function farten(k: Kurva, max: number) {
 export class Bil {
   x = 0; z = 0; yaw = 0
   syns = false
+  /** Vilken av besöksbilarna den är den här gången. */
+  sort = 0
   /** Meter per sekund längs vägen, alltid positiv. */
   v = 0
   s = 0
@@ -77,9 +79,8 @@ export class Bil {
   /** Ställer bilen med bakaxeln i (x, z). */
   stall(x: number, z: number, yaw: number) { this.igang = false; this.v = 0; this.yaw = yaw; this.x = x + Math.sin(yaw) * this.bakaxel; this.z = z + Math.cos(yaw) * this.bakaxel; this.#ox = this.#oz = this.#oy = 0; this.sidan.ut = 0; this.k.fart = this.k.styr = this.k.ljus = 0; this.k.broms = false; this.k.blinkers = 0; this.stoppadAv = null }
   kor(ben: Ben[]) {
-    const rull = this.syns
     this.#ben = ben; this.#nr = -1; this.igang = true; this.#vila = 0
-    this.#byt(rull)
+    this.#byt()
   }
   blinka() { this.#blink = 1.1 }
 
@@ -95,15 +96,15 @@ export class Bil {
     if (ben.bak) ut.yaw += Math.PI
     return ut
   }
-  #byt(mjukt: boolean) {
+  #byt() {
     const forra = this.#ben[this.#nr], b = this.#ben[++this.#nr]
     if (!b) { this.igang = false; this.v = 0; this.k.fart = 0; this.k.broms = false; this.k.blinkers = 0; return }
     if (forra && !!forra.bak !== !!b.bak) { this.#vila = 0.8; this.v = 0 }
     this.s = b.fran; this.#f = farten(b.k, b.max); this.sidan.ut = 0
-    if (mjukt) {
-      const p = this.pose(this.s)
-      this.#ox = this.x - Math.sin(this.yaw) * this.bakaxel - p.x; this.#oz = this.z - Math.cos(this.yaw) * this.bakaxel - p.z; this.#oy = vinkel(this.yaw - p.yaw)
-    } else { this.#ox = this.#oz = this.#oy = 0; this.#stall() }
+    // Byter mjukt om den redan står där. Annars kommer den utifrån
+    const p = this.pose(this.s)
+    this.#ox = this.x - Math.sin(this.yaw) * this.bakaxel - p.x; this.#oz = this.z - Math.cos(this.yaw) * this.bakaxel - p.z; this.#oy = vinkel(this.yaw - p.yaw)
+    if (langd(this.#ox, this.#oz) > 1.5) { this.#ox = this.#oz = this.#oy = 0; this.v = 0; this.#stall() }
   }
   #stall() {
     const p = this.pose(this.s)
@@ -147,7 +148,7 @@ export class Bil {
       if (n?.zon && !far(n.zon)) { this.v = 0; return }
       if (b.zon && b.zon !== n?.zon) slapp()
       b = n
-      this.#byt(true)
+      this.#byt()
     }
   }
 
@@ -167,21 +168,26 @@ export class Bil {
     this.stoppadAv = null; this.fri = 99
     if (!b) return
     const langt = 5 + (this.v * this.v) / 3.2, slut = Math.min(b.till, this.s + langt), fram = b.bak ? 0.2 : 0.3, bak = b.bak ? 0.5 : 0.05, lucka = b.bak ? 1.3 : 2.75
+    let inne = 0
     for (let s = this.s, j = 0; s <= slut + 0.01; s += 0.6, j++) {
       const p = this.pose(s)
       if (j < 3) { p.x += this.#ox; p.z += this.#oz }
       for (let i = 0; i < antal; i++) {
-        const h = hinder[i]
-        if (h.vem === this || !this.i(p, h.x, h.z, h.r + h.lat, h.r + fram, h.r + bak)) continue
+        const h = hinder[i] // den som väntat länge på en parkerad bil smyger förbi med mindre marginal
+        if (h.vem === this || !this.i(p, h.x, h.z, h.r + (this.sidan.ut ? Math.min(0.22, h.lat) : this.vantat > 12 && h.vem instanceof Bil && !h.vem.igang ? -0.08 : h.lat), h.r + fram, h.r + bak)) continue
+        // Sista utvägen om två bilar väntat länge på varandra: den ene kör
+        if (this.vantat > 20 && h.vem instanceof Bil && h.vem.igang && h.vem.stoppadAv === this && this.namn < h.vem.namn) continue
         // Står den redan för nära (någon kom fram till bilen) räcker det att vänta
         const d = Math.max(0, s - this.s - lucka)
         if (d < this.fri) { this.fri = d; this.stoppadAv = h.vem }
       }
-      for (const { b: vem, z } of zoner) {
-        if (vem === this) continue
+      for (let i = 0; i < zoner.length; i++) {
+        const { b: vem, z } = zoner[i]
+        if (vem === this || inne & (1 << i)) continue
         const fx = p.x + Math.sin(p.yaw) * this.fram - z.x, fz = p.z + Math.cos(p.yaw) * this.fram - z.z
-        if (fx * fx + fz * fz < z.r * z.r && j > 0) { const d = Math.max(0, s - this.s - 0.8); if (d < this.fri) { this.fri = d; this.stoppadAv = vem } }
-        else if (j === 0 && fx * fx + fz * fz < z.r * z.r) break // redan inne: kör klart
+        if (fx * fx + fz * fz >= z.r * z.r) continue
+        if (!j) inne |= 1 << i // redan inne: kör klart
+        else { const d = Math.max(0, s - this.s - 0.8); if (d < this.fri) { this.fri = d; this.stoppadAv = vem } }
       }
       if (this.stoppadAv) return
     }

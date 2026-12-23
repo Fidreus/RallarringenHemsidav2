@@ -12,7 +12,7 @@ const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..'), arg = proces
 const flagga = (n) => { const i = arg.indexOf(n); return i < 0 ? null : arg.splice(i, 1)[0] }, medVarde = (n) => { const i = arg.indexOf(n); return i < 0 ? null : arg.splice(i, 2)[1] }
 const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [], entries: [] }, cacheDir: resolve(rot, 'node_modules/.vite-spelprov') })
 const las = (f) => server.ssrLoadModule(`/src/spel/gokart/${f}.ts`)
-const { STEG, FORARE, TOPPFART } = await las('typer'), Fy = await las('fysik'), Ba = await las('bana'), { slump } = await server.ssrLoadModule('/src/varld/slump.ts'), { former, ruta, tillVarlden } = await server.ssrLoadModule('/src/varld/gata/husB/form.ts'), husB = former()
+const { STEG, FORARE, KARTMATT, TOPPFART } = await las('typer'), Fy = await las('fysik'), Ba = await las('bana'), { slump } = await server.ssrLoadModule('/src/varld/slump.ts'), { former, ruta, tillVarlden } = await server.ssrLoadModule('/src/varld/gata/husB/form.ts'), husB = former()
 const { skapaFysik, nyKart, vinkel, ratt } = Fy
 
 const [karta0, gata0] = ['karta', 'gata'].map((f) => JSON.parse(readFileSync(resolve(rot, `data/${f}.json`), 'utf8')))
@@ -404,7 +404,8 @@ function spelaren(slag, lopp, fro) {
     // Den som kan köra lite åker inte rakt in i den framför
     if (S.vajer) for (const o of lopp.karts) if (o !== k) { const d = varv(o.s - s); if (d > 1.2 && d < 7 && Math.abs(vill - o.sida) < 1.4) vill = o.sida + 1.7 * (o.sida > (vid(s + d).hoger - vid(s + d).vanster) / 2 ? -1 : 1) }
     sida += (vill - sida) * 0.03
-    const p = b.punkt(s + L1, Math.max(Math.min(sida, q.hoger - 0.7), 0.7 - q.vanster)), dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 1, fel = vinkel(Math.atan2(-dx, -dz) - (sladd ? Math.atan2(-vx, -vz) : rikt))
+    const forbi = lopp.sigge ? Fy.runtSigge(lopp.sigge, b.langd, k, s + L1, sida) : sida // alla väjer för Sigge
+    const p = b.punkt(s + L1, Math.max(Math.min(forbi, q.hoger - 0.7), 0.7 - q.vanster)), dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 1, fel = vinkel(Math.atan2(-dx, -dz) - (sladd ? Math.atan2(-vx, -vz) : rikt))
     nu.styr = ratt(k, ((-2 * Math.sin(fel)) / d) * Math.max(3, fart) * 1.05, arstid)
     if (S.tangent) nu.styr = Math.abs(nu.styr) < 0.22 ? 0 : Math.sign(nu.styr)
     if (S.lyfter && !k.sladd && fart > vid(s + 5).fart * (arstid === 'jul' ? 0.87 : 1) + 0.5) nu.gas = 0
@@ -422,8 +423,8 @@ function spelaren(slag, lopp, fro) {
   }
 }
 /** Ett helt lopp utan bild. `slag` = en av SPELARE, eller null när datorn kör även kart 0. */
-function ettLopp(val, slag, kolla) {
-  const lopp = skapaLopp(val, bana(val.arstid, val.lage), { dator: !slag }), spelare = slag && spelaren(slag, lopp, val.fro), in_ = {}, r = { lopp, antal: {}, saker: {}, traff: 0, jagTraff: 0, lyft: 0, jagLyft: 0, om: 0, knuff: 0, varvtider: [], steg: 0, klunga: 0, prov: 0, tata: 0, kort: 0 }
+function ettLopp(val, slag, kolla, extra) {
+  const lopp = skapaLopp(val, bana(val.arstid, val.lage), { dator: !slag, ...extra }), spelare = slag && spelaren(slag, lopp, val.fro), in_ = {}, r = { lopp, antal: {}, saker: {}, traff: 0, jagTraff: 0, lyft: 0, jagLyft: 0, om: 0, knuff: 0, varvtider: [], steg: 0, klunga: 0, prov: 0, tata: 0, kort: 0 }
   lopp.hoppaOver()
   let forra = null
   const start = lopp.karts[0].plats
@@ -435,6 +436,7 @@ function ettLopp(val, slag, kolla) {
     for (const h of lopp.handelser()) {
       r.antal[h.typ] = (r.antal[h.typ] ?? 0) + 1
       if (h.typ === 'krock' && h.mot === 'kart') r.knuff += 0.5
+      if (h.typ === 'sigge') { const n = h.vad === 'stopp' ? 'topp' : 'pinner'; r[`sigges${n}`] = (r[`sigges${n}`] ?? 0) + 1; if (slag && !h.kart) r[`jagS${n}`] = (r[`jagS${n}`] ?? 0) + 1 }
       if (h.typ === 'anvande') r.saker[h.sak] = (r.saker[h.sak] ?? 0) + 1
       else if (h.typ === 'traff') { r.traff++; if (!h.kart) r.jagTraff++ } else if (h.typ === 'tillbaka') { r.lyft++; if (!h.kart) r.jagLyft++; (r.lyftVid ??= []).push([lopp.karts[h.kart].forare, Math.round(lopp.karts[h.kart].s)]) } else if (h.typ === 'varv') r.varvtider.push([h.kart, h.tid])
     }
@@ -720,6 +722,158 @@ const inne = (x, z, p, marg) => { let i = false; for (let a = 0, b = p.length - 
 /** Ett oändligt asfaltsfält utan väggar. */
 const tomBana = () => { const p = { x: 0, z: 0, s: 0, tx: 0, tz: -1, vanster: 99, hoger: 99, krok: 0, spar: 0, fart: 15 }; return { langd: 1, punkter: [p], start: [], vaggar: [], stolpar: [], losa: [], ramper: [], turbo: [], paket: [], gomda: [], narmast: (x, z, g, ut = {}) => Object.assign(ut, { s: 0, sida: 0, i: 0 }), punkt: () => ({ x: 0, z: 0, rikt: 0 }), underlag: () => 'asfalt', hojd: () => 0, nara: () => ({ vaggar: [], stolpar: [] }) } }
 const avstand = (x, z, w) => { const ex = w.b[0] - w.a[0], ez = w.b[1] - w.a[1], t = Math.max(0, Math.min(1, ((x - w.a[0]) * ex + (z - w.a[1]) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(x - w.a[0] - ex * t, z - w.a[1] - ez * t) }
+
+/** Från Sigge till närmaste punkt på kartens rektangel, meter. */
+const tillKart = (k, S) => { const dx = S.x - k.x, dz = S.z - k.z, c = Math.cos(k.rikt), s = Math.sin(k.rikt), fram = -dx * s - dz * c, sida = dx * c - dz * s; return Math.hypot(Math.max(0, Math.abs(fram) - KARTMATT.langd / 2), Math.max(0, Math.abs(sida) - KARTMATT.bredd / 2)) }
+Object.assign(PROV, {
+  /** Sigge på banan: ingen rör honom, ingen fastnar, och han gör samma sak varje gång. */
+  sigge() {
+    const b = bana('jul'), RADIE = 0.36 // så långt når svansen när han sitter
+    for (const p of b.sigge) {
+      const m = b.punkt(p.s, 0), langt = b.punkt(p.s - 25, 0)
+      const skymd = b.vaggar.some((w) => korsar(langt.x, langt.z, m.x, m.z, w)), fri = [-1, 1].every((at) => { for (let ds = -6; ds <= 6; ds++) { const q = b.punkt(p.s + ds, at * 2.3), n = b.nara(q.x, q.z, 1.5); if (n.vaggar.some((w) => avstand(q.x, q.z, w) < 0.75 + (w.tjock ?? Fy.TJOCK[w.slag])) || n.stolpar.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 0.75 + o.r)) return false } return true })
+      const sk = b.narmast(p.skylt.x, p.skylt.z)
+      ok(!skymd && fri, `plats ${p.s}: fri sikt 25 m och fritt på båda sidor`)
+      ok(p.s - sk.s > 24 && Math.abs(sk.sida) > 3.4 && !b.vaggar.some((w) => avstand(p.skylt.x, p.skylt.z, w) < 0.1 + (w.tjock ?? 0)), `skylten står ${r1(p.s - sk.s)} m före, ${r1(sk.sida)} m från mitten`)
+    }
+    // 40 lopp: alla svårigheter, båda årstiderna, bara datorer eller med en spelare av varje slag
+    const N = LOPP || 40, sorter = [['lugn', 'dag', null], ['lagom', 'jul', null], ['vild', 'dag', null], ['vild', 'jul', null], ['lugn', 'jul', 'barn', { hjalpratt: true }], ['lagom', 'jul', 'foljer'], ['vild', 'jul', 'van'], ['lagom', 'dag', 'ovan']]
+    let narmast = 99, axel = 99, besok = 0, tidigast = 99, stopp = 0, stoppJag = 0, spinner = 0, spinnerJag = 0, lyft = 0, still = 0, fler = 0, forsta = Infinity, sittplats = 0, sittid = 0, traffar = 0
+    const med = {}, utan = {}, per = {}
+    for (let i = 0; i < N; i++) {
+      const [svarighet, arstid, slag, o] = sorter[i % sorter.length], val = loppval({ svarighet, arstid, fro: 3000 + i * 13, forare: Object.keys(FORARE)[i % 6], ...o }), sta = Array(6).fill(0), namn = `${svarighet} ${arstid} ${slag ?? 'dator'}`
+      const r = ettLopp(val, slag, (l, r) => {
+        const S = l.sigge
+        for (const k of l.karts) {
+          if (Math.abs(k.x - S.x) + Math.abs(k.z - S.z) > 14) continue
+          const d = tillKart(k, S)
+          if (d < narmast) narmast = d
+          if (l.tid > 2 && Math.abs(k.fart) < 0.7 && Math.hypot(k.x - S.x, k.z - S.z) < 8) { if ((sta[k.id] += STEG) > 2) still++ } else sta[k.id] = 0
+        }
+        if (S.ute && (r.ut ??= 0) !== S.besok) { r.ut = S.besok; besok++; const forst = Math.max(...l.karts.map((k) => k.strack)); tidigast = Math.min(tidigast, l.tid); forsta = Math.min(forsta, forst); }
+        if (S.ute && S.fart === 0 && Math.abs(S.sida) < 1) sittid += STEG
+      })
+      const u = ettLopp(val, slag, null, { utanSigge: true })
+      per[namn] ??= { med: [], utan: [] }
+      r.tider.forEach((t, id) => { if (slag && !id) { (med[slag] ??= []).push(t); (utan[slag] ??= []).push(u.tider[0]) } })
+      per[namn].med.push(snitt(r.tider.slice(slag ? 1 : 0))); per[namn].utan.push(snitt(u.tider.slice(slag ? 1 : 0)))
+      stopp += r.siggestopp ?? 0; stoppJag += r.jagStopp ?? 0; spinner += r.siggespinner ?? 0; spinnerJag += r.jagSpinner ?? 0
+      lyft += (r.lyftVid ?? []).filter(([, s]) => b.sigge.some((p) => Math.abs(s - p.s) < 12)).length
+      if (r.lopp.fas !== 'slut' || r.tider.includes(null)) fler++
+    }
+    const alla = Object.values(per), p1 = snitt(alla.flatMap((q) => q.med)), p0 = snitt(alla.flatMap((q) => q.utan))
+    console.log(`  ${N} lopp: ${r1(besok / N)} besök per lopp, tidigast efter ${r1(tidigast)} s med den främsta vid ${Math.round(forsta)} m, sitter ${r1(sittid / besok)} s. Datorförarna: ${r2((stopp - stoppJag) / N)} sladdar runt honom och ${r2((spinner - spinnerJag) / N)} tätt förbi per lopp. Spelarna: ${stoppJag} och ${spinnerJag}`)
+    for (const [n, q] of Object.entries(per)) console.log(`    ${n.padEnd(18)} datorförarna ${r1(snitt(q.med))} s mot ${r1(snitt(q.utan))} utan honom (${r2((snitt(q.med) / snitt(q.utan) - 1) * 100)} %)`)
+    for (const s in med) console.log(`    ${s.padEnd(18)} själv ${r1(snitt(med[s]))} s mot ${r1(snitt(utan[s]))} (${r2((snitt(med[s]) / snitt(utan[s]) - 1) * 100)} %)`)
+    ok(narmast > RADIE, `ingen rör honom på ${N} lopp: som närmast ${r2(narmast)} m från kartens kant till hans mitt`)
+    ok(besok / N >= 1.8, `han kommer ut ${r1(besok / N)} gånger per lopp`)
+    ok(forsta > 100, 'aldrig vid starten eller i första kurvan')
+    ok(!still && !lyft && !fler, `ingen fastnar vid honom (stillastående ${still}, lyfta ${lyft}, lopp som inte blev klara ${fler})`)
+    ok((stopp - stoppJag) / N < 0.5, 'datorförarna hinner väja, i två köer')
+    ok(p1 / p0 < 1.02, `tiderna ändras ${r2((p1 / p0 - 1) * 100)} %`)
+  },
+  /** Den som försöker: rakt på, snett, baklänges, i luften, med turbo och i sladd. Och allt man kan kasta på honom. */
+  siggefred() {
+    const katt = (b, s, sida = 0) => { const p = b.punkt(s, sida); return { x: p.x, z: p.z, vx: 0, vz: 0, rikt: 0, s, sida, fart: 0, svang: 0, hallning: 'sitt', blick: [0, 0], ute: true, mal: sida, besok: 1 } }
+    for (const arstid of ['dag', 'jul']) {
+      const b = bana(arstid)
+      /** En kart ställs `bort` meter före honom med farten v, `at` meter åt sidan och nosen `snett` radianer fel, och kör `sek` sekunder. */
+      const kor1 = (S, med, { v = 13, at = 0, snett = 0, bort = 22, sek = 4, st = { gas: 1 }, gor, spar = false }) => {
+        const f = skapaFysik(b, { arstid }), h = [], m = b.punkt(S.s, S.sida), r = m.rikt, k = nyKart(0, 'rav', true, { x: m.x + Math.sin(r) * bort + Math.cos(r) * at, z: m.z + Math.cos(r) * bort - Math.sin(r) * at, rikt: r + snett })
+        if (med) f.fredad = S
+        f.steg([k], {}, []); k.vx = -Math.sin(k.rikt) * v; k.vz = -Math.cos(k.rikt) * v
+        gor?.(f, k, h)
+        let nara = 99, fram = 0, framme = null, topp = 0
+        for (let i = 0; i < sek / STEG; i++) {
+          f.steg([k], { 0: styrning(typeof st === 'function' ? st(k, i * STEG) : st) }, h)
+          nara = Math.min(nara, tillKart(k, S)); topp = Math.max(topp, Math.hypot(k.vx, k.vz))
+          fram = -(k.x - S.x) * Math.sin(r) - (k.z - S.z) * Math.cos(r)
+          if (framme === null && fram > 30) framme = i * STEG
+        }
+        return { nara, fram, framme, h: h.filter((e) => e.typ === 'sigge').map((e) => e.vad), k, sida: (k.x - S.x) * Math.cos(r) - (k.z - S.z) * Math.sin(r), v: Math.hypot(k.vx, k.vz) }
+      }
+      const S = katt(b, 236.5, -0.1), kostar = [], varst = { nara: 99 }
+      let fast = 0, n = 0, inget = 0
+      for (const v of [3, 5, 7, 9, 11, 13.5, 16, 17.8]) for (let at = -1.6; at <= 1.6; at += 0.1) for (const snett of [-0.3, -0.12, 0, 0.12, 0.3]) for (const st of [{ gas: 1 }, { gas: 1, sladd: true, styr: 0.6 }]) {
+        const o = { v, at: at + snett * 14, snett, bort: 14, sek: 4, st, gor: v > 13.5 ? (f, k, h) => f.turbo(k, 1, h) : undefined }, r = kor1(S, true, o)
+        n++
+        if (r.nara < varst.nara) Object.assign(varst, r, { o })
+        if (!snett && !st.sladd && r.fram < 4) fast++
+        if (!snett && !st.sladd && Math.abs(at) < 0.75 && v > 6.5 && !r.h.includes('stopp')) inget++
+      }
+      ok(varst.nara > 0.36, `${arstid}: ${n} försök att köra på honom, som närmast ${r2(varst.nara)} m från kartens kant till hans mitt (${JSON.stringify(varst.o).slice(0, 90)})`)
+      ok(!fast && !inget, `den som kör rakt på bromsas och sladdar runt, ingen blir stående (${fast}, ${inget})`)
+      for (const at of [-0.6, -0.2, 0, 0.3, 0.7]) kostar.push(kor1(S, true, { at, bort: 20, sek: 8 }).framme - kor1(S, false, { at, bort: 20, sek: 8 }).framme)
+      const e = kor1(S, true, { at: 0.2, sek: 2.6 })
+      ok(kostar.every((t) => t > 0.6 && t < 1.5), `det kostar ${kostar.map(r2).join(' ')} s`)
+      ok(e.h.join() === 'stopp' && Math.abs(vinkel(e.k.rikt - b.punkt(e.k.s).rikt)) < 0.35, `efteråt pekar nosen längs vägen (${r2(vinkel(e.k.rikt - b.punkt(e.k.s).rikt))} rad)`)
+      // Baklänges, från sidan över gräset, i luften, i ett snurr och i trängsel
+      const andra = { backar: { v: -5, bort: 6, st: { broms: 1 }, snett: Math.PI }, 'från sidan': { bort: 0.1, at: -4.4, snett: -Math.PI / 2, v: 7 }, 'från andra hållet': { bort: -20, at: 0.1, snett: Math.PI, v: 13 }, 'i luften': { bort: 7, v: 14, gor: (f, k) => { k.y += 1.2 } }, snurrar: { bort: 8, v: 16, gor: (f, k) => f.snurra(k, 1.1) }, knuffas: { bort: 4, v: 12, gor: (f, k) => { k.fred = 9 } } }
+      for (const [namn, o] of Object.entries(andra)) { const r = kor1(S, true, o); if (r.nara <= 0.36) ok(false, `${namn}: ${r2(r.nara)} m`) }
+      // Tätt förbi
+      const f1 = kor1(S, true, { at: 1.55, sek: 2.2 }), f2 = kor1(S, true, { at: 2.4, sek: 2.2 }), f3 = kor1(S, true, { at: 1.55, v: 5, st: {}, sek: 4 })
+      ok(f1.h.join() === 'spinner' && f1.v > 14 && !f2.h.length && !f3.h.length, `tätt förbi i fart ger en liten turbo (${r1(f1.v)} m/s), på håll eller sakta inget`)
+      const S2 = { ...S, ute: false }, f4 = kor1(S2, true, { at: 1.55, sek: 2.2 })
+      ok(!f4.h.length, 'inte när han sitter vid vägkanten')
+      // Sex kartar på måfå i tre minuter, studsande runt honom
+      {
+        const f = skapaFysik(b, { arstid }), r = slump(8), karts = Object.keys(FORARE).map((v, i) => nyKart(i, v, true, b.punkt(210 + i * 3, i % 2 ? 1.5 : -1.5))), st = karts.map(() => styrning()), h = [], S = katt(b, 236.5, 0.1)
+        let nara = 99, nasta = karts.map(() => 0), trasig = 0
+        f.fredad = S
+        for (let n = 0; n < 180 / STEG; n++) {
+          for (const k of karts) {
+            if (n >= nasta[k.id]) { nasta[k.id] = n + (0.15 + r() * 0.8) / STEG; const mot = vinkel(Math.atan2(k.x - S.x, k.z - S.z) - k.rikt); Object.assign(st[k.id], { styr: r() < 0.75 ? -Math.sign(mot) : r() * 2 - 1, gas: r() < 0.9 ? 1 : 0, broms: r() < 0.08 ? 1 : 0, sladd: r() < 0.25 }) }
+            const u = r(); if (u < 0.0006) f.snurra(k, 1.1); else if (u < 0.0016) f.turbo(k, 1.3, h)
+          }
+          f.steg(karts, st, h)
+          for (const k of karts) { nara = Math.min(nara, tillKart(k, S)); if (!Number.isFinite(k.x + k.z + k.vx + k.vz + k.rikt)) trasig++ }
+        }
+        ok(nara > 0.36 && !trasig, `sex kartar som jagar honom i tre minuter: ${h.filter((e) => e.vad === 'stopp').length} sladdar, närmast ${r2(nara)} m`)
+      }
+    }
+    // Sakerna studsar runt honom
+    for (const sak of ['boll', 'klippare', 'pol']) {
+      const d = duell(30, { s0: 212 }), S = katt(d.b, 226, -0.2)
+      d.fysik.fredad = S
+      if (sak === 'boll') { const p = d.b.punkt(212, 0); d.fysik.placera(d.karts[1], p.x, p.z, Math.atan2(p.x - S.x, p.z - S.z)); d.karts[1].s = 212 }
+      if (sak === 'pol') { const p = d.b.punkt(224.6, -0.2); d.fysik.placera(d.karts[1], d.b.punkt(228, -0.2).x, d.b.punkt(228, -0.2).z, p.rikt); d.karts[1].s = 228 }
+      d.anv(1, sak)
+      let nara = 99, efter = 0
+      d.steg(sak === 'pol' ? 3 : 4, [0, 1], () => { const f = d.saker.foremal[0]; if (f) { const a = Math.hypot(f.x - S.x, f.z - S.z); nara = sak === 'pol' ? a : Math.min(nara, a); efter = d.b.narmast(f.x, f.z).s } })
+      ok(nara > (sak === 'pol' ? 1.6 : 0.8), `${sak} studsar eller glider undan, som närmast ${r2(nara)} m${sak === 'klippare' ? `, och åker vidare till ${r1(efter)} m` : ''}`)
+      if (sak === 'klippare') ok(efter > 235, 'gräsklipparen kommer förbi honom')
+    }
+  },
+  /** Fri körning: han strosar och sätter sig, och håller sig borta från väggar. Tidskörning: han tittar bara på, tiderna är desamma. */
+  siggefri() {
+    const b = bana('jul', 'fri'), S0 = []
+    let nara = 99, vagg = 99, gick = 0, satt = 0, mitt = 0, bytt = 0, forra = null, hopp = 0, fore = null
+    for (const fro of [1, 2, 3]) {
+      fore = null
+      const f = foljare(b, { broms: true, arstid: 'jul' })
+      regellopp({ lage: 'fri', arstid: 'jul', fro }, (k) => f(k), { tid: 240, klar: (l) => {
+        const S = l.sigge
+        nara = Math.min(nara, tillKart(l.karts[0], S))
+        if (fore) hopp = Math.max(hopp, Math.hypot(S.x - fore[0], S.z - fore[1]))
+        fore = [S.x, S.z]
+        if (S.fart > 0) gick += S.fart * STEG; else { satt += STEG; if (Math.abs(S.sida) < 1.5) mitt += STEG }
+        if (S.hallning !== forra) { bytt++; forra = S.hallning; for (const w of b.nara(S.x, S.z, 1.5).vaggar) vagg = Math.min(vagg, avstand(S.x, S.z, w)) }
+        S0.push(S.s)
+        return false
+      } })
+    }
+    ok(nara > 0.36, `fri körning, tolv minuter: ingen rör honom (${r2(nara)} m)`)
+    ok(gick > 60 && satt > 100 && mitt > 60 && hopp < 0.02, `han går ${Math.round(gick)} m, sitter ${Math.round(satt)} s, varav ${Math.round(mitt)} s mitt på vägen, och hoppar aldrig (${r2(hopp)} m)`)
+    ok(vagg > 0.4, `och går inte in i något (${r2(vagg)} m)`)
+    const kor2 = (utanSigge) => { const f = foljare(bana('jul'), { sladd: true, arstid: 'jul' }); return regellopp({ lage: 'tid', arstid: 'jul' }, (k) => f(k), { klar: (l) => l.fas !== 'kor' && l.tid > 1, extra: { utanSigge } }) }
+    const med = kor2(false), utan = kor2(true)
+    ok(!med.lopp.sigge.ute && Math.abs(med.lopp.sigge.sida) > 3 && med.lopp.karts[0].mal === utan.lopp.karts[0].mal, `tidskörning: han sitter vid kanten och tiden är densamma, ${r2(med.lopp.karts[0].mal)} s`)
+    // Samma frö ger samma promenad
+    const ga = (fro) => { let h = 0; ettLopp(loppval({ fro, svarighet: 'vild' }), 'van', (l) => { h = (Math.imul(h, 31) + Math.round(l.sigge.x * 1e4) + Math.round(l.sigge.z * 1e4) + Math.round(l.karts[3].x * 1e4)) | 0 }); return h }
+    const [a, c, d] = [ga(5), ga(5), ga(6)]
+    ok(a === c && a !== d, 'samma frö ger samma promenad, ett annat en annan')
+  }
+})
 
 const valda = Object.entries(PROV).filter(([namn]) => !arg.length || arg.some((a) => namn.includes(a)))
 for (const [namn, prov] of valda) { console.log(namn); const t = performance.now(); try { await prov() } catch (e) { fel++; console.log('  FEL ', e) } console.log(`       ${Math.round(performance.now() - t)} ms`) }

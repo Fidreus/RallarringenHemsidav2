@@ -285,6 +285,15 @@
 .rr-felhall p { font-weight: 700; font-size: 1.3em; letter-spacing: -0.025em; line-height: 1.05; }
 .rr-felhall span { display: block; font-size: 0.58em; font-weight: 600; letter-spacing: 0; padding-top: 0.2em; }
 
+/* Sigge är på vägen. Högt upp, så att vägen där han sitter syns */
+.rr-katt { display: none; align-items: center; gap: 0.35em; margin-top: -9cqh; padding: 0.3em 0.8em 0.34em 0.55em; background: #f0b02c; color: #2a201a; box-shadow: inset 0 0 0 3px #2a201a, 0 0 0 3px #f0b02c; font-size: clamp(19px, 4cqmin, 34px); animation: rr-katt 0.7s ease-in-out infinite alternate; }
+.rr-katt[data-pa] { display: flex; }
+.rr-mitt:has(.rr-rop[data-pa]) .rr-katt { margin-top: -13cqh; }
+.rr-katt svg { width: 1.7em; height: 1.7em; fill: currentColor; }
+.rr-katt p { font-weight: 700; letter-spacing: -0.025em; line-height: 1; }
+@keyframes rr-katt { to { transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .rr-katt { animation: none; } }
+
 .rr-rader { left: var(--sv); top: calc(var(--su) + clamp(76px, 17cqmin, 168px) + 6.4em); display: flex; flex-direction: column; align-items: flex-start; gap: 5px; max-width: min(72cqw, 26em); }
 .rr-rader p { display: none; padding: 0.22em 0.7em 0.3em; background: var(--rr-papper); color: var(--rr-tusch); font-weight: 500; font-size: 1.06em; }
 .rr-rader p[data-pa] { display: block; }
@@ -467,18 +476,18 @@
 .rr-topptom b { display: grid; place-items: center; width: 2.3em; height: 2.3em; border: 3px dashed var(--rr-tusch2); border-radius: 50%; color: var(--rr-tusch2); font-size: 2.3em; font-style: italic; }
 .rr-topptom p { max-width: 21em; font-size: 1.24em; font-weight: 600; text-wrap: balance; }
 
-.rr-toppruta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0; padding: 10px 14px 12px; background: #f0b429; color: var(--rr-mork); animation: rr-topp 0.5s 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+.rr-toppruta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0; padding: 10px 12px 12px; background: #f0b429; color: var(--rr-mork); animation: rr-topp 0.5s 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
 @keyframes rr-topp { from { transform: scale(0.9) translateY(10px); opacity: 0; } }
 .rr-topprosett { flex: none; display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--rr-ljus); font-size: 2em; font-style: italic; letter-spacing: -0.04em; line-height: 1; box-shadow: 0 0 0 3px var(--rr-mork); animation: rr-topprosett 0.6s 0.8s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
 @keyframes rr-topprosett { from { transform: rotate(-200deg) scale(0); } }
-.rr-topptext { flex: 1 1 11em; }
+.rr-topptext { flex: 1 1 11.5em; }
 .rr-topptext b { display: block; font-size: 1.36em; font-weight: 700; letter-spacing: -0.02em; line-height: 1.12; }
-.rr-toppruta form { flex: 1 1 17em; min-width: 0; display: flex; }
-.rr-toppruta input { flex: 1; min-width: 0; height: 46px; padding: 0 12px; border: 2px solid var(--rr-mork); border-right: 0; border-radius: 0; background: var(--rr-ljus); color: var(--rr-mork); font: inherit; font-size: max(16px, 1.06em); font-weight: 600; }
-.rr-toppruta input::placeholder { color: #5b6570; opacity: 1; font-weight: 500; }
+.rr-toppruta form { flex: 3 1 16.8em; min-width: 0; display: flex; }
+.rr-toppruta input { flex: 1; min-width: 0; height: 46px; padding: 0 10px; border: 2px solid var(--rr-mork); border-right: 0; border-radius: 0; background: var(--rr-ljus); color: var(--rr-mork); font: inherit; font-size: max(16px, 1em); font-weight: 600; } /* under 16 px zoomar telefonen in */
+.rr-toppruta input::placeholder { color: #5b6570; opacity: 1; font-size: 0.92em; font-weight: 500; }
 .rr-toppruta :focus-visible, .rr[data-enhet='handkontroll'] .rr-toppruta :focus { outline-color: var(--rr-mork); }
-.rr-toppruta form button { flex: none; height: 46px; padding: 0 1.1em 2px; background: var(--rr-mork); color: var(--rr-ljus); font-size: max(16px, 1.06em); font-weight: 700; cursor: pointer; }
-.rr-toppsparat { flex: 1 1 17em; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1em; }
+.rr-toppruta form button { flex: none; height: 46px; padding: 0 0.9em 2px; background: var(--rr-mork); color: var(--rr-ljus); font-size: max(16px, 1em); font-weight: 700; cursor: pointer; }
+.rr-toppsparat { flex: 3 1 16.8em; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1em; }
 .rr-ark[data-skriver] .rr-knapprad { position: static; } /* det lilla som syns ovanför tangentbordet ska vara fältet */
 
 @container rr (min-width: 640px) {
@@ -493,6 +502,18 @@
   .rr-topplista .rr-segment span { min-height: 41px; padding-inline: 0.6em; }
   .rr-topprader { display: grid; grid-template-rows: repeat(5, auto); grid-auto-flow: column; grid-auto-columns: calc(50% - 12px); gap: 0 24px; }
   .rr-toppruta { padding-block: 7px 9px; }
+}
+/* Tre små knappar i menyn ska få plats bredvid varandra. */
+@container rr (max-width: 349px) { .rr-langt { display: none; } .rr-toppruta input::placeholder { font-size: 0.8em; } }
+@container rr (max-height: 520px) and (min-width: 560px) and (max-width: 719px) {
+  .rr-langt { display: none; }
+  .rr-meny .rr-knapprad { gap: 2px 14px; }
+  .rr-meny .rr-stor { padding: 0 40px 3px 14px; }
+  .rr-meny .rr-stor::after { width: 29px; }
+}
+@container rr (max-width: 379px) {
+  .rr-knapprad:has(.rr-prova) { column-gap: 10px; }
+  .rr-knapprad:has(.rr-prova) .rr-stor { padding: 0 66px 3px 14px; white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {

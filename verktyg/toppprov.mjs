@@ -1,6 +1,6 @@
 // Provar gokartspelets topplista: reglerna i node mot en låtsasserver, och rutorna i en webbläsare utan 3D-världen.
 //   node verktyg/toppprov.mjs                      reglerna, ett par sekunder
-//   node verktyg/toppprov.mjs --bilder [mapp]      även rutorna, med bilder. Standard: .foto/topp
+//   node verktyg/toppprov.mjs --bilder [mapp]      även rutorna, med bilder. Standard: .foto/topp. Med storlekar sist (390x844 1280x720) bara de
 // Låtsasservern följer kontraktet i docs/SPEL.md och kan gå ner, hänga sig och svara skräp.
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createServer as webbserver } from 'node:http'
@@ -286,11 +286,12 @@ createRoot(ram).render(createElement(Spelrutor))`
         sma: [...ark.querySelectorAll('button, .rr-segment label, input[type=text]')].filter(syns).filter((e) => e.getBoundingClientRect().height < 40.5).map(text), rullar: ark.scrollHeight - ark.clientHeight
       }
     })
+    ok(await s.evaluate(() => { const f = document.querySelector('#rr-toppnamn'); if (!f) return true; const t = document.createElement('span'), c = getComputedStyle(f, '::placeholder'); t.textContent = f.placeholder; t.style.cssText = `position:absolute;white-space:nowrap;font:500 ${c.fontSize} ${c.fontFamily}`; f.parentElement.append(t); const b = t.offsetWidth; t.remove(); return b <= f.clientWidth - 19 }), `${namn}: ledtexten får plats i fältet`)
     for (const [vad, l] of [['utanför', m.ute], ['kapat', m.kapat], ['för lågt', m.sma]]) ok(!l.length, `${namn}: inget ${vad} ${l.join(' | ')}`)
     return m.rullar
   }
-  const matt = arg.find((a) => /^\d+x\d+$/.test(a))
-  for (const [w, h] of matt ? [matt.split('x').map(Number)] : [[390, 844], [844, 390], [1280, 720], [360, 640], [1600, 900], [667, 375], [320, 568]]) {
+  const matt = arg.filter((a) => /^\d+x\d+$/.test(a)).map((a) => a.split('x').map(Number))
+  for (const [w, h] of matt.length ? matt : [[390, 844], [844, 390], [1280, 720], [360, 640], [1600, 900], [667, 375], [320, 568]]) {
     const n = `${w}x${h}`, finger = w < 900, minne = { namn: 'Kalle', listor: { 'jul-varv': lista(24.4, 0.31, 'varv'), 'jul-lopp': lista(75.4, 0.93, 'lopp'), 'dag-lopp': lista(74.1, 1.1, 'lopp').slice(0, 4) }, ko: [] }
     const s = await oppna(w, h, { minne }), tryck = (namn) => s.getByRole('button', { name: namn, exact: true })[finger ? 'tap' : 'click']()
     // Menyn
@@ -348,12 +349,12 @@ createRoot(ram).render(createElement(Spelrutor))`
     await granska(s, `${n} utanför`); await foto(s, `${n}-utanfor`)
     await s.context().close()
   }
-  if (!matt) {
+  if (!matt.length) {
     // Första gången, i fri körning, utan namn
     let s = await oppna(390, 844, { arstid: 'dag' })
     await s.evaluate(() => T.mal(92.31, null, 'fri', { forare: 'skata' })); await s.waitForSelector('.rr-toppruta'); await granska(s, 'bullarna'); await foto(s, 'bullar-tomt')
     await s.evaluate(() => T.lager.spel.tillMenyn())
-    ok((await laget(s)).topp.listor['dag-bullar'][0].namn === '' && (await s.locator('.rr-meny').textContent()).includes('Att slå: 1:32,31 av dig själv'), 'utan namn: hemlig förare, och tiden att slå i menyn')
+    ok((await laget(s)).topp.listor['dag-bullar'][0].namn === '' && (await s.locator('.rr-meny').textContent()).includes('Du leder med 1:32,31'), 'utan namn: hemlig förare, och tiden att slå i menyn')
     await s.context().close()
     // Med server
     const server = latsasserver()
@@ -362,7 +363,7 @@ createRoot(ram).render(createElement(Spelrutor))`
     await s.waitForFunction(() => T.topplista.lager.getState().gata['jul-lopp'])
     ok((await s.locator('.rr-meny').textContent()).includes('Att slå: 1:12,00 av Kalle'), 'gatans ledare i menyn')
     await s.evaluate(() => T.mal(77.123, 24.612)); await s.waitForSelector('.rr-toppruta'); await foto(s, 'server-resultat')
-    ok(/på gatans topplista/.test(await s.locator('.rr-topptext').textContent()), 'platsen gäller hela gatan')
+    { const t = await s.locator('.rr-topptext').textContent(); ok(/^Plats 5 på gatans topplista/.test(t) && !/Loppet/.test(t), `platsen gäller hela gatan, och det som bara räckte på enheten blandas inte in: ${t}`) }
     server.hur = 'nere'
     await s.locator('#rr-toppnamn').fill('Sven'); await s.getByRole('button', { name: 'Spara' }).click(); await s.waitForTimeout(100)
     ok((await laget(s)).topp.ko.length === 1, 'servern är nere: raden väntar')

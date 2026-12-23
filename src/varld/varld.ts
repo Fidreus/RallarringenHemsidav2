@@ -11,6 +11,7 @@ import { skapaGrannar } from './grannar'
 import { skapaHus66 } from './hus'
 import { skapaJul } from './jul'
 import { skapaBild, skapaLjus } from './ljus'
+import { skapaLiv } from './liv'
 import type { Liv } from './liv/typer'
 import { skapaMark } from './mark'
 import { sattMiljo, uNatt, uSno, uTid } from './miljo'
@@ -60,7 +61,9 @@ const DELAR: { id: string; vad: string; skapa(ctx: Sammanhang): Del | Promise<De
   { id: 'bilar', vad: 'Ställer fram bilarna', skapa: skapaBilar },
   { id: 'jul', vad: 'Tar fram julsakerna', skapa: skapaJul },
   // Resten av gatan sist: provbiten är det man ser först
-  ...GATUDELAR
+  ...GATUDELAR,
+  // Sist av allt: de som rör sig ställs på marken, och den ska finnas
+  { id: 'liv', vad: 'Släpper ut katterna', skapa: skapaLiv }
 ]
 
 /** Högsta täthet per nivå, och så många bildpunkter som mest: annars blir en stor skärm mycket tyngre än en liten. */

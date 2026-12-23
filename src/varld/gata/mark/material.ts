@@ -207,8 +207,8 @@ export function gronmaterial(k: Kartnoder, kval: Kvalitet) {
   f = T.mix(f, T.mix(T.vec3(0.106, 0.116, 0.044), T.vec3(0.052, 0.066, 0.026), skog).mul(g.f.mul(1.9).add(0.2)).mul(litet.z.mul(0.7).add(0.65)), vild.mul(0.85))
   f = T.mix(f, T.vec3(0.05, 0.062, 0.028), T.smoothstep(170, 330, fjarr).mul(0.8))
   // Vallen klipps aldrig: högt fjolårsgräs i tuvor, gulbrunt med grönt emellan
-  const tuvor = brus(p, 1.6).toVar(), gult = T.smoothstep(0.25, 0.7, litet.y.mul(0.5).add(stort.z.mul(0.3)).add(tuvor.x.mul(0.3)))
-  f = T.mix(f, T.mix(T.vec3(0.085, 0.1, 0.034), T.vec3(0.225, 0.178, 0.085), gult).mul(tuvor.y.mul(1.15).add(0.45)).mul(tuv.z.mul(0.7).add(0.62)).mul(g.f.mul(2).add(0.2)), hogt.mul(0.92))
+  const tuvor = brus(p, 5.7).toVar(), gult = T.smoothstep(0.28, 0.62, tuvor.x.mul(0.35).add(stort.y.mul(0.3)).add(tuvor.z.mul(0.35))), mellanrum = T.smoothstep(0.34, 0.62, tuvor.z.mul(0.45).add(sma.x.mul(0.3)).add(sma.z.mul(0.25)))
+  f = T.mix(f, T.mix(T.vec3(0.064, 0.086, 0.026), T.mix(T.vec3(0.146, 0.134, 0.052), T.vec3(0.13, 0.104, 0.057), T.smoothstep(0.5, 0.75, stort.x)), gult).mul(mellanrum.mul(0.7).add(0.46)).mul(tuv.z.mul(1.4).add(0.27)).mul(g.f.mul(2).add(0.1)), hogt.mul(0.94))
   // Kanten mot asfalt och sten är ljusare och nött, precis i kanten mörk
   const fri = T.max(hard, T.max(B.x, B.y)).toVar(), ute = T.smoothstep(-0.28, 0, fri).mul(b.y)
   // Brun, mossig jord där gräset är glest utmed gatan

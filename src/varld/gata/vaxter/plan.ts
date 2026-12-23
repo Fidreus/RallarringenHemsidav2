@@ -1,7 +1,9 @@
 /** Vad som växer var: läser häckar, träd, buskar och rabatter ur data.ts och bestämmer art, form och färgton. Ingen three här. */
 import { slump } from '../../slump'
+import type { Kvalitet } from '../../typer'
 import type { V3 } from '../../vaxter/kort'
 import { EGNA, GEMENSAMT, hojd, TOMTER, type Hack, type P2 } from '../data'
+import { lutning } from '../hojd'
 import { lagePaVallen, ovardat } from '../vall'
 import { artnr, ARTER, tradmatt, type Art, type Klossnamn, type Tradslag } from './moduler'
 import RAND from './skogsrand.json'
@@ -36,7 +38,7 @@ function hackart(nr: number, h: Hack): { som: Art; vin: Art; ton: V3 } {
 const langd = (a: P2, b: P2) => Math.hypot(b[0] - a[0], b[1] - a[1])
 const rikt = (a: P2, b: P2): P2 => { const l = langd(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }
 
-export function planera(): Plan {
+export function planera(kval: Kvalitet = 'mellan'): Plan {
   const ex: Exemplar = new Map(), raka: Rak[] = [], kroppar: Kropp[] = [], skuggor: Kropp[] = [], fjarran = new Map<Klossnamn, Fjarran[]>()
   const satt = (k: Klossnamn, x: number, y: number, z: number, vrid: number, D: V3, blad: number, ton: V3, som: Art, vin: Art, lut: number, mitt: V3, radie: number) => {
     const e = ex.get(k) ?? ex.set(k, { data: [], klot: [] }).get(k)!
@@ -132,16 +134,23 @@ export function planera(): Plan {
   for (const h of GEMENSAMT.hackar) hack(100, h)
   for (const q of GEMENSAMT.trad) trad(q.x, q.z, q.kronradie, q.hojd, q.slag ?? 'lövträd')
   // Vallen mot Kungsgårdsvägen (vall.ts): fjolårsgräs i tuvor överallt och låga kala buskar, tätast i diket och slänten mot vägen
-  const paVallen = (x: number, z: number) => { const [e, g] = lagePaVallen(x, z); return z > -9 && e > 0 && g > -0.5 && ovardat(x, z) > 0.4 }
-  const ris = (x: number, z: number, R: number, H: number) => { const r = tal(x, z, 7), y = hojd(x, z); satt('sly', x, y - 0.12, z, r() * 6.2832, [R, H, R], Math.min(1, Math.max(0.55, (R + H * 0.5) / 2.4)), tontal(r, r() < 0.7 ? [0.95, 0.86, 0.72] : [0.9, 0.94, 0.62], 0.16), r() < 0.8 ? 'lovkal' : 'buske', 'lovkal', 0, [x, y + H / 2, z], Math.hypot(R, H / 2) + 0.4) }
-  for (let i = 0; i < 19; i++) for (let j = 0; j < 58; j++) {
-    const r = tal(i, j, 11), z = -9 + (j + r()) * 1.5, x = -97 - 0.048 * z - (i + r()) * 1.5, [e, g] = lagePaVallen(x, z)
-    if (!paVallen(x, z) || e < 1.6) continue
-    const mot = e < 13, H = 0.38 + 0.34 * r() + (e < 5 ? 0.3 * r() : 0), R = 0.8 + 0.5 * r(), y = hojd(x, z)
-    if (r() < (mot ? 0.1 : g < 8 ? 0.045 : 0.03)) ris(x, z, 0.7 + 0.8 * r(), 0.6 + 0.9 * r() * (mot ? 1.3 : 1))
-    else satt('gras', x, y - 0.05, z, r() * 6.28, [R, 1, R], H, tontal(r, r() < 0.8 ? [1.02, 0.94, 0.66] : [0.86, 0.98, 0.6], 0.14), r() < 0.75 ? 'halm' : 'stra', 'halm', 0, [x, y + H / 2, z], R)
+  const paVallen = (x: number, z: number) => ovardat(x, z) > 0.4 && lagePaVallen(x, z)[0] > 1.6
+  /** Marknätets rutor (vallruta) ligger lite under hojd() där marken är kullrig och lite över i svackorna. Växterna följer med, så att inget svävar eller sjunker. */
+  const halv = kval === 'lag' ? 1 : 0.5, fast = (x: number, z: number) => (hojd(x - halv, z) + hojd(x + halv, z) + hojd(x, z - halv) + hojd(x, z + halv)) / 4
+  const ris = (x: number, z: number, R: number, H: number) => { const r = tal(x, z, 7), y = fast(x, z); satt('sly', x, y - 0.12, z, r() * 6.2832, [R, H, R], Math.min(1, Math.max(0.55, (R + H * 0.5) / 2.4)), tontal(r, r() < 0.7 ? [0.88, 0.8, 0.68] : [0.52, 0.6, 0.5], 0.16), r() < 0.6 ? 'lovkal' : 'buske', 'lovkal', 0, [x, y + H / 2, z], Math.hypot(R, H / 2) + 0.4) }
+  const steg = kval === 'lag' ? 1.25 : 0.95
+  for (let i = 0; i < 28.8 / steg; i++) for (let j = 0; j < 86.4 / steg; j++) {
+    const r = tal(i, j, 11), z = -9 + (j + r()) * steg, x = -97 - 0.048 * z - (i + r()) * steg, [e, g] = lagePaVallen(x, z)
+    // Mest låga, breda tuvor i gräsets egen färg. De höga står i flockar
+    const tatt = 0.5 + 0.5 * Math.sin(x * 0.62 + z * 0.31) * Math.sin(z * 0.53 - x * 0.27 + 1)
+    if (!paVallen(x, z) || r() > 0.55 + 0.75 * tatt) continue
+    const mot = e < 13, hog = r() < 0.12 + 0.4 * tatt * tatt, H = hog ? 0.34 + 0.26 * r() + (e < 5 ? 0.2 * r() : 0) : 0.17 + 0.13 * r(), R = (hog ? 1.6 : 2.4) + 1.4 * r(), y = fast(x, z), halm = r() < 0.76, [lx, lz] = lutning(x, z), vand = r() < 0.5
+    if (r() < (mot ? 0.045 : g < 8 ? 0.02 : 0.013)) ris(x, z, 0.7 + 0.8 * r(), 0.6 + 0.9 * r() * (mot ? 1.3 : 1))
+    else satt('gras', x, y - 0.04, z, Math.atan2(-lz, lx) + (vand ? Math.PI : 0), [r() < 0.5 ? R : -R, 1, R], H, tontal(r, halm ? [0.58, 0.7, 0.62] : [0.6, 0.47, 0.75], 0.2), halm ? 'halm' : 'stra', 'halm', Math.hypot(lx, lz) * (vand ? -1 : 1), [x, y + H / 2, z], R * 0.3)
   }
+  // Det flerstammiga trädet på den låga ryggen mot vägen, mitt för nr 68
+  trad(-114.9, 40.4, 2.4, 6.9, 'lövträd')
   // Slänterna och dungarna runt om (verktyg/vaxter/gata_skog.py)
-  for (const [sort, x, z, H, R] of RAND as [string, number, number, number, number][]) { if (inuti(SKUGGAT, x, z) || paVallen(x, z)) continue; if (sort === 's') sly(x, z, R, H); else trad(x, z, R, H, { b: 'björk', t: 'tall', g: 'gran', r: 'lövträd' }[sort]!, 4) }
+  for (const [sort, x, z, H, R] of RAND as [string, number, number, number, number][]) { if (inuti(SKUGGAT, x, z) || (z > -9 && z < 76 && lagePaVallen(x, z)[0] > -3 && lagePaVallen(x, z)[1] > -0.5)) continue; if (sort === 's') sly(x, z, R, H); else trad(x, z, R, H, { b: 'björk', t: 'tall', g: 'gran', r: 'lövträd' }[sort]!, 4) }
   return { ex, raka, kroppar, fjarran, skuggor }
 }

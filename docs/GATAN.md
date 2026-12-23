@@ -10,6 +10,7 @@ Hela Rallarringen: 39 hus, tomter, häckar, vägen, lyktstolpar, triangeln i mit
 |---|---|
 | `src/varld/gata/data.ts` | Alla mått, typade: `HUSA`, `HUSB`, `TOMTER`, `GEMENSAMT`, `iVarlden(plats, X, Z)`, `ruta(x, z)` |
 | `src/varld/gata/hojd.ts` | `hojd(x, z)`: markens höjd i världen. Allt som står på marken ska stå på den |
+| `src/varld/gata/vall.ts` | Vallen mot Kungsgårdsvägen bakom nr 60 till 70 och den lägre på andra sidan vägen, som räknad form ovanpå mätnätet. Ingår i `hojd(x, z)`; `grundhojd(x, z)` är marken utan den, för kameror som flyger högt. `ovardat(x, z)` säger var gräset växer fritt |
 | `docs/HUSEN.md` | Egenheter per hus i ord. Läs husets rader innan du bygger det |
 | `data/matning/` | Råa avläsningar. Ändras de: kör `python3 verktyg/gata_data.py` och `verktyg/gata_hojd.py` |
 

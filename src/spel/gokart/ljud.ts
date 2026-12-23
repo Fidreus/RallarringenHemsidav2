@@ -464,6 +464,14 @@ export function skapaLjud(val: LjudVal): Speljud {
       case 'varv': if (egen) { const c = kanal(0.7); klang(c, not(83), 0.6, 0.26); klang(c, not(79), 0.8, 0.26, 0.16); if (h.rekord) [86, 91, 95].forEach((n, i) => klang(c, not(n), 0.6, 0.18, 0.34 + i * 0.07)) } return
       case 'sistaVarvet': if (egen) { undan(1.3); const c = kanal(1); [67, 67, 67, 72, 76].forEach((n, i) => bleck(c, n, i > 2 ? 0.34 : 0.09, 0.3, 0.3 + [0, 0.12, 0.24, 0.36, 0.56][i])) } return
       case 'mal': if (egen) fanfar(h.plats); else { const c = vid(k, 0.4); if (c) [72, 76].forEach((n, i) => klubba(c, not(n), 0.3, i * 0.1)) } return
+      case 'sigge': {
+        const c = vid(k, egen ? 0.75 : 0.3)
+        if (!c) return
+        // Nöjt spinnande, eller däcken som skriker och ett kort, förvånat mjau
+        if (h.vad === 'spinner') { for (let i = 0; i < 14; i++) sus(c, 'lowpass', 420, 170, 1.4, 0.034, 0.5 * (i < 7 ? 0.8 : 1), i * 0.042 + (i > 6 ? 0.06 : 0), 0.006); if (egen) [79, 86].forEach((n, i) => klang(c, not(n), 0.35, 0.16, i * 0.07)) }
+        else { sus(c, 'bandpass', arstid === 'jul' ? 1300 : 2100, 900, 2.2, 0.55, 0.4, 0, 0.01); ton(c, 540, 830, 0.12, 0.16, 'triangle', 0.62, 0.02, 2400); ton(c, 830, 470, 0.26, 0.18, 'triangle', 0.74, 0.01, 2000) }
+        return
+      }
       case 'hittade': { const c = kanal(0.75), b = 72 + (h.nr % 8); [0, 4, 7, 12].forEach((n, i) => klang(c, not(b + n), 0.4, 0.2, i * 0.06)); if (!h.kvar) fanfar(1) }
     }
   }

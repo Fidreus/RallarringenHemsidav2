@@ -1,4 +1,5 @@
 /** Banan i miniatyr, ritad ur `Bana`. Vägen ritas en gång, vagnarna varje bild. I fri körning visas hela gatan med sidogator. */
+import { KATT } from '../bild/katt'
 import { FORARE, type Kart, type Lopp } from '../typer'
 
 export class Minikarta {
@@ -11,6 +12,7 @@ export class Minikarta {
   #farg = { kant: '', tusch: '', marke: '' }
   #sokt = -1
   #klocka = 0
+  #katt = new Path2D(KATT)
 
   constructor(private duk: HTMLCanvasElement) { this.#c = duk.getContext('2d')! }
 
@@ -98,6 +100,7 @@ export class Minikarta {
     if (lopp.spokeLage) this.#prick(lopp.spokeLage.x, lopp.spokeLage.z, 4, this.#farg.kant, 0.7)
     for (const f of lopp.foremal) if (f.slag === 'klippare') this.#prick(f.x, f.z, 2.6, '#e07b2c', 1)
     for (let i = lopp.ordning.length - 1; i >= 0; i--) { const k = lopp.karts[lopp.ordning[i]]; if (k !== jag) this.#prick(k.x, k.z, 4.4, FORARE[k.forare].farg, 1) }
+    if (lopp.sigge?.ute) this.#sigge(lopp.sigge.x, lopp.sigge.z)
     // Jag: större, med nos
     const p = this.#p
     c.save()
@@ -116,6 +119,18 @@ export class Minikarta {
     c.stroke()
     c.fillStyle = this.#farg.marke
     c.fill()
+    c.restore()
+  }
+
+  /** Sigge när han är ute på vägen: en gul prick med hans skugga i. */
+  #sigge(x: number, z: number) {
+    const c = this.#c, p = this.#p, r = 8.5
+    this.#prick(x, z, r, '#f0b02c', 1)
+    c.save()
+    c.translate(this.#x(x) - 0.52 * r * 1.4 * p, this.#z(z) - 0.5 * r * 1.4 * p)
+    c.scale((r * 1.4 * p) / 100, (r * 1.4 * p) / 100)
+    c.fillStyle = '#2a201a'
+    c.fill(this.#katt)
     c.restore()
   }
 

@@ -4,6 +4,8 @@
  * Från vägen och österut: vägren, dike, en låg rygg, den branta sidan, den breda toppen och slänten ner till gräsmattorna. På andra sidan vägen ligger en lägre vall.
  * Ren räkning utan three, som hojd.ts. Världskoordinater i meter.
  */
+import type { Kvalitet } from '../typer'
+
 const klamp = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 const mjuk = (a: number, b: number, v: number) => { const t = klamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 /** Rak slänt från a till b med rundade ändar. */
@@ -32,7 +34,7 @@ export function vall(x: number, z: number, y: number): number {
   const langs = mjuk(-50, -30, z) * mjuk(76, 66, z), lag = (0.85 * kulle((e - 6.1) / 1.35) - 0.5 * kulle((e - 3.9) / 1.1)) * langs
   const upp = mjuk(-18, -1, z) * mjuk(76.4, 69, z), matta = 0.7 * mjuk(5, 0, -g) * mjuk(14, 6, g) * mjuk(4, 18, z) * mjuk(52, 40, z)
   if (g < 0 || !upp) return lag + matta
-  const bred = F - vagmitt(z) - 4, L = Math.min(8.2, bred / 2 - 2.8), a = 0.88 * slant(0, L, g) + 0.12 * mjuk(L * 0.6, L * 1.7, g), b = 0.15 * mjuk(5, 8.4, e) + 0.85 * slant(7.9, 7.9 + Math.min(5.9, bred / 2 - 4.5), e), w = Math.max(0, minst(a, b)) * upp
+  const bred = F - vagmitt(z) - 4, L = Math.min(8.2, bred / 2 - 2.8), a = 0.88 * slant(0, L, g) + 0.12 * mjuk(L * 0.6, L * 1.7, g), b = 0.15 * mjuk(5, 8, e) + 0.85 * slant(7.5, 7.5 + Math.min(5.3, bred / 2 - 4.3), e), w = Math.max(0, minst(a, b)) * upp
   // Ingen schaktad låda: mjuka ojämnheter som växer med höjden
   const bul = 0.2 * Math.sin(0.31 * x + 0.21 * z) + 0.13 * Math.sin(0.62 * z - 0.44 * x + 1) + 0.06 * Math.sin(1.35 * x + 1.1 * z)
   return lag + matta * (1 - w) + (krona(z) - y + bul) * w
@@ -45,11 +47,11 @@ export function ovardat(x: number, z: number): number {
   if (v < 0) return mjuk(5.4, 7, -v) * mjuk(27, 21, -v) * mjuk(-62, -46, z) * mjuk(104, 92, z)
   return mjuk(6.2, 7.6, v) * mjuk(-0.2, 0.5, fot(z) - x) * mjuk(-52, -24, z) * mjuk(76.2, 74.6, z)
 }
-/** Så stora rutor behöver marknätet för att vallarna ska bli jämna: en meter i diket och på ryggen, två i slänterna. */
-export function vallruta(x: number, z: number, fin: boolean): number {
-  if (ovardat(x, z) < 0.02) return 99
+/** Så stora rutor behöver marknätet för att vallarna ska bli jämna och gräset stå på marken: en meter, två i kvalitet lag. */
+export function vallruta(x: number, z: number, kval: Kvalitet): number {
+  if (ovardat(x, z) < (kval === 'lag' ? 0.6 : 0.02)) return 99
   const v = x - vagmitt(z)
-  return v < 0 ? (fin ? 2 : 4) : v < 13 || fin ? 1 : 2
+  return v < 0 ? (kval === 'hog' ? 2 : 8) : kval === 'lag' ? 2 : 1
 }
 /** Meter från asfaltens östra kant, och meter in på vallen från gräsmattan. */
 export const lagePaVallen = (x: number, z: number): [number, number] => [x - vagmitt(z) - 4, fot(z) - x]

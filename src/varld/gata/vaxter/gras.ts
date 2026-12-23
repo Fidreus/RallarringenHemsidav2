@@ -35,18 +35,20 @@ const lager = (k: Kvalitet): Lager[] => [
   { slut: 5.5, full: 1.4, tathet: k === 'hog' ? 230 : 120, bredd: 0.0019, bredare: 0.12, leder: 2, radie: 0.05, max: 3400 },
   { slut: k === 'hog' ? 20 : 15, full: 3.5, tathet: k === 'hog' ? 84 : 70, bredd: 0.0026, bredare: 0.2, leder: 1, radie: 0.075, max: 7800 }
 ]
+/** Högsta strået, i meter: vallens fjolårsgräs. Höjden packas i åtta bitar. */
+const HOGST = 0.4
 const andel = (l: Lager, d: number) => (d <= l.full ? 1 : Math.max(0, 1 - (d - l.full) / (l.slut - l.full)) ** 1.6)
 
 function material(l: Lager) {
   const m = new MeshStandardNodeMaterial({ side: DoubleSide, metalness: 0, roughness: 0.85 }), A = (n: string, t: string): N => attribute(n, t as 'vec4')
-  const gP = A('gP', 'vec4'), gF = A('gF', 'vec4'), s = A('gS', 'vec3'), k = A('gK', 'vec2'), t = s.y
+  const gP = A('gP', 'vec4'), gF = A('gF', 'vec4'), hg = gF.w.mul(HOGST / 0.2) as N, s = A('gS', 'vec3'), k = A('gK', 'vec2'), t = s.y
   const vr = floor(gP.w).mul(0.0245), rang = fract(gP.w), c = cos(vr) as N, si = sin(vr) as N, kring = (v: N): N => vec3(v.x.mul(c).add(v.z.mul(si)), v.y, v.z.mul(c).sub(v.x.mul(si)))
   const d = gP.xyz.sub(cameraPosition).length()
   // Samma glesning som på processorn, men varje tuva krymper mjukt i stället för att slås av
-  const an = d.sub(l.full).div(l.slut - l.full).clamp(0, 1).oneMinus().pow(1.6), sk = smoothstep(0, 0.12, an.sub(rang)).mul(gF.w)
+  const an = d.sub(l.full).div(l.slut - l.full).clamp(0, 1).oneMinus().pow(1.6), sk = smoothstep(0, 0.12, an.sub(rang)).mul(hg)
   const spret = mix(1, 2.4, uVinter) as N, mitt = kring((positionGeometry as N).mul(vec3(spret, 1, spret))), h = mix(sk.mul(0.2), sk.mul(k.y.sub(0.62).mul(0.62)), uVinter)
   const pos = gP.xyz.add(vec3(mitt.x, mitt.y.mul(h), mitt.z)).add(kring(vec3(s.x, 0, s.z)).mul(k.y.mul(l.bredd).mul(d.mul(l.bredare).add(1))).mul(smoothstep(0, 0.02, sk)))
-  m.positionNode = pos.add(vind(pos.mul(vec3(1.4, 0, 1.4)), t.mul(t).mul(gF.w).mul(0.35)).mul(vec3(1, 0, 1)))
+  m.positionNode = pos.add(vind(pos.mul(vec3(1.4, 0, 1.4)), t.mul(t).mul(hg).mul(0.35)).mul(vec3(1, 0, 1)))
   const lut = varying(kring(vec3(s.x.mul(0.45), 1, s.z.mul(0.45))).add(vec3(mitt.x, 0, mitt.z).mul(2.5))) as N
   m.normalNode = (cameraViewMatrix as N).mul(vec4(lut.normalize(), 0)).xyz.normalize()
   const ton = mix(gF.rgb.mul(0.5), vec3(0.3, 0.26, 0.11), smoothstep(0.35, 0.8, k.x).mul(0.75))
@@ -85,9 +87,10 @@ export function skapaGras(kvalitet: Kvalitet) {
       if (g < 0.12 + s * 0.75) continue
       // Bruset räknas i husramen, som markens matta, så att torra fläckar hamnar på samma ställen
       const stort = brusCpu(1, Xr, Zr, 23), l0 = brusCpu(0, Xr, Zr, 3.7), s0 = brusCpu(0, Xr, Zr, 23), t0 = Math.min(1, Math.max(0, (stort * 0.55 + l0 * 0.5 - 0.45) / 0.4)), torrt = t0 * t0 * (3 - 2 * t0) * (tomt ? 0.3 : 0.5), ljus = (s0 * 0.35 + 0.82) * (0.74 + r() * 0.46), vilt = ovardat(x, z)
-      const h = tomt ? 0.036 + 0.014 * r() + 0.012 * l0 : 0.045 + 0.035 * brusCpu(2, Xr, Zr, 9) + 0.025 * r() * r() + 0.012 * l0 + vilt * (0.05 + 0.1 * r())
+      const h = tomt ? 0.036 + 0.014 * r() + 0.012 * l0 : 0.045 + 0.035 * brusCpu(2, Xr, Zr, 9) + 0.025 * r() * r() + 0.012 * l0 + vilt * (0.05 + 0.2 * r() * (0.5 + l0))
       for (let c = 0; c < 3; c++) { const a = [0.062, 0.115, 0.022][c], b = [0.105, 0.16, 0.036][c], e = a + (b - a) * l0; F.push(Math.min(255, Math.round((e + ([0.28, 0.25, 0.105][c] - e) * Math.max(torrt, vilt * 0.8)) * ljus * [0.6, 0.72, 0.5][c] * 510))) }
-      F.push(Math.round(Math.min(1, (h * (1 + (1 - g) * 1.1 * v)) / 0.2) * 255)); P.push(x, (h00 * (1 - u) + h10 * u) * (1 - w) + (h01 * (1 - u) + h11 * u) * w - 0.004, z, 0)
+      // På vallen är marken för krokig för att räknas ur rutans hörn
+      F.push(Math.round(Math.min(1, (h * (1 + (1 - g) * 1.1 * v)) / HOGST) * 255)); P.push(x, vilt > 0 ? hojd(x, z) - 0.02 : (h00 * (1 - u) + h10 * u) * (1 - w) + (h01 * (1 - u) + h11 * u) * w - 0.004, z, 0)
     }
     const n = P.length / 4
     // Rang 0..1 i slumpordning: de första tuvorna finns kvar längst bort
@@ -108,7 +111,7 @@ export function skapaGras(kvalitet: Kvalitet) {
       if (R > 0) for (let i = Math.floor((kp.x - R) / RUTA); i <= Math.floor((kp.x + R) / RUTA); i++) for (let j = Math.floor((kp.z - R) / RUTA); j <= Math.floor((kp.z + R) / RUTA); j++) {
         const cx = (i + 0.5) * RUTA, cz = (j + 0.5) * RUTA, d = Math.hypot(Math.max(0, Math.abs(cx - kp.x) - RUTA / 2), H, Math.max(0, Math.abs(cz - kp.z) - RUTA / 2))
         if (d > l.slut) continue
-        klot.center.set(cx, mark, cz)
+        klot.center.set(cx, hojd(cx, cz), cz)
         if (frustum.intersectsSphere(klot)) lista.push([d, i, j])
       }
       lista.sort((a, b) => a[0] - b[0])

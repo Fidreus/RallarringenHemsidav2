@@ -1,0 +1,243 @@
+/**
+ * Livet på gatan, hopsatt till en del av världen. Regin (regi.ts) vet var alla är och vad de vill, figurerna (djur, nissar, fordon, manniska) hur de ser ut.
+ * Här ställs figurerna på marken och snön, föraren sätts i hytten och på sadeln, och det som är långt bort göms.
+ * Varje mapp läses in för sig: går en av dem sönder försvinner bara den.
+ */
+import { Group, MathUtils, Vector3, type Camera, type Object3D } from 'three/webgpu'
+import { hojd } from '../gata/hojd'
+import { lasSnodjup, snodjup } from '../../spel/gokart/bild/snodjup'
+import type { Kvalitet, Lage, Sammanhang } from '../typer'
+import { NISSAR, Regi, STEGE7, type Varelse } from './regi'
+import type { Bil } from './trafik'
+import type { Figur, Flock, Foljbar, Fordon, Liv, Rorelse, Tomte } from './typer'
+import { husram, husut } from './vagar'
+
+/** Så många meter bort ritas de: djur, människor, bilar. */
+const SYNS: Record<Kvalitet, [number, number, number]> = { lag: [30, 60, 190], mellan: [90, 140, 260], hog: [130, 170, 320] }
+/** Rutor och lyktglas är ett eget ritanrop per bil: på håll klarar sig svaga telefoner utan. */
+const GLAS: Record<Kvalitet, number> = { lag: 38, mellan: 400, hog: 400 }
+/** Hur många olika besöksbilar som byggs. */
+const BESOK: Record<Kvalitet, number> = { lag: 2, mellan: 3, hog: 4 }
+
+const mark = (x: number, z: number) => hojd(x, z) + snodjup(x, z)
+const ned = (namn: string) => (e: unknown) => { console.error(`Livet på gatan: ${namn} gick inte att bygga`, e); return null }
+
+/** En som går: figuren, var regin har den, och höjden utjämnad så att den inte hoppar i snökanten. */
+class Gangare {
+  y = NaN
+  avstand = 0
+  constructor(readonly v: Varelse, readonly f: Figur, readonly syns: number) {}
+  /** `i` = sitter i det här (hytten eller sadeln). */
+  stall(dt: number, k: Vector3, varld: Object3D, i: Object3D | null, sitt: Readonly<Rorelse>) {
+    const { v, f } = this, g = f.grupp
+    if (i) {
+      if (g.parent !== i) { i.add(g); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); this.y = NaN }
+      g.visible = this.avstand < this.syns
+      f.uppdatera(dt, sitt, this.avstand)
+      return
+    }
+    if (g.parent !== varld) varld.add(g)
+    if (!v.syns) { g.visible = false; this.y = NaN; return }
+    const y = v.y ?? mark(v.x, v.z)
+    this.y = Number.isNaN(this.y) || Math.abs(y - this.y) > 1.5 ? y : this.y + (y - this.y) * (1 - Math.exp(-dt * (v.y === null ? 14 : 22)))
+    g.position.set(v.x, this.y, v.z); g.rotation.set(0, v.yaw, 0)
+    this.avstand = Math.hypot(k.x - v.x, k.y - this.y, k.z - v.z)
+    g.visible = this.avstand < this.syns
+    f.uppdatera(dt, v.ror, this.avstand)
+  }
+}
+/** En bil: lutar med marken under hjulen. */
+class Vagn {
+  #y = 0; #lut = 0; #kant = 0
+  #ny = true
+  avstand = 0
+  readonly #glas: Object3D[] = []
+  constructor(readonly b: Bil, readonly f: Fordon, readonly syns: number, readonly klart: number) { f.grupp.rotation.order = 'YXZ'; f.grupp.traverse((o) => { if (o.name === 'glas') this.#glas.push(o) }) }
+  gom() { this.f.grupp.visible = false; this.#ny = true }
+  stall(dt: number, k: Vector3) {
+    const { b, f } = this, g = f.grupp, S = Math.sin(b.yaw), C = Math.cos(b.yaw), m = b.matt, h = m.bredd * 0.42
+    this.avstand = Math.hypot(k.x - b.x, k.y - hojd(b.x, b.z), k.z - b.z)
+    if (!b.syns || this.avstand > this.syns) { this.gom(); return }
+    const fx = b.x + S * m.fram, fz = b.z + C * m.fram, ax = b.x - S * b.bakaxel, az = b.z - C * b.bakaxel
+    const fv = mark(fx + C * h, fz - S * h), fh = mark(fx - C * h, fz + S * h), av = mark(ax + C * h, az - S * h), ah = mark(ax - C * h, az + S * h)
+    const y0 = (av + ah) / 2, y1 = (fv + fh) / 2, y = y0 + ((y1 - y0) * b.bakaxel) / m.hjulbas, lut = -Math.atan((y1 - y0) / m.hjulbas), kant = Math.atan((fv + av - fh - ah) / (4 * h)), s = this.#ny ? 1 : 1 - Math.exp(-dt * 9)
+    this.#ny = false
+    this.#y += (y - this.#y) * s; this.#lut += (lut - this.#lut) * s; this.#kant += (kant - this.#kant) * s
+    g.visible = true
+    g.position.set(b.x, this.#y, b.z); g.rotation.set(this.#lut, b.yaw, this.#kant)
+    f.uppdatera(dt, b.k, this.avstand)
+    for (const o of this.#glas) o.visible = this.avstand < this.klart
+  }
+}
+
+export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
+  const kval = ctx.kvalitet, grupp = new Group(), N = NISSAR[kval], [sDjur, sFolk, sBil] = SYNS[kval]
+  grupp.name = 'liv'
+  const [djur, nissmapp, fordon, manniska] = await Promise.all([
+    import('./djur').catch(ned('djuren')), import('./nissar').catch(ned('nissarna')), import('./fordon').catch(ned('bilarna')), import('./manniska').catch(ned('människorna'))
+  ])
+  // En i taget, med ett andetag emellan, så att bilden inte står still medan de byggs
+  const bygg = async <T>(namn: string, f: () => T | Promise<T>): Promise<T | null> => { await new Promise((r) => setTimeout(r)); try { return await f() } catch (e) { return ned(namn)(e) } }
+  const sigge = djur && (await bygg('Sigge', () => djur.skapaSigge(ctx))), katt14 = djur && (await bygg('katten på 14', () => djur.skapaKatt14(ctx))), vegas = djur && (await bygg('Vegas', () => djur.skapaVegas(ctx)))
+  let flock: Flock | null = nissmapp && (await bygg('nissarna', () => nissmapp.skapaNissar(ctx, N))), tomte: Tomte | null = nissmapp && (await bygg('tomten', () => nissmapp.skapaTomte(ctx)))
+  const v70 = fordon && (await bygg('V70:n', () => fordon.skapaV70(ctx))), traktor = fordon && (await bygg('traktorn', () => fordon.skapaTraktor(ctx))), cykel = fordon && (await bygg('lådcykeln', () => fordon.skapaLadcykel(ctx)))
+  const besok: Fordon[] = []
+  if (fordon) for (let i = 0; i < BESOK[kval]; i++) { const f = await bygg('en besöksbil', () => fordon.skapaBesoksbil(ctx, i)); if (f) besok.push(f) }
+  const skottare = manniska && (await bygg('han på 7', () => manniska.skapaManniska(ctx, 'skottare'))), bonde = manniska && (await bygg('han med traktorn', () => manniska.skapaManniska(ctx, 'traktor'))), cyklist = manniska && (await bygg('cyklisten', () => manniska.skapaManniska(ctx, 'cyklist')))
+  const stege = manniska && (await bygg('stegen', () => manniska.skapaStege(ctx)))
+
+  const matt = { ...(v70 && { v70: v70.matt }), ...(traktor && { traktor: traktor.matt }), ...(cykel && { ladcykel: cykel.matt }), ...(besok.length && { besok: besok.map((f) => f.matt) }) }
+  let lage: Lage = ctx.lage, regi = new Regi(lage, kval, matt), gangare: Gangare[] = [], vagnar: Vagn[] = [], besoksvagnar: Vagn[] = []
+  const figurer: (Figur | Fordon)[] = [], lagg = <T extends Figur | Fordon>(f: T | null) => { if (f) { grupp.add(f.grupp); figurer.push(f) } }
+  for (const f of [sigge, katt14, vegas, v70, traktor, cykel, ...besok, skottare, bonde, cyklist]) lagg(f)
+  if (flock) grupp.add(flock.grupp)
+  if (tomte) grupp.add(tomte.grupp)
+  if (stege) {
+    const p = husram(7)!(STEGE7.X, STEGE7.fot)
+    stege.rotation.order = 'YXZ'
+    stege.position.set(p[0], hojd(p[0], p[1]), p[1]); stege.rotation.set(STEGE7.lut, husut(7) + Math.PI, 0)
+    grupp.add(stege)
+  }
+  /** Knyter figurerna till en ny regi. */
+  const knyt = () => {
+    const g = (v: Varelse, f: Figur | null, s: number) => (f ? [new Gangare(v, f, s)] : []), b = (q: Bil, f: Fordon | null) => (f ? [new Vagn(q, f, sBil, GLAS[kval])] : [])
+    gangare = [...g(regi.sigge, sigge, sDjur), ...g(regi.katt14, katt14, sDjur), ...g(regi.vegas, vegas, sDjur), ...g(regi.skottare, skottare, sFolk), ...g(regi.bonde, bonde, sFolk), ...g(regi.cyklist, cyklist, sFolk)]
+    vagnar = [...b(regi.v70, v70), ...b(regi.traktor, traktor), ...b(regi.ladcykel, cykel)]
+    // Varje besöksbil kan köras av båda besökarna, men aldrig samtidigt
+    besoksvagnar = regi.besok.flatMap((q) => besok.map((f) => new Vagn(q, f, sBil, GLAS[kval])))
+  }
+  knyt()
+
+  // --- Det kameran kan följa -------------------------------------------------------------------------------------------------------------
+  const KORD: Rorelse = { fart: 0, svang: 0, hallning: 'kora', blick: [0, 0] }, CYKLAD: Rorelse = { fart: 0, svang: 0, hallning: 'cykla', blick: [0, 0] }
+  type Plats = { x: number; y: number; z: number; yaw: number }
+  const punkt = (): Plats => ({ x: 0, y: 0, z: 0, yaw: 0 }), jul = () => lage === 'jul'
+  const pa = (p: Plats, o: { x: number; z: number; yaw: number }, y: number) => { p.x = o.x; p.y = y; p.z = o.z; p.yaw = o.yaw }
+  const P = { sigge: punkt(), vegas: punkt(), katt14: punkt(), nisse: punkt(), skottare: punkt(), traktor: punkt(), v70: punkt(), ladcykel: punkt() }
+  const vantar = (b: Bil) => b.igang && b.v < 0.3 && b.stoppadAv === regi.sigge
+  const gar = (v: Varelse) => !v.framme && v.ror.fart > 0.2
+  const foljbara: Foljbar[] = []
+  const till = (f: unknown, d: Foljbar) => { if (f) foljbara.push(d) }
+  till(sigge, {
+    id: 'sigge', namn: 'Sigge', plats: P.sigge, hojd: 0.42, finns: () => regi.sigge.syns,
+    gor() {
+      const v = regi.sigge
+      if (v.gor === 'bil') return gar(v) ? 'Sigge lämnar vägen när han själv vill' : 'Sigge har ingen brådska, så bilen får vänta'
+      if (v.gor === 'hälsar') return 'Sigge och den andra katten hälsar på varandra'
+      if (gar(v)) return regi.falt.gata(v.x, v.z) < 0 ? 'Sigge går över gatan' : 'Sigge är ute på en runda'
+      if (v.gor === 'vagen') return v.ror.hallning === 'tvatta' ? 'Sigge tvättar sig mitt på vägen' : v.ror.hallning === 'ligg' ? 'Sigge har lagt sig mitt på vägen' : 'Sigge har satt sig mitt på vägen'
+      if (v.gor.startsWith('hos')) return `Sigge hälsar på ${v.gor}`
+      return 'Sigge är hemma på 14'
+    },
+    intresse() { const v = regi.sigge; return v.gor === 'bil' ? 1 : v.gor === 'hälsar' ? 0.8 : v.gor === 'vagen' ? (regi.bilar.some((b) => b.igang && v.avst(b) < 45) ? 0.85 : 0.6) : gar(v) ? 0.5 : 0.3 }
+  })
+  till(vegas, {
+    id: 'vegas', namn: 'Vegas', plats: P.vegas, hojd: 0.4, finns: () => regi.vegas.syns,
+    gor() {
+      const v = regi.vegas, g = v.gor
+      if (g.startsWith('till ')) { const nr = g.slice(5); return gar(v) && v.ror.fart > 2.5 ? `Vegas springer över till ${nr}:an` : `Vegas kollar läget på ${nr}:an` }
+      return g === 'rundan' ? 'Vegas går ett varv runt 66:an' : g === 'hem' ? 'Vegas skyndar sig hem igen' : g === 'häcken' ? 'Vegas har hört traktorn' : g === 'fika' ? 'Vegas håller sällskap vid kaffet' : g === 'stirrar' ? 'Vegas har fått syn på något' : g === 'åskådare' ? 'Vegas tittar på loppet' : 'Vegas vaktar 66:an'
+    },
+    intresse() { const g = regi.vegas.gor; return g.startsWith('till ') ? 0.7 : g === 'häcken' || g === 'stirrar' ? 0.8 : g === 'fika' ? 0.75 : g === 'rundan' || g === 'hem' ? 0.55 : 0.35 }
+  })
+  till(katt14, {
+    id: 'katt14', namn: 'Katten på 14', plats: P.katt14, hojd: 0.36, finns: () => regi.katt14.syns,
+    gor() {
+      const v = regi.katt14, h = v.ror.hallning
+      if (v.gor === 'hälsar') return 'Katterna på 14 hälsar på varandra'
+      if (v.snurr) return 'Katten på 14 jagar sin egen svans'
+      if (gar(v)) return h === 'smyg' ? 'Katten på 14 smyger längs huset' : h === 'spring' ? 'Katten på 14 jagar något' : 'Katten på 14 går en sväng på tomten'
+      return h === 'ligg' ? 'Katten på 14 ligger och vilar' : h === 'tvatta' ? 'Katten på 14 tvättar sig' : 'Katten på 14 håller koll på tomten'
+    },
+    intresse() { const v = regi.katt14; return v.gor === 'hälsar' ? 0.75 : v.snurr || v.ror.hallning === 'spring' ? 0.7 : v.ror.hallning === 'smyg' ? 0.45 : v.ror.hallning === 'ligg' ? 0.15 : 0.25 }
+  })
+  let nisse: Varelse | null = null
+  till(flock, {
+    id: 'nisse', namn: 'En nisse', plats: P.nisse, hojd: 0.75, finns: () => jul() && !!nisse?.syns,
+    gor: () => ({ springer: 'En nisse springer till nästa hus', spanar: 'En nisse kikar in och ser om barnen är snälla', antecknar: 'En nisse antecknar i sin bok', vinkar: 'En nisse vinkar till en annan', 'gömmer sig': 'En nisse gömmer sig', 'åskådare': 'En nisse tittar på loppet' })[nisse?.gor ?? ''] ?? 'En nisse väntar på de andra',
+    intresse: () => ({ springer: 0.6, spanar: 0.6, antecknar: 0.65, vinkar: 0.7, 'gömmer sig': 0.75 })[nisse?.gor ?? ''] ?? 0.4
+  })
+  till(tomte, { id: 'tomte', namn: 'Tomten', plats: tomte?.plats ?? punkt(), hojd: 3, finns: () => jul() && !!tomte?.plats.flyger, gor: () => 'Tomten flyger över gatan och kollar läget', intresse: () => 1 })
+  till(skottare, {
+    id: 'skottare', namn: 'Skottaren på 7', plats: P.skottare, hojd: 1.8, finns: () => jul() && regi.skottare.syns,
+    gor() { const g = regi.skottare.gor, u = gar(regi.skottare) && regi.skottare.gang === 'spring'; return g === 'taket' ? 'Han på 7 skottar taket' : g === 'stegen' && regi.skottare.y !== null ? 'Han på 7 klättrar på stegen' : u ? 'Han på 7 springer med skyffeln' : g === 'pustar' ? 'Han på 7 pustar ut en stund' : `Han på 7 skottar ${g === 'gången' || g === 'gräsmattan' ? g : 'uppfarten'}` },
+    intresse: () => (regi.skottare.gor === 'taket' ? 0.75 : regi.skottare.gor === 'stegen' ? 0.7 : 0.45)
+  })
+  till(traktor, {
+    id: 'traktor', namn: 'Traktorn', plats: P.traktor, hojd: 2.9, finns: () => regi.traktor.syns,
+    gor() { const b = regi.traktor; return vantar(b) ? 'Traktorn väntar på Sigge' : !b.igang ? (regi.bonde.syns ? 'Kaffepaus på 64' : 'Traktorn står på 64') : (b.k.blad ?? 0) > 0.5 && b.x > -100 ? 'Traktorn plogar gatan' : b.backar ? 'Traktorn backar ut från 64' : 'Traktorn är på väg' },
+    intresse() { const b = regi.traktor; return vantar(b) ? 0.95 : b.igang ? (b.x > -70 ? 0.8 : 0.3) : regi.bonde.syns ? 0.65 : 0.4 }
+  })
+  till(v70, {
+    id: 'v70', namn: 'V70:n på 62', plats: P.v70, hojd: 1.5, finns: () => regi.v70.syns,
+    gor() { const b = regi.v70; return vantar(b) ? 'V70:n väntar på Sigge' : !b.igang ? 'V70:n står på uppfarten på 62' : b.backar ? 'V70:n backar ut från 62' : 'V70:n är ute och kör' },
+    intresse() { const b = regi.v70; return vantar(b) ? 0.95 : b.igang ? (b.x > -70 ? 0.55 : 0.2) : 0.05 }
+  })
+  till(cykel, { id: 'ladcykel', namn: 'Lådcykeln', plats: P.ladcykel, hojd: 1.5, finns: () => regi.ladcykel.syns, gor: () => (vantar(regi.ladcykel) ? 'Lådcykeln väntar på Sigge' : regi.ladcykel.igang ? 'Lådcykeln tar en runda på gatan' : 'Lådcykeln står på 62'), intresse: () => (regi.ladcykel.igang ? 0.6 : 0.05) })
+
+  // --- Lägesbyte och varje bild ------------------------------------------------------------------------------------------------------------
+  const vem = new Vector3()
+  let redo = false, bygge = 0, lopp = false, kastad = false
+  /** Läser hur djup snön är och släpper fram figurerna. Kan inte göras förrän delen ligger i världen, bredvid marken. */
+  function las() {
+    let rot: Object3D = grupp
+    while (rot.parent) rot = rot.parent
+    if (rot === grupp) return
+    lasSnodjup(jul() ? rot : null)
+    redo = grupp.visible = true
+    if (flock) flock.grupp.visible = jul()
+    if (tomte) tomte.grupp.visible = jul()
+    if (stege) { stege.visible = jul(); stege.position.y = mark(stege.position.x, stege.position.z) - 0.05 }
+    if (skottare) skottare.grupp.visible = jul()
+  }
+  function rita(dt: number, tid: number, k: Vector3) {
+    for (const g of gangare) {
+      const { v } = g, sate = v === regi.bonde && regi.sitter.traktor ? traktor?.sate : v === regi.cyklist && regi.sitter.ladcykel ? cykel?.sate : null
+      if (sate) { const c = v === regi.bonde, b = c ? regi.traktor : regi.ladcykel; g.avstand = Math.hypot(k.x - b.x, k.y - hojd(b.x, b.z), k.z - b.z); KORD.fart = CYKLAD.fart = b.k.fart; KORD.blick[0] = CYKLAD.blick[0] = b.stoppadAv === regi.sigge ? 0 : MathUtils.clamp(b.k.styr * 0.7, -0.5, 0.5); g.stall(dt, k, grupp, sate, c ? KORD : CYKLAD) } else g.stall(dt, k, grupp, null, KORD)
+    }
+    for (const w of vagnar) w.stall(dt, k)
+    if (stege) stege.visible = jul() && Math.hypot(k.x - stege.position.x, k.z - stege.position.z) < sFolk + 30
+    for (let i = 0; i < besoksvagnar.length; i++) { const w = besoksvagnar[i], j = i % besok.length; if (w.b.sort === j && w.b.syns) w.stall(dt, k); else if (!regi.besok.some((b) => b.syns && b.sort === j)) w.gom() }
+    if (flock && jul()) {
+      for (let i = 0; i < regi.nissar.length; i++) { const v = regi.nissar[i]; flock.satt(i, v.x, mark(v.x, v.z), v.z, v.yaw, v.ror, v.syns) }
+      flock.uppdatera(dt, tid)
+      nisse = regi.foljdNisse()
+      if (nisse) pa(P.nisse, nisse, mark(nisse.x, nisse.z) + 0.38)
+    }
+    if (tomte && jul()) tomte.uppdatera(dt, tid, k)
+    const yta = (v: Varelse) => v.y ?? mark(v.x, v.z)
+    pa(P.sigge, regi.sigge, yta(regi.sigge) + 0.2); pa(P.katt14, regi.katt14, yta(regi.katt14) + 0.18); pa(P.vegas, regi.vegas, yta(regi.vegas) + 0.2); pa(P.skottare, regi.skottare, yta(regi.skottare) + 0.95)
+    // Under kaffepausen följer man honom som kör traktorn, inte den tomma hytten
+    if (regi.bonde.syns) pa(P.traktor, regi.bonde, yta(regi.bonde) + 1); else pa(P.traktor, regi.traktor, mark(regi.traktor.x, regi.traktor.z) + 1.4)
+    pa(P.v70, regi.v70, mark(regi.v70.x, regi.v70.z) + 0.7); pa(P.ladcykel, regi.ladcykel, mark(regi.ladcykel.x, regi.ladcykel.z) + 0.8)
+  }
+  // Första bilden ritas av världen innan klockan går: ställ dem på plats redan nu, så att allt som syns får sina shaders i förväg
+  rita(1 / 60, 0, vem.set(-40, 6, 20))
+
+  return {
+    grupp, foljbara, tomte,
+    lopp(pagar) { lopp = pagar; regi.sattLopp(pagar) },
+    foljer(id) { regi.foljs = id },
+    sattLage(nytt) {
+      if (nytt === lage) return
+      lage = nytt; redo = false; grupp.visible = false
+      const nr = ++bygge
+      // Marken byts samtidigt. Fältet tar en tiondels sekund att räkna, så det görs när bytet har ritats
+      setTimeout(() => { if (kastad || nr !== bygge) return; regi = new Regi(lage, kval, matt); knyt(); if (lopp) regi.sattLopp(true); las() }, 60)
+    },
+    uppdatera(dt, tid, kamera: Camera) {
+      if (!redo) { if (!bygge) las(); if (!redo) return }
+      const e = kamera.matrixWorld.elements
+      vem.set(e[12], e[13], e[14])
+      regi.stega(dt, vem)
+      rita(Math.min(dt, 0.25), tid, vem)
+    },
+    kasta() {
+      kastad = true
+      for (const f of figurer) f.kasta()
+      flock?.kasta(); tomte?.kasta(); stege?.kasta()
+      flock = tomte = null
+      grupp.removeFromParent()
+    }
+  }
+}

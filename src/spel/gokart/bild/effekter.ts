@@ -617,6 +617,10 @@ export function skapaEffekter(val: EffektVal): Effekter {
         } else if (h.med === 'pol') bitsmall(16, jul ? FORM.klump : FORM.droppe, x, y + 0.1, z, k.vx * 0.5, k.vz * 0.5, 2.6, 2.4, 0.014, jul ? 0.014 : 0.04, jul ? SNO : VATTEN, 0.6, mark, 0.9)
         else { bitsmall(22, jul ? FORM.klump : FORM.strå, x, y + 0.2, z, k.vx * 0.4, k.vz * 0.4, 2.8, 3.6, jul ? 0.024 : 0.008, jul ? 0.022 : 0.045, jul ? SNO : GRASGRON, 2, mark, 1.4, 12); gnistsmall(16, x, y + 0.2, z, k.vx * 0.5, k.vz * 0.5, 3, 2.6, VITGUL, 0.9, mark); krans(5, x, y, z, 1.6, 0.8, 0.8, 0.9, 0.5, marken()) }
         break
+      case 'sigge':
+        if (h.vad === 'spinner') { bitsmall(egen ? 14 : 6, FORM.stjarna, x, y + 0.8, z, k.vx * 0.7, k.vz * 0.7, 1.6, 2.8, 0.05, 0.05, GUL, 1.5, mark, 1.1, 6, 0.9); if (egen) nyRing(x, mark, z, 0.5, 2, 0.22, 0.45, GUL, 1, 0) }
+        else krans(9, x, mark, z, 1.6, 0.7, 0.8, 1, 0.5, marken())
+        break
       case 'varv': if (h.rekord && egen) konfetti(44, x, y + 1.2, z, k.vx * 1.7, 8, k.vz * 1.7, 3.4, mark); break
       case 'mal': maskin(k, h.plats); break
       case 'hittade': bitsmall(16, FORM.stjarna, x, y + 0.9, z, k.vx * 0.5, k.vz * 0.5, 2, 3.6, 0.055, 0.055, GUL, 1.7, mark, 1.4, 6, 0.9); nyRing(x, mark, z, 0.4, 2.2, 0.24, 0.5, GUL, 1.2, 0)

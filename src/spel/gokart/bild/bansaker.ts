@@ -382,10 +382,10 @@ export interface Bansaker extends Bilddel {
 }
 
 export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
-  const n = NIVA[ctx.kvalitet], grupp = new Group(), stad: { dispose(): void }[] = [], uJul = T.uniform(0), uLampor = T.uniform(new Vector4(0, 0, 0, 0))
+  const n = NIVA[ctx.kvalitet], grupp = new Group(), stad: { dispose(): void }[] = [], uJul = T.uniform(0), uLampor = T.uniform(new Vector4(0, 0, 0, 0)), uBlink = T.uniform(0)
   grupp.name = 'bansaker'
   const karta = lanaBildkarta(ctx.kvalitet), halm = halmtextur(ctx.kvalitet)
-  const mFast = sakmaterial(karta.tex, { sno: 1, lampor: uLampor }), mSak = foljRorelse(sakmaterial(karta.tex), ctx.kvalitet), mHalm = halmmaterial(halm), mMal = malmaterial(), mVimpel = vimpelmaterial(uJul), mPol = polmaterial(uJul)
+  const mFast = sakmaterial(karta.tex, { sno: 1, lampor: uLampor, blink: uBlink }), mSak = foljRorelse(sakmaterial(karta.tex), ctx.kvalitet), mHalm = halmmaterial(halm), mMal = malmaterial(), mVimpel = vimpelmaterial(uJul), mPol = polmaterial(uJul)
   mFast.shadowSide = 2
   stad.push(halm, mFast, mSak, mHalm, mMal, mVimpel, mPol)
   const lagg = <O extends Mesh>(namn: string, o: O, skugga: boolean) => { o.name = namn; o.castShadow = skugga; o.receiveShadow = true; o.matrixAutoUpdate = false; grupp.add(o); return o }
@@ -399,7 +399,12 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
   pilskyltar(fast, bana, n)
   for (const r of bana.ramper) ramp(fast, r, bana, n)
   // Skylten vid den stora rampen vänder sig mot den som kommer på vägen, i tid för att hinna svänga
-  for (const s of bana.stolpar) if (s.slag === 'skylt') { const v = bana.punkt(bana.narmast(s.x, s.z).s - 17); skylt(fast, bana, s.x, s.z, Math.atan2(v.x - s.x, v.z - s.z), RUTA.genvag) }
+  // Sigges skyltar har två lampor som blinkar när han är ute
+  for (const s of bana.stolpar) if (s.slag === 'skylt') {
+    const v = bana.punkt(bana.narmast(s.x, s.z).s - 17), katt = bana.sigge.some((p) => p.skylt.x === s.x && p.skylt.z === s.z)
+    skylt(fast, bana, s.x, s.z, Math.atan2(v.x - s.x, v.z - s.z), katt ? RUTA.sigge : RUTA.genvag)
+    if (katt) for (const q of [-0.45, 0.45]) fast.klot(0.075, n ? 1 : 0, flytt(q, 1.87, 0.02), { farg: 0x6b3a08, grov: 0.2, glod: 13 })
+  }
   fast.bas = new Matrix4()
   const band = snitsel(fast, bana, n)
   const gFast = fast.antal ? fast.klar() : null
@@ -445,7 +450,7 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
   polar.renderOrder = 3
   stad.push(gPol)
   const gast = skapaGast(bana, ctx.lage === 'jul', n, (namn, g) => { stad.push(g); return rorlig(namn, g, mSak, 1) })
-  const flackar = new Flackar(antalP + antalB + MAXFOREMAL + 1), sist = flackar.mesh.count - 1 // den sista är gästens
+  const flackar = new Flackar(antalP + antalB + MAXFOREMAL + 2), sist = flackar.mesh.count - 2 // sedan gästens, och ringen runt Sigge
   grupp.add(flackar.mesh)
   grupp.updateMatrixWorld(true)
 
@@ -453,7 +458,7 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
   /** Hur framme varje sak är, 0 till 1, och ringens svallning efter att den plockats. */
   const framP = new Float32Array(antalP).fill(1), svallP = new Float32Array(antalP), framB = new Float32Array(antalB), svallB = new Float32Array(antalB)
   const polAlder = new Map<number, number>()
-  let klocka = 0, gront = 0, tidForra = 0
+  let klocka = 0, gront = 0, tidForra = 0, ute = 0
   /** Plats och fart per föremål. Reglerna går i egna steg, så saken ritas en bit efter sitt senaste läge, precis som kartarna. */
   const spar = new Map<number, Float32Array>()
   const folj = (f: Foremal, steg: number, bak: number) => {
@@ -543,6 +548,11 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
     const { x: gx, z: gz, r } = gast.flack
     lutning(bana, gx, gz)
     flackar.satt(sist, gx, bana.hojd(gx, gz) + snodjup(gx, gz), gz, r, 0, r ? 1 : 0, 0, LUT.x, LUT.z)
+    // Ringen runt Sigge växer fram när han går ut, så att en vit katt syns på snön i god tid
+    const S = lopp.sigge, puls = 0.5 + 0.5 * sin(klocka * 5.5)
+    ute += ((S?.ute ? 1 : 0) - ute) * (1 - Math.exp(-5 * dt))
+    uBlink.value = ute * (puls > 0.5 ? 1 : 0.05) * (0.7 + 0.5 * (uNatt.value as number))
+    if (S && ute > 0.02) { const x = S.x - S.vx * bak, z = S.z - S.vz * bak; lutning(bana, x, z); flackar.satt(sist + 1, x, bana.hojd(x, z) + snodjup(x, z), z, ute * (0.92 + 0.06 * puls), ute * (0.75 + 0.35 * puls), 0, 1, LUT.x, LUT.z) } else flackar.satt(sist + 1, 0, LAGST, 0, 0, 0, 0)
     bollar.instanceMatrix.needsUpdate = polar.instanceMatrix.needsUpdate = klipp.instanceMatrix.needsUpdate = true
   }
 

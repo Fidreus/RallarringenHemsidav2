@@ -18,6 +18,7 @@ import { skapaEffekter, type Effekter } from './bild/effekter'
 import { skapaSpelkamera, type Spelkamera } from './bild/kamera'
 import { FORARID, skapaKarts, type Karts } from './bild/kart'
 import { skapaLossaker } from './bild/lossaker'
+import { skapaSiggebild } from './bild/sigge'
 import { lasSnodjup } from './bild/snodjup'
 import { kopplaMotor, lasSpel, loppval, sattArstid, spel, visaMatare, visaResultat, type Forlopp } from './lager'
 import { skapaLjud, type Speljud } from './ljud'
@@ -33,7 +34,7 @@ export interface GokartVal {
 }
 
 /** Det som finns i scenen. Banans saker hör till en bana, resten till en nivå och en årstid. */
-interface Scen { lage: Lage; kvalitet: Kvalitet; bana: Bana | null; saker: Bansaker | null; losa: (Bilddel & { grupp: Group }) | null; karts: Karts | null; eff: Effekter | null }
+interface Scen { lage: Lage; kvalitet: Kvalitet; bana: Bana | null; saker: Bansaker | null; losa: (Bilddel & { grupp: Group }) | null; karts: Karts | null; eff: Effekter | null; sigge: (Bilddel & { grupp: Group }) | null }
 
 const MEST = 0.25 //      sekunder per bild som mest. Går bilden trögare än så saktar spelet in i stället för att hoppa
 /** Kommer ingen ny bild på så många sekunder tystnar motorn, och sedan blir det paus. Gäller mot datorns egen takt, så att en långsam dator ändå får köra. */
@@ -72,6 +73,8 @@ export class Gokart implements Upplevelse {
   #tystad = false
   /** Bilden står still därför att menyn täcker den. */
   #vilar = false
+  /** Livet på gatan som fått veta att spelet pågår. Byggs världen om är det ett nytt. */
+  #liv: Varld['liv'] = null
 
   constructor(private val: GokartVal) {}
 
@@ -85,6 +88,7 @@ export class Gokart implements Upplevelse {
 
   starta(v: Varld) {
     this.#v = v
+    this.#sagLiv()
     this.#kam = skapaSpelkamera({ kamera: v.kamera, spelare: 0 })
     this.#styrdon = skapaStyrning(v.duk)
     const ljud = (this.#ljud = skapaLjud({ arstid: v.lage, spelare: 0, pa: lasSpel().val.ljud }))
@@ -127,6 +131,7 @@ export class Gokart implements Upplevelse {
     this.#slut = true
     this.#omgang++
     clearInterval(this.#vakt)
+    this.#v.liv?.lopp(false)
     this.#vakna()
     this.#lasNiva(false)
     this.#av.abort()
@@ -138,6 +143,14 @@ export class Gokart implements Upplevelse {
     this.#riv()
     rorelse.skuggor = false
     this.#v.duk.style.cursor = this.#v.duk.style.touchAction = ''
+  }
+
+  /** Sigge kan inte vara på två ställen, och bilarna och traktorn får vänta: gatan är vår så länge spelet är öppet. */
+  #sagLiv() {
+    const { liv } = this.#v
+    if (liv === this.#liv) return
+    this.#liv = liv
+    liv?.lopp(true)
   }
 
   // Ställa upp ------------------------------------------------------------------------------------------
@@ -173,7 +186,7 @@ export class Gokart implements Upplevelse {
     if (!galler()) return
     if (this.#scen && (this.#scen.lage !== ctx.lage || this.#scen.kvalitet !== ctx.kvalitet)) this.#riv()
     if (!this.#scen) lasSnodjup(ctx.lage === 'jul' ? v.scen : null)
-    const s = (this.#scen ??= { ...ctx, bana: null, saker: null, losa: null, karts: null, eff: null })
+    const s = (this.#scen ??= { ...ctx, bana: null, saker: null, losa: null, karts: null, eff: null, sigge: null })
     // Reglerna följer världen man ser, även om sidan hinner före med att byta årstid i menyn
     const bana = skapaBana(ctx.lage, val.lage), lopp = skapaLopp({ ...val, arstid: ctx.lage }, bana, { dator })
     if (bakom) for (let t = 0; t < 26; t += STEG) lopp.steg(TOMMA) // förbi starten, så att de hunnit sprida ut sig
@@ -203,12 +216,17 @@ export class Gokart implements Upplevelse {
     s.karts.sattSpoke(spokforare(val))
     s.eff ??= skapaEffekter({ kvalitet: ctx.kvalitet, arstid: ctx.lage, kamera: v.kamera, spelare: 0 })
     s.eff.rensa()
+    if (!s.sigge) {
+      const sigge = await this.#siggebild(ctx)
+      if (!galler() || this.#scen !== s) return sigge?.kasta()
+      s.sigge = sigge
+    }
 
     forlopp(0.6, 'Pumpar däcken')
     this.#kam.kapa()
     this.#rita(s, lopp, INGA, 0, 1)
     // Även sådant som ett avbrutet försök hann bygga
-    await this.#varm([s.saker!, s.losa!, s.karts, s.eff].map((d) => d.grupp).filter((g) => !g.parent), galler, (a) => forlopp(0.6 + 0.4 * a, a < 0.5 ? 'Pumpar däcken' : 'Knyter hjälmarna'))
+    await this.#varm([s.saker!, s.losa!, s.karts, s.eff, s.sigge].flatMap((d) => (d && !d.grupp.parent ? [d.grupp] : [])), galler, (a) => forlopp(0.6 + 0.4 * a, a < 0.5 ? 'Pumpar däcken' : 'Knyter hjälmarna'))
     if (!galler()) return
     if (!bakom) {
       this.#ljud.meny(false)
@@ -254,10 +272,13 @@ export class Gokart implements Upplevelse {
     }
   }
 
+  /** Utan bilden av honom går det ändå att köra, men då syns bara ringen. */
+  #siggebild(ctx: { lage: Lage; kvalitet: Kvalitet }) { return skapaSiggebild(ctx, this.#v.kamera).catch((e) => { console.error('Sigge gick inte att visa:', e); return null }) }
+
   #riv() {
     const s = this.#scen
     this.#scen = null
-    for (const d of [s?.saker, s?.losa, s?.karts, s?.eff]) {
+    for (const d of [s?.saker, s?.losa, s?.karts, s?.eff, s?.sigge]) {
       d?.grupp.removeFromParent()
       d?.kasta()
     }
@@ -310,6 +331,7 @@ export class Gokart implements Upplevelse {
   /** Går fyra gånger i sekunden, även när inga bilder ritas. */
   #vaka() {
     const { skede } = lasSpel()
+    this.#sagLiv()
     if (this.#vilar && (this.#tackt(skede) < 1 || this.#v.lage !== this.#arstid)) this.#vakna() // telefonen vreds, eller sidan bytte årstid
     if (skede !== 'kor' || !this.#lopp || this.val.dator) return
     if (this.#scen && this.#scen.kvalitet !== this.#v.kvalitet) return spel.paus(ANPASSAR)
@@ -362,6 +384,7 @@ export class Gokart implements Upplevelse {
     s.saker!.uppdatera(l, h, dt, alfa)
     s.losa!.uppdatera(l, h, dt, alfa)
     s.eff!.uppdatera(l, h, dt, alfa)
+    s.sigge?.uppdatera(l, h, dt, alfa)
   }
 
   /** Hur stor del av bilden arket till vänster täcker: 0 = inget ark, 1 = allt. Samma gränser och mått som .rr-ark i spel.css. */
@@ -393,10 +416,11 @@ export class Gokart implements Upplevelse {
       this.#riv()
       lasSnodjup(ctx.lage === 'jul' ? v.scen : null)
       const falt = l.karts.map((k) => k.forare), karts = await skapaKarts([...falt, ...FORARID.filter((f) => !falt.includes(f))], ctx, { spelare: 0, spoke: spokforare(l.val) ?? undefined })
-      if (!galler()) return karts.kasta()
-      const s: Scen = (this.#scen = { ...ctx, bana: l.bana, karts, saker: skapaBansaker(l.bana, ctx), losa: skapaLossaker(l.bana, ctx), eff: skapaEffekter({ kvalitet: ctx.kvalitet, arstid: ctx.lage, kamera: v.kamera, spelare: 0 }) })
+      const sigge = await this.#siggebild(ctx)
+      if (!galler()) { sigge?.kasta(); return karts.kasta() }
+      const s: Scen = (this.#scen = { ...ctx, bana: l.bana, karts, saker: skapaBansaker(l.bana, ctx), losa: skapaLossaker(l.bana, ctx), eff: skapaEffekter({ kvalitet: ctx.kvalitet, arstid: ctx.lage, kamera: v.kamera, spelare: 0 }), sigge })
       this.#rita(s, l, INGA, 0, 1)
-      await this.#varm([karts.grupp, s.saker!.grupp, s.losa!.grupp, s.eff!.grupp], galler, () => {})
+      await this.#varm([karts.grupp, s.saker!.grupp, s.losa!.grupp, s.eff!.grupp, ...(sigge ? [sigge.grupp] : [])], galler, () => {})
       if (!galler()) return
       this.#lopp = l
       this.#senast = performance.now()

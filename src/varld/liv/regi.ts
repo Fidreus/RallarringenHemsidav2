@@ -1,0 +1,1207 @@
+/**
+ * Regin: vilka som finns på gatan, var de är och vad de vill. Ren räkning utan three, så att en timme går att prova i node (verktyg/livprov.mjs).
+ * Var och en har ett manus: en generator som säger "gå dit", "vänta så länge" och "gör så här". Manuset körs bara när något är klart, inte varje bild.
+ * Reaktionerna (en bil kommer, Vegas dyker upp, kameran är för nära) byter manus, och sedan börjar den om med sitt eget.
+ */
+import { hojd } from '../gata/hojd'
+import { slump } from '../slump'
+import type { Kvalitet, Lage } from '../typer'
+import { Bil, MATT, type Ben, type Hinder, type Matt, type Zon } from './trafik'
+import type { Hallning, Rorelse } from './typer'
+import { fonsterplatser, husram, husut, infart, klamp, Kurva, langd, mjuk, mot, skapaFalt, SLINGA, slingan, Sokare, ur66, varvet, vinkel, type Falt, type Ficka, type Fonsterplats, type Fraga, type Hall, type Vana } from './vagar'
+
+type Slump = () => number
+/** Vänta så många sekunder, tills man är framme, eller tills något är sant. */
+export type Steg = number | 'framme' | (() => boolean)
+export type Manus = Generator<Steg, void, void>
+export interface Kamera { x: number; y: number; z: number }
+interface Punkt { x: number; z: number }
+/** En resa med ett stopp på en uppfart: vägen dit, vägen därifrån, och kurvorna in och ut. */
+interface Resa { in_: Ben[]; ut: Ben[]; ivag: ReturnType<typeof infart> }
+
+const TVA = Math.PI * 2, UTE66 = 1.647 // uppfarten vid 66 och 64 pekar åt det hållet
+const val = <T>(r: Slump, l: readonly T[]): T => l[Math.min(l.length - 1, Math.floor(r() * l.length))]
+const mellan = (r: Slump, a: number, b: number) => a + (b - a) * r()
+
+export interface Kropp { r: number; vana: Vana; acc: number; sno: number; ogon: number }
+const KROPP = {
+  katt: { r: 0.17, vana: { r: 0.3, gata: 1 }, acc: 2.6, sno: 4.6, ogon: 0.28 },
+  hemkatt: { r: 0.17, vana: { r: 0.3, gata: 4 }, acc: 2.6, sno: 4.6, ogon: 0.26 },
+  vaktkatt: { r: 0.18, vana: { r: 0.32, gata: 2.2 }, acc: 3.4, sno: 4.4, ogon: 0.32 },
+  nisse: { r: 0.19, vana: { r: 0.3, gata: 3 }, acc: 4, sno: 5, ogon: 0.55 },
+  folk: { r: 0.28, vana: { r: 0.38, gata: 2 }, acc: 3, sno: 3.4, ogon: 1.6 }
+} satisfies Record<string, Kropp>
+
+/** En som lever: läge, riktning, vart den är på väg och hur den håller sig. */
+export class Varelse {
+  x = 0; z = 0; yaw = 0
+  /** Höjden i världen när den är på ett tak eller en stege. null = på marken. */
+  y: number | null = null
+  syns = false
+  readonly ror: Rorelse = { fart: 0, svang: 0, hallning: 'sta', blick: [0, 0] }
+  /** Hållningen när den går, och när den är stilla. */
+  gang: Hallning = 'ga'
+  stilla: Hallning = 'sta'
+  /** Högsta farten på väg till målet. */
+  vill = 1
+  framme = true
+  /** Kom inte fram till det senaste målet. */
+  missade = false
+  manus: Manus | null = null
+  steg: Steg = 0
+  /** Vad den gör, för provet och för kameran. */
+  gor = ''
+  /** Hur viktigt manuset är: ett viktigare får avbryta. */
+  vikt = 0
+  vag: Float32Array | null = null
+  i = 0
+  fraga: Fraga | null = null
+  slutyaw: number | null = null
+  /** Dit den tittar, i världen. */
+  mal: { x: number; y: number; z: number } | null = null
+  readonly malPunkt = { x: 0, y: 0, z: 0 }
+  vantar = false // står still för en bil
+  snurr = 0
+  /** Rörelsen på taket, stegen och ner från hytten, där ingen sökare behövs. Säger till när den är klar. */
+  fard: (() => boolean) | null = null
+  rakt = false // går utan att bry sig om hinder: stegen och taket
+  segt = 0
+  kvarForra = 1e9
+  omtag = 0
+  skuld = 0 // tid som inte är räknad än när den är långt bort
+  omkring = 0 // när den får bli rädd nästa gång
+  hoger = 0
+  klamd = 0 // sekunder mellan en bil och en vägg
+  vantVid = 0 // efter att ha gömt sig för kameran en gång vänjer den sig
+  constructor(readonly namn: string, readonly k: Kropp, readonly slump: Slump) {}
+  stall(x: number, z: number, yaw: number) { this.x = x; this.z = z; this.yaw = yaw; this.y = null; this.vag = null; this.framme = true; this.ror.fart = this.ror.svang = 0; this.vantar = false; this.rakt = false; this.fard = null; if (this.fraga) this.fraga.avbruten = true; this.fraga = null }
+  avst(o: { x: number; z: number }) { return langd(o.x - this.x, o.z - this.z) }
+}
+
+export interface Lag { medlemmar: Varelse[]; hus: number }
+interface Gomma { x: number; z: number; r: number; bx: number; bz: number }
+
+/** Sju: stegen står mot takfoten bredvid fönstret. */
+export const STEGE7 = { X: 8.75, fot: 1.45, lut: 0.25, takfot: 0.77, y0: 2.5 }
+const LUT7 = (38.2 * Math.PI) / 180, TAK = Math.tan(LUT7), NIVA7 = -0.25, SNO7 = 0.1
+
+/** Så många nissar. Fler än 13 ryms inte i flockens buffert (FLEST i nissar/skelett.ts): de skulle springa omkring utan att ritas. */
+export const NISSAR: Record<Kvalitet, number> = { lag: 8, mellan: 12, hog: 13 }
+
+export class Regi {
+  readonly lage: Lage
+  readonly falt: Falt
+  readonly sokare: Sokare
+  readonly sigge = new Varelse('sigge', KROPP.katt, slump(14))
+  readonly katt14 = new Varelse('katt14', KROPP.hemkatt, slump(141))
+  readonly vegas = new Varelse('vegas', KROPP.vaktkatt, slump(66))
+  readonly skottare = new Varelse('skottare', KROPP.folk, slump(7))
+  readonly bonde = new Varelse('bonde', KROPP.folk, slump(64))
+  readonly cyklist = new Varelse('cyklist', KROPP.folk, slump(62))
+  readonly nissar: Varelse[] = []
+  readonly lag: Lag[] = []
+  /** Alla som går på marken. */
+  readonly alla: Varelse[]
+  readonly v70 = new Bil('v70', MATT.v70)
+  readonly traktor = new Bil('traktor', MATT.traktor)
+  readonly ladcykel = new Bil('ladcykel', MATT.ladcykel)
+  readonly besok: Bil[]
+  readonly bilar: Bil[]
+  /** Vem som sitter i sätet just nu. */
+  readonly sitter = { traktor: false, ladcykel: false }
+  readonly kamera: Kamera = { x: 0, y: 1000, z: 0 }
+  tid = 0
+  lopp = false
+  /** Följer kameran en nisse? Då är den inte rädd för den. */
+  foljs: string | null = null
+  /** Händelser, räknade för provet. */
+  readonly rakning: Record<string, number> = {}
+  #bild = 0
+  #manus: { m: Manus; steg: Steg }[] = [] // trafiken
+  #zoner: { b: Bil; z: Zon }[] = []
+  #hinder: Hinder[] = Array.from({ length: 60 }, () => ({ x: 0, z: 0, r: 0, lat: 0, vem: null }))
+  #lador = new Map<Bil, number>() // stillastående bilar som sökaren går runt
+  #fonster = new Map<number, Fonsterplats[]>()
+  #upptagna = new Map<Varelse, Punkt>()
+  #gommor: Gomma[] = []
+  #varv: Record<Hall, Kurva>
+  // Utflykter till 64, och alla: minst varannan går dit
+  #vegasUt = 0
+  #vegasAlla = 0
+  #sedanRundan = 0
+  #nasta = 0
+  #ut = { x: 0, z: 0 }
+  #sg = slump(2024)
+  #nisse = 0
+  #nisseTid = 0
+  #halsade = 40
+  /** Måtten på besöksbilarna som finns. */
+  #sorter: Matt[]
+  #fikaplats: Punkt = { x: 0, z: 0 } // där bonden kliver i och ur
+  /** Ställen som ingen väg leder till, lärda under gång. */
+  #onabart: Punkt[] = []
+  /** Platserna på 62 och 64: mitt, halva längden och halva bredden med marginal. */
+  #stallen: [number, number, number, number][] = []
+  /** Har fått plats på gatan men inte börjat rulla än. */
+  #bokade = new Set<Bil>()
+  // Var på slingan Sigges runda är, åt vilket håll och hur många stopp som är kvar. En bil i vägen får inte börja om den
+  #rundan = { u: 0.86, at: 1, kvar: 4 }
+  #dt = 0
+  #traktorresa: Resa | null = null
+
+  constructor(lage: Lage, kvalitet: Kvalitet, matt: Partial<Record<'v70' | 'traktor' | 'ladcykel', Matt>> & { besok?: Matt[] } = {}, falt = skapaFalt(lage)) {
+    this.lage = lage; this.falt = falt; this.sokare = new Sokare(falt)
+    this.v70.sattMatt(matt.v70 ?? MATT.v70); this.traktor.sattMatt(matt.traktor ?? MATT.traktor); this.ladcykel.sattMatt(matt.ladcykel ?? MATT.ladcykel)
+    this.#sorter = matt.besok?.length ? matt.besok : [MATT.besok]
+    this.besok = [new Bil('besok1', this.#sorter[0]), new Bil('besok2', this.#sorter[1 % this.#sorter.length])]
+    this.besok[1].sort = 1 % this.#sorter.length
+    this.bilar = [this.v70, this.traktor, this.ladcykel, ...this.besok]
+    const jul = lage === 'jul', antal = jul ? NISSAR[kvalitet] : 0
+    for (let i = 0; i < antal; i++) this.nissar.push(new Varelse(`nisse${i}`, KROPP.nisse, slump(900 + i * 17)))
+    this.skottare.ror.takt = 2
+    this.alla = [this.sigge, this.katt14, this.vegas, this.bonde, this.cyklist, ...(jul ? [this.skottare] : []), ...this.nissar]
+    this.#varv = { medurs: varvet('medurs', 'norr', 'soder'), moturs: varvet('moturs', 'soder', 'norr') }
+    for (const f of fonsterplatser(falt)) (this.#fonster.get(f.nr) ?? this.#fonster.set(f.nr, []).get(f.nr)!).push(f)
+    // Att gömma sig bakom: stammar, granar, snögubbar, stora stenar och häckar
+    for (const s of falt.stolpar) if (s.slag !== 'bil' && s.slag !== 'lykta' && s.r > 0.17) this.#gommor.push({ x: s.x, z: s.z, r: s.r, bx: s.x, bz: s.z })
+    for (const w of falt.vaggar) if (w.slag === 'hack') this.#gommor.push({ x: w.a[0], z: w.a[1], bx: w.b[0], bz: w.b[1], r: w.tjock ?? 0.4 })
+    const [vx, vz] = this.#ficka62.v70, [cx, cz] = this.#ficka62.cykel, S = Math.sin(this.#in62), C = Math.cos(this.#in62), [tx, tz] = ur66(28.4, 5.5), mitt = (b: Bil, x: number, z: number): [number, number, number, number] => [x + S * b.bakaxel, z + C * b.bakaxel, b.matt.langd / 2 + 0.6, b.matt.bredd / 2 + 0.6]
+    this.#stallen = [mitt(this.v70, vx, vz), mitt(this.ladcykel, cx, cz), [tx, tz, 3.3, 1.7]]
+    this.borja()
+  }
+
+  /** Ställer alla på plats som när världen visas. */
+  borja() {
+    this.tid = 0; this.#manus = []; this.#zoner = []; this.#bokade.clear(); Object.assign(this.#rundan, { u: 0.86, at: 1, kvar: 4 }); this.#upptagna.clear(); this.#lador.clear(); this.falt.bilar.length = 0; this.sitter.traktor = this.sitter.ladcykel = false
+    for (const v of this.alla) { v.manus = null; v.steg = 0; v.vikt = 0; v.syns = false; v.mal = null; v.omkring = 0; v.snurr = 0; v.ror.hallning = 'sta' }
+    for (const b of this.bilar) { b.stall(-150, -100, 0); b.syns = false; b.k.blad = 0 }
+    const { sigge, katt14, vegas, skottare } = this
+    // Sigge sitter mitt på vägen snett framför 14, Vegas vid uppfarten på 66
+    sigge.stall(-24.9, 17.2, -2.4); sigge.syns = true; sigge.ror.hallning = 'sitt'; this.satt(sigge, this.#sigge(true), 0)
+    const t = this.#vid14(4.9, 1.2); katt14.stall(t.x, t.z, husut(14)); katt14.syns = true; katt14.ror.hallning = 'ligg'; this.satt(katt14, this.#katt14(), 0)
+    const [vx, vz] = HEM66; vegas.stall(vx, vz, UTE66); vegas.syns = true; vegas.ror.hallning = 'sitt'; this.satt(vegas, this.#vegas(), 0)
+    if (this.lage === 'jul') { const p = this.#vid7(-4.6, 1.3); skottare.stall(p.x, p.z, husut(7)); skottare.syns = true; this.satt(skottare, this.#skottaren(), 0) }
+    this.#delaIn()
+    const [cx, cz] = this.#ficka62.v70; this.v70.stall(cx, cz, this.#in62); this.v70.syns = true
+    const [bx, bz] = this.#ficka62.cykel; this.ladcykel.stall(bx, bz, this.#in62); this.ladcykel.syns = true
+    this.#nasta = 34
+    for (const m of [this.#traktorn(), this.#v70ut(), this.#cykeln(), this.#besokarna()]) this.#manus.push({ m, steg: 0 })
+  }
+
+  // --- Det alla kan ---------------------------------------------------------------------------------------------------------------------
+  satt(v: Varelse, m: Manus, vikt: number) { v.manus = m; v.steg = 0; v.vikt = vikt; v.snurr = 0 }
+  /** Provet kan lyssna. */
+  logg: ((vad: string, v: Varelse | null) => void) | null = null
+  #notera(vad: string, v: Varelse | null = null) { this.rakning[vad] = (this.rakning[vad] ?? 0) + 1; this.logg?.(vad, v) }
+  /** Skicka iväg någon. Svaret kommer när sökaren har hunnit. */
+  sand(v: Varelse, x: number, z: number, fart: number, gang: Hallning = 'ga', yaw: number | null = null) {
+    if (v.fraga) v.fraga.avbruten = true
+    v.framme = false; v.missade = false; v.vill = fart; v.gang = gang; v.slutyaw = yaw; v.vag = null; v.segt = 0; v.kvarForra = 1e9; v.omtag = 0; v.rakt = false
+    v.malPunkt.x = x; v.malPunkt.z = z
+    if (langd(x - v.x, z - v.z) < 0.15) { v.vag = new Float32Array([x, z]); v.i = 0; return }
+    this.#sok(v)
+  }
+  #sok(v: Varelse) {
+    const vana = this.lopp && this.falt.gata(v.x, v.z) >= 1.5 ? { ...v.k.vana, hinder: 2 } : v.k.vana
+    const f = (v.fraga = this.sokare.fraga({ ax: v.x, az: v.z, bx: v.malPunkt.x, bz: v.malPunkt.z, vana, svar: (l) => { if (v.fraga !== f) return; v.fraga = null; v.i = 0; v.vag = l; if (!l) { v.framme = v.missade = true; this.#notera('ingenväg', v); if (this.#onabart.length < 60 && !this.falt.bilar.some((q) => langd(q.x - v.malPunkt.x, q.z - v.malPunkt.z) < 4)) this.#onabart.push({ x: v.malPunkt.x, z: v.malPunkt.z }) } } }))
+  }
+  *ga(v: Varelse, x: number, z: number, fart: number, gang: Hallning = 'ga', yaw: number | null = null): Manus { this.sand(v, x, z, fart, gang, yaw); yield 'framme' }
+  *gor(v: Varelse, h: Hallning, sek: number, blick: { x: number; y: number; z: number } | null = null): Manus { v.stilla = h; v.mal = blick; yield sek; v.mal = null }
+  /** Här står en bil, eller ska strax stå en, eller så går det inte att komma dit. */
+  #parkering(x: number, z: number) {
+    for (const q of this.#onabart) if (Math.abs(q.x - x) < 1.1 && Math.abs(q.z - z) < 1.1) return true
+    for (const [px, pz, l, b] of this.#stallen) { const S = Math.sin(this.#in62), C = Math.cos(this.#in62), dx = x - px, dz = z - pz; if (Math.abs(dx * S + dz * C) < l && Math.abs(dx * C - dz * S) < b) return true }
+    for (const q of this.falt.bilar) { const dx = x - q.x, dz = z - q.z; if (Math.abs(dx * q.s + dz * q.c) < q.l + 0.6 && Math.abs(dx * q.c - dz * q.s) < q.b + 0.6) return true }
+    return false
+  }
+  /** Närmaste lediga plats. */
+  #plats(x: number, z: number, r = 0.34, langst = 3, gata = -99): Punkt { return this.falt.plats(x, z, r, langst, this.lopp ? Math.max(1.6, gata) : gata) ?? { x, z } }
+  #hus(nr: number, X: number, Z: number, r = 0.36): Punkt { const p = (nr === 66 || nr === 64 ? ur66 : husram(nr)!)(X, Z); return this.#plats(p[0], p[1], r) }
+  #vid14(X: number, Z: number) { return this.#hus(14, X, Z, 0.3) }
+  #vid7(X: number, Z: number) { return this.#hus(7, X, Z, 0.36) }
+  /** Framför ett hus på gatan, där man kan stå. */
+  #framfor(nr: number, r: Slump): Punkt {
+    for (let i = 0; i < 6; i++) { const p = this.#framfor1(nr, r); if (!this.#parkering(p.x, p.z)) return p }
+    return this.#framfor1(nr, r)
+  }
+  #framfor1(nr: number, r: Slump): Punkt {
+    const f = this.#fonster.get(nr)
+    if (nr === 64) return this.#hus(64, mellan(r, 18, 27.5), mellan(r, 3.2, 5))
+    if (nr === 66) return this.#hus(66, mellan(r, 1, 9), mellan(r, 3.4, 5.6))
+    const ram = husram(nr)
+    if (ram) return this.#hus(nr, mellan(r, -3, 9), mellan(r, 1.5, 4.5))
+    const p = f?.length ? val(r, f) : { x: this.sigge.x, z: this.sigge.z, yaw: 0 }
+    return this.#plats(p.x - Math.sin(p.yaw) * 1.5, p.z - Math.cos(p.yaw) * 1.5)
+  }
+  /** Får den gå dit i ett lopp? Ingen ska över gatan. */
+  #far(v: Varelse, p: Punkt) { return !this.lopp || this.falt.sida(p.x, p.z) === this.falt.sida(v.x, v.z) }
+
+  // --- Sigge ------------------------------------------------------------------------------------------------------------------------------
+  *#sitterPaVagen(v: Varelse, sek: number): Manus {
+    const r = v.slump, slut = this.tid + sek
+    v.gor = 'vagen'
+    this.#notera('sigge på vägen')
+    while (this.tid < slut) {
+      const vad = r()
+      if (vad < 0.36) yield* this.gor(v, 'tvatta', mellan(r, 4, 9))
+      else if (vad < 0.8) { v.stilla = 'sitt'; v.mal = this.#nyfiken(v); yield mellan(r, 2.5, 7); v.mal = null }
+      else yield* this.gor(v, 'ligg', mellan(r, 7, 14))
+    }
+    yield* this.gor(v, 'stracka', 1.8)
+    v.stilla = 'sta'
+  }
+  *#sigge(forst = false): Manus {
+    const v = this.sigge, r = v.slump, hem = this.#vid14(4.2, 3.9), q = this.#rundan
+    if (forst) { v.stilla = 'sitt'; yield* this.#sitterPaVagen(v, 48) }
+    for (;;) {
+      // En runda: några stopp längs slingan, på vägen eller vid ett hus, och hem igen
+      while (q.kvar-- > 0) {
+        q.u = (q.u + q.at * mellan(r, 0.07, 0.19) + 1) % 1
+        const p = slingpunkt(q.u)
+        if (r() < 0.52 && !this.lopp) {
+          const s = mellan(r, -0.5, 0.5), x = p.x + Math.cos(p.yaw) * s, z = p.z - Math.sin(p.yaw) * s
+          yield* this.ga(v, x, z, mellan(r, 0.9, 1.5), 'ga', r() * TVA)
+          if (!v.missade) yield* this.#sitterPaVagen(v, mellan(r, 20, 60))
+        } else {
+          const f = this.#framfor(this.#narmastHus(p.x, p.z), r)
+          yield* this.ga(v, f.x, f.z, mellan(r, 1, 1.9), 'ga')
+          this.#notera('sigge hälsar på')
+          v.gor = `hos ${this.#narmastHus(v.x, v.z)}`
+          yield* this.gor(v, 'sta', mellan(r, 1.5, 4), this.#nyfiken(v))
+          yield* this.gor(v, val(r, ['sitt', 'tvatta', 'spana', 'ligg'] as const), mellan(r, 6, 16), this.#nyfiken(v))
+          v.stilla = 'sta'
+        }
+      }
+      yield* this.ga(v, hem.x, hem.z, 1.4, 'ga', husut(14))
+      this.#notera('sigge hemma')
+      v.gor = 'hem'
+      yield* this.gor(v, 'sitt', mellan(r, 8, 18)); yield* this.gor(v, 'tvatta', mellan(r, 5, 9)); yield* this.gor(v, 'ligg', mellan(r, 8, 25)); yield* this.gor(v, 'stracka', 1.8)
+      v.stilla = 'sta'
+      q.u = 0.86; q.at = r() < 0.5 ? 1 : -1; q.kvar = 2 + Math.floor(r() * 4)
+    }
+  }
+  /** En bil står och väntar. Han har inte bråttom. */
+  *#moterBil(b: Bil): Manus {
+    const v = this.sigge, r = v.slump, runt = r() < 0.34 && b !== this.traktor, slut = this.tid + mellan(r, 6, 15)
+    v.gor = 'bil'
+    this.#notera('sigge stoppar')
+    v.stilla = v.ror.hallning === 'ligg' ? 'ligg' : 'sitt'
+    v.mal = { x: b.x, y: hojd(b.x, b.z) + 0.9, z: b.z }
+    yield 1.6
+    b.blinka()
+    yield mellan(r, 1.2, 2.6)
+    v.mal = null
+    yield* this.gor(v, 'tvatta', mellan(r, 2.2, 4.5))
+    if (runt && this.#runt(b, v)) {
+      this.#notera('bilen runt sigge')
+      yield* this.gor(v, 'sitt', 4, { x: b.x, y: hojd(b.x, b.z) + 0.8, z: b.z })
+      const T = this.tid + 14
+      yield () => !b.igang || v.avst(b) > 9 || this.tid > T || (!b.sidan.ut && b.stoppadAv === v)
+      if (v.avst(b) > 8) { yield* this.gor(v, 'sitt', 3); this.satt(v, this.#sigge(), 0); return }
+    }
+    if (slut - this.tid > 3) { b.blinka(); yield* this.gor(v, 'sitt', Math.max(0.5, slut - this.tid - 1.7), { x: b.x, y: hojd(b.x, b.z) + 0.8, z: b.z }) }
+    yield* this.gor(v, 'stracka', 1.6)
+    v.stilla = 'sta'
+    const p = this.#ur(v, b)
+    yield* this.ga(v, p.x, p.z, mellan(r, 0.9, 1.3), 'ga')
+    yield* this.gor(v, 'sitt', mellan(r, 4, 9), { x: b.x, y: hojd(b.x, b.z) + 0.8, z: b.z })
+    v.stilla = 'sta'
+    this.satt(v, this.#sigge(), 0)
+  }
+  /** Ut åt sidan från bilens väg, dit det är närmast. */
+  #ur(v: Punkt, b: Bil): Punkt {
+    let bast: Punkt | null = null, d = 1e9
+    for (let r = 1.2; r < 9 && d > 1e8; r += 0.6) for (let a = 0; a < TVA; a += 0.35) {
+      const x = v.x + Math.sin(a) * r, z = v.z + Math.cos(a) * r
+      if (this.falt.fritt(x, z) < 0.42 || this.falt.gata(x, z) < 0.7 || !this.falt.rakt(v.x, v.z, x, z, 0.2) || this.#parkering(x, z)) continue
+      // Inte tvärs över framför bilen
+      const e = langd(x - v.x, z - v.z) + (langd(x - b.x, z - b.z) < 4 ? 6 : 0) + (this.#vagar(b, x, z) < 1.4 ? 9 : 0)
+      if (e < d) { d = e; bast = { x, z } }
+    }
+    return bast ?? this.#plats(v.x, v.z, 0.4, 9, 0.8)
+  }
+  /** Hur nära punkten ligger bilens väg de närmaste tjugo metrarna. */
+  #vagar(b: Bil, x: number, z: number, langt = 22) {
+    const e = b.ben
+    let d = 1e9
+    if (e) for (let s = b.s; s < Math.min(e.till, b.s + langt); s += 1) { const p = b.pose(s); d = Math.min(d, langd(p.x + Math.sin(p.yaw) * 1.8 - x, p.z + Math.cos(p.yaw) * 1.8 - z), langd(p.x - x, p.z - z)) }
+    return d
+  }
+  /** Prövar att köra förbi någon med bilen flyttad i sidled. */
+  #runt(b: Bil, v: Punkt) {
+    const e = b.ben
+    if (!e || e.bak || b.v > 0.2) return false
+    let d = 0
+    for (let s = b.s, m = 1e9; s < b.s + 14; s += 0.5) { const p = b.pose(s), q = langd(p.x - v.x, p.z - v.z); if (q < m) { m = q; d = s - b.s } }
+    const mote = this.bilar.some((o) => o !== b && o.syns && o.igang && o.v > 0.3 && langd(o.x - b.x, o.z - b.z) < 50)
+    for (const ut of [0.5, 0.8, 1.1, 1.35, -1.6, -2, -2.4, -2.8, -3.1]) {
+      if (ut < 0 && mote) continue
+      b.sidan.fran = b.s; b.sidan.till = b.s + d + 6.5; b.sidan.ut = ut
+      let fritt = b.sidan.till < e.till - 2
+      for (let s = b.s + 0.5; fritt && s < b.sidan.till; s += 0.6) {
+        const p = b.pose(s)
+        for (const o of this.alla) if (o.syns && o.y === null && b.i(p, o.x, o.z, o.k.r + 0.32, o.k.r + 0.2, o.k.r + 0.1)) { fritt = false; break }
+        for (const o of this.bilar) if (o !== b && o.syns) for (const u of [-1, 0, 1]) { const l = u * (o.matt.langd / 2 - o.matt.bredd * 0.42); if (b.i(p, o.x + Math.sin(o.yaw) * l, o.z + Math.cos(o.yaw) * l, o.matt.bredd / 2 + 0.16, o.matt.bredd / 2 + 0.35, o.matt.bredd / 2 + 0.1)) fritt = false }
+        for (const l of [-b.akter, 0, b.fram]) for (const h of [-1, 1]) { const x = p.x + Math.sin(p.yaw) * l + Math.cos(p.yaw) * h * b.matt.bredd * 0.5, z = p.z + Math.cos(p.yaw) * l - Math.sin(p.yaw) * h * b.matt.bredd * 0.5; if (this.falt.gata(x, z) > 0.12 || this.falt.fritt(x, z) < 0.25) fritt = false }
+      }
+      if (fritt) return true
+    }
+    b.sidan.ut = 0
+    return false
+  }
+  /** Något värt att titta på i närheten. */
+  #nyfiken(v: Varelse): { x: number; y: number; z: number } | null {
+    let bast: Punkt | null = null, d = 26, h = 0.5
+    for (const b of this.bilar) if (b.syns && b.igang && v.avst(b) < d + 14) { bast = b; d = v.avst(b) - 14; h = 0.9 }
+    for (const o of this.alla) if (o !== v && o.syns && v.avst(o) < d * (o.ror.fart > 0.4 ? 1.6 : 0.8)) { bast = o; d = v.avst(o); h = o.k.ogon }
+    if (!bast) { const a = v.yaw + mellan(v.slump, -1.1, 1.1); return { x: v.x + Math.sin(a) * 9, y: hojd(v.x, v.z) + mellan(v.slump, 0.1, 2.4), z: v.z + Math.cos(a) * 9 } }
+    return { x: bast.x, y: hojd(bast.x, bast.z) + h, z: bast.z }
+  }
+  #narmastHus(x: number, z: number) {
+    let nr = 14, d = 1e9
+    for (const [n, f] of this.#fonster) { const e = langd(f[0].x - x, f[0].z - z); if (e < d) { d = e; nr = n } }
+    return nr
+  }
+
+  // --- Katten på 14 -------------------------------------------------------------------------------------------------------------------
+  *#katt14(): Manus {
+    const v = this.katt14, r = v.slump, ute = husut(14)
+    const trappa = this.#vid14(4.9, 1.2), uppfart = this.#vid14(-1.6, 3.4), mur = this.#plats(-25.3, 27.2, 0.3), gard = this.#vid14(8.2, 2.6), bak = this.#vid14(8.5, -12.6)
+    for (let forst = true; ; forst = false) {
+      const vad = forst ? 0 : r()
+      if (vad < 0.34) {
+        if (!forst) yield* this.ga(v, trappa.x, trappa.z, 0.9, 'ga', ute + mellan(r, -0.5, 0.5))
+        v.gor = 'trappan'; this.#notera('katt14 på trappan')
+        yield* this.gor(v, 'ligg', mellan(r, 22, 60)); yield* this.gor(v, 'tvatta', mellan(r, 5, 9)); yield* this.gor(v, 'stracka', 1.8)
+      } else if (vad < 0.52) {
+        yield* this.ga(v, uppfart.x + mellan(r, -0.8, 0.8), uppfart.z + mellan(r, -0.8, 0.8), 0.9, 'ga', ute)
+        v.gor = 'uppfarten'; this.#notera('katt14 på uppfarten')
+        yield* this.gor(v, 'sitt', mellan(r, 10, 30), this.#nyfiken(v))
+        if (r() < 0.5) { v.snurr = r() < 0.5 ? 4.6 : -4.6; v.stilla = 'ga'; yield mellan(r, 1.8, 3.2); v.snurr = 0; yield* this.gor(v, 'sitt', 4); this.#notera('katt14 jagar svansen') }
+      } else if (vad < 0.68) {
+        yield* this.ga(v, mur.x, mur.z, 1, 'ga', ute)
+        v.gor = 'muren'; this.#notera('katt14 vid muren')
+        yield* this.gor(v, 'sitt', mellan(r, 12, 30), this.#nyfiken(v)); yield* this.gor(v, 'tvatta', mellan(r, 4, 8))
+      } else {
+        // Smyger längs huset, stannar till, och rusar mot något
+        const m = r() < 0.6 ? gard : bak
+        yield* this.ga(v, m.x + mellan(r, -0.6, 0.6), m.z + mellan(r, -0.6, 0.6), 0.45, 'smyg')
+        v.gor = 'smyger'; this.#notera('katt14 smyger')
+        yield* this.gor(v, 'spana', mellan(r, 4, 9), this.#nyfiken(v))
+        const a = r() * TVA, p = this.#plats(v.x + Math.sin(a) * 3.4, v.z + Math.cos(a) * 3.4, 0.32, 2, 1)
+        if (v.avst(p) < 5 && this.falt.rakt(v.x, v.z, p.x, p.z, 0.3)) { yield* this.ga(v, p.x, p.z, 4.2, 'spring'); this.#notera('katt14 jagar') }
+        yield* this.gor(v, 'spana', mellan(r, 2, 4)); yield* this.gor(v, 'sitt', mellan(r, 4, 10))
+      }
+      v.stilla = 'sta'
+    }
+  }
+  /** De två från 14 möts: nos mot nos en stund, och ibland jagar den ena den andra. */
+  *#halsa(v: Varelse, o: Varelse, kommer: boolean, tillbaka: () => Manus): Manus {
+    v.gor = 'hälsar'
+    if (kommer) {
+      const a = mot(o.x, o.z, v.x, v.z), p = this.#plats(o.x + Math.sin(a) * 0.62, o.z + Math.cos(a) * 0.62, 0.28, 0.8)
+      yield* this.ga(v, p.x, p.z, 1.1, 'ga', mot(p.x, p.z, o.x, o.z))
+      this.#notera('katterna hälsar')
+    } else { v.slutyaw = mot(v.x, v.z, o.x, o.z); yield () => o.framme || v.avst(o) < 0.9 }
+    v.slutyaw = mot(v.x, v.z, o.x, o.z)
+    yield* this.gor(v, 'sta', 2.6, { x: o.x, y: hojd(o.x, o.z) + 0.24, z: o.z })
+    yield* this.gor(v, 'sitt', 4 + v.slump() * 3, { x: o.x, y: hojd(o.x, o.z) + 0.3, z: o.z })
+    v.stilla = 'sta'
+    this.satt(v, tillbaka(), 0)
+  }
+
+  // --- Vegas -----------------------------------------------------------------------------------------------------------------------------
+  *#vegas(hemma = true): Manus {
+    const v = this.vegas, r = v.slump
+    for (;;) {
+      if (!hemma) yield* this.ga(v, HEM66[0], HEM66[1], 1.2, 'ga', UTE66)
+      hemma = false
+      v.gor = 'vaktar'; this.#notera('vegas vaktar')
+      for (let slut = this.tid + mellan(r, 18, 48); this.tid < slut;) yield* this.gor(v, r() < 0.75 ? 'sitt' : 'spana', mellan(r, 3, 9), this.#nyfiken(v))
+      v.stilla = 'sta'
+      if (r() < 0.27 || (this.#sedanRundan > 5 && !this.lopp)) {
+        this.#sedanRundan = 0
+        v.gor = 'rundan'
+        for (const [X, Z] of [[11.9, 3.2], [11.6, -5], [9, -13.4], [2, -16.6], [-5.2, -12.4], [-5.3, -2]] as const) {
+          const p = this.#hus(66, X, Z, 0.42)
+          yield* this.ga(v, p.x, p.z, mellan(r, 0.8, 1.2), 'ga')
+          if (r() < 0.45) yield* this.gor(v, 'spana', mellan(r, 1.5, 3.5))
+          v.stilla = 'sta'
+        }
+        this.#notera('vegas går rundan')
+      } else if (!this.lopp) {
+        this.#vegasAlla++; this.#sedanRundan++
+        const nr = r() < 0.62 || this.#vegasUt * 2 < this.#vegasAlla + 1 ? 64 : val(r, [62, 68, 14, 16, 7, 60, 12])
+        v.gor = `till ${nr}`; this.#notera(`vegas till ${nr}`); this.#notera('vegas utflykter')
+        if (nr === 64) this.#vegasUt++
+        let p = this.#framfor(nr, r)
+        yield* this.ga(v, p.x, p.z, mellan(r, 3.4, 4.2), 'spring')
+        if (!v.missade) this.#notera(`vegas framme ${nr === 64 ? 64 : 'annat'}`)
+        for (let i = 0, n = 2 + Math.floor(r() * 2); i < n; i++) {
+          yield* this.gor(v, i ? 'sta' : 'spana', mellan(r, 2, 5), i ? { x: v.x + Math.sin(v.yaw), y: hojd(v.x, v.z), z: v.z + Math.cos(v.yaw) } : this.#nyfiken(v))
+          v.stilla = 'sta'
+          p = this.#framfor(nr, r)
+          yield* this.ga(v, p.x, p.z, 0.9, 'ga')
+        }
+        yield* this.gor(v, 'sitt', mellan(r, 3, 9), this.#nyfiken(v))
+        v.stilla = 'sta'; v.gor = 'hem'
+        yield* this.ga(v, HEM66[0], HEM66[1], mellan(r, 3.4, 4.2), 'spring', UTE66)
+        hemma = true
+      }
+    }
+  }
+  /** Traktorn kommer: fram till häcken mot 64, och sedan sällskap med kaffet. */
+  *#vegasTraktor(): Manus {
+    const v = this.vegas, r = v.slump, p = this.#hus(66, 9.4, 3.1, 0.42), t = this.traktor
+    v.gor = 'häcken'; this.#notera('vegas till häcken')
+    yield* this.ga(v, p.x, p.z, 4.2, 'spring', UTE66 + 0.6)
+    const slut = this.tid + 60
+    while (t.igang && this.tid < slut) yield* this.gor(v, 'spana', 0.7, { x: t.x, y: hojd(t.x, t.z) + 1.6, z: t.z })
+    if (!t.igang && r() < 0.8) {
+      yield 3
+      const o = this.bonde
+      if (o.syns && o.gor === 'fika') {
+        const a = o.yaw + 1.15, q = this.#plats(o.x + Math.sin(a) * 0.95, o.z + Math.cos(a) * 0.95, 0.38, 1.2)
+        yield* this.ga(v, q.x, q.z, 3.6, 'spring', o.yaw)
+        this.#notera('vegas fikar'); v.gor = 'fika'
+        while (o.syns && o.gor === 'fika') yield* this.gor(v, 'sitt', mellan(r, 1.5, 4), r() < 0.6 ? { x: o.x, y: hojd(o.x, o.z) + 1.5, z: o.z } : this.#nyfiken(v))
+        yield 1.2
+      }
+    }
+    v.stilla = 'sta'
+    this.satt(v, this.#vegas(false), 0)
+  }
+
+  // --- Nissarna ----------------------------------------------------------------------------------------------------------------------------
+  #delaIn() {
+    this.lag.length = 0
+    const n = this.nissar.length, hem = [14, 64, 7, 18, 10, 48]
+    for (let i = 0; i < n;) {
+      const kvar = n - i, m = kvar === 4 || kvar === 2 ? 2 : Math.min(3, kvar), l: Lag = { medlemmar: this.nissar.slice(i, i + m), hus: hem[this.lag.length % hem.length] }
+      this.lag.push(l)
+      l.medlemmar.forEach((v, k) => { const p = this.#platsVid(l.hus, k, v.slump); v.stall(p.x, p.z, p.yaw); v.syns = true; this.#upptagna.set(v, p); this.satt(v, this.#nissen(l, k, this.lag.length % 2 > 0), 0) })
+      i += m
+    }
+  }
+  /** Plats nummer k vid ett hus: ett fönster som ingen annan tittar i, en husknut eller en häck. */
+  #platsVid(nr: number, k: number, r: Slump, v?: Varelse): Fonsterplats {
+    const f = this.#fonster.get(nr) ?? [], ledig = (p: Punkt) => { for (const [o, q] of this.#upptagna) if (o !== v && langd(q.x - p.x, q.z - p.z) < 0.75) return false; return !this.#parkering(p.x, p.z) && !(nr === 7 && iSkottet(p)) && (!v || (this.#far(v, p) && this.sokare.nar(v.x, v.z, p.x, p.z, v.k.vana.r))) }
+    const i0 = Math.floor(r() * f.length)
+    if (r() < 0.72 || k === 0) for (let i = 0; i < f.length; i++) { const p = f[(i0 + i) % f.length]; if (ledig(p)) return p }
+    const ram = husram(nr)
+    if (ram) for (let n = 0; n < 6; n++) {
+      const [X, Z, dx, dz] = val(r, [[4.23, 2.72, 1, 1], [0, 2.72, -1, 1], [9.97, 0, 1, 1], [9.97, -10.39, 1, -1]] as const), a = ram(X + dx * 0.42, Z + dz * 0.42), b = ram(X - dx, Z + dz * 0.3)
+      if (this.falt.fritt(a[0], a[1]) > 0.3 && ledig({ x: a[0], z: a[1] })) return { nr, x: a[0], z: a[1], yaw: mot(a[0], a[1], b[0], b[1]) }
+    }
+    const c = f[0] ?? { x: v?.x ?? 0, z: v?.z ?? 0, yaw: 0 }
+    for (let n = 0; n < 40; n++) { const a = r() * TVA, d = mellan(r, 1.2, 4.5 + n * 0.2), x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d; if (this.falt.fritt(x, z) > 0.36 && this.falt.gata(x, z) > 1 && ledig({ x, z })) return { nr, x, z, yaw: mot(x, z, c.x, c.z) } }
+    const p = this.#plats(c.x, c.z, 0.34, 6, 1)
+    return { nr, x: p.x, z: p.z, yaw: 0 }
+  }
+  *#nissen(l: Lag, k: number, forst = false): Manus {
+    const v = l.medlemmar[k], r = v.slump
+    for (; ; forst = false) {
+      if (!forst) {
+        // Den första i laget väljer hus, de andra hänger på strax efter
+        if (k === 0) l.hus = this.#nyttHus(l.hus, v)
+        else yield mellan(r, 0.4, 1.6)
+        const p = this.#platsVid(l.hus, k, r, v)
+        this.#upptagna.set(v, p)
+        v.gor = 'springer'
+        const langt = v.avst(p)
+        yield* this.ga(v, p.x, p.z, mellan(r, 2.3, 3), langt > 4 ? 'spring' : 'smyg', p.yaw)
+        if (!v.missade) this.#notera('nisse framme')
+      }
+      const p = this.#upptagna.get(v)!, inat = { x: p.x + Math.sin('yaw' in p ? (p as Fonsterplats).yaw : v.yaw) * 2.5, y: hojd(v.x, v.z) + 1.3, z: p.z + Math.cos('yaw' in p ? (p as Fonsterplats).yaw : v.yaw) * 2.5 }
+      v.gor = 'spanar'
+      for (let i = 0, n = 1 + Math.floor(r() * 2.6); i < n; i++) {
+        yield* this.gor(v, 'spana', mellan(r, 3, 7), inat)
+        if (r() < 0.7) { v.gor = 'antecknar'; this.#notera('nisse antecknar'); yield* this.gor(v, 'anteckna', mellan(r, 3.5, 7)) }
+        const o = l.medlemmar[(k + 1) % l.medlemmar.length]
+        if (r() < 0.4 && v.avst(o) < 25) {
+          v.gor = 'vinkar'; this.#notera('nisse vinkar')
+          const a = v.yaw
+          v.slutyaw = mot(v.x, v.z, o.x, o.z); v.stilla = 'sta'
+          yield 0.7
+          yield* this.gor(v, 'vinka', mellan(r, 1.8, 3), { x: o.x, y: hojd(o.x, o.z) + 0.6, z: o.z })
+          v.slutyaw = a
+        }
+      }
+      v.stilla = 'sta'
+      // Laget går vidare tillsammans
+      v.gor = 'väntar'
+      const slut = this.tid + 9
+      yield () => this.tid > slut || l.medlemmar.every((o) => o.gor === 'väntar' || o.gor === 'springer')
+      yield mellan(r, 0, 0.7)
+    }
+  }
+  #nyttHus(forra: number, v: Varelse) {
+    let bast = forra, b = -1e9
+    for (const [nr, f] of this.#fonster) {
+      if (nr === forra || this.lag.some((l) => l.hus === nr) || !this.#far(v, f[0])) continue
+      const p = -Math.abs(v.avst(f[0]) - 24) / 20 - (langd(f[0].x + 38, f[0].z - 5) > 75 ? 1.6 : 0) + v.slump() * 2.2
+      if (p > b) { b = p; bast = nr }
+    }
+    return bast
+  }
+  /** Bakom närmaste häck, träd eller snögubbe, på andra sidan sett från det som kommer. */
+  #gom(v: Varelse, fran: Punkt): Punkt | null {
+    let bast: Punkt | null = null, d = 17
+    for (const g of this.#gommor) {
+      if (Math.min(Math.abs(g.x - v.x), Math.abs(g.bx - v.x)) > 24) continue
+      const ex = g.bx - g.x, ez = g.bz - g.z, l2 = ex * ex + ez * ez, u = l2 ? klamp(((v.x - g.x) * ex + (v.z - g.z) * ez) / l2, 0.08, 0.92) : 0, cx = g.x + ex * u, cz = g.z + ez * u
+      if (langd(cx - v.x, cz - v.z) > d) continue
+      let nx = cx - fran.x, nz = cz - fran.z
+      if (l2) { const l = Math.sqrt(l2), s = Math.sign(-ez * nx + ex * nz) || 1; nx = (-ez / l) * s; nz = (ex / l) * s }
+      const l = langd(nx, nz) || 1, x = cx + (nx / l) * (g.r + 0.36), z = cz + (nz / l) * (g.r + 0.36), e = v.avst({ x, z }) + (langd(x - fran.x, z - fran.z) < v.avst(fran) - 1 ? 8 : 0) + Math.max(0, 6 - langd(x - fran.x, z - fran.z)) * 1.5
+      if (e >= d || this.falt.fritt(x, z) < 0.31 || this.falt.gata(x, z) < 0.8 || !this.#far(v, { x, z })) continue
+      let ledig = true
+      for (const [o, q] of this.#upptagna) if (o !== v && langd(q.x - x, q.z - z) < 0.6) { ledig = false; break }
+      if (ledig && !this.#parkering(x, z) && this.sokare.nar(v.x, v.z, x, z, v.k.vana.r)) { d = e; bast = { x, z } }
+    }
+    return bast
+  }
+  *#gommer(v: Varelse, fran: () => Punkt | null, langt: number): Manus {
+    const f = fran()!, p = this.#gom(v, f), l = this.lag.find((q) => q.medlemmar.includes(v))!, r = v.slump
+    v.gor = 'gömmer sig'; this.#notera('nisse gömmer sig'); v.mal = null
+    if (p) { this.#upptagna.set(v, p); yield* this.ga(v, p.x, p.z, 3.3, 'spring', mot(p.x, p.z, f.x, f.z)) }
+    if (!p || v.missade) { const a = mot(f.x, f.z, v.x, v.z), q = this.#plats(v.x + Math.sin(a) * 5, v.z + Math.cos(a) * 5, 0.36, 4, 1); this.#upptagna.set(v, q); yield* this.ga(v, q.x, q.z, 3.3, 'spring', a + Math.PI) }
+    for (let slut = this.tid + 22; this.tid < slut;) { const q = fran(); if (!q || v.avst(q) > langt) break; yield* this.gor(v, 'spana', 0.8, { x: q.x, y: hojd(q.x, q.z) + 0.8, z: q.z }) }
+    yield* this.gor(v, 'spana', mellan(r, 1.2, 3))
+    v.stilla = 'sta'
+    v.omkring = this.tid + 6
+    this.satt(v, this.#nissen(l, l.medlemmar.indexOf(v)), 0)
+  }
+  #radda() {
+    const k = this.kamera
+    for (let i = this.#bild % 4; i < this.nissar.length; i += 4) {
+      const v = this.nissar[i]
+      if (v.vikt > 0 || this.tid < v.omkring) continue
+      for (const b of this.bilar) if (b.syns && b.rullar && b !== this.ladcykel && v.avst(b) < 12 && this.falt.gata(v.x, v.z) < 6) { this.satt(v, this.#gommer(v, () => (b.syns && b.igang ? b : null), 17), 1); break }
+      if (!v.vikt && this.vegas.syns && v.avst(this.vegas) < 5.5) { this.#notera('vegas ser nisse'); if (!this.vegas.vikt) this.satt(this.vegas, this.#vegasStirrar(v), 1); this.satt(v, this.#gommer(v, () => this.vegas, 8), 1) }
+      const ky = k.y - hojd(k.x, k.z)
+      if (!v.vikt && ky < 3 && this.foljs !== 'nisse' && this.tid > v.vantVid && langd(k.x - v.x, k.z - v.z) < 4) { v.vantVid = this.tid + 90; this.satt(v, this.#gommer(v, () => k, 6.5), 1) }
+    }
+  }
+  *#vegasStirrar(o: Varelse): Manus {
+    const v = this.vegas
+    this.sand(v, v.x, v.z, 1)
+    v.gor = 'stirrar'
+    for (let i = 0; i < 5; i++) yield* this.gor(v, 'spana', 0.9, { x: o.x, y: hojd(o.x, o.z) + 0.5, z: o.z })
+    v.stilla = 'sta'
+    this.satt(v, this.#vegas(false), 0)
+  }
+
+  // --- Han på 7 -----------------------------------------------------------------------------------------------------------------------------
+  /** En punkt på takets framsida: X längs huset, Z ut mot gatan. */
+  #tak(X: number, Z: number) { const p = husram(7)!(X, Z); return { x: p[0], y: NIVA7 + STEGE7.y0 + TAK * (STEGE7.takfot - Z) + SNO7, z: p[1] } }
+  *#paTak(v: Varelse, X: number, Z: number, fart: number, yaw: number | null, fran: [number, number]): Manus {
+    const l = langd(X - fran[0], Z - fran[1]), T = l / fart, a = this.#tak(...fran), b = this.#tak(X, Z)
+    if (l < 0.05) return
+    let t = 0
+    v.rakt = true; v.framme = true; v.vag = null
+    v.slutyaw = mot(a.x, a.z, b.x, b.z)
+    v.fard = () => { t += this.#dt; const u = mjuk(Math.min(1, t / T)), p = this.#tak(fran[0] + (X - fran[0]) * u, fran[1] + (Z - fran[1]) * u); v.ror.fart = langd(p.x - v.x, p.z - v.z) / Math.max(1e-3, this.#dt); v.x = p.x; v.y = p.y; v.z = p.z; return t >= T }
+    v.stilla = 'ga'
+    yield () => !v.fard
+    v.ror.fart = 0; v.slutyaw = yaw; v.stilla = 'sta'
+    if (yaw !== null) yield 0.45
+  }
+  *#skottaren(): Manus {
+    const v = this.skottare, r = v.slump, ute = husut(7), R = (X: number, Z: number) => husram(7)!(X, Z)
+    const rad = function* (this: Regi, X: number, Z0: number, Z1: number, dX = 0, vad = 'uppfarten'): Manus {
+      const a = this.#vid7(X, Z0), q = R(X + dX, Z1), b = this.#plats(q[0], q[1], 0.36, 1.2, 0.5)
+      if (!this.falt.rakt(a.x, a.z, b.x, b.z, 0.32)) return
+      yield* this.ga(v, a.x, a.z, 3.4, 'spring', mot(a.x, a.z, b.x, b.z))
+      if (v.missade) return
+      v.gor = vad
+      yield* this.gor(v, 'skotta', mellan(r, 0.5, 1.1))
+      yield* this.ga(v, b.x, b.z, 0.85, 'skotta')
+      yield* this.gor(v, 'skotta', mellan(r, 0.4, 1))
+      v.stilla = 'sta'
+    }.bind(this)
+    for (let varv = 0; ; varv++) {
+      for (let X = -4.6; X < 0; X += 0.95) yield* rad(X, 1.1, 5.4, mellan(r, -0.2, 0.2))
+      this.#notera('7 uppfarten')
+      yield* rad(5.2, 1.5, 5.4, 0, 'gången'); yield* rad(4.7, 5.6, 3.4, 0, 'gången')
+      this.#notera('7 gången')
+      if (varv % 2) for (const [X, Z0, Z1, dX] of [[7, 3.6, 3.9, 2.2], [15.6, 2.6, 2.4, -3], [16.8, 1.6, 1.4, -3.4]] as const) yield* rad(X, Z0, Z1, dX, 'gräsmattan')
+      if (varv % 2) this.#notera('7 gräsmattan')
+      if (r() < 0.4) { const p = this.#vid7(-2, 6.2); yield* this.ga(v, p.x, p.z, 2.4, 'ga', ute); v.gor = 'pustar'; yield* this.gor(v, 'sta', mellan(r, 2, 4), this.#nyfiken(v)) }
+      // Upp på taket
+      // Klättraren är 12 cm utanför stegen, och stegen lutar mot takfoten. Där linjen når takets lutning kliver han över
+      const S = STEGE7, Z0 = S.fot + 0.12, fot = this.#vid7(S.X, Z0 + 0.35), F = R(S.X, Z0), y0 = hojd(F[0], F[1]), t0 = Math.tan(S.lut), H = (NIVA7 + S.y0 + SNO7 - y0 + TAK * (S.takfot - Z0)) / (1 - TAK * t0), Z1 = Z0 - H * t0, langs = ute + Math.PI
+      yield* this.ga(v, fot.x, fot.z, 3.2, 'spring', langs)
+      if (v.missade) continue
+      const klattra = (upp: boolean) => {
+        let t = 0
+        const N = H / Math.cos(S.lut) / 0.95
+        v.rakt = true; v.vag = null; v.framme = true; v.slutyaw = langs; v.stilla = 'klattra'; v.ror.tak = { lutning: S.lut }
+        v.fard = () => { t += this.#dt; const u = klamp(t / N), h = H * (upp ? u : 1 - u), p = R(S.X, Z0 - h * t0), e = 1 - Math.exp(-this.#dt * 9); v.x += (p[0] - v.x) * e; v.z += (p[1] - v.z) * e; v.y = y0 + h; v.ror.fart = upp ? 0.95 : -0.95; return u >= 1 }
+      }
+      v.gor = 'stegen'; klattra(true)
+      yield () => !v.fard
+      v.gor = 'taket'; this.#notera('7 taket')
+      let har: [number, number] = [S.X, Z1]
+      v.ror.tak = undefined
+      const till = function* (this: Regi, X: number, Z: number, yaw: number | null): Manus { yield* this.#paTak(v, X, Z, 1.25, yaw, har); har = [X, Z] }.bind(this)
+      const L: [number, number][] = varv % 2 ? [[8.6, -1.4], [8.4, -4.4], [6.4, -4.5], [4.2, -4.55], [2, -4.5], [0.6, -4.3]] : [[8.8, -1.2], [9.2, -3.4], [8, -3.2], [7, -2.6], [7, -1], [8, -1.6], [9.3, -0.6]]
+      for (const [X, Z] of L) { yield* till(X, Z, ute); v.ror.tak = { lutning: LUT7, kant: S.takfot - Z, fall: S.y0 }; yield* this.gor(v, 'skottatak', mellan(r, 2.6, 4.6)) }
+      yield* till(8.6, -3.4, null); yield* till(S.X, Z1, langs)
+      v.gor = 'stegen'; klattra(false)
+      yield () => !v.fard
+      // Kliver ner och åt sidan, dit det finns plats att gå
+      { let t = 0; const x = v.x, z = v.z; v.y = null; v.stilla = 'ga'; v.fard = () => { t += this.#dt * 2.4; const u = mjuk(t); v.x = x + (fot.x - x) * u; v.z = z + (fot.z - z) * u; v.ror.fart = 0.5; return t >= 1 } }
+      yield () => !v.fard
+      v.rakt = false; v.ror.fart = 0; v.stilla = 'sta'
+    }
+  }
+
+  // --- Trafiken ----------------------------------------------------------------------------------------------------------------------------
+  #in62 = husut(62) + Math.PI
+  #ficka62 = (() => { const f = (X: number, nos: number, m: Matt) => husram(62)!(X, nos + m.langd / 2 + m.hjulbas - m.fram); return { get v70() { return f(-3.6, 0.9, MATT.v70) }, get cykel() { return f(-1.3, 0.7, MATT.ladcykel) } } })()
+  #rorliga() { let n = 0; for (const b of this.bilar) if ((b.syns && b.igang) || this.#bokade.has(b)) n++; return n }
+  /** Plats för en till på gatan. */
+  #ledigt = () => !this.lopp && this.#rorliga() < 2
+  #far2(b: Bil) {
+    return (z: Zon) => {
+      for (const q of this.#zoner) if (q.z === z) return true
+      for (const q of this.#zoner) if (q.b !== b && langd(q.z.x - z.x, q.z.z - z.z) < q.z.r + z.r) return false
+      for (const o of this.bilar) {
+        if (o === b || !o.syns || !o.igang) continue
+        const d = langd(o.x - z.x, o.z - z.z), p = o.om(1, { x: 0, z: 0, yaw: 0, krok: 0 }), bort = langd(p.x - z.x, p.z - z.z) > langd(o.x - z.x, o.z - z.z) + 0.5
+        if (d < z.r + 2.5 || (!bort && d < z.r + 8 + o.v * 2.6)) return false
+      }
+      // Ingen backar eller svänger över ett djur eller en nisse
+      this.#zoner.push({ b, z })
+      return true
+    }
+  }
+  /** För provet: vem som har bokat vilken plats i gatan. */
+  zonlista() { return this.#zoner.map((q) => `${q.b.namn} ${q.z.x.toFixed(0)},${q.z.z.toFixed(0)} r${q.z.r}`).join('; ') }
+  /** Där infarten möter slingan är det trångt, och vid 64 när traktorn står med aktern i gatan eller svänger in och ut där: en i taget. */
+  #trangt(plats: Zon, galler: boolean) {
+    const Z = this.#zoner
+    for (let i = 0; i < Z.length; i++) {
+      if (Z[i].z !== plats) continue
+      const { b } = Z[i], fx = b.x - plats.x, fz = b.z - plats.z
+      if (!galler || !b.igang || (fx * fx + fz * fz > (plats.r + b.matt.langd / 2 + 0.6) ** 2 && Math.sin(b.yaw) * fx + Math.cos(b.yaw) * fz > 0)) Z.splice(i, 1)
+      return
+    }
+    if (!galler) return
+    let bast: Bil | null = null, d = plats.r + 15
+    for (const b of this.bilar) {
+      if (!b.syns || !b.igang) continue
+      const fx = b.x - plats.x, fz = b.z - plats.z, l = langd(fx, fz)
+      if (l < d && (l < plats.r || Math.sin(b.yaw) * fx + Math.cos(b.yaw) * fz < 0)) { d = l; bast = b }
+    }
+    if (bast) Z.push({ b: bast, z: plats })
+  }
+  #slapp(b: Bil) { for (let i = this.#zoner.length; i--;) if (this.#zoner[i].z !== KORS && this.#zoner[i].z !== UTE && this.#zoner[i].z !== SMAL && this.#zoner[i].b === b) this.#zoner.splice(i, 1) }
+  /** Bygger benen för ett varv, med ett stopp på en uppfart om det finns en ficka. */
+  #resa(k: Kurva, max: number, blad = 0): Ben[] { return [{ k, fran: 0, till: k.langd, max, blad }] }
+  #stopp(k: Kurva, f: Ficka, radie: number, max: number, blad = 0): Resa {
+    const n = k.narmast(f.x, f.z, 200, k.langd - 120), i = infart(k, f, radie, n.s - 16, n.s + 16), v = vinkel(f.in_ - k.punkt(i.s, { x: 0, z: 0, rikt: 0, krok: 0 }).rikt) > 0 ? 1 : -1
+    const p = k.punkt(i.s + radie, { x: 0, z: 0, rikt: 0, krok: 0 }), zon: Zon = { x: p.x, z: p.z, r: 11.5 }, zut: Zon = { x: p.x, z: p.z, r: 12.5 }
+    return {
+      in_: [{ k, fran: 0, till: i.s - 6, max, blad }, { k: i.in_, fran: 0, till: i.in_.langd, max: 2.3, blad, blink: v, zon }] as Ben[],
+      ut: [{ k: i.ut, fran: 0, till: i.ut.langd, max: 1.35, bak: true, zon: zut, blink: -v as -1 | 1 }, { k, fran: i.sut, till: k.langd, max, blad }] as Ben[],
+      ivag: i
+    }
+  }
+  *#kor(b: Bil, ben: Ben[]): Manus {
+    const z = ben[0].zon
+    if (z) { this.#fraga(b); this.#bokade.add(b); yield () => this.#fragor.get(b)!(z) }
+    this.#bokade.delete(b)
+    b.kor(ben)
+    yield () => !b.igang
+  }
+
+  *#traktorn(): Manus {
+    const b = this.traktor, r = this.#sg, o = this.bonde, jul = this.lage === 'jul', m = b.matt
+    const [fx, fz] = ur66(28.4, 3 + m.langd / 2 + b.bakaxel), k = this.#varv.medurs, fart = jul ? 3.9 : 4.8
+    const T = (this.#traktorresa ??= this.#stopp(k, { nr: 64, x: fx, z: fz, in_: UTE66 + Math.PI }, 3, fart, jul ? 1 : 0))
+    // Backar inte ut mitt för någon som redan är på väg förbi
+    const tomt = () => !this.bilar.some((q) => q !== b && q.syns && q.igang && langd(q.x - SMAL.x, q.z - SMAL.z) < 30)
+    for (let forst = true; ; forst = false) {
+      yield forst ? 12 : mellan(r, 380, 640)
+      yield this.#ledigt
+      b.syns = true; this.sitter.traktor = true; this.#bokade.add(b)
+      const till = T.in_
+      // Första gången börjar den redan på infarten, så att den syns inom en halv minut
+      till[0].fran = forst ? k.narmast(-112, 83).s : 0
+      this.#notera('traktorn kommer')
+      yield* this.#kor(b, till)
+      if (jul) { // En vända till med bladet
+        const L = T.ivag.in_, bak = new Kurva(L.bit(L.langd - 3.6, L.langd).reverse()), fram = new Kurva(L.bit(L.langd - 3.6, L.langd))
+        this.#bokade.add(b)
+        yield 0.7
+        yield tomt
+        yield* this.#kor(b, [{ k: bak, fran: 0, till: bak.langd, max: 1.3, bak: true }, { k: fram, fran: 0, till: fram.langd, max: 1.6, blad: 1 }])
+      }
+      b.k.blad = 0.4
+      yield 1.8
+      // Ut genom dörren på sidan mot huset, baklänges nerför trappsteget
+      const ut = ur66(26.55, 5.6), p = this.#plats(ut[0], ut[1], 0.34, 1.6), dorr = { x: b.x + (p.x - b.x) * 0.52, z: b.z + (p.z - b.z) * 0.52 }, kliv = (upp: boolean) => {
+        const y = hojd(p.x, p.z); let t = 0
+        o.rakt = true; o.framme = true; o.vag = null; o.stilla = 'klattra'; o.slutyaw = mot(p.x, p.z, b.x, b.z)
+        o.fard = () => { t += this.#dt / 1.5; const u = mjuk(upp ? 1 - t : t), q = mjuk(u * 1.6 - 0.6); o.x = dorr.x + (p.x - dorr.x) * q; o.z = dorr.z + (p.z - dorr.z) * q; o.y = y + 1.05 * (1 - u); o.ror.fart = upp ? 0.7 : -0.7; return t >= 1 }
+      }
+      o.stall(dorr.x, dorr.z, mot(p.x, p.z, b.x, b.z)); o.y = hojd(p.x, p.z) + 1.05; o.syns = true; this.sitter.traktor = false; o.gor = 'kliver ur'; o.manus = null
+      kliv(false)
+      yield () => !o.fard
+      o.y = null; o.rakt = false; o.ror.fart = 0; o.stilla = 'sta'
+      this.#fikaplats = p
+      this.satt(o, this.#fikar(p), 0)
+      yield () => o.gor === 'klar'
+      o.manus = null; kliv(true)
+      yield () => !o.fard
+      o.y = null; o.rakt = false; o.syns = false; this.sitter.traktor = true
+      this.#notera('traktorn fikat')
+      yield 2.2
+      yield () => this.#ledigt() && tomt()
+      yield* this.#kor(b, T.ut)
+      b.syns = false; this.sitter.traktor = false
+      this.#notera('traktorn åkt')
+    }
+  }
+  *#fikar(tillbaka: Punkt): Manus {
+    const o = this.bonde, r = o.slump, p = this.#hus(64, 21.6, 4.1, 0.42)
+    yield 0.9
+    yield* this.ga(o, p.x, p.z, 1.35, 'ga', UTE66 + 0.25)
+    o.gor = 'fika'
+    for (let slut = this.tid + mellan(r, 40, 80); this.tid < slut;) yield* this.gor(o, 'fika', mellan(r, 5, 11), this.vegas.avst(o) < 2 && r() < 0.5 ? { x: this.vegas.x, y: hojd(this.vegas.x, this.vegas.z) + 0.25, z: this.vegas.z } : this.#nyfiken(o))
+    o.stilla = 'sta'; o.gor = 'går tillbaka'
+    yield 0.6
+    yield* this.ga(o, tillbaka.x, tillbaka.z, 1.4, 'ga', mot(tillbaka.x, tillbaka.z, this.traktor.x, this.traktor.z))
+    yield 0.8
+    o.gor = 'klar'
+  }
+
+  *#v70ut(): Manus {
+    const b = this.v70, r = slump(6270), k = this.#varv.medurs, [x, z] = this.#ficka62.v70, V = this.#stopp(k, { nr: 62, x, z, in_: this.#in62 }, 4.6, 6.3)
+    for (let forst = true; ; forst = false) {
+      yield forst ? 170 : mellan(r, 200, 420)
+      yield () => this.#ledigt() && !this.ladcykel.igang && !this.traktor.syns
+      this.#notera('v70 åker')
+      yield* this.#kor(b, V.ut)
+      b.syns = false
+      yield mellan(r, 110, 260)
+      yield () => this.#ledigt() && !this.traktor.syns
+      b.syns = true
+      yield* this.#kor(b, V.in_)
+      this.#notera('v70 hem')
+    }
+  }
+  *#cykeln(): Manus {
+    const b = this.ladcykel, r = slump(6211), o = this.cyklist, k = slingan('moturs'), [x, z] = this.#ficka62.cykel, n = k.narmast(x, z, 0, k.langd / 2), i = infart(k, { nr: 62, x, z, in_: this.#in62 }, 2, n.s - 9, n.s + 9), zon: Zon = { x: x + 6, z, r: 8 }, zut: Zon = { ...zon }
+    // Samma ställe ett varv senare
+    const q = k.punkt(i.s - 6, { x: 0, z: 0, rikt: 0, krok: 0 }), hem = k.narmast(q.x, q.z, i.s + 60).s
+    const ben: Ben[] = [{ k: i.ut, fran: 0, till: i.ut.langd, max: 0.95, bak: true, zon: zut }, { k, fran: i.sut, till: hem, max: 4.4 }, { k: i.in_, fran: 0, till: i.in_.langd, max: 2.2, zon, blink: -1 }]
+    const dorr = husram(62)!(4.88, 0.62), sida = this.#hus(62, -0.2, 2.7, 0.36)
+    for (let forst = true; ; forst = false) {
+      yield forst ? 75 : mellan(r, 330, 560)
+      yield () => this.#ledigt() && !this.traktor.syns
+      this.#bokade.add(b)
+      const d = this.#plats(dorr[0], dorr[1], 0.36, 2)
+      o.stall(d.x, d.z, husut(62)); o.syns = true; o.gor = 'till cykeln'
+      this.satt(o, this.ga(o, sida.x, sida.z, 1.4, 'ga', this.#in62), 0)
+      yield () => o.framme
+      yield 0.8
+      o.syns = false; this.sitter.ladcykel = true
+      yield 1.2
+      yield* this.#kor(b, ben)
+      this.#notera('lådcykeln en runda')
+      yield 1
+      o.stall(sida.x, sida.z, this.#in62); o.syns = true; this.sitter.ladcykel = false
+      this.satt(o, this.ga(o, d.x, d.z, 1.4, 'ga'), 0)
+      yield () => o.framme
+      o.syns = false
+    }
+  }
+  *#besokarna(): Manus {
+    const r = slump(4711), fickor = new Map<string, Resa>(), upptagna = new Set<number>()
+    for (;;) {
+      yield () => this.tid > this.#nasta && this.#ledigt() && this.besok.some((b) => !b.syns)
+      this.#nasta = this.tid + mellan(r, 40, 90)
+      const b = this.besok.find((q) => !q.syns)!, hall: Hall = r() < 0.6 ? 'medurs' : 'moturs', k = this.#varv[hall], nr = val(r, hall === 'medurs' ? [16, 18, 22, 50, 60, 70] : [3, 5, 0]), stannar = r() < 0.36 && nr in PARK && !upptagna.has(nr)
+      if (this.bilar.some((q) => q.syns && q !== b && q.matt.langd > 3 && langd(q.x - k.x[0], q.z - k.z[0]) < 25)) { this.#nasta = this.tid + 6; continue }
+      // En annan bil än förra gången, om det finns någon
+      const ledig = this.#sorter.map((_, i) => i).filter((i) => i !== b.sort && !this.besok.some((q) => q !== b && q.syns && q.sort === i))
+      if (ledig.length) { b.sort = val(r, ledig); b.sattMatt(this.#sorter[b.sort]) }
+      b.syns = true; this.#bokade.add(b)
+      this.#notera('besöksbil')
+      if (stannar) {
+        const nyckel = `${b.sort} ${nr}`, f = husram(nr)!, h = PARK[nr], p = f(h, 1.8 + b.matt.langd / 2 + b.bakaxel)
+        let F = fickor.get(nyckel)
+        if (!F) fickor.set(nyckel, (F = this.#stopp(k, { nr, x: p[0], z: p[1], in_: husut(nr) + Math.PI }, 4.7, 6.2)))
+        upptagna.add(nr)
+        this.#manus.push({ steg: 0, m: this.#paBesok(b, F, r, () => upptagna.delete(nr)) })
+      } else this.#manus.push({ steg: 0, m: this.#forbi(b, k) })
+    }
+  }
+  *#forbi(b: Bil, k: Kurva): Manus { yield* this.#kor(b, this.#resa(k, 6.2)); b.syns = false; this.#notera('besöksbil ut') }
+  *#paBesok(b: Bil, F: Resa, r: Slump, ledig: () => void): Manus {
+    yield* this.#kor(b, F.in_)
+    this.#notera('besök parkerar')
+    yield mellan(r, 45, 130)
+    yield this.#ledigt
+    yield* this.#kor(b, F.ut)
+    ledig()
+    b.syns = false; this.#notera('besöksbil ut')
+  }
+
+  // --- Varje bild ----------------------------------------------------------------------------------------------------------------------------
+  #klar(s: Steg, dt: number, v: Varelse | null): Steg | null {
+    if (typeof s === 'number') return s - dt > 0 ? s - dt : null
+    if (s === 'framme') return !v || v.framme ? null : s
+    return s() ? null : s
+  }
+
+  stega(dt: number, kamera: Kamera) {
+    dt = Math.min(dt, 0.25)
+    if (dt <= 0) return
+    Object.assign(this.kamera, kamera)
+    const n = Math.ceil(dt / 0.07)
+    for (let i = 0; i < n; i++) this.#steg(dt / n)
+  }
+  #steg(dt: number) {
+    this.tid += dt; this.#bild++; this.#dt = dt
+    this.sokare.stega(320)
+    // Trafiken
+    for (let i = 0; i < this.#manus.length; i++) {
+      const q = this.#manus[i], s = this.#klar(q.steg, dt, null)
+      if (s !== null) { q.steg = s; continue }
+      const nu = q.m.next()
+      if (nu.done) this.#manus.splice(i--, 1)
+      else q.steg = nu.value
+    }
+    let antal = 0
+    const H = this.#hinder
+    for (const v of this.alla) if (v.syns && v.y === null) { const h = H[antal++]; h.x = v.x; h.z = v.z; h.r = v.k.r; h.lat = v === this.sigge && v.framme ? 1.05 : 0.34; h.vem = v }
+    for (const b of this.bilar) if (b.syns) for (const u of [-1, 0, 1]) { const h = H[antal++], l = u * (b.matt.langd / 2 - b.matt.bredd * 0.42); h.x = b.x + Math.sin(b.yaw) * l; h.z = b.z + Math.cos(b.yaw) * l; h.r = b.matt.bredd / 2; h.lat = b.igang ? 0.14 : 0.1; h.vem = b }
+    this.#trangt(KORS, true); this.#trangt(UTE, true); this.#trangt(SMAL, this.traktor.syns && langd(this.traktor.x - SMAL.x, this.traktor.z - SMAL.z) < 12)
+    for (const b of this.bilar) {
+      if (!b.syns) continue
+      if (b.igang) b.se(H, antal, this.#zoner)
+      b.stega(dt, this.#fragor.get(b) ?? this.#fraga(b), this.#slappare.get(b)!)
+      if (!b.igang) this.#slapp(b)
+      if (b.stoppadAv instanceof Varelse) this.#stoppar(b, b.stoppadAv)
+      // Någon står parkerad med rumpan ute i gatan: kör runt om det går
+      else if (b.stoppadAv instanceof Bil && !b.stoppadAv.igang && b.vantat > 1.5 && !b.sidan.ut && this.#bild % 30 === 0 && this.#runt(b, b.stoppadAv)) this.#notera('runt en bil')
+      this.#lada(b)
+    }
+    if (this.nissar.length) this.#radda()
+    if (this.#bild % 16 === 0) this.#moten()
+    for (let i = 0; i < this.alla.length; i++) {
+      const v = this.alla[i]
+      if (!v.syns && !v.manus) continue
+      // Långt bort räknas den var fjärde bild
+      v.skuld += dt
+      if ((this.#bild + i) & 3 && langd(v.x - this.kamera.x, v.z - this.kamera.z) + Math.max(0, this.kamera.y - 20) > 120) continue
+      const d = v.skuld
+      v.skuld = 0
+      this.#lev(v, d)
+    }
+  }
+  #fragor = new Map<Bil, (z: Zon) => boolean>()
+  #slappare = new Map<Bil, () => void>()
+  #fraga(b: Bil) { const f = this.#far2(b); this.#fragor.set(b, f); this.#slappare.set(b, () => this.#slapp(b)); return f }
+  /** Bilar som står still är hinder för den som letar väg, och en uppfart som någon svänger in på räknas som upptagen redan då. */
+  #lada(b: Bil) {
+    const e = b.ben, in_ = e?.zon && !e.bak ? e : null, t = b.syns && (b.v < 0.02 || in_) ? (this.#lador.get(b) ?? 0) + this.#dt : 0, L = this.falt.bilar
+    this.#lador.set(b, t)
+    let i = -1
+    for (let j = 0; j < L.length; j++) if (L[j].vem === b) i = j
+    if (i >= 0 && (!t || (in_ && !L[i].dit))) { L.splice(i, 1); i = -1 }
+    if (i >= 0 || !(in_ || t > 1.2)) return
+    const p = in_ ? b.pose(in_.till) : b.nu(), S = Math.sin(p.yaw), C = Math.cos(p.yaw)
+    L.push({ vem: b, dit: !!in_, x: p.x + S * b.bakaxel, z: p.z + C * b.bakaxel, s: S, c: C, l: b.matt.langd / 2, b: b.matt.bredd / 2 + (b === this.traktor ? 0.3 : 0) })
+    // Den som var på väg igenom får leta en ny väg
+    for (const v of this.alla) {
+      if (v.fraga) { this.#sok(v); continue }
+      if (!v.syns || !v.vag || v.framme || v.rakt) continue
+      let x = v.x, z = v.z
+      for (let k = v.i; k < v.vag.length / 2; k++) { const a = v.vag[k * 2], c = v.vag[k * 2 + 1]; if (langd(a - b.x, c - b.z) < 20 && !this.falt.rakt(x, z, a, c, v.k.vana.r - 0.06)) { v.vag = null; this.#sok(v); break } x = a; z = c }
+    }
+  }
+  #stoppar(b: Bil, v: Varelse) {
+    if (b.fri > 9) return
+    if (v === this.sigge) { if (v.vikt < 2 && b.v < 0.4 && b.fri < 2 && v.framme && v.y === null) this.satt(v, this.#moterBil(b), 2) }
+    else if (v.vikt < 3 && v.framme && this.tid > v.hoger && b.v < 3) { v.hoger = this.tid + 4; this.satt(v, this.#undan(v, b), 3) }
+  }
+  /** Stod i vägen: hoppar undan och fortsätter med sitt. */
+  *#undan(v: Varelse, b: Bil): Manus {
+    const p = this.#ur(v, b)
+    v.gor = 'undan'; this.#notera('undan')
+    yield* this.ga(v, p.x, p.z, v.k === KROPP.folk ? 2 : 3, v.k === KROPP.folk ? 'ga' : 'spring')
+    yield* this.gor(v, 'sta', 1.5, { x: b.x, y: hojd(b.x, b.z) + 0.8, z: b.z })
+    this.#omigen(v)
+  }
+  #omigen(v: Varelse) {
+    const l = this.lag.find((q) => q.medlemmar.includes(v))
+    v.stilla = 'sta'
+    if (l) this.satt(v, this.#nissen(l, l.medlemmar.indexOf(v)), 0)
+    else if (v === this.vegas) this.satt(v, this.#vegas(false), 0)
+    else if (v === this.katt14) this.satt(v, this.#katt14(), 0)
+    else if (v === this.sigge) this.satt(v, this.#sigge(), 0)
+    else if (v === this.skottare) this.satt(v, this.#skottaren(), 0)
+    else if (v === this.bonde) this.satt(v, this.#fikar(this.#fikaplats), 0)
+  }
+  /** Hör han en bil och är nära gatan går han gärna och sätter sig mitt i den. */
+  *#satterSig(b: Bil): Manus {
+    const v = this.sigge, p = slingnara(v.x, v.z), s = mellan(v.slump, -0.4, 0.4), x = p.x + Math.cos(p.rikt) * s, z = p.z - Math.sin(p.rikt) * s
+    yield* this.ga(v, x, z, 1.5, 'ga', mot(x, z, b.x, b.z))
+    if (!v.missade) { this.#notera('sigge sätter sig för en bil'); yield* this.#sitterPaVagen(v, mellan(v.slump, 20, 40)) }
+    this.satt(v, this.#sigge(), 0)
+  }
+  /** Det som händer mellan två: katterna hälsar, Vegas får syn på traktorn eller Sigge. */
+  #moten() {
+    const { sigge: s, katt14: k, vegas: v, traktor: t } = this
+    if (this.lopp) return
+    if (s.syns && !s.vikt && !k.vikt && this.tid > this.#halsade && s.avst(k) < 7.5 && this.falt.gata(s.x, s.z) > 0.8 && this.falt.gata(k.x, k.z) > 0.8) {
+      this.#halsade = this.tid + 110
+      this.sand(s, s.x, s.z, 1); s.stilla = 'sta'
+      this.satt(k, this.#halsa(k, s, true, () => this.#katt14()), 1); this.satt(s, this.#halsa(s, k, false, () => this.#sigge()), 1)
+    }
+    if (!s.vikt && this.tid > s.hoger && s.gor !== 'vagen' && s.gor !== 'bil') for (const b of this.bilar) {
+      if (!b.igang || b === this.ladcykel || b.v < 3 || b.x < -100) continue
+      const d = s.avst(b), g = this.falt.gata(s.x, s.z)
+      if (d < 26 || d > 62 || g < 0 || g > 7 || this.#vagar(b, s.x, s.z, d + 12) > g + 5) continue
+      s.hoger = this.tid + 50
+      if (s.slump() < 0.8) this.satt(s, this.#satterSig(b), 0)
+      break
+    }
+    if (!v.vikt && t.syns && t.igang && v.avst(t) < 48 && langd(v.x - HEM66[0], v.z - HEM66[1]) < 14 && t.ben!.till !== t.ben!.k.langd) this.satt(v, this.#vegasTraktor(), 1)
+    else if (!v.vikt && s.syns && v.avst(s) < 7 && this.tid > v.omkring) { v.omkring = this.tid + 45; this.#notera('vegas ser sigge'); this.satt(v, this.#vegasStirrar(s), 1) }
+  }
+
+  #lev(v: Varelse, dt: number) {
+    if (v.manus) {
+      const s = this.#klar(v.steg, dt, v)
+      if (s !== null) v.steg = s
+      else { const m = v.manus, nu = m.next(); if (v.manus === m) { if (nu.done) v.manus = null; else v.steg = nu.value } }
+    }
+    const R = v.ror
+    if (v.fard) { if (v.fard()) v.fard = null; this.#vrid(v, dt, 5); R.hallning = v.stilla; this.#blick(v, dt); return }
+    if (v.rakt) { R.fart = 0; this.#vrid(v, dt, 4); R.hallning = v.stilla; this.#blick(v, dt); return }
+    this.#flytta(v, dt)
+    this.#blick(v, dt)
+  }
+  /** Vrider sig på stället mot slutriktningen. */
+  #vrid(v: Varelse, dt: number, takt: number) {
+    const d = v.slutyaw === null ? 0 : vinkel(v.slutyaw - v.yaw), w = klamp(d * 4, -takt, takt)
+    if (v.slutyaw !== null && Math.abs(d) < 0.02) v.slutyaw = null
+    v.ror.svang += klamp(w - v.ror.svang, -dt * 20, dt * 20)
+    v.yaw = vinkel(v.yaw + v.ror.svang * dt)
+  }
+  #flytta(v: Varelse, dt: number) {
+    const R = v.ror, F = this.falt, w = v.vag, acc = v.k.acc
+    if (!w || v.framme) {
+      // Stilla, eller väntar på svar om vägen
+      R.fart = Math.max(0, R.fart - acc * 1.8 * dt)
+      if (v.snurr) { R.fart = 0.5; R.svang += klamp(v.snurr - R.svang, -dt * 16, dt * 16); v.yaw = vinkel(v.yaw + R.svang * dt) } else this.#vrid(v, dt, 2.6)
+      const b = v.framme ? this.#iBil(v) : null
+      if (R.fart > 0.01 || b) this.#fram(v, dt)
+      if (b && (v.klamd += dt) > 0.15) { v.klamd = 0; this.satt(v, this.#undan(v, b), 3) } else if (!b) v.klamd = 0
+      // Står två för nära varandra tar den ene ett steg åt sidan
+      if (v.framme && (this.#bild + ((v.k.r * 100 + v.x) | 0)) % 20 === 0) for (const o of this.alla) if (o !== v && o.syns && o.y === null && o.framme && v.avst(o) < v.k.r + o.k.r - 0.03) { this.#maka(v, v.x, v.z); break }
+      R.hallning = v.snurr ? 'ga' : R.fart > 0.25 && !v.snurr ? v.gang : v.framme ? v.stilla : 'sta'
+      return
+    }
+    const n = w.length / 2
+    // Nästa hörn, eller det efter om det syns härifrån
+    while (v.i < n - 1 && (langd(w[v.i * 2] - v.x, w[v.i * 2 + 1] - v.z) < 0.3 + R.fart * 0.12 || (!this.lopp && (this.#bild + v.k.r * 100) % 5 < 1 && F.rakt(v.x, v.z, w[v.i * 2 + 2], w[v.i * 2 + 3], v.k.vana.r) && langd(w[v.i * 2 + 2] - v.x, w[v.i * 2 + 3] - v.z) < langd(w[v.i * 2 + 2] - w[v.i * 2], w[v.i * 2 + 3] - w[v.i * 2 + 1]) + 0.6))) v.i++
+    const tx = w[v.i * 2], tz = w[v.i * 2 + 1]
+    let kvar = langd(tx - v.x, tz - v.z)
+    const narmast = kvar
+    for (let i = v.i + 1; i < n; i++) kvar += langd(w[i * 2] - w[i * 2 - 2], w[i * 2 + 1] - w[i * 2 - 1])
+    let d = vinkel(mot(v.x, v.z, tx, tz) - v.yaw)
+    if (kvar < 0.1 + R.fart * 0.06 || (v.i === n - 1 && kvar < 0.34 && Math.abs(d) > 1.3)) { v.framme = true; R.hallning = v.gang; return }
+    // Bilar: stanna vid kanten, eller skynda ur vägen
+    let vill = v.vill, bradska = false
+    v.vantar = false
+    if (F.gata(v.x, v.z) < 1.6 + v.vill * 0.8 || this.#vidUppfart(v)) for (const b of this.bilar) {
+      // En bil som redan har stannat för den väntar tills den gått över, och en som står i kö går man förbi: annars kan alla vänta på varandra i en ring
+      if (!b.syns || !b.igang || v.avst(b) > 34 || (b.v < 0.2 && (b.stoppadAv === v || b.vantat > 2))) continue
+      const h = this.#bilfara(v, b, d, narmast)
+      if (h === 1 && !(v === this.sigge && b.v < 0.3)) v.vantar = true
+      if (h === 2 && v !== this.sigge) bradska = true
+    }
+    if (bradska) { v.vantar = false; vill = Math.max(vill, v.k === KROPP.folk ? 2.2 : 3.6) }
+    if (v.vantar) vill = 0
+    // Andra i vägen: håll undan åt sidan
+    let hall = 0
+    const S = Math.sin(v.yaw), C = Math.cos(v.yaw), langt = 0.9 + R.fart * 0.5
+    for (const o of this.alla) {
+      if (o === v || !o.syns || o.y !== null) continue
+      // För en människa som är på väg någonstans väjer de små i god tid, och stannar hellre än att springa in i benen
+      const x = o.x - v.x, z = o.z - v.z, stor = o.k === KROPP.folk && v.k !== KROPP.folk && o.ror.fart > 0.5, nar = stor ? langt + 1.1 : langt
+      if (Math.abs(x) > nar || Math.abs(z) > nar) continue
+      const l = x * S + z * C, t = x * C - z * S, plats = v.k.r + o.k.r + (stor ? 0.3 : 0.16)
+      if (stor && l > -0.05 && l < plats + 0.6 && Math.abs(t) < plats) vill = 0
+      if (l > -0.05 && l < nar && Math.abs(t) < plats && kvar > l - 0.25) { hall += (t >= 0 ? -1 : 1) * (1.15 - l / nar) * 1.1; if (l < plats + 0.12) vill = Math.min(vill, 0.5) }
+    }
+    for (const q of F.bilar) {
+      const x = q.x - v.x, z = q.z - v.z, l = x * S + z * C, t = x * C - z * S
+      if (l > -1 && l < q.l + 1.3 && Math.abs(t) < q.b + 0.5 && langd(x, z) < q.l + 1.4 && kvar > 1) hall += (t >= 0 ? -1 : 1) * 0.25
+    }
+    d = vinkel(d + klamp(hall, -1.2, 1.2))
+    const sno = v.k.sno, svang = klamp(d * 4.2, -sno, sno)
+    R.svang += klamp(svang - R.svang, -dt * 26, dt * 26)
+    v.yaw = vinkel(v.yaw + R.svang * dt)
+    vill = Math.min(vill * (1 - 0.86 * mjuk((Math.abs(d) - 0.35) / 1)), Math.sqrt(2 * acc * 0.8 * Math.max(0, kvar - 0.05)) + 0.12)
+    // Vid ett skarpt hörn: sakta in så att svängen ryms
+    if (v.i < n - 1 && R.fart > 1.6) { const a = Math.abs(vinkel(mot(tx, tz, w[v.i * 2 + 2], w[v.i * 2 + 3]) - mot(v.x, v.z, tx, tz))); if (a > 0.5) vill = Math.min(vill, Math.sqrt(1.4 * 1.4 + 2 * acc * narmast)) }
+    R.fart += klamp(vill - R.fart, -acc * 1.7 * dt, acc * dt)
+    this.#fram(v, dt)
+    R.hallning = R.fart < 0.12 ? (v.vantar ? 'spana' : v.gang === 'skotta' ? 'skotta' : 'sta') : v.gang === 'spring' && R.fart < 1.5 && v.k !== KROPP.nisse ? 'ga' : v.gang
+    // Har den kört fast? Ny väg, och till slut ett nytt mål
+    if (v.vantar) return
+    v.segt += dt
+    if (v.segt > 1) {
+      if (v.kvarForra - kvar >= 0.12) v.omtag = 0
+      else if (kvar < 0.65) v.framme = true // nära nog, någon står där
+      else if (v.omtag++ > 4) { v.framme = v.missade = true; this.#notera('fast', v) }
+      else if (!this.#maka(v, tx, tz) && v.omtag > 1) { v.vag = null; this.#sok(v) }
+      v.segt = 0; v.kvarForra = kvar
+    }
+  }
+  /** Någon står i vägen där det är trångt: den makar på sig. */
+  #maka(v: Varelse, tx: number, tz: number) {
+    for (const o of this.alla) {
+      if (o === v || !o.syns || o.y !== null || o.rakt || o.fraga || v.avst(o) > v.k.r + o.k.r + 0.35) continue
+      if (!o.framme && o.ror.fart > 0.3) continue
+      let bast: Punkt | null = null, d = 1e9
+      const l = langd(tx - v.x, tz - v.z) || 1, ex = (tx - v.x) / l, ez = (tz - v.z) / l
+      for (let r = 0.4; r < 1.7; r += 0.25) for (let a = 0; a < TVA; a += 0.4) {
+        const x = o.x + Math.sin(a) * r, z = o.z + Math.cos(a) * r, u = klamp((x - v.x) * ex + (z - v.z) * ez, 0, l), fri = langd(x - v.x - ex * u, z - v.z - ez * u)
+        if (r < d && fri > v.k.r + o.k.r + 0.16 && this.falt.fritt(x, z) > o.k.r + 0.12 && this.falt.gata(x, z) > (o === this.sigge ? -9 : 1) && this.falt.rakt(o.x, o.z, x, z, o.k.r + 0.02)) { d = r; bast = { x, z } }
+      }
+      if (bast) { this.sand(o, bast.x, bast.z, 1.1, 'ga', o.yaw); this.#notera('makar på sig'); return true }
+    }
+    return false
+  }
+  #vidUppfart(v: Varelse) { for (const q of this.#zoner) if (langd(q.z.x - v.x, q.z.z - v.z) < q.z.r + 3) return true; return false }
+  /** En bil har parkerat så nära att den som står där måste flytta på sig. */
+  #iBil(v: Varelse): Bil | null {
+    for (const b of this.bilar) {
+      if (!b.syns || b.v > 1.5 || Math.abs(b.x - v.x) > 3.5 || Math.abs(b.z - v.z) > 3.5) continue
+      const S = Math.sin(b.yaw), C = Math.cos(b.yaw), x = v.x - b.x, z = v.z - b.z
+      if (Math.abs(x * S + z * C) < b.matt.langd / 2 + v.k.r && Math.abs(x * C - z * S) < b.matt.bredd / 2 + v.k.r) return b
+    }
+    return null
+  }
+  /** Ett steg framåt, aldrig in i något. */
+  #fram(v: Varelse, dt: number) {
+    const F = this.falt, s = v.ror.fart * dt
+    let x = v.x + Math.sin(v.yaw) * s, z = v.z + Math.cos(v.yaw) * s
+    for (const o of this.alla) {
+      if (o === v || !o.syns || o.y !== null) continue
+      const a = x - o.x, b = z - o.z, r = v.k.r + o.k.r, d2 = a * a + b * b
+      if (d2 < r * r && d2 > 1e-6) { const d = Math.sqrt(d2), u = Math.min(r - d, 0.012 + (1 + v.ror.fart * 1.7) * dt); x += (a / d) * u; z += (b / d) * u }
+    }
+    for (const b of this.bilar) {
+      if (!b.syns || b.v > 1.5 || Math.abs(b.x - x) > 4 || Math.abs(b.z - z) > 4) continue
+      const S = Math.sin(b.yaw), C = Math.cos(b.yaw), l = (x - b.x) * S + (z - b.z) * C, t = (x - b.x) * C - (z - b.z) * S, dl = b.matt.langd / 2 + v.k.r + 0.06 - Math.abs(l), dt_ = b.matt.bredd / 2 + v.k.r + 0.06 - Math.abs(t)
+      if (dl <= 0 || dt_ <= 0) continue
+      const u = 0.012 + 2 * dt
+      if (dt_ < dl) { const q = Math.min(dt_, u) * Math.sign(t || 1); x += C * q; z -= S * q } else { const q = Math.min(dl, u) * Math.sign(l || 1); x += S * q; z += C * q }
+    }
+    F.putta(x, z, v.k.r + 0.05, this.#ut)
+    { const dx = this.#ut.x - v.x, dz = this.#ut.z - v.z, l = langd(dx, dz), h = 0.02 + (0.5 + v.ror.fart) * dt; if (l > h) { this.#ut.x = v.x + (dx / l) * h; this.#ut.z = v.z + (dz / l) * h; if (F.fritt(this.#ut.x, this.#ut.z) < v.k.r && F.fritt(v.x, v.z) > F.fritt(this.#ut.x, this.#ut.z)) return } }
+    // I ett lopp går ingen närmare gatan än en och en halv meter
+    if (this.lopp) { const g = F.gata(this.#ut.x, this.#ut.z); if (g < 1.55 && g < F.gata(v.x, v.z)) return }
+    v.x = this.#ut.x; v.z = this.#ut.z
+  }
+  #pb = { x: 0, z: 0, yaw: 0, krok: 0 }
+  /** 0 = ingen fara, 1 = vänta här, 2 = står redan i bilens väg. */
+  #bilfara(v: Varelse, b: Bil, d: number, narmast: number): 0 | 1 | 2 {
+    const r = v.k.r, a = v.yaw + d, S = Math.sin(a), C = Math.cos(a), fart = Math.max(v.vill * 0.8, v.ror.fart)
+    let krock = false
+    for (let t = 0; t <= 4.2; t += 0.35) {
+      const l = Math.min(narmast, Math.max(0, t - 0.15) * fart), p = b.om(t, this.#pb)
+      if (b.i(p, v.x + S * l, v.z + C * l, r + 0.75, r + 1.2 + b.v * 0.75, r + 0.7)) { krock = true; break }
+    }
+    if (!krock) return 0
+    for (let t = 0; t <= 4.2; t += 0.35) if (b.i(b.om(t, this.#pb), v.x, v.z, r + 0.42, r + 0.6, r)) return 2
+    return 1
+  }
+  #blick(v: Varelse, dt: number) {
+    let a = 0, u = 0
+    const m = v.mal, b = v.ror.blick
+    if (m) { const d = Math.max(0.3, langd(m.x - v.x, m.z - v.z)); a = klamp(vinkel(mot(v.x, v.z, m.x, m.z) - v.yaw), -1.25, 1.25); u = klamp(Math.atan2(m.y - (v.y ?? hojd(v.x, v.z)) - v.k.ogon, d), -0.6, 0.8) }
+    else if (v.ror.fart > 0.3) a = klamp(v.ror.svang * 0.16, -0.5, 0.5)
+    const s = 1 - Math.exp(-dt * 5)
+    b[0] += (a - b[0]) * s; b[1] += (u - b[1]) * s
+  }
+
+  /** Lopp: gatan är kartarnas. Alla utom han på 7 går av vägen, och bilarna är borta. */
+  sattLopp(pagar: boolean) {
+    if (pagar === this.lopp) return
+    this.lopp = pagar
+    if (!pagar) { this.borja(); return }
+    for (const b of this.bilar) { b.stall(-150, -100, 0); b.syns = false }
+    this.#manus = []; this.#zoner = []; this.#bokade.clear(); this.falt.bilar.length = 0
+    this.sigge.syns = false; this.sigge.manus = null
+    this.bonde.syns = this.cyklist.syns = false; this.bonde.manus = this.cyklist.manus = null
+    for (const v of [this.katt14, this.vegas, ...this.nissar]) {
+      // Den som står på gatan när loppet börjar ställs vid sidan direkt
+      if (this.falt.gata(v.x, v.z) < 1.5) { const p = this.falt.plats(v.x, v.z, 0.36, 9, 1.7); if (p) v.stall(p.x, p.z, v.yaw) }
+      this.satt(v, this.#askadare(v), 1)
+    }
+    // Han på 7 skottar vidare, men inte ända ut till banan
+    const s = this.skottare
+    if (s.syns && s.y === null && !s.fard) {
+      if (this.falt.gata(s.x, s.z) < 1.6) { const p = this.falt.plats(s.x, s.z, 0.36, 9, 1.7); if (p) s.stall(p.x, p.z, s.yaw) }
+      this.satt(s, this.#skottaren(), 0)
+    }
+  }
+  /** Åskådare: väljer en plats vid kanten på sin sida av gatan och följer kartarna med blicken. */
+  *#askadare(v: Varelse): Manus {
+    const r = v.slump
+    for (let forst = true; ; forst = false) {
+      if (!forst || r() < 0.7) for (let n = 0; n < 14; n++) {
+        const p = slingpunkt(r()), s = (r() < 0.5 ? -1 : 1) * mellan(r, 5.1, 6.6), x = p.x + Math.cos(p.yaw) * s, z = p.z - Math.sin(p.yaw) * s
+        if (v.avst({ x, z }) > 45 || this.falt.fritt(x, z) < 0.4 || this.falt.gata(x, z) < 1.6 || !this.#far(v, { x, z })) continue
+        yield* this.ga(v, x, z, 2.4, 'spring', mot(x, z, p.x, p.z))
+        break
+      }
+      v.gor = 'åskådare'
+      const p = slingnara(v.x, v.z)
+      v.slutyaw = mot(v.x, v.z, p.x, p.z)
+      for (let i = 0; i < 5; i++) { const a = v.slutyaw ?? v.yaw; yield* this.gor(v, v.k === KROPP.nisse ? val(r, ['vinka', 'sta', 'spana', 'anteckna'] as const) : 'sitt', mellan(r, 2, 6), { x: v.x + Math.sin(a + mellan(r, -1, 1)) * 7, y: hojd(v.x, v.z) + 0.5, z: v.z + Math.cos(a) * 7 }) }
+      v.stilla = 'sta'
+    }
+  }
+
+  /** Den nisse som kameran får följa: byts var 40:e sekund mot en som gör något. */
+  foljdNisse(): Varelse | null {
+    if (!this.nissar.length) return null
+    if (this.tid > this.#nisseTid) {
+      const kul = (v: Varelse) => (v.syns ? 1 : -9) + (v.gor === 'antecknar' || v.gor === 'vinkar' ? 3 : v.gor === 'springer' ? 2.4 : v.gor === 'spanar' ? 2 : 0) + v.slump() - (v === this.nissar[this.#nisse] ? 2 : 0)
+      let b = -99
+      this.nissar.forEach((v, i) => { const k = kul(v); if (k > b) { b = k; this.#nisse = i } })
+      this.#nisseTid = this.tid + 40
+    }
+    return this.nissar[this.#nisse]
+  }
+}
+/** Portens mitt på husen där en besökare kan parkera, i husets ram. */
+const PARK: Record<number, number> = { 3: -3.7, 16: -2.7, 18: -2.7, 22: -4.6, 50: -3.1, 60: -2.8, 70: -3.1 }
+/** Där infarten möter slingan. */
+const KORS: Zon = { x: -37.5, z: 35, r: 18.5 }
+/** Där infarten möter Kungsgårdsvägen. */
+const UTE: Zon = { x: -115, z: 82, r: 11 }
+/** Gatan framför 64. */
+const SMAL: Zon = { x: -44.8, z: 1, r: 9 }
+/** Där Vegas sitter: mellan bilarnas nosar och gatan. */
+const HEM66 = ur66(-3.1, 6.35)
+/** Uppfarten och gången på 7, där han skottar: där står ingen nisse i vägen. */
+const SKOTT7 = (() => { const h = husram(7)!, o = h(0, 0), x = h(1, 0), z = h(0, 1); return { o, x: [x[0] - o[0], x[1] - o[1]], z: [z[0] - o[0], z[1] - o[1]] } })()
+function iSkottet(p: Punkt) { const { o, x, z } = SKOTT7, a = p.x - o[0], b = p.z - o[1], X = a * x[0] + b * x[1], Z = a * z[0] + b * z[1]; return X > -6 && X < 10 && Z > -0.2 && Z < 7 }
+/** Slingan medurs, 0 till 1. */
+const MITT = new Kurva(SLINGA, 1.5)
+const mp = { x: 0, z: 0, rikt: 0, krok: 0 }
+function slingpunkt(u: number) { MITT.punkt(u * MITT.langd, mp); return { x: mp.x, z: mp.z, yaw: mp.rikt } }
+function slingnara(x: number, z: number) { MITT.punkt(MITT.narmast(x, z).s, mp); return mp }

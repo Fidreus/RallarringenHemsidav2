@@ -1,0 +1,437 @@
+/**
+ * Hur människan rör sig: gångcykel med fötter som står kvar där de satts ner, och en funktion per hållning som skriver en pose.
+ * Vikten bärs av benen: bäckenet hänger så högt som det stödjande benet räcker, resten av kroppen följer efter.
+ */
+import { Quaternion, Vector3 } from 'three/webgpu'
+import { slump } from '../../slump'
+import type { Hallning, Rorelse } from '../typer'
+import { abs, brus, cos, exp, floor, klamp, lin, max, min, mjuk, PI, sin, sqrt, TAU } from './form'
+import { STEGE } from './kropp'
+import { ARM, blanda, FOT, friArm, grepp, I, laggMugg, laggSkyffel, nahojd, nyPose, paSkaft, skaftaxel, handram, Skelett, vrid, type Pose } from './pose'
+
+const mot = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - exp(-k * dt))
+const rest = (x: number) => x - floor(x)
+
+/** Mjuk kurva genom nycklar [tid 0..1, värde ...] som går runt. En rad per nyckel, samma antal tal i varje. */
+class Slinga {
+  constructor(private n: number[][]) {}
+  las(u: number, ut: number[]) {
+    const n = this.n, m = n.length
+    u = rest(u)
+    let i = m - 1
+    while (i > 0 && n[i][0] > u) i--
+    const a = n[i], b = n[(i + 1) % m], z = n[(i + m - 1) % m], c = n[(i + 2) % m], tid = (x: number[], y: number[]) => { const d = y[0] - x[0]; return d <= 0 ? d + 1 : d }
+    const h = tid(a, b), hz = tid(z, a), hc = tid(b, c), t = (u - a[0] + (u < a[0] ? 1 : 0)) / h, t2 = t * t, t3 = t2 * t
+    for (let k = 1; k < a.length; k++) {
+      const m0 = ((b[k] - z[k]) / (h + hz)) * h, m1 = ((c[k] - a[k]) / (h + hc)) * h
+      ut[k - 1] = (2 * t3 - 3 * t2 + 1) * a[k] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * b[k] + (t3 - t2) * m1
+    }
+    return ut
+  }
+}
+
+/** Fötterna: står still i världen tills det är deras tur att flytta sig. */
+class Fotter {
+  fas = 0.06
+  x = [0.115, -0.115]; z = [-0.02, -0.02]; gir = [0.12, -0.12]; y = [0, 0]; nick = [0, 0]; ta = [0, 0]; svav = [-1, -1]
+  private fx = [0, 0]; private fz = [0, 0]; private fg = [0, 0]
+  /** Stegtakten just nu, hela steg (två fötter) per sekund. */
+  takt = 0
+  /** fart och svang är mjukade och styr takten. mark och markvrid är exakt så fort som gruppen flyttas just nu: det som står på marken följer dem. hem = [x, z, gir] för vänster och höger fot, `hog` = hur högt foten lyfts (snö). */
+  steg(dt: number, fart: number, svang: number, hem: readonly number[], sprang: number, hog: number, mark: number, markvrid: number, tatt = 1) {
+    const v = abs(fart), stod = lin(0.62, 0.37, sprang), f0 = tatt * lin(0.52 + 0.31 * min(v, 2.2), 1.22 + 0.07 * v, sprang), kraft = klamp(v / 1.15)
+    let fel = 0
+    for (let i = 0; i < 2; i++) if (this.svav[i] < 0) fel = max(fel, abs(this.x[i] - hem[i * 3]) + abs(this.z[i] - hem[i * 3 + 1]), abs(this.gir[i] - hem[i * 3 + 2]) * 0.25)
+    const dubbel = rest(this.fas) < stod && rest(this.fas + 0.5) < stod, behov = v > 0.05 || abs(mark) > 0.05 || abs(svang) > 0.2 || fel > 0.07
+    // Står den och ska börja gå: hoppa fram till ögonblicket då nästa fot lyfts, så att det inte dröjer
+    if (behov && !this.takt && dubbel) this.fas = rest(this.fas) < stod - 0.5 ? stod - 0.5 : rest(this.fas) < stod ? stod : this.fas
+    // Hinner foten på marken för långt efter innan den får lyftas går stegen fortare en stund
+    let f = f0
+    for (let i = 0; i < 2; i++) { const kvar = stod - rest(this.fas + i * 0.5); if (this.svav[i] < 0 && kvar > 0) f = max(f, (abs(mark) * kvar) / max(0.04, (this.z[i] - hem[i * 3 + 1]) * (mark < 0 ? -1 : 1) + (v * stod * 0.54) / f0 + 0.03)) }
+    f = min(f, f0 * 2.6)
+    const Ts = stod / f0, Tsv = (1 - stod) / f0
+    this.takt = behov || !dubbel ? f : 0
+    this.fas += dt * this.takt
+    for (let i = 0; i < 2; i++) {
+      const fi = rest(this.fas + i * 0.5)
+      // Det som står på marken rör sig bakåt under kroppen, exakt så fort som kroppen rör sig framåt
+      if (fi < stod) {
+        if (this.svav[i] >= 0) { this.svav[i] = -1; this.y[i] = 0 }
+        const x = this.x[i], z = this.z[i], u = fi / stod
+        this.x[i] = x - markvrid * z * dt; this.z[i] = z + (-mark + markvrid * x) * dt; this.gir[i] -= markvrid * dt
+        this.nick[i] = kraft * (lin(-0.34, -0.1, sprang) * (1 - mjuk(0, 0.17, u)) + 0.78 * mjuk(0.6, 1, u))
+        this.ta[i] = -max(0, this.nick[i])
+      } else {
+        const s = (fi - stod) / (1 - stod)
+        if (this.svav[i] < 0) { this.fx[i] = this.x[i]; this.fz[i] = this.z[i]; this.fg[i] = this.gir[i] }
+        this.svav[i] = s
+        const w = svang * Ts * 0.5, hx = hem[i * 3], hz = hem[i * 3 + 1] + fart * Ts * 0.46, mx = hx + sin(w) * hz, mz = hz - w * hx, s2 = s * s, s3 = s2 * s, m = -fart * Tsv
+        const e = 3 * s2 - 2 * s3, m0 = (s3 - 2 * s2 + s) * m * 0.7, m1 = (s3 - s2) * m
+        this.x[i] = lin(this.fx[i], mx, e); this.z[i] = lin(this.fz[i], mz, e) + m0 + m1; this.gir[i] = lin(this.fg[i], hem[i * 3 + 2] + w, e)
+        this.y[i] = sin(PI * s) * (lin(0.028, hog, klamp(v / 0.9)) + 0.05 * sprang) + sprang * 0.16 * mjuk(0, 0.3, s) * mjuk(0.75, 0.3, s)
+        this.nick[i] = kraft * lin(0.78 + sprang * 0.55 * mjuk(0, 0.3, s), lin(-0.34, -0.1, sprang), mjuk(0.12, 0.88, s))
+        this.ta[i] = -max(0, this.nick[i]) * mjuk(0.35, 0, s)
+      }
+    }
+  }
+  skriv(P: Pose, kna = 0.05) { for (let i = 0; i < 2; i++) { const o = I.fot + i * FOT; P[o] = this.x[i]; P[o + 1] = this.y[i]; P[o + 2] = this.z[i]; P[o + 3] = this.gir[i]; P[o + 4] = this.nick[i]; P[o + 5] = kna; P[o + 6] = this.ta[i] } }
+  fran(P: Pose) { for (let i = 0; i < 2; i++) { const o = I.fot + i * FOT; this.x[i] = P[o]; this.z[i] = P[o + 2]; this.gir[i] = P[o + 3]; this.y[i] = this.nick[i] = 0; this.svav[i] = -1 } this.fas = 0.06 }
+  /** 1 när foten bär kroppens vikt. */
+  bar(i: number) { return this.svav[i] < 0 ? 1 : 0 }
+}
+
+/** Det som händer i en bild och som ska synas i luften. */
+export interface Handelser { /** Andas ut: styrka 0..1 */ ande: number; /** Snö lämnar bladet: styrka 0..1 */ kast: number; /** Snö som skjuts nerför taket */ skjut: number; /** Kaffet ryker */ rok: boolean }
+
+const STAENDE: ReadonlySet<Hallning> = new Set<Hallning>(['ga', 'spring', 'sta', 'smyg', 'spana', 'anteckna', 'vinka', 'fika', 'skotta', 'skottatak'])
+/** Fötternas plats i vila: [x, z, gir] vänster, höger. */
+const HEM: Partial<Record<Hallning, number[]>> = { ga: [0.085, -0.02, 0.09, -0.085, -0.02, -0.09], spring: [0.06, -0.02, 0.05, -0.06, -0.02, -0.05], sta: [0.125, -0.01, 0.2, -0.125, -0.035, -0.24], skotta: [0.15, 0.17, 0.12, -0.17, -0.2, -0.42], skottatak: [0.17, 0.13, 0.12, -0.17, -0.12, -0.3], fika: [0.12, 0.0, 0.18, -0.13, -0.03, -0.26] }
+const STAHEM = HEM.sta!
+
+const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _e = new Vector3(), _f = new Vector3(), _q = new Quaternion(), _t: number[] = []
+
+/**
+ * Ett tag med skyffeln, kastet går åt vänster. Per nyckel: bäckenet x, y, z, nick, gir, rull, ryggen nick, gir, rull,
+ * handtaget x, y, z, bladet x, y, z, bladets tippning, snö på bladet.
+ */
+const TAG = new Slinga([
+  //         bäcken                               rygg                 handtag              blad                 tipp   snö
+  [0.00, 0.00, -0.16, -0.06, 0.46, -0.10, -0.04, 0.52, -0.14, -0.10, -0.15, 0.76, -0.03, 0.02, 0.10, 1.00, 0.00, 0.0],
+  [0.15, 0.01, -0.25, 0.06, 0.58, -0.14, -0.05, 0.62, -0.18, -0.14, -0.13, 0.60, 0.11, 0.03, 0.05, 1.22, 0.00, 1.0],
+  [0.27, 0.01, -0.26, 0.02, 0.58, -0.06, -0.05, 0.58, -0.10, -0.14, -0.17, 0.56, 0.03, 0.05, 0.17, 1.17, 0.00, 1.0],
+  [0.44, 0.00, -0.10, -0.04, 0.32, 0.12, 0.00, 0.36, 0.06, -0.10, -0.25, 0.82, -0.07, 0.20, 0.64, 1.02, 0.05, 1.0],
+  [0.57, 0.02, -0.03, -0.03, 0.12, 0.42, 0.03, 0.16, 0.28, -0.02, -0.28, 0.93, 0.02, 0.66, 1.00, 0.76, -0.30, 1.0],
+  [0.66, 0.04, -0.02, -0.01, 0.08, 0.58, 0.02, 0.10, 0.42, 0.00, -0.26, 0.98, 0.10, 0.84, 1.16, 0.55, -1.15, 0.0],
+  [0.80, 0.02, -0.07, -0.03, 0.24, 0.28, 0.00, 0.28, 0.14, -0.04, -0.23, 0.95, 0.00, 0.50, 0.64, 0.92, -0.70, 0.0]
+])
+/** Skjuter snön nerför taket: långt grepp, böjda knän, hela kroppen bakom. Bäcken och rygg som ovan, bladets z, handtagets z. */
+const TAKTAG = new Slinga([
+  [0.00, 0.00, -0.12, -0.08, 0.30, 0.06, 0.00, 0.40, 0.04, -0.06, 0.62, -0.02],
+  [0.42, 0.01, -0.20, 0.08, 0.56, -0.10, -0.03, 0.62, -0.12, -0.14, 0.96, 0.22],
+  [0.55, 0.01, -0.19, 0.08, 0.54, -0.08, -0.03, 0.60, -0.10, -0.14, 0.98, 0.23],
+  [0.80, 0.00, -0.11, -0.04, 0.32, 0.05, 0.00, 0.42, 0.02, -0.06, 0.70, 0.02]
+])
+
+/** En hand eller fot på stegen: y = höjd längs den, z = hur långt ut från den i svävfasen. S = meter mellan pinnarna. */
+function pinne(fas: number, bas: number, S: number, ut: Vector3) {
+  const u = rest(fas), stod = 0.66
+  if (u < stod) return ut.set(0, bas - 2 * S * u, 0)
+  const w = (u - stod) / (1 - stod)
+  return ut.set(0, lin(bas - 2 * S * stod, bas, mjuk(0, 1, w)), sin(w * PI))
+}
+
+export class Rorelser {
+  readonly ut = nyPose()
+  readonly h: Handelser = { ande: 0, kast: 0, skjut: 0, rok: false }
+  readonly fotter = new Fotter()
+  readonly liv = [0, 0, 0]
+  /** Fordonets vev och ratt, om människan sitter i ett (sate.userData.vev och .ratt i radianer). */
+  vev: number | null = null
+  ratt: number | null = null
+  private lyftfot = false
+  /** Åt vilket håll taket sluttar, radianer åt vänster från kroppens riktning, och lutningen åt vänster och framåt just nu (mjukad). */
+  fallgir = 0
+  /** 0..1, om det finns någon snö att skotta. */
+  sno = 1
+  readonly lut = [0, 0]
+  private ny = nyPose(); private fran = nyPose(); private hall: Hallning | null = null; private over = 1; private tid = 0; private halltid = 0
+  private fart = 0; private svang = 0; private sprang = 0; private hojd = 0; private blick = [0, 0]; private snegel = [0, 0]; private nastaSnegel = 1.5; private blinkTid = 2; private tag = 0; private vevfas = 0; private klatt = 0; private anda: number; private fj = [0, 0, 0, 0]
+  private rnd: () => number
+  /** skala = hur mycket större figuren ritas än skelettet. Mått ute i världen (farten, marken, sadeln, stegen) delas med den. */
+  constructor(private s: Skelett, private skyffel: boolean, fro: number, private skala = 1) { this.rnd = slump(fro); this.anda = this.rnd() }
+
+  uppdatera(dt: number, r: Readonly<Rorelse>) {
+    const forst = this.hall === null, h = r.hallning, { ny, ut } = this
+    if (h !== this.hall) {
+      // Reser den sig, kliver av eller ner: fötterna börjar där de är och kliver själva på plats. Annars står de kvar.
+      this.lyftfot = !forst && (!STAENDE.has(this.hall!) || this.hall === 'skottatak' || h === 'skottatak')
+      if (!forst && STAENDE.has(h) && !STAENDE.has(this.hall!)) this.fotter.fran(ut)
+      this.fran.set(ut); this.over = forst ? 1 : 0; this.hall = h; this.halltid = 0; if (h === 'skotta' || h === 'skottatak') this.tag = 0.86; if (h === 'klattra') this.klatt = 0
+    }
+    this.tid += dt; this.halltid += dt
+    const stelt = h === 'cykla' || h === 'kora' || h === 'klattra' || h === 'sitt'
+    this.over = min(1, this.over + dt / (stelt ? 0.6 : 0.42))
+    this.fart = forst ? r.fart : mot(this.fart, r.fart, 14, dt); this.svang = forst ? r.svang : mot(this.svang, r.svang, 10, dt)
+    this.sprang = mot(this.sprang, klamp(max(h === 'spring' ? mjuk(0.8, 1.6, abs(r.fart)) : 0, mjuk(2.1, 2.7, abs(r.fart)))), forst ? 1e3 : 6, dt)
+    this.titta(dt, r)
+    const k = this.h; k.kast = k.skjut = k.ande = 0; k.rok = h === 'fika'
+    ny.fill(0, 0, I.arm); ny[I.skyffelS] = ny[I.last] = ny[I.muggS] = 0
+    if (STAENDE.has(h) || !(stelt)) this.staende(dt, h, r)
+    else if (h === 'cykla') this.cykla(dt, r)
+    else if (h === 'klattra') this.klattra(dt, r)
+    else this.sitter(h, r)
+    // Den nya hållningen tar över mjukt. Fötterna på marken sköter sig själva när bägge hållningarna står.
+    if (this.over < 1) {
+      const t = mjuk(0, 1, this.over)
+      blanda(ut, this.fran, ny, t)
+      if (STAENDE.has(h)) for (let i = 0; i < 2 * FOT; i++) if (!this.lyftfot || i % FOT === 0 || i % FOT === 2 || i % FOT === 3) ut[I.fot + i] = ny[I.fot + i]
+      for (const [q, s] of [[I.skyffel, I.skyffelS], [I.mugg, I.muggS]]) if (this.fran[s] < 0.01) { for (let i = q; i < s; i++) ut[i] = ny[i] } else if (ny[s] < 0.01) for (let i = q; i < s; i++) ut[i] = this.fran[i]
+    } else ut.set(ny)
+    this.andas(dt, h)
+    // Halsdukens ände: en fjäder som luftdraget och svängen drar i
+    const f = this.fj, d = min(dt, 0.034)
+    f[1] += ((-0.03 + 0.05 * sin(this.tid * 2.3 + 1.3 * sin(this.tid * 3.1)) * klamp(this.fart) - max(0, ut[3] + ut[6]) * 0.8 - f[0]) * 60 - f[1] * 7) * d; f[0] += f[1] * d
+    f[3] += ((-this.svang * 0.12 - f[2]) * 60 - f[3] * 7) * d; f[2] += f[3] * d
+    ut[I.slang] = klamp(f[0], -1.1, 0.03); ut[I.slang + 1] = klamp(f[2], -0.4, 0.4)
+    this.s.stall(ut)
+  }
+
+  private titta(dt: number, r: Readonly<Rorelse>) {
+    this.nastaSnegel -= dt
+    if (this.nastaSnegel < 0) { const g = this.rnd(); this.nastaSnegel = 1.2 + this.rnd() * 3.4; this.snegel[0] = g < 0.35 ? 0 : (this.rnd() - 0.5) * 1.5; this.snegel[1] = (this.rnd() - 0.45) * 0.3 }
+    const lugn = klamp(1 - abs(this.fart) * 0.45), arbetar = this.hall === 'skotta' || this.hall === 'skottatak' || this.hall === 'klattra' ? 0.15 : 1, egen = klamp(1 - (abs(r.blick[0]) + abs(r.blick[1])) * 3) * arbetar
+    const mx = klamp(r.blick[0], -1.25, 1.25) + this.snegel[0] * egen * lin(0.35, 1, lugn), my = klamp(r.blick[1], -0.6, 0.7) + this.snegel[1] * egen
+    // Ögonen är framme först, huvudet kommer efter
+    const kx = mx - this.blick[0], ky = my - this.blick[1]
+    this.liv[1] = mot(this.liv[1], klamp(kx * 1.6, -1, 1), 18, dt); this.liv[2] = mot(this.liv[2], klamp(ky * 1.6, -1, 1), 18, dt)
+    this.blick[0] = mot(this.blick[0], mx, 4.2, dt); this.blick[1] = mot(this.blick[1], my, 4.2, dt)
+    this.blinkTid -= dt
+    if (this.blinkTid < -0.16) this.blinkTid = 1.4 + this.rnd() * 3.8
+    this.liv[0] = this.blinkTid < 0 ? sin((-this.blinkTid / 0.16) * PI) : 0
+  }
+  /** Lägger blicken på huvudet, och lite på bröstet. `fri` = hur mycket huvudet får följa. */
+  private huvud(P: Pose, fri = 1, upp = 0.72) {
+    // Huvudet håller sig upprätt: det tar tillbaka det mesta av ryggens lutning
+    const n = P[3] + P[6], g = P[4] + P[7], u = P[5] + P[8]
+    P[9] += -n * upp - this.blick[1] * fri; P[10] += -g * upp + this.blick[0] * 0.82 * fri; P[11] += -u * 0.8 - this.blick[0] * 0.06
+    P[7] += this.blick[0] * 0.18 * fri
+  }
+
+  /** Står den på ett tak följer varje fot lutningen. Vet bara var takfoten är sedan den senast skottade ditåt, se `fallgir`. */
+  private luta(P: Pose, dt: number, h: Hallning, r: Readonly<Rorelse>) {
+    const pa = h === 'skottatak' || r.tak?.kant !== undefined, l = pa ? Math.tan(r.tak?.lutning ?? 0.45) : 0, q = h === 'skottatak' ? 0 : this.fallgir, L = this.lut
+    L[0] = mot(L[0], l * sin(q), 9, dt); L[1] = mot(L[1], l * cos(q), 9, dt)
+    if (abs(L[0]) + abs(L[1]) < 0.004) { L[0] = L[1] = 0; return }
+    for (let i = 0; i < 2; i++) {
+      const o = I.fot + i * FOT, bar = this.fotter.bar(i) ? 0.85 : 0.4
+      P[o + 1] -= L[0] * P[o] + L[1] * (P[o + 2] + 0.02)
+      P[o + 4] += Math.atan(L[1]) * bar
+    }
+  }
+
+  private staende(dt: number, h: Hallning, r: Readonly<Rorelse>) {
+    const P = this.ny, { fotter: F, tid: t } = this, B = this.s.bal, v = abs(this.fart), gar = klamp(v / 0.35), arbete = h === 'skotta' || h === 'skottatak'
+    const hem = arbete ? HEM[h]! : lerpHem(h === 'fika' || h === 'vinka' ? HEM.fika! : STAHEM, lerpHem2(HEM.ga!, HEM.spring!, this.sprang), gar)
+    // Långa bilder delas upp, så att en fot aldrig hinner släpa efter. I backe tas kortare och fler steg.
+    for (let i = 0, n = klamp(Math.ceil(dt / 0.034), 1, 12); i < n; i++) F.steg(dt / n, this.fart, this.svang, hem, this.sprang, 0.1, r.fart / this.skala, r.svang, 1 + 1.1 * abs(this.lut[1]))
+    F.skriv(P, arbete ? 0.28 : 0.06)
+    this.luta(P, dt, h, r)
+    const fas = F.fas * TAU, kr = klamp(v / 1.3) * (arbete ? 0.3 : 1), sp = this.sprang, c0 = cos(fas), cs = cos(fas - 0.31 * TAU), dubbel = cos(fas * 2 - 0.62 * TAU)
+    // Gången: vikten över den fot som står, höften följer benet, bröstet vrider emot
+    P[0] = 0.024 * cs * kr * (1 - 0.6 * sp); P[2] = 0.0; P[4] = -0.10 * c0 * kr; P[5] = 0.05 * cs * kr; P[3] = 0.03 * kr + 0.11 * sp
+    P[6] = 0.05 * kr + 0.12 * sp + klamp(this.fart * 0.012, -0.03, 0.06); P[7] = 0.2 * c0 * kr * (1 + 0.5 * sp); P[8] = -0.055 * cs * kr
+    P[4] += klamp(this.svang * 0.06, -0.12, 0.12); P[8] -= klamp(this.svang * v * 0.05, -0.12, 0.12)
+    // I vila: vikten flyttas från ben till ben, hela kroppen följer med andningen
+    const still = (1 - gar) * +!arbete, vikt = brus(t * 0.21, 3) * 1.5, sida = klamp(vikt, -1, 1) * still, and = sin(this.anda * TAU)
+    P[0] += 0.042 * sida; P[5] += 0.055 * sida; P[8] -= 0.075 * sida; P[4] += 0.05 * sida; P[2] += 0.01 * brus(t * 0.33, 5) * still
+    P[I.fot + 5] += 0.14 * max(0, -sida); P[I.fot + FOT + 5] += 0.14 * max(0, sida)
+    P[6] += 0.012 * and; P[I.axlar] = P[I.axlar + 1] = 0.004 + 0.004 * and + 0.006 * still // lite frusna axlar
+
+    if (h === 'skotta') this.skotta(dt, P, r.takt ?? 1)
+    else if (h === 'skottatak') this.skottatak(dt, P, r)
+    // Bäckenet hänger så högt som benen räcker
+    const lagt = P[1], topp = min(nahojd(P, 0) + (F.bar(0) ? 0 : 0.03), nahojd(P, 1) + (F.bar(1) ? 0 : 0.03)), spr = -0.055 + 0.045 * dubbel
+    const mal = min(topp - 0.008 - 0.016 * abs(sida) * 0.5, lin(0, spr, sp)) + lagt
+    this.hojd = this.halltid === 0 && this.over === 1 ? mal : min(mot(this.hojd, mal, arbete ? 30 : 22, dt), topp + 0.012)
+    P[1] = this.hojd
+    if (h === 'spana') { P[6] += 0.1; P[7] += 0.5 * sin(t * 0.7) }
+    if (h === 'fika') this.fika(P)
+    this.huvud(P, arbete ? 0.3 : 1, arbete ? 0.42 : 0.72)
+    B.stall(P)
+    if (arbete) { this.hallSkyffel(P, h === 'skotta' ? 0.7 : 0.62); return }
+
+    // Armarna: pendlar mot benen
+    const pend = lin(0.42, 0.72, sp) * kr, bas = lin(-0.02, 0.05, sp), boj = lin(lin(0.24, 0.34, kr), 1.55, sp), inat = lin(0.3, 0.55, sp)
+    const a0 = -c0 * pend, a1 = c0 * pend, lugn = still * 0.05
+    friArm(P, B, 0, bas + a0 + lugn * brus(t * 0.5, 11), 0.2 + 0.02 * and, boj + 0.3 * max(0, a0) + 0.05 * still, inat, 0.5)
+    friArm(P, B, 1, bas + a1 + lugn * brus(t * 0.47, 12), 0.2 + 0.02 * and, boj + 0.3 * max(0, a1) + 0.05 * still, inat, 0.5)
+    if (h === 'fika') this.fikaArmar(P)
+    else if (h === 'vinka') this.vinka(P)
+    else if (h === 'spana') { friArm(this.arm2, B, 1, 1.25, 0.75, 2.15, 1.15, 0.12); blanda(P, P, this.arm2, 1, I.arm + ARM, I.arm + 2 * ARM) }
+    if (this.skyffel && h !== 'fika') this.barSkyffel(P, h, gar, a1)
+  }
+  private arm2 = nyPose()
+
+  /** Går med skyffeln i handen, eller står och lutar sig på den. */
+  private barSkyffel(P: Pose, h: Hallning, gar: number, a1: number) {
+    const Q = this.arm2
+    if (h === 'vinka') { // skyffeln står bredvid i vänster hand
+      laggSkyffel(P, 0.33, 1.16, 0.2, 0.37, 0.0, 0.42)
+      paSkaft(P, 0.13, _a); skaftaxel(P, 0, 0, -1, _b); _c.set(-0.35, 0.1, 1); _d.set(0.8, -0.8, -0.3)
+      grepp(P, 0, _a, _b, _c, _d, 0.0155)
+      return
+    }
+    // Lutad: bladet i marken snett fram, bägge händerna på handtaget
+    laggSkyffel(Q, -0.17, 1.13, 0.27, -0.3, 0.04, 0.72)
+    skaftaxel(Q, 1, 0, 0, _b); _a.fromArray(Q, I.skyffel); _c.set(0.25, -0.35, 1); _d.set(-0.7, -0.8, -0.3)
+    grepp(Q, 1, _a, _b, _c, _d, 0.0145)
+    paSkaft(Q, 0.15, _a); skaftaxel(Q, 0, 0, -1, _b); _c.set(-1, 0.1, 0.35); _d.set(0.5, -1, -0.1)
+    grepp(Q, 0, _a, _b, _c, _d, 0.0155)
+    if (gar > 0) {
+      // Buren: högra handen mitt på skaftet, bladet framåt utmed benet
+      const g = this.arm3
+      g.set(P)
+      _a.fromArray(P, I.arm + ARM); _q.fromArray(P, I.arm + ARM + 3)
+      const hx = min(_a.x, -0.27) - 0.03, hy = _a.y - 0.085, hz = _a.z + 0.02, lut = -0.2 + a1 * 0.22
+      laggSkyffel(g, hx - 0.01, hy - lut * 0.62, hz - 0.6, hx - 0.03, hy + lut * 0.62, hz + 0.6, PI / 2)
+      paSkaft(g, 0.6, _a); skaftaxel(g, 0, 0, 1, _b); _c.set(0.05, -1, 0.1); _d.set(-0.25, -0.1, -1)
+      grepp(g, 1, _a, _b, _c, _d, 0.0155)
+      const m = mjuk(0, 1, gar)
+      blanda(P, Q, g, m, I.arm, I.fot); blanda(P, Q, g, m, I.skyffel, I.skyffelS)
+    } else { blanda(P, Q, Q, 0, I.arm, I.fot); blanda(P, Q, Q, 0, I.skyffel, I.skyffelS) }
+    P[I.skyffelS] = 1
+  }
+  private arm3 = nyPose()
+
+  private vinka(P: Pose) {
+    const B = this.s.bal, t = this.halltid, a = sin(t * TAU * 1.75), ut = 0.95 + 0.05 * sin(t * 1.3)
+    friArm(P, B, 1, 0.62, ut, 1.75, 0.2, 0.06)
+    // Underarmen svänger från sida till sida, handen släpar efter
+    const o = I.arm + ARM
+    _a.copy(B.axel[1]).add(_b.set(-0.2, 0.03, 0.13)) //  armbågen
+    _c.set(-0.10 + 0.4 * a, 1, 0.12).normalize()
+    _d.copy(_a).addScaledVector(_c, 0.255)
+    _d.toArray(P, o); _b.set(-0.6, -0.75, 0.1).toArray(P, o + 7)
+    // Handflatan framåt, fingrarna uppåt med lite eftersläng
+    const e = sin(t * TAU * 1.75 - 0.7) * 0.32
+    handmot(_c.set(-0.05 + e, 1, 0.05), _e.set(0, 0, 1), 1, _q); _q.toArray(P, o + 3); P[o + 10] = 0.05; P[o + 11] = 0
+  }
+
+  /** Ett tag = 1,1 s vid takt 1. */
+  private skotta(dt: number, P: Pose, takt: number) {
+    const f = this.tag, n = f + (dt * takt) / 1.1
+    this.tag = rest(n)
+    const k = TAG.las(this.tag, _t)
+    for (let i = 0; i < 9; i++) P[i] += k[i]
+    laggSkyffel(P, k[9], k[10], k[11], k[12], k[13], k[14], k[15])
+    P[I.last] = this.sno * klamp(mjuk(0.02, 0.16, this.tag) * (this.tag < 0.6 ? 1 : mjuk(0.66, 0.6, this.tag)))
+    if (f < 0.67 && n > 0.585) this.h.kast = klamp(takt, 0.6, 1.5)
+  }
+  private skottatak(dt: number, P: Pose, r: Readonly<Rorelse>) {
+    const takt = r.takt ?? 1, lut = Math.tan(r.tak?.lutning ?? 0.45)
+    this.tag = rest(this.tag + (dt * takt) / 1.7)
+    const k = TAKTAG.las(this.tag, _t), gz = k[10], gy = 0.05 - 0.483 * k[9] + sqrt(max(0.1, 1.44 - (k[9] - gz) * (k[9] - gz)))
+    // Handtaget är där armarna vill ha det. Bladet ligger mot taket 1,2 m bort, vilken lutning taket än har.
+    const c = 0.05 - gy, A = 1 + lut * lut, H = gz + lut * c, bz = (H + sqrt(max(0, H * H - A * (gz * gz + c * c - 1.44)))) / A, by = 0.05 - lut * bz
+    for (let i = 0; i < 9; i++) P[i] += k[i]
+    laggSkyffel(P, -0.13, gy, gz, 0.03, by, bz, 0)
+    P[I.last] = this.sno * (0.25 + 0.6 * mjuk(0.02, 0.35, this.tag) * mjuk(0.62, 0.5, this.tag))
+    if (this.tag > 0.1 && this.tag < 0.52) this.h.skjut = klamp(takt, 0.6, 1.5)
+  }
+  /** Punkten på skaftet s meter från handtaget, eller den närmaste som vänsterarmen når: handen glider längs skaftet i kastet. */
+  private narmast(P: Pose, s: number) {
+    const R = 0.585, S = this.s.bal.axel[0]
+    paSkaft(P, 0, _a); skaftaxel(P, 0, 0, 1, _b)
+    const m = _b.dot(_c.subVectors(S, _a)), d = max(0, R * R - (_c.lengthSq() - m * m)), l = sqrt(d)
+    paSkaft(P, klamp(s, max(0.2, m - l), max(0.2, m + l)), _a)
+  }
+  private hallSkyffel(P: Pose, nere: number) {
+    _a.fromArray(P, I.skyffel); skaftaxel(P, 1, 0, 0, _b); skaftaxel(P, 0, -0.45, 1, _c); _d.set(-0.75, -0.35, -0.75)
+    grepp(P, 1, _a, _b, _c, _d, 0.0145)
+    // Den nedre handen håller underifrån, tummen mot bladet
+    this.narmast(P, nere); skaftaxel(P, 0, 0, 1, _b); skaftaxel(P, -0.28, 0.04, 0, _c); _c.add(_a).sub(this.s.bal.axel[0]); _d.set(0.55, -1, -0.35)
+    grepp(P, 0, _a, _b, _c, _d, 0.0155)
+  }
+
+  // Kaffe: 11 sekunder med håll, blås, klunk och skratt
+  private f = { upp: 0, blas: 0, klunk: 0, skratt: 0, bada: 1, tid: 0 }
+  private fika(P: Pose) {
+    const f = this.f, t = (f.tid = (this.halltid + 1.2) % 11), in2 = (a: number, b: number, c: number, d: number) => mjuk(a, b, t) * mjuk(d, c, t)
+    f.upp = in2(2.6, 3.4, 6.9, 7.7); f.klunk = in2(5.2, 5.8, 6.6, 7.1); f.blas = in2(3.4, 3.7, 4.7, 5.1); f.skratt = in2(7.9, 8.3, 9.1, 9.9); f.bada = 1 - in2(5.0, 5.6, 9.8, 10.7)
+    const sk = f.skratt * sin(this.tid * TAU * 4.6)
+    P[6] += 0.05 * f.blas - 0.10 * f.skratt - 0.03 * f.klunk + 0.018 * sk; P[I.axlar] += 0.012 * f.skratt + 0.008 * sk; P[I.axlar + 1] += 0.012 * f.skratt + 0.008 * sk + 0.012 * f.klunk
+    P[9] += 0.13 * f.blas - 0.17 * f.klunk - 0.2 * f.skratt + 0.02 * sk; P[11] += 0.06 * f.skratt
+    const lugn = 1 - max(f.upp, f.skratt * 0.4)
+    P[10] -= this.blick[0] * 0.82 * (1 - lugn); P[7] -= this.blick[0] * 0.18 * (1 - lugn)
+  }
+  private fikaArmar(P: Pose) {
+    const f = this.f, B = this.s.bal, Q = this.arm2
+    // Muggens plats: framför bröstet, och vid läpparna när han dricker
+    _e.set(-0.055, 0.02 + 0.006 * sin(this.anda * TAU), 0.31).applyQuaternion(B.qBrost).add(B.pBrost)
+    const tipp = -0.16 * f.blas - f.klunk * (0.62 + 0.25 * mjuk(5.8, 6.6, f.tid)), c = cos(tipp), s = sin(tipp)
+    B.pahuvud(0, 1.5945, 0.1, _a); _a.x -= 0.004
+    _a.y += -0.0575 * c - 0.037 * s - 0.02; _a.z += -0.0575 * s + 0.037 * c - 0.008 // kanten ligger mot läpparna
+    _b.copy(_a).add(_c.set(-0.01, -0.055, 0.075)) // när han blåser hålls den strax framför
+    _b.lerp(_a, f.klunk); _e.lerp(_b, f.upp)
+    laggMugg(P, _e, tipp)
+    vrid(tipp, 0, 0, _q)
+    _b.set(0, 1, 0).applyQuaternion(_q); _c.set(0.42, 0.12, 0.9); _d.set(-0.75, -0.9, 0.05)
+    grepp(P, 1, _e, _b, _c, _d, 0.034)
+    if (f.bada > 0) { _c.set(-0.42, 0.1, 0.9); _d.set(0.75, -0.9, 0.05); _a.copy(_e).addScaledVector(_b, -0.012); grepp(Q, 0, _a, _b, _c, _d, 0.036); blanda(P, P, Q, mjuk(0, 1, f.bada), I.arm, I.arm + ARM) }
+  }
+
+  private cykla(dt: number, r: Readonly<Rorelse>) {
+    const P = this.ny, B = this.s.bal
+    // Vevens fas följer fordonet om det säger den, annars farten: utväxling 2,2 på 26 tum
+    this.vevfas = this.vev ?? this.vevfas + (r.fart * dt) / (0.33 * 2.2)
+    const a = this.vevfas, m = 1 / this.skala, luta = 0.27 + 0.03 * sin(a * 2), g = cos(a)
+    P[0] = 0.012 * g; P[1] = 0.95 * m + 0.068 - 0.97; P[2] = 0.02; P[3] = luta * 0.6; P[5] = 0.03 * g; P[4] = 0.03 * sin(a)
+    P[6] = luta; P[8] = -0.035 * g - klamp(this.svang * 0.12, -0.15, 0.15); P[7] = -P[4]
+    for (let i = 0; i < 2; i++) {
+      const o = I.fot + i * FOT, w = a + i * PI
+      P[o] = i ? -0.125 : 0.125; P[o + 1] = (0.312 + 0.17 * cos(w)) * m; P[o + 2] = (0.18 + 0.17 * sin(w)) * m - 0.127; P[o + 3] = i ? -0.06 : 0.06; P[o + 4] = 0.3 + 0.24 * sin(w - 2.4); P[o + 5] = 0.02; P[o + 6] = -0.04 // trampan sitter under trampdynan
+    }
+    this.huvud(P); B.stall(P)
+    const st = klamp(this.ratt ?? this.svang * 0.5, -0.6, 0.6), c = cos(st), s = sin(st)
+    for (let i = 0; i < 2; i++) { // styrets handtag vrids runt styrstammen
+      const k = i ? -1 : 1, x = 0.28 * k, z = -0.1
+      _a.set(x * c + z * s, 1.1, 0.65 - x * s + z * c).multiplyScalar(m); _b.set(-0.92 * k, 0.05, 0.3); _b.set(_b.x * c + _b.z * s, _b.y, -_b.x * s + _b.z * c); _c.set(0.1 * k, -0.35, 1); _d.set(0.9 * k, -0.8, -0.2)
+      grepp(P, i, _a, _b, _c, _d, 0.016)
+    }
+  }
+
+  /** Sitter: i en hytt med händerna på ratten, eller på en bänk med händerna på knäna. Sitsen är 0,45 m över origo. */
+  private sitter(h: Hallning, r: Readonly<Rorelse>) {
+    const P = this.ny, B = this.s.bal, kor = h === 'kora', t = this.tid, and = sin(this.anda * TAU), skak = kor ? klamp(abs(this.fart) * 0.2) : 0, m = 1 / this.skala
+    P[1] = 0.45 * m + 0.09 - 0.97 + 0.004 * skak * sin(t * 31); P[2] = -0.02; P[3] = kor ? -0.2 : -0.06; P[6] = (kor ? 0.12 : 0.16) + 0.015 * and; P[8] = -klamp(this.svang * 0.18, -0.16, 0.16) + 0.01 * skak * sin(t * 17)
+    for (let i = 0; i < 2; i++) { const o = I.fot + i * FOT, k = i ? -1 : 1; P[o] = 0.13 * k; P[o + 1] = 0.0; P[o + 2] = kor ? 0.56 : 0.4; P[o + 3] = 0.15 * k; P[o + 4] = kor ? -0.22 : 0; P[o + 5] = 0.12 }
+    this.huvud(P); B.stall(P)
+    if (!kor) { for (let i = 0; i < 2; i++) friArm(P, B, i, 0.62, 0.12, 0.72, 0.35, 0.25); return }
+    const v = klamp(this.ratt ?? (this.svang / max(1.5, abs(r.fart))) * 9, -2, 2), lut = 0.55
+    for (let i = 0; i < 2; i++) {
+      const w = (i ? -1 : 1) * 1.15 + klamp(v, -0.7, 0.7), x = sin(w), y = cos(w)
+      _a.set(0.18 * x, 0.83 + 0.18 * y * cos(lut), 0.4 + 0.18 * y * sin(lut)).multiplyScalar(m) // ratten lutar bort från föraren upptill
+      const k = i ? 1 : -1
+      _b.set(k * y, -k * x * cos(lut), -k * x * sin(lut)); _c.set(-0.15 * x, 0.25, 1); _d.set(i ? -0.8 : 0.8, -1, -0.1)
+      grepp(P, i, _a, _b, _c, _d, 0.016)
+    }
+  }
+
+  /** Stegen lutar framåt, och fot och hand står still på var sin pinne medan kroppen går uppåt. fart = meter längs stegen. */
+  private klattra(dt: number, r: Readonly<Rorelse>) {
+    const P = this.ny, B = this.s.bal, lut = r.tak?.lutning ?? 0.26, c = cos(lut), s = sin(lut), S = STEGE.steg / this.skala
+    this.klatt += (r.fart * dt) / this.skala
+    const fas = this.klatt / (2 * S)
+    P[1] = -0.05 + 0.012 * cos(fas * 2 * TAU); P[2] = -0.13; P[3] = lut * 0.7; P[0] = 0.025 * cos(fas * TAU - 1.2); P[5] = 0.06 * cos(fas * TAU - 1.2); P[6] = 0.06; P[4] = 0.05 * sin(fas * TAU)
+    for (let i = 0; i < 2; i++) {
+      const o = I.fot + i * FOT, l = pinne(fas + i * 0.5, S, S, _a), y = l.y * c, z = 0.12 + l.y * s
+      P[o] = 0.1 * (i ? -1 : 1); P[o + 1] = y + 0.012 + 0.05 * l.z; P[o + 2] = z - 0.13 - 0.1 * l.z; P[o + 3] = 0; P[o + 4] = 0.12 + 0.2 * l.z; P[o + 5] = 0.25; P[o + 6] = -0.1
+    }
+    this.blick[1] = mot(this.blick[1], 0.3, 2, dt)
+    this.huvud(P, 0.6); B.stall(P)
+    for (let i = 0; i < 2; i++) {
+      const l = pinne(fas + i * 0.5 + 0.52, 6 * S, S, _e), k = i ? -1 : 1, y = l.y * c, z = 0.12 + l.y * s - 0.09 * l.z
+      _a.set(0.15 * k, y + 0.03 * l.z, z); _b.set(-k, 0, 0); _c.set(0, 0.55, 1); _d.set(0.55 * k, -1, -0.35)
+      const g = l.z
+      grepp(P, i, _a, _b, _c, _d, 0.0145); P[I.arm + i * ARM + 10] *= 1 - 0.75 * g
+    }
+    if (this.skyffel) { laggSkyffel(P, 0.29, 1.5, -0.24, -0.3, 0.5, -0.35, 0.1); P[I.skyffelS] = 1 } // på ryggen
+  }
+
+  /** Andningen: snabbare när man arbetar. Utandningen syns i kylan. */
+  private andas(dt: number, h: Hallning) {
+    const jobb = h === 'skotta' || h === 'skottatak' ? 1 : klamp(abs(this.fart) * 0.3), f = 1 / lin(3.7, 1.9, jobb), n = rest(this.anda + dt * f), blas = h === 'fika' ? this.f.blas : 0
+    this.anda = n
+    this.h.ande = h === 'fika' && this.f.klunk > 0.1 ? 0 : max(blas * 0.55, n > 0.42 && n < 0.72 ? sin(((n - 0.42) / 0.3) * PI) : 0)
+  }
+}
+
+/** Hand med fingrarna åt d och handflatan åt n. */
+function handmot(d: Vector3, n: Vector3, i: number, ut: Quaternion) {
+  d.normalize(); n.addScaledVector(d, -n.dot(d)).normalize()
+  // handflatan = d × f för vänster, f × d för höger
+  return handram(d, i ? _f.crossVectors(d, n) : _f.crossVectors(n, d), i, ut)
+}
+const _hem = [0, 0, 0, 0, 0, 0], _hem2 = [0, 0, 0, 0, 0, 0]
+const lerpHem = (a: number[], b: number[], t: number) => { for (let i = 0; i < 6; i++) _hem[i] = lin(a[i], b[i], t); return _hem }
+const lerpHem2 = (a: number[], b: number[], t: number) => { for (let i = 0; i < 6; i++) _hem2[i] = lin(a[i], b[i], t); return _hem2 }

@@ -37,6 +37,18 @@ export interface Losdel { id: number; x: number; z: number; rikt: number; slag: 
 export interface Ramp { x: number; z: number; rikt: number; bredd: number; langd: number; hojd: number }
 export interface Turboplatta { x: number; z: number; rikt: number; bredd: number; langd: number }
 export interface Paketplats { id: number; x: number; z: number }
+/** Ett ställe med god sikt där Sigge gärna sätter sig mitt på vägen. */
+export interface Siggeplats {
+  s: number
+  /** Hans två ställen vid vägkanten, åt vänster (negativt) och höger. Han går över hela gatan. */
+  hem: readonly [number, number]
+  /** Så långt före honom ska den främsta vara när han går ut, meter. */
+  varning: number
+  /** Första varvet han kan sitta där, räknat från 0. */
+  fran: number
+  /** Skylten i god tid före, vänd mot dem som kommer. Finns också bland `stolpar`. */
+  skylt: { x: number; z: number }
+}
 
 export interface Narmast {
   /** Sträcka längs banan. */
@@ -60,6 +72,8 @@ export interface Bana {
   paket: readonly Paketplats[]
   /** Gömda bullar i fri körning. */
   gomda: readonly P2[]
+  /** Siggeplatserna. Tom i fri körning, då strosar han längs hela gatan. */
+  sigge: readonly Siggeplats[]
   /** Startbågens ben, vänster och höger. Ska också finnas bland `stolpar` (r 0,2). Saknas de letar bild/bansaker.ts själv upp en plats. */
   bage?: readonly [P2, P2]
   narmast(x: number, z: number, gissning?: number, ut?: Narmast): Narmast
@@ -158,6 +172,29 @@ export interface Foremal {
 }
 export interface LosdelLage { id: number; x: number; y: number; z: number; rx: number; ry: number; rz: number; hel: boolean }
 
+/** Sigge, katten på nr 14. Han går att köra förbi men aldrig på. */
+export interface SiggeLage {
+  x: number
+  z: number
+  vx: number
+  vz: number
+  /** Som en karts: 0 = mot -z. */
+  rikt: number
+  s: number
+  sida: number
+  /** Det figuren behöver veta, som Rorelse i varld/liv/typer.ts. */
+  fart: number
+  svang: number
+  hallning: 'ga' | 'sta' | 'sitt' | 'tvatta' | 'spana'
+  blick: [number, number]
+  /** Ute på vägen eller på väg ut: skylten blinkar och kartan visar honom. */
+  ute: boolean
+  /** Dit han är på väg i sidled. Förarna väljer sida efter den. */
+  mal: number
+  /** Räknas upp för varje gång han går ut. */
+  besok: number
+}
+
 export type Handelse =
   | { typ: 'rakna'; n: 3 | 2 | 1 | 0 } // 0 = kör
   | { typ: 'rivstart'; kart: number; lyckad: boolean }
@@ -172,6 +209,7 @@ export type Handelse =
   | { typ: 'sistaVarvet'; kart: number }
   | { typ: 'mal'; kart: number; plats: number; tid: number }
   | { typ: 'hittade'; kart: number; nr: number; kvar: number }
+  | { typ: 'sigge'; kart: number; vad: 'spinner' | 'stopp' } // tätt förbi utan att störa, eller rakt på: karten bromsade och sladdade runt honom
 
 // --- Loppet --------------------------------------------------------------------------------------
 
@@ -212,6 +250,7 @@ export interface Lopp {
   /** Ordningen just nu, kart-id med ledaren först. */
   readonly ordning: readonly number[]
   readonly spokeLage: { x: number; y: number; z: number; rikt: number } | null
+  readonly sigge: SiggeLage | null
   /** Ett steg på STEG sekunder. `styrningar[id]` för människorna, datorförarna sköter sig själva. */
   steg(styrningar: Record<number, Styrning>): void
   /** Händelser sedan förra anropet. Tömmer listan. */

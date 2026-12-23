@@ -47,7 +47,8 @@ function Hjalpark({ stang }: { stang(): void }) {
 /** Den bästa tiden på topplistan för det valda läget. */
 function AttSla({ val, arstid }: { val: Val; arstid: 'dag' | 'jul' }) {
   const s = useTopp(), lista = `${arstid}-${LAGLISTA[val.lage]}` as const, [b] = visad(s, lista).rader
-  return b ? <> Att slå: <b>{tidtext(b.tid)}</b> av {arMin(s, lista, b) ? 'dig själv' : b.namn || HEMLIG.toLowerCase()}.</> : null
+  if (!b) return null
+  return arMin(s, lista, b) ? <> Du leder med <b>{tidtext(b.tid)}</b>.</> : <> Att slå: <b>{tidtext(b.tid)}</b> av {b.namn || HEMLIG.toLowerCase()}.</>
 }
 
 function Valark({ val, arstid, fel, r, hjalp, topp, franTopp }: { val: Val; arstid: 'dag' | 'jul'; fel: string | null; r: Arsrekord; hjalp(): void; topp(): void; franTopp: boolean }) {
@@ -100,7 +101,7 @@ function Valark({ val, arstid, fel, r, hjalp, topp, franTopp }: { val: Val; arst
         <button type="submit" className="rr-stor" data-forst>Kör</button>
         <button type="button" className="rr-liten" data-topp onClick={topp}>Topplista</button>
         <button type="button" className="rr-liten" onClick={hjalp}>Så kör du</button>
-        <button type="button" className="rr-liten" onClick={spel.avsluta}>Tillbaka till gatan</button>
+        <button type="button" className="rr-liten" onClick={spel.avsluta}>Tillbaka<span className="rr-langt"> till gatan</span></button>
       </div>
     </form>
   )

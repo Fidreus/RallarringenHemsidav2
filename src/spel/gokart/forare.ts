@@ -10,9 +10,9 @@
  */
 import { slump } from '../../varld/slump'
 import type { Lage } from '../../varld/typer'
-import { GREPP, greppPa, maxGir, ratt, vinkel } from './fysik'
+import { FORBI, GREPP, greppPa, maxGir, ratt, vinkel } from './fysik'
 import { POLR } from './saker'
-import { FORARE, STEG, TOPPFART, type Bana, type Banpunkt, type Foremal, type ForarId, type Kart, type P2, type Styrning, type Svarighet } from './typer'
+import { FORARE, STEG, TOPPFART, type Bana, type Banpunkt, type Foremal, type ForarId, type Kart, type P2, type SiggeLage, type Styrning, type Svarighet } from './typer'
 
 /** Det förarna ser. Loppet fyller i det. */
 export interface Synfalt {
@@ -24,6 +24,7 @@ export interface Synfalt {
   tid: number
   /** Den som gummisnodden är fäst i, null = ingen. */
   manniska: Kart | null
+  sigge: SiggeLage | null
 }
 export interface Forare {
   /** Samma svar återanvänds för varje kart. */
@@ -111,6 +112,8 @@ const MARGINAL = 0.85 // från kartens mitt till asfaltens kant eller balarna
 const TRANGT = 2.5 // smalare än så går inte två i bredd
 const TANKTAKT = 8 // steg mellan besluten
 const LUGNFART = 8.5 // efter målgången
+const SER = 45 //        meter innan Sigge väljer man sida. Sedan glider man ut i två köer, `MJUKT` meter i sidled per meter framåt
+const MJUKT = 0.12
 
 const klamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v)
 const mot = (v: number, mal: number, steg: number) => (v < mal ? Math.min(mal, v + steg) : Math.max(mal, v - steg))
@@ -158,6 +161,8 @@ interface Sinne {
   fil: boolean
   sida: number
   sidtid: number
+  /** Vilken sida om Sigge den tänker köra, 0 = han är inte i vägen. */
+  katt: -1 | 0 | 1
   ut: Styrning
 }
 
@@ -187,7 +192,7 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
     rnd()
     return {
       rnd, form: (rnd() + rnd() - 1) * niva.form, snodd: niva.mitt + ((2 * (ordning.indexOf(k.id) + rnd())) / ordning.length - 1) * niva.bredd, seg: rnd() * 0.2 - 0.03, tank: k.id, avv: k.sida - vid(k.s).spar, avvMal: 0, undan: 0, fas: rnd() * 6.28, takt: 0.5 + rnd() * 0.5, sladd: 0, kurva: false, tak: 99, kurvtak: 99, hinder: 99,
-      still: 0, vilse: 0, back: 0, ggr: 0, rattat: 0, vanta: 0, haft: false, sedan: 0, genvag: -1, villGenvag: false, genvagstid: 0, jakt: 0, platta: -1, fil: false, sida: 0, sidtid: 0,
+      still: 0, vilse: 0, back: 0, ggr: 0, rattat: 0, vanta: 0, haft: false, sedan: 0, genvag: -1, villGenvag: false, genvagstid: 0, jakt: 0, platta: -1, fil: false, sida: 0, sidtid: 0, katt: 0,
       ut: { styr: 0, gas: 0, broms: 0, sladd: false, sak: false, bakat: false, tillbaka: false }
     }
   })())
@@ -200,6 +205,26 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
   const mitt = bana.vaggar.filter((w) => w.slag === 'halm').map((w) => [bana.narmast(...w.a), bana.narmast(...w.b)]).filter((q) => q.every((e) => Math.abs(e.sida) < 0.7)).flat().map((e) => e.s)
   const mitt0 = Math.min(...mitt), mitt1 = Math.max(...mitt), BAL = 0.42
 
+  /** Var Sigge är, om han är ute på vägen framför den förare som tänker just nu. */
+  const hinder = { pa: false, s: 0, sida: 0, at: 0 }
+  /** Sidan väljs en gång: den närmaste, men hellre den andra om kön är längre där. */
+  function seSigge(k: Kart, m: Sinne, v: Synfalt) {
+    const S = v.sigge, d = S ? varv(S.s - k.s) : 0
+    hinder.pa = !!S && S.ute && Math.abs(S.mal) < 3.4 && d > -1.4 && d < SER && Math.abs(k.sida) < 8
+    if (!hinder.pa) { m.katt = 0; return }
+    hinder.s = S!.s; hinder.sida = S!.mal
+    if (!m.katt) {
+      let bast = 99
+      for (const at of [-1, 1] as const) {
+        const q = vid(S!.s), fil = S!.mal + at * FORBI
+        let pris = Math.abs(k.sida - fil) + Math.max(0, at > 0 ? fil - q.hoger + 0.5 : -fil - q.vanster + 0.5) * 6
+        for (const o of v.karts) { const e = varv(o.s - k.s); if (o !== k && e > -2 && e < 14 && (o.manniska ? Math.sign(o.sida - S!.mal) : (sinnen[o.id]?.katt ?? 0)) === at) pris += 1.1 }
+        if (pris < bast) { bast = pris; m.katt = at }
+      }
+    }
+    hinder.at = m.katt
+  }
+
   /** Hur långt åt vänster och höger man kan sikta i en punkt, om man ska hinna undan för det som smalnar av längre fram. */
   function kanter(s: number, sida: number) {
     kant.lo = -9; kant.hi = 9
@@ -208,6 +233,7 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
       kant.lo = Math.max(kant.lo, MARGINAL - q.vanster - hinner); kant.hi = Math.min(kant.hi, q.hoger - MARGINAL + hinner)
       if (delad > mitt0 - 1 && delad < mitt1 + 0.5) { if (sida < 0) kant.hi = Math.min(kant.hi, hinner - BAL - MARGINAL); else kant.lo = Math.max(kant.lo, BAL + MARGINAL - hinner) }
     }
+    if (hinder.pa) { const hinner = Math.max(0, varv(hinder.s - s) - 3) * MJUKT; if (hinder.at > 0) kant.lo = Math.max(kant.lo, hinder.sida + FORBI - hinner); else kant.hi = Math.min(kant.hi, hinder.sida - FORBI + hinner) }
     if (kant.lo > kant.hi) kant.lo = kant.hi = (kant.lo + kant.hi) / 2
   }
 
@@ -301,6 +327,8 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
     for (const o of v.karts) {
       if (o === k || Math.abs(o.sida) > 7) continue
       const d = varv(o.s - k.s), fortare = k.fart - o.fart, avv = o.sida - vid(o.s).spar
+      // Kön på andra sidan Sigge är inte min
+      if (m.katt && d > 0 && (sinnen[o.id]?.katt ?? 0) === -m.katt && (o.sida - k.sida) * m.katt < -1.1) continue
       // Går inte två i bredd där framme får den som är efter vänta på sin tur
       if (trangt && d > 0 && d < 4.5 && k.turbo <= 0) { tak = Math.min(tak, Math.max(4, o.fart + (d - 3) * 0.9)); if (d > 1.7) continue }
       if (d <= 1.7 || d >= 4.5 + Math.max(0, fortare) * 1.6 || fortare <= -0.6) continue
@@ -353,6 +381,7 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
         if (kvar > L - 4 || (flugit < niva.flyg ? lange < 30 : lange < 16 && kvar < 130)) return false
       }
       for (let d = 0; d < 26; d += 2) if (Math.abs(vid(k.s + d).krok) > 0.035) return false
+      if (m.katt) return false // först förbi Sigge
       if (Math.abs(k.sida - vid(k.s).spar) > 3.5) return false
       if (lange < 9) for (const o of v.karts) { const d = varv(o.s - k.s); if (o !== k && d > 0 && d < 9 && Math.abs(o.sida - k.sida) < 1.4) return false } // inte rakt in i någon
       m.vanta = v.tid + 1.4 + m.rnd()
@@ -404,6 +433,7 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
       const m = sinne(k), u = m.ut
       u.styr = u.broms = 0; u.gas = 1; u.sladd = u.sak = u.bakat = u.tillbaka = false
       const tanker = --m.tank <= 0
+      seSigge(k, m, v)
       if (tanker) { m.tank = TANKTAKT; besluta(k, m, v); if (k.mal === null) u.sak = anvand(k, m, v) }
       if (k.snurr > 0) { m.sladd = 0; m.still = 0; return u }
 

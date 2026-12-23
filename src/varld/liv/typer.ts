@@ -101,4 +101,6 @@ export interface Liv extends Del {
   tomte: Tomte | null
   /** I ett lopp är gatan kartarnas: inga bilar, och djur och nissar håller sig vid sidan. Spelet flyttar Sigge själv. */
   lopp(pagar: boolean): void
+  /** Vem kameran följer just nu, eller null. Nissarna blir inte rädda för en kamera som följer en av dem. */
+  foljer?(id: Foljbar['id'] | null): void
 }

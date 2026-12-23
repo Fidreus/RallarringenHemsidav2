@@ -17,7 +17,7 @@ import { BILAR, ELSKAP, GATLYKTA, GRAS, HACK, HUS64, HUS68, KLOTBUSKE, MURAR, PL
 import type { Lage } from '../../varld/typer'
 import { BROMS, DRAG, GREPP, TJOCK, greppPa } from './fysik'
 import {
-  TOPPFART, type Bana, type Banpunkt, type Losdel, type P2, type Paketplats, type Ramp, type Spellage, type Stolpe, type Turboplatta, type Underlag, type Vagg
+  TOPPFART, type Bana, type Banpunkt, type Losdel, type P2, type Paketplats, type Ramp, type Siggeplats, type Spellage, type Stolpe, type Turboplatta, type Underlag, type Vagg
 } from './typer'
 
 type Pt = [number, number]
@@ -339,6 +339,9 @@ function bygg(arstid: Lage, lage: Spellage): Bana {
   bygghinder(punkt, oppen, rad, ledig)
   // Skylten som säger vad rampen är till för, på insidan av svängen upp, där ingen kör
   stolpar.push({ x: RAMP.x + RAMP.tx * 1.7 - RAMP.tz * 2, z: RAMP.z + RAMP.tz * 1.7 + RAMP.tx * 2, r: 0.2, slag: 'skylt' })
+  // Och de som varnar för Sigge. I fri körning strosar han var som helst, då hjälper ingen skylt
+  const sigge: Siggeplats[] = oppen ? [] : SIGGE.map(({ skylt: [s, sida], ...o }) => { const { x, z } = punkt(s, sida); return { ...o, skylt: { x, z } } })
+  for (const { skylt } of sigge) stolpar.push({ x: skylt.x, z: skylt.z, r: 0.2, slag: 'skylt' })
 
   // Snitselband runt hela banan. I loppet 3,4 m utanför asfalten: plats att köra brett och komma tillbaka, men inte att fastna i någons
   // trädgård. I triangelns södra spets går det 7,5 m in, så att genvägen får plats. När hela gatan är öppen är det 7,5 m överallt,
@@ -453,7 +456,7 @@ function bygg(arstid: Lage, lage: Spellage): Bana {
   })
 
   return {
-    langd, punkter, start, vaggar, stolpar, losa, ramper, turbo, paket, gomda, narmast, punkt, hojd, nara,
+    langd, punkter, start, vaggar, stolpar, losa, ramper, turbo, paket, gomda, sigge, narmast, punkt, hojd, nara,
     underlag: (x, z) => { const c = cell(x, z); return c < 0 ? 'gras' : SLAG[mark[c]] }
   }
 }
@@ -469,6 +472,14 @@ const RAMP = { x: -32.3, z: 17, tx: -0.87, tz: -0.493, bredd: 2.6, langd: 3, hoj
 const FARTGUPP = { s: 55, sida: 1.7 }
 /** Halmbalar som smalnar av gatan växelvis: sträcka och sida. Lagom tätt för ett S i nästan full fart. */
 const SLALOM: [s: number, sida: -1 | 1][] = [[183, 1], [197.5, -1], [212, 1]]
+/**
+ * Där Sigge sätter sig: på de två raksträckorna där man ser honom på nästan trettio meters håll, och båda sidor är fria. På västra skänkeln
+ * först från andra varvet (före första kurvan på första varvet är alla i klunga), och i god tid för den som kommer flygande över triangeln.
+ */
+const SIGGE: { s: number; hem: [number, number]; varning: number; fran: number; skylt: [s: number, sida: number] }[] = [
+  { s: 39, hem: [-3.7, 3.7], varning: 105, fran: 1, skylt: [12.2, -3.9] },
+  { s: 236.5, hem: [-4.6, 4.8], varning: 74, fran: 0, skylt: [208, 4.05] }
+]
 /** Delningen på norra gatan: till vänster ligger paketen, till höger turboplattan. */
 const DELNING = { s0: 113, s1: 119 }
 

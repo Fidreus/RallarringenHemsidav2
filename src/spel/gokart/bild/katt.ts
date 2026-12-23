@@ -1,0 +1,2 @@
+/** Sigges skugga, sittande med svansen runt: en ruta på 100 gånger 100. Skylten, rutan på skärmen och pricken på kartan ritar samma. */
+export const KATT = 'M27 19L25 3Q32 6 36 12Q41 10 46 12Q50 6 57 3L55 20Q58 28 54 35Q52 39 49 41Q63 51 66 68Q68 78 65 86Q76 87 80 79Q83 70 79 62Q74 53 80 47Q88 42 93 51Q100 66 93 81Q85 96 66 97L25 97Q17 97 18 91Q20 87 27 87Q23 72 27 58Q29 48 33 41Q27 37 26 31Q24 25 27 19Z'

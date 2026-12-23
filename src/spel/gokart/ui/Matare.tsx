@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react'
 import { kopplaMatare, spel, useSpel } from '../lager'
 import type { SakId } from '../typer'
+import { KATT } from '../bild/katt'
 import { Gomd, Ratt, Sakbild, Sladdbild, Tecken } from './Bilder'
 import { Matverk } from './matverk'
 import { KNAPPAR } from './text'
@@ -61,6 +62,7 @@ export function Matare() {
 
       <div className="rr-mitt" aria-hidden="true">
         <div className="rr-rop" data-m="rop"><b data-m="ropstort" /><span data-m="roplitet" /></div>
+        <div className="rr-katt" data-m="sigge"><svg viewBox="0 0 100 100"><path d={KATT} /></svg><p>Sigge!</p></div>
         <div className="rr-felhall" data-m="felhall"><svg viewBox="0 0 48 48"><path d="M14 42V20a10 10 0 0 1 20 0v14M25 27l9 9 9-9" fill="none" stroke="currentColor" strokeWidth="6" strokeLinejoin="miter" /></svg><p>Fel håll<span>{enhet === 'tangentbord' ? 'Vänd, eller tryck R' : enhet === 'handkontroll' ? 'Vänd, eller tryck Select' : 'Vänd om'}</span></p></div>
       </div>
       <div className="rr-rader" data-m="rader" aria-hidden="true"><p /><p /><p /></div>

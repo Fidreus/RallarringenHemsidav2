@@ -56,7 +56,7 @@ export function Toppruta({ oppna }: { oppna(slag: Listslag): void }) {
   useEffect(() => { if (arstid) void topplista.hamta(arstid) }, [arstid])
   if (!nya) return null
   const alla = LISTSLAG.flatMap((slag) => nya.rader[slag] ? [placering(s, slag, nya, nya.rader[slag])] : [])
-  const [b, c] = alla.filter((p) => p.plats).sort((x, y) => Number(y.gata) - Number(x.gata) || x.plats! - y.plats!), sek = (t: number) => t.toFixed(2).replace('.', ',')
+  const [b, ...fler] = alla.filter((p) => p.plats).sort((x, y) => Number(y.gata) - Number(x.gata) || x.plats! - y.plats!), c = fler.find((p) => p.gata === b.gata), sek = (t: number) => t.toFixed(2).replace('.', ',')
   if (!b) {
     const kvar = alla.filter((p) => p.kvar)
     return kvar.length > 0 && <p className="rr-rad">Till plats tio på topplistan fattades {kvar.map((p) => `${sek(p.kvar!)} sekunder ${LISTA[p.slag].pa}`).join(' och ')}.</p>

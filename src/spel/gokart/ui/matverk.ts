@@ -51,7 +51,7 @@ export class Matverk {
   #ratt = { x: NaN, y: NaN, vilaX: 0, vilaY: 0, vrid: 0 }
   #skamt = new Set<string>()
   // Det som visas nu
-  #v = { plats: 0, varv: -1, basta: -2, fart: -1, andel: -1, turbo: false, sak: '' as string, antal: -1, hittade: -1, doft: -1, felhall: false, snabb: -1, start: -1, nere: false, dar: '' }
+  #v = { plats: 0, varv: -1, basta: -2, fart: -1, andel: -1, turbo: false, sak: '' as string, antal: -1, hittade: -1, doft: -1, felhall: false, sigge: false, snabb: -1, start: -1, nere: false, dar: '' }
   #letat = 0
   #ringad = -1
   #hall = ''
@@ -97,6 +97,7 @@ export class Matverk {
 
     this.#sak(jag, dt)
     this.#felhall(jag, lopp, dt)
+    this.#sigge(jag, lopp)
     this.#stunder(lopp, dt)
     this.#pek(lopp)
     this.#karta?.rita(lopp, jag)
@@ -169,6 +170,7 @@ export class Matverk {
       case 'anvande':
         if (h.sak === 'fika') this.#rad(min ? 'Du bjuder på fika. Alla framför tar paus' : `${FORARE[lopp.karts[h.kart].forare].namn} bjuder på fika`, true)
         break
+      case 'sigge': if (min) { this.#rad(h.vad === 'spinner' ? 'Tätt förbi. Sigge spinner' : 'Sigge flyttar sig inte', true); this.#sag(h.vad === 'spinner' ? 'Sigge spinner' : 'Du sladdade runt Sigge') } break
       case 'fick': if (min) this.#ror(this.#d.sak, HOPP, 280); break
       case 'varv':
         if (!min) break
@@ -231,6 +233,16 @@ export class Matverk {
     v.felhall = pa
     this.#d.felhall.toggleAttribute('data-pa', pa)
     if (pa) { this.#sag('Fel håll'); this.#ror(this.#d.felhall, IN, 240) }
+  }
+
+  /** Skylten på skärmen: han är ute på vägen, en bit framför mig. */
+  #sigge(jag: Kart, lopp: Lopp) {
+    const S = lopp.sigge, L = lopp.bana.langd, d = S ? (((S.s - jag.s) % L) + L) % L : 0, v = this.#v
+    const pa = !!S?.ute && lopp.fas === 'kor' && !jag.felhall && d > (v.sigge ? 5 : 14) && d < 75 && Math.abs(jag.sida) < 12
+    if (pa === v.sigge) return
+    v.sigge = pa
+    this.#d.sigge.toggleAttribute('data-pa', pa)
+    if (pa) { this.#sag('Sigge sitter på vägen'); this.#ror(this.#d.sigge, IN, 240) }
   }
 
   #stunder(lopp: Lopp, dt: number) {
