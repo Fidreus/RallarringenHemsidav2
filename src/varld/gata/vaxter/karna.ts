@@ -1,7 +1,8 @@
-/** Häckarnas täta kropp och klotens inre: ett nät per ruta med bladyta, som också ger solens skuggor. */
-import { BufferAttribute, BufferGeometry, Mesh, type Material } from 'three/webgpu'
+/** Häckarnas täta kropp och klotens inre: ett nät med bladyta för hela gatan, och några som ger solens skuggor. */
+import { BufferAttribute, BufferGeometry, type Material, type Mesh } from 'three/webgpu'
 import type { Kvalitet } from '../../typer'
 import { hojd, ruta, type P2 } from '../data'
+import { Samnat } from '../samnat'
 import { BUK, TUJABUK } from './material'
 import { artnr, buk, type Art } from './moduler'
 import type { Kropp, Rak } from './plan'
@@ -16,20 +17,18 @@ class Karnnat {
     this.p.push(x + (nx / l) * q, y + (ny / l) * q, z + (nz / l) * q); this.n.push(nx / l, ny / l, nz / l); this.u.push(u, v); this.k.push(som, vin, ao, sno); this.f.push(f[0], f[1], f[2])
     return this.antal - 1
   }
-  bygg(m: Material) {
+  bygg() {
     const g = new BufferGeometry(), a = (l: number[], n: number, T: typeof Float32Array | typeof Int8Array | typeof Uint8Array, s: number) => { const t = new T(l.length); for (let i = 0; i < l.length; i++) t[i] = s === 1 ? l[i] : Math.round(Math.max(-s, Math.min(s, l[i] * s))); return new BufferAttribute(t, n, s !== 1) }
     g.setAttribute('position', a(this.p, 3, Float32Array, 1)); g.setAttribute('normal', a(this.n.flatMap((v, i) => (i % 3 === 2 ? [v, 0] : [v])), 4, Int8Array, 127)); g.setAttribute('uv', a(this.u, 2, Float32Array, 1)); g.setAttribute('kK', a(this.k, 4, Float32Array, 1)); g.setAttribute('kF', a(this.f.flatMap((v, i) => (i % 3 === 2 ? [v / 2, 0] : [v / 2])), 4, Uint8Array, 255))
-    g.setIndex(this.i); g.computeBoundingSphere()
-    const o = new Mesh(g, m); o.castShadow = o.receiveShadow = true
-    return o
+    g.setIndex(this.i); g.computeBoundingSphere(); g.boundingSphere!.radius += 0.2 // plats för snön
+    return g
   }
 }
 /** Arten med heltäckande yta: de andra lånar den närmaste. */
 const ytart = (a: Art) => Math.min(5, a === 'lovkal' ? 2 : a === 'tall' ? 5 : artnr(a))
 
-export function byggKarnor(raka: Rak[], kroppar: Kropp[], m: Material, kvalitet: Kvalitet): Mesh[] {
-  // I lag är näten så små att större rutor sparar mer i ritanrop än de kostar i trianglar
-  const rutor = new Map<string, Karnnat>(), lag = kvalitet === 'lag', natet = (x: number, z: number) => { const id = lag ? ruta(x / 2, z / 2) : ruta(x, z); return rutor.get(id) ?? rutor.set(id, new Karnnat()).get(id)! }
+export async function byggKarnor(raka: Rak[], kroppar: Kropp[], m: Material, kvalitet: Kvalitet, paus: () => Promise<void>): Promise<{ nat: Samnat; skuggor: Mesh[] }> {
+  const rutor = new Map<string, Karnnat>(), lag = kvalitet === 'lag', natet = (x: number, z: number) => { const id = ruta(x, z); return rutor.get(id) ?? rutor.set(id, new Karnnat()).get(id)! }
   for (const q of raka) {
     const L = Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]), d: P2 = [(q.b[0] - q.a[0]) / L, (q.b[1] - q.a[1]) / L], s: P2 = [-d[1], d[0]], n = Math.max(1, Math.round(L / (lag ? 1.6 : 0.6))), w = q.w / 2 - IN, H = q.h - IN, som = ytart(q.som), vin = ytart(q.vin), f = q.ton.map((t, i) => t * [0.84, 0.78, 0.84][i])
     // Tvärsnittet, med rundade axlar och lite bredare fot: [i sidled, höjd, normal i sidled, normal uppåt, skugga, snö]
@@ -61,8 +60,13 @@ export function byggKarnor(raka: Rak[], kroppar: Kropp[], m: Material, kvalitet:
       for (let k = 1; k + 1 < t.length; k++) nat.i.push(o, o + k, o + k + 1)
     }
   }
+  await paus()
   for (const q of kroppar) kropp(natet(q.x, q.z), q, lag || q.grov ? 7 : 12, lag || q.grov ? 4 : 6)
-  return [...rutor.values()].map((n) => n.bygg(m))
+  await paus()
+  const delar: BufferGeometry[] = []
+  for (const n of rutor.values()) { delar.push(n.bygg()); if (delar.length % 8 === 0) await paus() }
+  const nat = new Samnat(delar, m)
+  return { nat, skuggor: nat.skuggor(nat.bitar.map((b) => b.ix[0])) }
 }
 function kropp(nat: Karnnat, q: Kropp, runt: number, upp: number) {
   const y = hojd(q.x, q.z) + q.y0, a = ytart(q.art), vin = q.art === 'hack' ? 2 : a, R = q.r - 0.035, H = q.h - 0.04, o = nat.antal, f = q.ton.map((t, i) => t * [0.84, 0.78, 0.84][i])
@@ -77,4 +81,4 @@ function kropp(nat: Karnnat, q: Kropp, runt: number, upp: number) {
   if (q.stam) { const b = nat.antal; for (const t of [-0.4, 0.3]) for (let j = 0; j <= 6; j++) { const c = Math.cos(j * 1.0472), s = Math.sin(j * 1.0472); nat.horn(q.x + c * 0.03, y + (t < 0 ? -q.y0 - 0.05 : t), q.z + s * 0.03, c, 0, s, j, t, 2, 2, 0.8, 0, [0.7, 0.75, 0.75], 0) } for (let j = 0; j < 6; j++) nat.i.push(b + j, b + j + 7, b + j + 1, b + j + 1, b + j + 7, b + j + 8) }
 }
 /** Enkla kroppar som bara syns i solens skuggkartor. */
-export function byggSkuggor(kroppar: Kropp[], m: Material): Mesh { const nat = new Karnnat(); for (const q of kroppar) kropp(nat, q, 7, 4); return nat.bygg(m) }
+export function byggSkuggor(kroppar: Kropp[], m: Material): Mesh { const k = new Karnnat(); for (const q of kroppar) kropp(k, q, 7, 4); const nat = new Samnat([k.bygg()], m); return nat.skugga(nat.bitar[0], nat.bitar[0].ix[0]) }

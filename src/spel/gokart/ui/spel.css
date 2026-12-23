@@ -95,6 +95,11 @@
 .rr-forarrad label { position: relative; display: block; aspect-ratio: 1 / 1.08; overflow: hidden; cursor: pointer; transition: margin-top 0.22s var(--rr-hast), filter 0.2s; }
 .rr-forarrad .rr-portratt { position: absolute; inset: auto 0 0; width: 100%; height: auto; }
 .rr-forarrad label:has(:checked) { margin-top: -12px; aspect-ratio: auto; align-self: stretch; box-shadow: inset 0 -5px 0 var(--rr-tusch); }
+/* Placeringen med just den föraren, som på en rosett: guld, silver och brons. */
+.rr-rosett { position: absolute; top: 4px; right: 4px; width: 1.5em; height: 1.5em; display: grid; place-items: center; border-radius: 50%; background: #f0b429; color: var(--rr-mork); font-size: 0.86em; font-style: normal; font-weight: 700; line-height: 1; }
+.rr-rosett[data-plats='2'] { background: #dde2e6; }
+.rr-rosett[data-plats='3'] { background: #d79a68; }
+.rr-om-forare { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1em; }
 .rr-forarrad label:not(:has(:checked)) .rr-portratt { opacity: 0.82; }
 .rr-forarrad label:has(:focus-visible), .rr[data-enhet='handkontroll'] .rr-forarrad label:has(:focus) { outline: 3px solid var(--rr-marke); outline-offset: 3px; z-index: 1; }
 
@@ -183,8 +188,8 @@
 .rr-resultat .rr-bullrad span { width: 100%; }
 .rr-rubrikrad { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
 .rr-resultat .rr-rubrik { font-size: 3.1em; }
-.rr-stampel { margin-left: 3px; padding: 0.16em 0.5em 0.22em; border: 3px solid var(--rr-marke); color: var(--rr-marke); font-size: 1.24em; font-weight: 700; letter-spacing: -0.01em; transform: rotate(-5deg); animation: rr-stampla 0.28s 0.7s ease-in backwards; }
-@keyframes rr-stampla { from { transform: rotate(-5deg) scale(2.2); opacity: 0; } }
+.rr-stampel { margin-left: 3px; padding: 0.16em 0.5em 0.22em; border: 3px solid var(--rr-marke); color: var(--rr-marke); font-size: 1.24em; font-weight: 700; letter-spacing: -0.01em; transform: rotate(-3deg); animation: rr-stampla 0.28s 0.7s ease-in backwards; }
+@keyframes rr-stampla { from { transform: rotate(-3deg) scale(2.2); opacity: 0; } }
 /* Förslaget på något lättare eller svårare: lika tydligt som Kör igen, men bara en ram. */
 .rr-prova { flex: 1 1 auto; min-height: 52px; padding: 0 18px 2px; background: none; border: 3px solid var(--rr-marke) !important; white-space: nowrap; color: var(--rr-marke); font-size: 1.2em; font-weight: 700; text-align: left; letter-spacing: -0.01em; }
 .rr-resultat .rr-knapprad::after { content: ''; flex: 1 0 100%; order: 1; } /* de små knapparna på egen rad */
@@ -285,9 +290,10 @@
 .rr-rader p[data-pa] { display: block; }
 .rr-rader p[data-min] { background: var(--rr-tusch); color: var(--rr-papper); font-weight: 600; }
 
-.rr-snabb { left: 50%; bottom: calc(var(--sn) - 6px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; width: max-content; max-width: calc(100cqw - 28px); }
+/* Där saken sedan hamnar: mitt i nederkanten står ens egen kart. */
+.rr-snabb { right: var(--sh); bottom: var(--sn); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; width: max-content; }
 .rr-snabb[hidden], .rr-snabb [hidden] { display: none; }
-.rr-snabb dl { display: flex; gap: 0 1.7em; padding: 0.45em 1.1em 0.5em; font-size: 0.94em; background: var(--rr-papper); }
+.rr-snabb dl { display: grid; grid-template-columns: auto auto; gap: 0.5em 1.3em; padding: 0.6em 1em; font-size: 0.94em; background: var(--rr-papper); }
 .rr-snabb dl > div { display: grid; justify-items: center; gap: 0.15em; }
 .rr-snabb dd { display: flex; align-items: center; gap: 4px; height: 34px; }
 .rr-matare[data-gasanu] .rr-snabb [data-gas] kbd, .rr-matare[data-gasanu] .rr-tumsladd { animation: rr-gasa 0.3s steps(1) infinite; }
@@ -297,6 +303,8 @@
 .rr-snabb button { min-height: 44px; padding: 0 1.1em 1px; background: var(--rr-tusch); color: var(--rr-papper); font-weight: 600; pointer-events: auto; }
 /* Medan kameran flyger in får bilden vara ifred. */
 .rr-matare[data-flyger] :is(.rr-info, .rr-karta, .rr-fart, .rr-tumratt, .rr-tumsladd) { opacity: 0; }
+/* I mål säger remsan samma sak, tvärs över hela rutan. */
+.rr-matare[data-mal] :is(.rr-info, .rr-karta) { opacity: 0; }
 
 /* Tummarna ---------------------------------------------------------------------------------------------- */
 .rr-tumratt, .rr-tumsak, .rr-tumsladd { display: none; }
@@ -315,7 +323,7 @@
 .rr[data-enhet='pek'] .rr-fart { left: 50%; width: auto; transform: translateX(-50%); }
 .rr[data-enhet='pek'] .rr-fart p { flex-direction: column; align-items: center; gap: 0.1em; font-size: clamp(34px, 10cqmin, 54px); }
 .rr[data-enhet='pek'] .rr-fart i { font-size: 0.44em; }
-.rr[data-enhet='pek'] .rr-snabb { bottom: calc(var(--sn) + clamp(104px, 30cqmin, 148px) + 40px); }
+.rr[data-enhet='pek'] .rr-snabb { left: 50%; right: auto; bottom: calc(var(--sn) + clamp(104px, 30cqmin, 148px) + 20px); transform: translateX(-50%); align-items: center; max-width: calc(100cqw - 28px); }
 
 /* Större skärmar: affischen till vänster, gatan till höger. ------------------------------------------------- */
 @container rr (min-width: 640px) and (min-height: 521px) {
@@ -327,6 +335,7 @@
 }
 @container rr (max-width: 639px) {
   .rr-vansterhorn span { display: none; }
+  .rr-resultat .rr-knapprad:has(.rr-prova) { row-gap: 8px; }
   .rr-horn { font-size: 0.82em; }
 }
 @container rr (max-width: 639px) and (max-height: 740px) {
@@ -339,7 +348,7 @@
 @container rr (min-width: 900px) and (min-height: 521px) {
   .rr-ark { --in: 30px; right: auto; width: clamp(560px, 50cqw, 47rem); border-right: 4px solid var(--rr-kant); box-shadow: 5px 0 6px rgb(0 0 0 / 0.16); animation-name: rr-sida; }
   .rr-paus, .rr-hjalpark { width: clamp(430px, 34cqw, 540px); }
-  .rr-falt { height: clamp(150px, 27cqh, 340px); }
+  .rr-falt { height: clamp(150px, min(27cqh, 60cqh - 270px), 340px); }
 }
 /* Låga fönster: allt ska få plats utan att rulla. */
 @container rr (min-width: 640px) and (min-height: 521px) and (max-height: 690px) {
@@ -430,6 +439,62 @@
   .rr-mitt:has([data-slag='remsa'][data-pa]) ~ .rr-rader { visibility: hidden; }
   .rr-rop:is([data-slag='tal'], [data-slag='kor']) { margin: 5cqh 0 0; }
 }
+
+/* Topplistan --------------------------------------------------------------------------------------------- */
+.rr-topplista { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.rr-topplista header { position: sticky; top: 0; z-index: 2; display: grid; grid-template: 'rubrik kryss' auto 'flik flik' auto 'tid tid' auto / 1fr auto; align-items: center; gap: 8px 16px; padding: 10px var(--in) 6px; background: var(--rr-papper); }
+.rr-topplista header .rr-rubrik { grid-area: rubrik; }
+.rr-topplista header .rr-segment { grid-area: flik; }
+.rr-topplista header .rr-segment + .rr-segment { grid-area: tid; }
+.rr-kryss { grid-area: kryss; width: 46px; height: 46px; padding: 9px; margin-right: -9px; background: none; color: inherit; cursor: pointer; }
+.rr-kryss path { fill: none; stroke: currentColor; stroke-width: 3; }
+.rr-topplista > .rr-rad { padding-inline: var(--in); }
+.rr-topprader { list-style: none; margin: 4px var(--in) 0; font-variant-numeric: tabular-nums; }
+.rr-topprader li { display: grid; grid-template-columns: 1.5em auto minmax(0, 1fr) auto; align-items: center; gap: 0 0.7em; min-height: 2.95em; padding: 0 10px 0 8px; border-bottom: 1px solid color-mix(in srgb, var(--rr-tusch) 20%, transparent); }
+.rr-topprader li[data-min] { background: var(--rr-tusch); color: var(--rr-papper); border-color: var(--rr-papper); }
+.rr-topplats { font-size: 1.3em; font-style: italic; letter-spacing: -0.04em; text-align: center; }
+.rr-topprader .rr-mini { width: 2.3em; height: 2.3em; }
+.rr-toppnamn b, .rr-topptid b, .rr-topprader small { display: block; line-height: 1.2; }
+.rr-toppnamn > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.12em; font-weight: 600; }
+.rr-topprader small { font-size: max(0.82em, 13px); opacity: 0.8; }
+.rr-topptid { text-align: right; }
+.rr-topptid b { font-size: 1.12em; font-weight: 700; }
+/* De tre första får prispallens färger. */
+.rr-topprader li:nth-child(-n + 3) .rr-topplats { display: grid; place-items: center; width: 1.5em; height: 1.5em; margin-left: -0.15em; border-radius: 50%; background: #f0b429; color: var(--rr-mork); font-size: 1.1em; }
+.rr-topprader li:nth-child(2) .rr-topplats { background: #dde2e6; }
+.rr-topprader li:nth-child(3) .rr-topplats { background: #d79a68; }
+.rr-topptom { flex: 1; display: grid; align-content: center; justify-items: center; gap: 14px; min-height: 190px; padding: 10px var(--in); text-align: center; }
+.rr-topptom b { display: grid; place-items: center; width: 2.3em; height: 2.3em; border: 3px dashed var(--rr-tusch2); border-radius: 50%; color: var(--rr-tusch2); font-size: 2.3em; font-style: italic; }
+.rr-topptom p { max-width: 21em; font-size: 1.24em; font-weight: 600; text-wrap: balance; }
+
+.rr-toppruta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0; padding: 10px 14px 12px; background: #f0b429; color: var(--rr-mork); animation: rr-topp 0.5s 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+@keyframes rr-topp { from { transform: scale(0.9) translateY(10px); opacity: 0; } }
+.rr-topprosett { flex: none; display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--rr-ljus); font-size: 2em; font-style: italic; letter-spacing: -0.04em; line-height: 1; box-shadow: 0 0 0 3px var(--rr-mork); animation: rr-topprosett 0.6s 0.8s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+@keyframes rr-topprosett { from { transform: rotate(-200deg) scale(0); } }
+.rr-topptext { flex: 1 1 11em; }
+.rr-topptext b { display: block; font-size: 1.36em; font-weight: 700; letter-spacing: -0.02em; line-height: 1.12; }
+.rr-toppruta form { flex: 1 1 17em; min-width: 0; display: flex; }
+.rr-toppruta input { flex: 1; min-width: 0; height: 46px; padding: 0 12px; border: 2px solid var(--rr-mork); border-right: 0; border-radius: 0; background: var(--rr-ljus); color: var(--rr-mork); font: inherit; font-size: max(16px, 1.06em); font-weight: 600; }
+.rr-toppruta input::placeholder { color: #5b6570; opacity: 1; font-weight: 500; }
+.rr-toppruta :focus-visible, .rr[data-enhet='handkontroll'] .rr-toppruta :focus { outline-color: var(--rr-mork); }
+.rr-toppruta form button { flex: none; height: 46px; padding: 0 1.1em 2px; background: var(--rr-mork); color: var(--rr-ljus); font-size: max(16px, 1.06em); font-weight: 700; cursor: pointer; }
+.rr-toppsparat { flex: 1 1 17em; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1em; }
+.rr-ark[data-skriver] .rr-knapprad { position: static; } /* det lilla som syns ovanför tangentbordet ska vara fältet */
+
+@container rr (min-width: 640px) {
+  .rr-topplista header { grid-template: 'rubrik rubrik kryss' auto 'flik tid tid' auto / 1fr auto auto; }
+}
+/* Telefon på tvären: två spalter. */
+@container rr (max-height: 520px) and (min-width: 560px) {
+  .rr-topplista { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+  .rr-topplista .rr-remsa { height: 14px; background-size: 14px 14px; }
+  .rr-topplista header { grid-template: 'rubrik flik tid kryss' auto / auto 1fr auto auto; padding-block: 6px 2px; }
+  .rr-topplista header .rr-rubrik { font-size: 1.7em; }
+  .rr-topplista .rr-segment span { min-height: 41px; padding-inline: 0.6em; }
+  .rr-topprader { display: grid; grid-template-rows: repeat(5, auto); grid-auto-flow: column; grid-auto-columns: calc(50% - 12px); gap: 0 24px; }
+  .rr-toppruta { padding-block: 7px 9px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rr *, .rr *::before, .rr *::after { transition-duration: 0.01s !important; animation-duration: 0.01s !important; animation-delay: 0s !important; }
   .rr-matare[data-gasanu] .rr-snabb [data-gas] kbd, .rr-matare[data-gasanu] .rr-tumsladd { animation: none !important; background: var(--rr-marke); color: var(--rr-pa-marke); } /* lyser i stället för att blinka */

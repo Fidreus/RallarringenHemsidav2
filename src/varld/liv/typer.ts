@@ -1,0 +1,104 @@
+/**
+ * Livet på gatan: katterna på 14, Vegas på 66, nissarna och tomten, V70:n och lådcykeln på 62, traktorn som kommer till 64,
+ * han på 7 som skottar allt, och andra bilar som kör förbi.
+ * Figurerna (djur, nissar, fordon, manniska) vet hur de ser ut och rör sig. Regin (regi.ts) vet var de är och vad de vill, utan three.
+ * index.ts sätter ihop dem till en del av världen.
+ */
+import type { Object3D } from 'three/webgpu'
+import type { Del, Sammanhang } from '../typer'
+
+/** Hur kroppen hålls. Övergången mellan två hållningar sköter figuren själv, mjukt. */
+export type Hallning = 'ga' | 'spring' | 'sta' | 'sitt' | 'ligg' | 'tvatta' | 'stracka' | 'spana' | 'smyg' | 'anteckna' | 'vinka'
+  // Människor: skottar framför sig, skottar ner från ett tak, dricker kaffe stående, sitter på cykeln, sitter i en förarhytt, klättrar på stege
+  | 'skotta' | 'skottatak' | 'fika' | 'cykla' | 'kora' | 'klattra'
+
+/** Vad regin ber om, varje bild. */
+export interface Rorelse {
+  /** Meter per sekund framåt. Benens takt följer farten, så att fötterna inte glider. */
+  fart: number
+  /** Radianer per sekund, positivt åt vänster. Kroppen och svansen böjer sig in i kurvan. */
+  svang: number
+  hallning: Hallning
+  /** Vart den tittar, från kroppens riktning: [åt vänster, uppåt] i radianer. */
+  blick: [number, number]
+  /** Hur fort arbetet går, 1 = vanligt. Grannen på 7 skottar i ungefär 2. Benens takt följer fortfarande bara farten. */
+  takt?: number
+  /** Bara 'skottatak' och 'klattra': lutning = takets fall framåt i radianer (stegens lutning från lodlinjen), kant = meter framåt till takfoten, fall = meter ner från takfoten till marken. */
+  tak?: { lutning: number; kant?: number; fall?: number }
+}
+
+/** Ett djur eller en människa. Origo på marken mellan fötterna (sittande: under sätet), +z framåt, meter. Regin flyttar och vrider `grupp`. */
+export interface Figur {
+  grupp: Object3D
+  /** `avstand` = meter till kameran: långt bort räcker en enklare form. */
+  uppdatera(dt: number, r: Readonly<Rorelse>, avstand: number): void
+  kasta(): void
+}
+export type Skapa = (ctx: Sammanhang) => Figur | Promise<Figur>
+
+/** Vad regin ber ett fordon om, varje bild. */
+export interface Korning {
+  /** Meter per sekund, negativt bakåt. Hjulen rullar efter den. */
+  fart: number
+  /** Framhjulens vinkel i radianer, positivt åt vänster. */
+  styr: number
+  broms: boolean
+  blinkers: -1 | 0 | 1
+  /** Strålkastarna, 0 till 1. Följer uNatt i världen, men en parkerad bil är släckt. */
+  ljus: number
+  /** Traktorns blad: 0 = lyft, 1 = nere i snön. Lådcykeln: trampornas fart sköts av `fart`. */
+  blad?: number
+}
+/** Bil, traktor eller lådcykel. Origo på marken mitt under fordonet, +z framåt. */
+export interface Fordon {
+  grupp: Object3D
+  /** Längd, bredd, hjulbas och höjd i meter. `fram` = från origo till framaxeln. */
+  matt: { langd: number; bredd: number; hjulbas: number; hojd: number; fram: number }
+  /** Här sitter föraren: lägg en människa med hållningen 'kora' eller 'cykla' i den. null = rutorna är för mörka för att någon ska synas. */
+  sate: Object3D | null
+  uppdatera(dt: number, k: Readonly<Korning>, avstand: number): void
+  kasta(): void
+}
+
+/** Många lika, ett ritanrop per slag. */
+export interface Flock {
+  grupp: Object3D
+  /** Ställer nummer i. y är markens (snöns) höjd, yaw 0 = mot +z och växer åt +x. `syns` = false gömmer den. */
+  satt(i: number, x: number, y: number, z: number, yaw: number, r: Readonly<Rorelse>, syns: boolean): void
+  uppdatera(dt: number, tid: number): void
+  kasta(): void
+}
+
+/** Tomten med släde och renar. Bestämmer själv när och var den flyger. */
+export interface Tomte {
+  grupp: Object3D
+  uppdatera(dt: number, tid: number, kamera: { x: number; y: number; z: number }): void
+  /** Var släden är, och om den syns just nu. */
+  plats: { x: number; y: number; z: number; yaw: number; flyger: boolean }
+  /** Börjar en ny runda nu, om ingen pågår. */
+  kom(): void
+  kasta(): void
+}
+
+/** Något som kameran kan följa. */
+export interface Foljbar {
+  id: 'sigge' | 'katt14' | 'vegas' | 'nisse' | 'tomte' | 'traktor' | 'skottare' | 'v70' | 'ladcykel'
+  namn: string
+  /** Mitten av kroppen i världen, och dit den är vänd. Samma objekt varje gång, uppdateras varje bild. */
+  readonly plats: { x: number; y: number; z: number; yaw: number }
+  /** Ungefär hur hög den är, meter. */
+  hojd: number
+  /** Finns den i det här läget, och går den att se just nu? */
+  finns(): boolean
+  /** Vad den gör just nu, som en kort mening på vanlig svenska utan punkt: "Sigge har satt sig mitt på vägen". Visas under bilden i vyn "Livet på gatan" och i listan "Följ någon". */
+  gor?(): string
+  /** Hur kul det är att titta på den just nu, 0 till 1: en sovande katt 0,2, Sigge framför en bil som väntar 1. Vyn "Livet på gatan" väljer efter det. */
+  intresse?(): number
+}
+
+export interface Liv extends Del {
+  foljbara: readonly Foljbar[]
+  tomte: Tomte | null
+  /** I ett lopp är gatan kartarnas: inga bilar, och djur och nissar håller sig vid sidan. Spelet flyttar Sigge själv. */
+  lopp(pagar: boolean): void
+}

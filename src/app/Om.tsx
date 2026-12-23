@@ -30,13 +30,14 @@ export function Om({ stang }: { stang(): void }) {
           <button type="button" className="knapp" onClick={() => ruta.current?.close()}>Stäng</button>
         </div>
         <p>Rallarringen i Växjö, på dagen och i juletid. Husen, tomterna och gatan är uppmätta i flygfoton, drönarfoton och en film uppifrån. Det som inte syns där är gissat, till exempel en del dörrar, fönster och trädgårdar. Stämmer något inte med ditt hus? Säg till, så rättas det.</p>
-        <p>Gokartarna kör ett kort varv på gatan utanför nummer 66. Förarna är påhittade.</p>
+        <p>Gokartarna kör ett kort varv på gatan. Förarna är påhittade.</p>
 
         <h3>Så rör du dig</h3>
         <dl>
           <div><dt>Mus</dt><dd>Dra för att titta runt. Rulla för att komma närmare. Klicka på gatan för att gå dit. Dra med höger knapp för att flytta bilden i sidled.</dd></div>
           <div><dt>Pekskärm</dt><dd>Dra med ett finger för att titta runt. Dra isär två fingrar för att komma närmare, och för ihop dem för att komma längre bort. Tryck på gatan för att gå dit, och håll ner pilarna i bilden för att gå vidare.</dd></div>
           <div><dt>Tangentbord</dt><dd>W och S eller pil upp och ner går framåt och bakåt. Pil åt sidan vrider, A och D går i sidled, Skift springer. Plus och minus zoomar när du inte går. Esc tar dig upp till hela gatan igen.</dd></div>
+          <div><dt>Åkturerna</dt><dd>Knapparna Hela gatan, Längs gatan och Över taken åker av sig själva tills du drar i bilden. Tryck igen för att åka vidare.</dd></div>
         </dl>
 
         <h3>Så flyter bilden</h3>

@@ -1,6 +1,9 @@
 /** "Hitta ditt hus": gatan ritad uppifrån. Tryck på ett hus, så flyger kameran dit. */
 import { useEffect, useRef } from 'react'
 import karta from '../../data/gatukarta.json'
+import { useSpel } from '../spel/gokart/lager'
+import { las } from './lager'
+import { valjHus } from './styr'
 
 const LUFT = 7
 const punkter = karta.hus.flatMap((h) => h.form)
@@ -10,6 +13,12 @@ const bana = (l: number[][]) => 'M' + l.map((p) => p.join(' ')).join('L')
 /** Siffror ska gå att läsa på både svarta och vita hus. */
 const morkt = (hex: string) => [1, 3, 5].reduce((s, i, n) => s + parseInt(hex.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][n], 0) < 120
 
+/** På en stor skärm ligger kartan kvar över bildens vänstra kant. Huset ska synas helt bredvid den, och stå mitt i bilden igen när kartan stängs (titta/hus.ts). */
+function rikta() {
+  const { hus } = las()
+  if (hus && !useSpel.getState().oppet && matchMedia('(min-width: 721px)').matches) valjHus(hus)
+}
+
 export function Gatukarta({ valt, valj, stang }: { valt: number | null; valj(nr: number): void; stang(): void }) {
   const ruta = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -17,7 +26,8 @@ export function Gatukarta({ valt, valj, stang }: { valt: number | null; valj(nr:
     ruta.current?.querySelector<SVGElement | HTMLElement>('[aria-pressed=true], .hus')?.focus()
     const av = (e: KeyboardEvent) => { if (e.key === 'Escape') stang() }
     addEventListener('keydown', av)
-    return () => { removeEventListener('keydown', av); fore?.focus?.() }
+    rikta()
+    return () => { removeEventListener('keydown', av); fore?.focus?.(); rikta() }
   }, [])
   return (
     <section ref={ruta} className="karta" aria-label="Hitta ditt hus">

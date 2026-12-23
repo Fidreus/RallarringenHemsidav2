@@ -7,6 +7,7 @@
 // node verktyg/spelfoto.mjs --prov ["kvalitet=lag"]   provar bildtakter, paus, byte av årstid, läckor och att gatan är som förut efteråt
 // Delar lås med de andra verktygen. FOTO_ADRESS väljer server, FOTO_TID längsta väntan i sekunder.
 import { createRequire } from 'node:module'
+import { riktigaGranser } from './riktig.mjs'
 import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
 const require = createRequire(import.meta.url)
 let pw
@@ -83,6 +84,7 @@ let kod = 0
 const lasare = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] })
 try {
   const s = await lasare.newPage({ viewport: { width: b, height: h }, locale: 'sv-SE', hasTouch: !!val.pek, isMobile: !!val.pek }), t0 = Date.now(), klocka = () => ((Date.now() - t0) / 1000).toFixed(1)
+  await s.addInitScript(riktigaGranser)
   s.setDefaultTimeout(Number(process.env.FOTO_TID ?? 240) * 1000)
   s.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 700)) })
   s.on('pageerror', (e) => console.log('[pageerror]', String(e.stack ?? e).slice(0, 900)))
@@ -98,7 +100,9 @@ try {
     if (lista.some((o) => o.namn === 'meny')) {
       await s.evaluate('S.vanta(() => S.g.bakom)')
       await s.waitForTimeout(3000)
-      await s.evaluate('S.v.stopp(); for (let i = 0; i < 240; i++) S.g.uppdatera(1 / 60); S.v.steg(1 / 60); S.v.steg(1 / 60)')
+      // Skeletten räknas om en gång per bildruta, så utan en ny ritas kartarna kvar där de var
+      await s.evaluate('S.v.stopp(); new Promise(requestAnimationFrame)')
+      await s.evaluate('for (let i = 0; i < 240; i++) S.g.uppdatera(1 / 60); S.v.steg(1 / 60); S.v.steg(1 / 60)')
       await ta('meny')
       await s.evaluate('for (let i = 0; i < 600; i++) S.g.uppdatera(1 / 60); S.v.steg(1 / 60); S.v.steg(1 / 60)')
       await ta('meny2')
@@ -119,6 +123,8 @@ try {
       }
       return null
     }, { namn, V, max })
+    // Långsamma bilder drar ut på rutans rörelse in: vänta tills den står still
+    const stilla = () => s.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime < 1e5).map((a) => a.finished.catch(() => 0))).then(() => 0))
     for (;;) {
       if (!kvar.size) break
       const n = await sok([...kvar.keys()], val.max)
@@ -132,11 +138,12 @@ try {
         return { bild: n, t: r(l.tid), s: r(k.s), sida: r(k.sida), plats: k.plats, fart: r(k.fart), ms: Math.round((performance.now() - t) / bilder), trianglar: i.trianglar, anrop: i.anrop, kam: S.v.kamera.position.toArray().map(r), fel: i.fel }
       }, { n, bilder: kvar.get(n) })
       if (n === 'paus') {
-        await s.evaluate('S.spel.paus(); S.v.steg(1 / 60)')
-        await s.waitForTimeout(2500)
+        await s.evaluate('S.spel.paus(); for (let i = 0; i < 90; i++) S.g.uppdatera(1 / 60); S.v.steg(1 / 60); S.v.steg(1 / 60)') // motivet ska hinna glida undan
+        await s.waitForTimeout(1500)
+        await stilla()
       }
       await ta(n)
-      await s.evaluate('S.spel.fortsatt()')
+      await s.evaluate('S.spel.fortsatt(); S.v.stopp()')
       kvar.delete(n)
       console.log(JSON.stringify(i))
     }
@@ -144,7 +151,7 @@ try {
     if (lista.some((o) => o.namn === 'resultat')) {
       const skede = await s.evaluate('(() => { for (let i = 0; i < 60 * 300 && S.las().skede === "kor"; i++) S.g.uppdatera(1 / 60); for (let i = 0; i < 90; i++) S.g.uppdatera(1 / 60); S.v.steg(1 / 60); S.v.steg(1 / 60); return S.las().skede })()')
       if (skede !== 'resultat') console.log('FEL loppet tog aldrig slut, skedet är', skede)
-      await s.waitForTimeout(3000)
+      await s.waitForTimeout(3000); await stilla()
       await ta('resultat')
     }
     const u = await lasare.newPage({ viewport: { width: b * Math.min(val.kol, bilder.length), height: h * Math.ceil(bilder.length / val.kol) } })
@@ -163,6 +170,7 @@ async function provkor(s) {
   const vy = () => i('({ plats: S.v.kamera.position.toArray(), blick: S.v.kamera.quaternion.toArray().slice(0, 4), fov: S.v.kamera.fov, barn: S.v.scen.children.length, pekare: S.v.duk.style.cursor })')
   const oppna = async () => { await i('S.oppna({ dator: true })'); await i('S.vanta(() => S.g.bakom)'); await i('new Promise((r) => setTimeout(r, 1200))') }
   const stang = async () => { await i('S.spel.avsluta()'); await i('new Promise((r) => setTimeout(r, 300))') }
+  await i('S.v.sattUpplevelse(null)') // sidans egen styrning lämnar scenen när spelet öppnas, med sin ring på marken
   const fore = await vy(), m0 = await minne()
 
   console.log('\nöppna, köra och stänga')
@@ -231,6 +239,15 @@ async function provkor(s) {
   })
   ok(p.paus === 0 && p.skede === 'paus', 'klockan står still i pausen')
   ok(p.noll === 0 && p.lang <= 0.2501, `efter nio sekunders avbrott går spelet ${p.lang.toFixed(3)} s framåt, inte nio`)
+  // På telefon täcker pausen hela bilden: då ska ingenting ritas, men allt ska vakna igen
+  const ritade = () => i(async () => { const { v } = window.S, steg = v.steg; let n = 0; v.steg = (dt) => { n++; steg.call(v, dt) }; await new Promise((r) => setTimeout(r, 1500)); delete v.steg; return n })
+  await s.setViewportSize({ width: 390, height: 844 })
+  await i('S.spel.paus()'); await s.waitForTimeout(2000)
+  const vilar = await ritade()
+  await i('S.spel.fortsatt()')
+  const vaken = await ritade()
+  ok(vilar === 0 && vaken > 0, `ingen bild ritas bakom en ruta som täcker allt (${vilar} i pausen, ${vaken} när man kör vidare)`)
+  await s.setViewportSize({ width: b, height: h })
   await i('S.spel.paus(); S.spel.korIgen()'); await i('S.vanta(() => S.las().skede === "kor" && S.g.lopp)')
   ok(await i('S.g.lopp.fas === "nedrakning" || S.g.lopp.fas === "inflygning"'), 'kör igen börjar om')
 

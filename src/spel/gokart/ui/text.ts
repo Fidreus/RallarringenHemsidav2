@@ -1,6 +1,7 @@
 /** Orden i spelet och hur tal skrivs. */
 import type { Lage } from '../../../varld/typer'
 import type { Enhet } from '../lager'
+import type { Listslag } from '../topplista'
 import { FORARE, type Foremal, type ForarId, type SakId, type Spellage, type Svarighet } from '../typer'
 
 export const LAGE: Record<Spellage, { namn: string; om: string }> = {
@@ -34,6 +35,18 @@ export const SAKOM: Record<SakId, string> = {
 export const antalSaker = (n: number, arstid: Lage) => (n > 1 ? `${n > 2 ? 'Tre' : 'Två'} ${arstid === 'jul' ? 'lussekatter' : 'bullar'}` : `En ${arstid === 'jul' ? 'lussekatt' : 'bulle'}`)
 export const GOMDA: Record<Lage, string> = { dag: 'bullar', jul: 'pepparkakor' }
 
+/** Listorna på topplistan. `satt` + tiden och `det` + "gav plats 3" är beskedet i resultatet. */
+export const LISTA: Record<Listslag, { namn: string; satt: string; det: string; pa: string; tom: Record<Lage, string> }> = {
+  varv: { namn: 'Snabbaste varvet', satt: 'Varvet gick på', det: 'Varvet', pa: 'på varvet', tom: { dag: 'Ingen har satt en tid här än. Kör ett varv, så står du överst.', jul: 'Ingen har satt en tid i snön än. Kör ett varv, så står du överst.' } },
+  lopp: { namn: 'Snabbaste loppet', satt: 'Loppet gick på', det: 'Loppet', pa: 'på loppet', tom: { dag: 'Ingen har satt en tid här än. Kör ett helt lopp, så står du överst.', jul: 'Ingen har satt en tid i snön än. Kör ett helt lopp, så står du överst.' } },
+  bullar: { namn: 'Snabbast till alla tio', satt: 'Alla tio på', det: 'Jakten', pa: 'på jakten', tom: { dag: 'Ingen har hittat alla tio bullar än. Leta i fri körning, så står du överst.', jul: 'Ingen har hittat alla tio pepparkakor än. Leta i fri körning, så står du överst.' } }
+}
+export const listflik = (l: Listslag, arstid: Lage) => (l === 'varv' ? 'Varv' : l === 'lopp' ? 'Lopp' : arstid === 'jul' ? 'Pepparkakor' : 'Bullar')
+/** Listan där tiderna från ett visst läge hör hemma. */
+export const LAGLISTA: Record<Spellage, Listslag> = { lopp: 'lopp', tid: 'varv', fri: 'bullar' }
+/** Den som inte skrev något. */
+export const HEMLIG = 'Hemlig förare'
+
 export const ORDNING = ['', '1:a', '2:a', '3:e', '4:e', '5:e', '6:e'] as const
 /** Så säger man placeringen. */
 export const PLATSORD = ['', 'Du vann', 'Du kom tvåa', 'Du kom trea', 'Du kom fyra', 'Du kom femma', 'Du kom sexa'] as const
@@ -43,6 +56,13 @@ export function tidtext(s: number | null) {
   if (s === null || !Number.isFinite(s)) return '–'
   const h = Math.floor(s * 100 + 1e-6), m = Math.floor(h / 6000)
   return `${m}:${String(Math.floor(h / 100) % 60).padStart(2, '0')},${String(h % 100).padStart(2, '0')}`
+}
+const MANAD = ['jan', 'feb', 'mars', 'april', 'maj', 'juni', 'juli', 'aug', 'sept', 'okt', 'nov', 'dec']
+/** "23 dec", och året om det inte är i år. */
+export function dagtext(ms: number, nu = Date.now()) {
+  if (!ms) return ''
+  const d = new Date(ms), ar = d.getFullYear()
+  return `${d.getDate()} ${MANAD[d.getMonth()]}${ar === new Date(nu).getFullYear() ? '' : ` ${ar}`}`
 }
 const ANTAL = ['Ingen', 'En', 'Två', 'Tre', 'Fyra', 'Fem', 'Sex', 'Sju', 'Åtta', 'Nio', 'Tio']
 export const antal = (n: number) => ANTAL[n] ?? String(n)

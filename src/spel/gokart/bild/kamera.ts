@@ -3,6 +3,7 @@
  *
  *   const kam = skapaSpelkamera({ kamera: v.kamera, spelare: 0 })
  *   kam.bakat = styrning.bakat                      varje bild, före uppdatera
+ *   kam.skift = 0.4; kam.skjut(dt)                  ett ark täcker vänstra delen: motivet glider åt höger, även i paus
  *   kam.uppdatera(lopp, handelser, dt, alfa)        sätter läge, riktning och bildvinkel
  *   kam.svep(lopp, dt, alfa)                        i menyn: visar loppet som på tv, från luften och framifrån
  *
@@ -23,8 +24,10 @@ export interface SpelkameraVal {
 export interface Spelkamera extends Bilddel {
   spelare: number
   bakat: boolean
-  /** Flyttar motivet åt höger när ett ark täcker vänstra delen av bilden: 0 = mitten, 1 = högra kanten. Glider dit mjukt. */
+  /** Flyttar motivet åt höger när ett ark täcker vänstra delen av bilden: 0 = mitten, 1 = högra kanten. */
   skift: number
+  /** Låter motivet glida mot `skift`. Får den riktiga tiden, eftersom loppets står still i paus. */
+  skjut(dt: number): void
   /** Var man hör ifrån, och åt vilket håll höger är. Uppdateras varje bild, ge det till ljudet. */
   readonly oron: { x: number; z: number; hx: number; hz: number }
   /** Hoppar direkt på plats i nästa bild, utan att glida dit. */
@@ -54,7 +57,7 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
   let spelare = val.spelare ?? 0, bakat = false, ny = true
   // Det som glider: blickens och kamerans riktning, avstånd, höjd, bildvinkel
   let gir = 0, glid = 0, blick = 0, lyft = 0, avst = 3.4, hojd = 1.5, fov = 60, ky = 0, drag = 0, skak = 0, dopp = 0, doppfart = 0, lut = 0, klocka = 0, kraft = 0, stot = 0, skym = 0, rundskym = 0
-  let forraX = 0, forraZ = 0, flygtid = 0, malvinkel = 0, rundavst = 3, imal = 0, vagS = 0, svepvikt = 0, klippt = 0, framifran = false, skift = 0, skiftat = 0
+  let forraX = 0, forraZ = 0, flygtid = 0, malvinkel = 0, rundavst = 3, rundfart = 0, imal = 0, vagS = 0, svepvikt = 0, klippt = 0, framifran = false, skift = 0, skiftat = 0
   // Färdig ställning: läge och punkt att titta på. Två stycken, så att den ena kan tona över i den andra.
   const jakt = { x: 0, y: 0, z: 0, mx: 0, my: 0, mz: 0, fov: 60, lut: 0 }, flyg = { ...jakt }
   const p1 = { x: 0, y: 0, z: 0, rikt: 0 }
@@ -214,16 +217,21 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
     flyg.fov = 56 + 16 * staende(); flyg.lut = 0
   }
 
-  /** Rundan efter målgången. Börjar där jakten slutade, svänger ut mot sidan och går sedan sakta runt. */
+  /**
+   * Rundan efter målgången. Börjar där jakten slutade, svänger ut mot sidan och går sedan sakta runt. Mellan häckarna får den inte plats
+   * vid sidan: då håller den sig snett bakom eller framför tills gatan öppnar sig, i stället för att hamna rakt ovanpå karten.
+   */
   function runda(lopp: Lopp, c: Kart, dt: number, alfa: number) {
     const bak = (1 - alfa) * STEG, x = c.x - c.vx * bak, z = c.z - c.vz * bak, st = staende()
-    if (!imal) { malvinkel = gir; rundavst = avst; rundskym = skym }
+    if (!imal) { malvinkel = gir; rundavst = avst; rundskym = skym; rundfart = 0 }
     imal += dt
-    malvinkel += dt * (lugn() ? 0 : 0.36 * mjuk(imal / 2.5))
+    malvinkel += dt * rundfart
     const v = malvinkel + (lugn() ? 2.4 : 0), dx = Math.sin(v), dz = Math.cos(v), langst = 4 + 1.5 * st, plats = fritt(lopp.bana, x, z, dx, dz, langst, false)
     // Känner efter dit karten och rundan är på väg den närmaste sekunden, så att den hinner gå in mjukt innan häcken kommer
     let mal = plats
-    for (let i = 1; i < 10; i++) { const t = i * 0.1, w = v + (lugn() ? 0 : 0.36 * t); mal = Math.min(mal, fritt(lopp.bana, x + c.vx * t, z + c.vz * t, Math.sin(w), Math.cos(w), langst, false)) }
+    for (let i = 1; i < 10; i++) { const t = i * 0.1, w = v + rundfart * t; mal = Math.min(mal, fritt(lopp.bana, x + c.vx * t, z + c.vz * t, Math.sin(w), Math.cos(w), langst, false)) }
+    const bakom = vinkel(v - gir), undan = klamp(vinkel((Math.abs(bakom) < Math.PI / 2 ? 0 : Math.PI) - bakom) * 1.6, -1.2, 1.2)
+    rundfart = lugn() ? 0 : rundfart + (blanda(undan, 0.36 * mjuk(imal / 2.5), klamp((mal - 0.5 * langst) / 0.8)) - rundfart) * narma(4, dt)
     rundavst = Math.min(plats, rundavst + (mal - rundavst) * narma(mal < rundavst ? 5 : 1.4, dt))
     rundskym += (skymd(lopp, c, x, z, dx, dz, rundavst, bak, 1.35 + 0.5 * st) - rundskym) * narma(2.6, dt)
     const f = flyg, trangt = 1 - klamp(rundavst / langst)
@@ -236,9 +244,9 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
     get spelare() { return spelare }, set spelare(v) { if (v !== spelare) ny = true; spelare = v },
     get bakat() { return bakat }, set bakat(v) { bakat = v },
     get skift() { return skift }, set skift(v) { skift = v },
+    skjut(dt) { skiftat += (skift - skiftat) * (lugn() ? 1 : narma(5, dt)) },
     kapa() { ny = true; imal = 0; flygtid = 0; skiftat = skift },
     uppdatera(lopp, handelser, dt, alfa) {
-      skiftat += (skift - skiftat) * narma(2.6, dt)
       let c: Kart | undefined
       for (let i = 0; i < lopp.karts.length; i++) if (lopp.karts[i].id === spelare) c = lopp.karts[i]
       if (!c) return

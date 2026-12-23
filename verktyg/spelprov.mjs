@@ -2,9 +2,8 @@
 //   node verktyg/spelprov.mjs                    alla prov
 //   node verktyg/spelprov.mjs varvtid sladd      bara proven med de orden i namnet
 //   node verktyg/spelprov.mjs --karta ut.json    skriver banan och en förares spår till en fil för verktyg/spelbana.py. --fri = öppna gatan, --jul = vinter
-//   GATA=mapp-eller-fil ...                      provar med en annan kartläggning än data/gata.json, GATA=ingen utan
 // Nytt prov: lägg till en rad i PROV längst ner. `ok(villkor, text)` räknar felen.
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
@@ -13,14 +12,11 @@ const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..'), arg = proces
 const flagga = (n) => { const i = arg.indexOf(n); return i < 0 ? null : arg.splice(i, 1)[0] }, medVarde = (n) => { const i = arg.indexOf(n); return i < 0 ? null : arg.splice(i, 2)[1] }
 const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [], entries: [] }, cacheDir: resolve(rot, 'node_modules/.vite-spelprov') })
 const las = (f) => server.ssrLoadModule(`/src/spel/gokart/${f}.ts`)
-const { STEG, FORARE, TOPPFART } = await las('typer'), Fy = await las('fysik'), Ba = await las('bana'), { slump } = await server.ssrLoadModule('/src/varld/slump.ts')
+const { STEG, FORARE, TOPPFART } = await las('typer'), Fy = await las('fysik'), Ba = await las('bana'), { slump } = await server.ssrLoadModule('/src/varld/slump.ts'), { former, ruta, tillVarlden } = await server.ssrLoadModule('/src/varld/gata/husB/form.ts'), husB = former()
 const { skapaFysik, nyKart, vinkel, ratt } = Fy
 
-const karta0 = JSON.parse(readFileSync(resolve(rot, 'data/karta.json'), 'utf8'))
-let gata
-if (process.env.GATA === 'ingen') gata = []
-else if (process.env.GATA) { const g = resolve(process.env.GATA), filer = statSync(g).isDirectory() ? readdirSync(g).filter((f) => f.endsWith('.json')).map((f) => resolve(g, f)) : [g]; gata = filer.map((f) => JSON.parse(readFileSync(f, 'utf8'))).flat() }
-export const bana = (arstid = 'dag', lage = 'lopp') => Ba.skapaBana(arstid, lage, ...(gata ? [gata] : []))
+const [karta0, gata0] = ['karta', 'gata'].map((f) => JSON.parse(readFileSync(resolve(rot, `data/${f}.json`), 'utf8')))
+export const bana = (arstid = 'dag', lage = 'lopp') => Ba.skapaBana(arstid, lage)
 
 // --- Förare för proven -----------------------------------------------------------------------------------
 const styrning = (o = {}) => ({ styr: 0, gas: 0, broms: 0, sladd: false, sak: false, bakat: false, tillbaka: false, ...o })
@@ -105,6 +101,27 @@ const PROV = {
       ok(!lackor.length, `banan är tät ${lackor.slice(0, 5).map((g) => g.map(r1)).join('  ')}`)
       const N = b.narmast(P[40].x + 1, P[40].z), p = b.punkt(N.s, N.sida)
       ok(Math.hypot(p.x - P[40].x - 1, p.z - P[40].z) < 0.05, 'narmast och punkt är varandras omvändning')
+    }
+  },
+  /** Det som syns i världen ska gå att krocka med, och det man krockar med ska synas. Banans egna halmbalar och band ritar spelet. */
+  async varlden() {
+    const { EGNA, GEMENSAMT, TOMTER, iVarlden } = await server.ssrLoadModule('/src/varld/gata/data.ts'), { HINDER } = await server.ssrLoadModule('/src/varld/gata/prylar/hinder.ts'), { PLATSER } = await server.ssrLoadModule('/src/varld/gata/jul/platser.ts')
+    const klot = (vad, x, z, r) => ({ vad, x, z, d: (a, b) => Math.hypot(a - x, b - z) - r }), lada = (vad, x, z, v, l, b) => { const c = Math.cos(v), s = Math.sin(v); return { vad, x, z, d: (a, e) => { const u = Math.abs((a - x) * c + (e - z) * s) - l / 2, w = Math.abs((e - z) * c - (a - x) * s) - b / 2; return Math.hypot(Math.max(0, u), Math.max(0, w)) + Math.min(0, Math.max(u, w)) } } }
+    const hack = (h) => h.linje.slice(1).map(([x, z], i) => { const [a, b] = h.linje[i]; return lada('häck', (a + x) / 2, (b + z) / 2, Math.atan2(z - b, x - a), Math.hypot(x - a, z - b), Math.max(0.55, h.bredd ?? 1.2)) })
+    const stolpar = [...gata0.husA.flatMap((h) => (EGNA.has(h.nr) ? [] : (h.entre?.stolpar ?? []).map(([X, Z]) => iVarlden(h.plats, X, Z)))), ...husB.flatMap((f) => f.fack.flatMap((o) => o.stolpar.map((p) => tillVarlden(f.ram, p))))]
+    for (const [arstid, lage] of [['dag', 'lopp'], ['jul', 'lopp'], ['dag', 'fri'], ['jul', 'fri']]) {
+      const b = bana(arstid, lage), ting = [...HINDER.filter((h) => h.h >= 0.16).map((h) => (h.form === 'cirkel' ? klot(h.slag, h.x, h.z, h.r) : lada(h.slag, h.x, h.z, h.v, h.l, h.b))), ...stolpar.map(([x, z]) => klot('stolpe', x, z, 0.1))]
+      for (const t of [...TOMTER, { ...GEMENSAMT, nr: 0, buskar: [] }]) {
+        for (const q of t.trad) ting.push(klot('träd', q.x, q.z, q.slag === 'tuja' ? q.kronradie : 0.15))
+        if (!EGNA.has(t.nr)) { ting.push(...t.hackar.flatMap(hack)); for (const q of t.buskar) if (q.hojd > 0.5 && !t.trad.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 0.8)) ting.push(klot('buske', q.x, q.z, q.art === 'tall' ? 0.2 : q.radie)) }
+      }
+      if (arstid === 'jul') for (const [nr, slag, x, z, matt] of PLATSER) if (slag !== 'marschall') ting.push(klot(slag, x, z, slag === 'gran' ? (nr ? matt * 0.3 : 2.1) : 0.4))
+      // Karten är en halv meter bred åt varje håll från sin mittpunkt. Några decimeter in i ett yvigt bladverk är som det ska
+      const { rutor } = nabart(b), igenom = ting.filter((t) => rutor.some(([x, z]) => Math.hypot(x - t.x, z - t.z) < 60 && t.d(x, z) < (/träd|buske|häck/.test(t.vad) ? 0.1 : 0.3)))
+      ok(!igenom.length, `${arstid} ${lage}: inget av ${ting.length} föremål går att köra igenom ${igenom.map((t) => `${t.vad} ${r1(t.x)}, ${r1(t.z)}`).join('  ')}`)
+      const naer = ([x, z], m) => ting.some((t) => t.d(x, z) < m), i66 = (x, z) => { const { x: x0, z: z0, rotY } = Ba.RAM66, X = (x - x0) * Math.cos(rotY) - (z - z0) * Math.sin(rotY), Z = (x - x0) * Math.sin(rotY) + (z - z0) * Math.cos(rotY); return X > -30 && X < 32 && Z > -45 && Z < 22 }
+      const osynliga = [...b.stolpar.filter((s) => s.slag !== 'skylt').map((s) => [s.slag, [s.x, s.z]]), ...b.vaggar.filter((w) => !/hus|halm|grans/.test(w.slag)).flatMap((w) => [0.1, 0.5, 0.9].map((t) => [w.slag, [w.a[0] + (w.b[0] - w.a[0]) * t, w.a[1] + (w.b[1] - w.a[1]) * t]]))].filter(([, p]) => !i66(...p) && !naer(p, 0.05))
+      ok(!osynliga.length, `${arstid} ${lage}: allt man krockar med syns ${osynliga.map(([s, p]) => `${s} ${p.map(r1)}`).join('  ')}`)
     }
   },
   /** Samma mått som världen ritar. */
@@ -691,11 +708,10 @@ const korsar = (ax, az, bx, bz, w) => { const s = (px, pz, qx, qz, x, z) => (qx 
 const husen = () => {
   const { x, z, rotY } = Ba.RAM66, c = Math.cos(rotY), s = Math.sin(rotY), ut = [], ram = (nr, p, o, ex, ez) => ut.push({ nr, marg: 0, p: p.map(([X, Z]) => [o[0] + X * ex[0] + Z * ez[0], o[1] + X * ex[1] + Z * ez[1]]) }), lada = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
   for (const X of [[-3.82, 9.97], [18.03, 28]]) ram(X[0] < 0 ? 66 : 64, lada(...X, -10.39, 0), [x, z], [c, -s], [s, c])
-  const g = gata ? (Array.isArray(gata) ? gata : [gata]) : [JSON.parse(readFileSync(resolve(rot, 'data/gata.json'), 'utf8'))]
-  for (const h of g.flatMap((q) => [...(q.husA ?? []), ...(q.husB ?? [])])) if (![64, 66, 68].includes(h.nr)) {
-    if (h.plats) { const { o, ex, ez, s } = h.plats, e = ex.map((v) => v * s); ram(h.nr, lada(0, 9.97, -10.39, 0), o, e, ez); if (h.garage?.slag === 'garage') ram(h.nr, lada(h.garage.X0, 0, h.garage.Z0, h.garage.Z1), o, e, ez) }
-    for (const d of h.delar ?? []) if (!['carport', 'entré'].includes(d.anvandning)) ut.push({ nr: h.nr, marg: 0, p: d.poly })
+  for (const h of gata0.husA) if (![64, 66, 68].includes(h.nr)) {
+    const { o, ex, ez, s } = h.plats, e = ex.map((v) => v * s); ram(h.nr, lada(0, 9.97, -10.39, 0), o, e, ez); if (h.garage?.slag === 'garage') ram(h.nr, lada(h.garage.X0, 0, h.garage.Z0, h.garage.Z1), o, e, ez)
   }
+  for (const f of husB) for (const d of f.delar) for (const r of d.rum) ut.push({ nr: f.hus.nr, marg: 0, p: ruta(r).map((p) => tillVarlden(f.ram, p)) })
   const har = new Set([64, 66, 68, ...ut.map((h) => h.nr)])
   return [...ut, ...karta0.byggnader.filter((h) => !har.has(h.nr ?? h.horTill)).map((h) => ({ nr: h.nr ?? h.horTill, p: h.kontur, marg: 0.5 }))]
 }

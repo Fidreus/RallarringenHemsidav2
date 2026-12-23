@@ -188,8 +188,7 @@ export const sopkarl = (n: Niva) => klar(n, (f) => {
   for (const s of [-1, 1]) f.svarv([[0, -0.03], [0.09, -0.03], [0.105, -0.018], [0.105, 0.018], [0.09, 0.03], [0, 0.03]], seg, svart, flytt(s * 0.2, 0.105, 0.25, 0, 0, PI / 2))
   f.bild(0.28, 0.2, RUTA.klister, flytt(0, 0.62, -0.293, 0.075, PI), { farg: 0xffffff, grov: 0.4 })
 })
-/** Utan hatt. Hatten är en egen form så att den kan flyga för sig. */
-export const snogubbe = (n: Niva) => klar(n, (f) => {
+const gubbe = (f: Form, n: Niva, armar: readonly number[]) => {
   const s: Yta = { farg: SNO, grov: 0.9, slag: SLAG.papper }, kol: Yta = { farg: 0x17181b, grov: 0.55 }, kvist: Yta = { farg: 0x4a3222, grov: 0.9, slag: SLAG.tra }, d = valj(n, 1, 3, 3), k = 0, h = HALVHOJD.snogubbe
   f.bas = flytt(0, -h, 0)
   f.klot(0.47, d, flytt(0, 0.4, 0), s, bula(1, 0.05), markskugga(0, 0.5, 0.3)); f.klot(0.35, n ? 2 : 1, flytt(0.01, 0.98, 0), s, bula(2, 0.05), markskugga(0.66, 0.95, 0.25)); f.klot(0.25, n ? 2 : 1, flytt(0, 1.42, 0), s, bula(5, 0.04), markskugga(1.2, 1.4, 0.2))
@@ -198,7 +197,7 @@ export const snogubbe = (n: Niva) => klar(n, (f) => {
   if (n) for (let q = 0; q < 5; q++) { const a = (q - 2) * 0.32; f.klot(0.018, k, flytt(sin(a) * 0.13, 1.335 + (1 - cos(a)) * 0.16, -0.225 + Math.abs(a) * 0.03), kol) }
   for (const [y, z] of [[1.13, -0.31], [0.98, -0.355], [0.83, -0.33]]) f.klot(0.03, k, flytt(0.01, y, z), kol)
   f.svarv([[0, 0], [0.036, 0.004], [0.032, 0.07], [0.018, 0.17], [0, 0.23]], valj(n, 5, 7, 9), { farg: 0xe8761f, grov: 0.6 }, flytt(0, 1.42, -0.225, -PI / 2 - 0.08))
-  for (const q of [-1, 1]) {
+  for (const q of armar) {
     const b = (x: number, y: number, z: number) => v3(q * x, y, z)
     f.ror([b(0.3, 1.02, 0), b(0.5, 1.14, -0.05), b(0.72, 1.32 + q * 0.06, -0.09)], (t) => 0.02 * (1 - t * 0.55), valj(n, 3, 4, 5), kvist)
     if (n) for (const [y, z] of [[1.42, -0.16], [1.36, 0.02]]) f.ror([b(0.62, 1.24 + q * 0.04, -0.075), b(0.76, y + q * 0.06, z)], 0.009, 3, kvist)
@@ -207,13 +206,24 @@ export const snogubbe = (n: Niva) => klar(n, (f) => {
   f.ror(Array.from({ length: N + 1 }, (_, q) => { const a = (q / N) * PI * 2; return v3(sin(a) * 0.235, 1.235 + cos(a) * 0.018, cos(a) * 0.235) }), 0.06, valj(n, 4, 6, 7), halsduk, { platt: 1.25 })
   f.lada(0.11, 0.36, 0.035, flytt(0.13, 1.05, -0.34, -0.12, -0.2, 0.12), halsduk, 0.012)
   if (n) f.lada(0.112, 0.05, 0.037, flytt(0.148, 0.93, -0.352, -0.12, -0.2, 0.12), { ...halsduk, farg: FARG.gradd }, 0.012)
-})
-/** Origo i brättets mitt. På gubben sitter den 1,63 m över marken. */
-export const hatt = (n: Niva) => klar(n, (f) => {
+}
+const hattform = (f: Form, n: Niva) => {
   const filt: Yta = { farg: 0x25262c, grov: 0.85, slag: SLAG.papper }, seg = valj(n, 7, 14, 18)
   f.svarv([[0, -0.012], [0.25, -0.012], [0.262, 0], [0.25, 0.012], [0.165, 0.016]], seg, filt)
   f.svarv([[0.162, 0.014], [0.162, 0.07]], seg, { farg: 0xb5201d, grov: 0.8 })
   f.svarv([[0.158, 0.07], [0.168, 0.25], [0.155, 0.268], [0, 0.262]], seg, filt)
+}
+/** Utan hatt. Hatten är en egen form så att den kan flyga för sig: origo i brättets mitt, 1,63 m över marken. */
+export const snogubbe = (n: Niva) => klar(n, (f) => gubbe(f, n, [-1, 1]))
+export const hatt = (n: Niva) => klar(n, (f) => hattform(f, n))
+/** Den som vinkar vid starten (gast.ts): med hatt men utan höger arm. Armen har origo i axeln och pekar längs x, med en vante ytterst. */
+export const vinkgubbe = (n: Niva) => klar(n, (f) => { gubbe(f, n, [-1]); f.bas = flytt(0.01, 1.63 - HALVHOJD.snogubbe, 0.02, 0, 0, -0.1); hattform(f, n) })
+export const vinkarm = (n: Niva) => klar(n, (f) => {
+  const vante: Yta = { farg: 0xb5201d, grov: 0.95, slag: SLAG.papper }
+  f.ror([v3(-0.1, -0.03, 0), v3(0.2, 0.06, 0), v3(0.46, 0.06, -0.02)], (t) => 0.024 * (1 - t * 0.45), valj(n, 3, 5, 6), { farg: 0x4a3222, grov: 0.9, slag: SLAG.tra })
+  f.klot(0.1, valj(n, 1, 2, 3), flytt(0.55, 0.065, -0.02), vante, (p) => { p.z *= 0.6 })
+  f.klot(0.042, n ? 1 : 0, flytt(0.5, 0.165, -0.02), vante)
+  f.svarv([[0.05, -0.03], [0.075, -0.025], [0.075, 0.025], [0.05, 0.03]], valj(n, 6, 9, 12), { ...vante, farg: FARG.gradd }, flytt(0.45, 0.062, -0.02, 0, 0, PI / 2))
 })
 export const snobit = (n: Niva) => klar(n, (f) => f.klot(1, n ? 1 : 0, flytt(0, 0, 0), { farg: SNO, grov: 0.9, slag: SLAG.papper }, bula(9, 0.2)))
 

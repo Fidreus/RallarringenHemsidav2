@@ -9,6 +9,7 @@ import { Genomlyst, uVinter, vind, type N } from '../../vaxter/kort'
 import { TOMTER, hojd } from '../data'
 import { gronska } from '../mark'
 import { NARA66, tillRam } from '../mark/former'
+import { ovardat } from '../vall'
 
 const mix = mix0 as (...a: N[]) => N
 const RUTA = 2
@@ -83,9 +84,9 @@ export function skapaGras(kvalitet: Kvalitet) {
       const g = helt ? 1 : gronska(x, z)
       if (g < 0.12 + s * 0.75) continue
       // Bruset räknas i husramen, som markens matta, så att torra fläckar hamnar på samma ställen
-      const stort = brusCpu(1, Xr, Zr, 23), l0 = brusCpu(0, Xr, Zr, 3.7), s0 = brusCpu(0, Xr, Zr, 23), t0 = Math.min(1, Math.max(0, (stort * 0.55 + l0 * 0.5 - 0.45) / 0.4)), torrt = t0 * t0 * (3 - 2 * t0) * (tomt ? 0.3 : 0.5), ljus = (s0 * 0.35 + 0.82) * (0.74 + r() * 0.46)
-      const h = tomt ? 0.036 + 0.014 * r() + 0.012 * l0 : 0.045 + 0.035 * brusCpu(2, Xr, Zr, 9) + 0.025 * r() * r() + 0.012 * l0
-      for (let c = 0; c < 3; c++) { const a = [0.062, 0.115, 0.022][c], b = [0.105, 0.16, 0.036][c], e = a + (b - a) * l0; F.push(Math.min(255, Math.round((e + ([0.28, 0.25, 0.105][c] - e) * torrt) * ljus * [0.6, 0.72, 0.5][c] * 510))) }
+      const stort = brusCpu(1, Xr, Zr, 23), l0 = brusCpu(0, Xr, Zr, 3.7), s0 = brusCpu(0, Xr, Zr, 23), t0 = Math.min(1, Math.max(0, (stort * 0.55 + l0 * 0.5 - 0.45) / 0.4)), torrt = t0 * t0 * (3 - 2 * t0) * (tomt ? 0.3 : 0.5), ljus = (s0 * 0.35 + 0.82) * (0.74 + r() * 0.46), vilt = ovardat(x, z)
+      const h = tomt ? 0.036 + 0.014 * r() + 0.012 * l0 : 0.045 + 0.035 * brusCpu(2, Xr, Zr, 9) + 0.025 * r() * r() + 0.012 * l0 + vilt * (0.05 + 0.1 * r())
+      for (let c = 0; c < 3; c++) { const a = [0.062, 0.115, 0.022][c], b = [0.105, 0.16, 0.036][c], e = a + (b - a) * l0; F.push(Math.min(255, Math.round((e + ([0.28, 0.25, 0.105][c] - e) * Math.max(torrt, vilt * 0.8)) * ljus * [0.6, 0.72, 0.5][c] * 510))) }
       F.push(Math.round(Math.min(1, (h * (1 + (1 - g) * 1.1 * v)) / 0.2) * 255)); P.push(x, (h00 * (1 - u) + h10 * u) * (1 - w) + (h01 * (1 - u) + h11 * u) * w - 0.004, z, 0)
     }
     const n = P.length / 4

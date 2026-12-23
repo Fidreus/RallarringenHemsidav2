@@ -13,7 +13,7 @@ import { skapaTrad } from './trad'
 export async function skapaVaxter(ctx: Sammanhang): Promise<Del> {
   const grupp = new Group(), hus = placera66(new Group())
   grupp.add(hus)
-  const buskar = skapaBuskar(ctx.kvalitet)
+  const buskar = await skapaBuskar(ctx.kvalitet)
   const gras = skapaGras(ctx.kvalitet)
   // Kort för kort. Gräset frågar själv efter marknivån när det växer fram.
   lyft(buskar.grupp, niva)

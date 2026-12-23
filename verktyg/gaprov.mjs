@@ -49,7 +49,8 @@ const B = 1600, H = 900
 async function ny(vy = 'hela', hus = null) {
   const duk = Object.assign(new Mal(), { style: {}, ownerDocument: doc, clientWidth: B, clientHeight: H, upp: doc, setPointerCapture() {}, releasePointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: B, height: H }) })
   const kam = new PerspectiveCamera(45, B / H, 0.1, 600), lag = [], t = new Titta({ vy, hus, andrat: (l) => lag.push(l) })
-  t.starta({ kamera: kam, duk, lage, scen: new Scene(), varm: async () => {}, overtona: async (f) => f() })
+  const prov = { kamera: kam, duk, lage, scen: new Scene(), varm: async () => {}, overtona: async (f) => f() }
+  t.starta(prov); t.prov = prov
   await new Promise((r) => setTimeout(r)) // väggarna finns redan i minnet
   const pek = (type, x, y, ms = 0) => duk.dispatchEvent({ type, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientX: x, clientY: y, pageX: x, pageY: y, timeStamp: ms, preventDefault() {} })
   let storst = 0
@@ -105,23 +106,61 @@ for (const h of karta.hus) {
 }
 ok(sma < 6, `vid ${sma} hus går det inte att klicka sig bort från dörren`)
 {
-  const q = await ny('gatan'); q.t.gaPaGatan(); q.kor(5)
+  const q = await ny('hela'); q.t.gaPaGatan(); q.kor(5)
   const a = q.kam.position.clone()
   for (let i = 0; i < 60; i++) { q.hjul(-4); q.t.uppdatera(1 / 60) }
   q.kor(10); const l = a.distanceTo(q.kam.position)
   ok(l > 1 && l < 12, `en lätt svepning på styrplattan går ${l.toFixed(0)} m`)
   // Från en vy nere på gatan börjar man gå direkt
-  q.t.gaTill('gatan'); q.kor(8); const b = q.kam.position.clone(); q.tangent('keydown', 'KeyS'); q.kor(1.5); q.tangent('keyup', 'KeyS')
+  q.t.gaTill('langs'); q.kor(8); const b = q.kam.position.clone(); q.tangent('keydown', 'KeyS'); q.kor(1.5); q.tangent('keyup', 'KeyS')
   ok(b.distanceTo(q.kam.position) > 1.5, `S i en och en halv sekund från gatan flyttar bara ${b.distanceTo(q.kam.position).toFixed(1)} m`)
   // Skärmen vrids under åkningen ner
   q.t.gaTill('hela'); q.kor(8); q.t.gaPaGatan(); q.kor(1); q.kam.aspect = 0.5; q.kor(6)
   ok(q.kam.fov === 74, `bildvinkeln blev ${q.kam.fov} när skärmen vreds`)
   // Farten från ett drag får inte finnas kvar efter en åkning
-  q.kam.aspect = B / H; q.t.gaTill('gatan'); q.kor(8)
+  q.kam.aspect = B / H; q.t.gaTill(null, 66); q.kor(8)
   const ref = q.kam.position.clone()
   q.pek('pointerdown', 800, 400); for (let i = 1; i < 8; i++) { q.pek('pointermove', 800 + i * 40, 400, i * 16); q.t.uppdatera(1 / 60) } q.pek('pointerup', 1080, 400, 130)
-  q.t.gaTill('gatan'); q.kor(10)
+  q.t.gaTill(null, 66); q.kor(10)
   ok(ref.distanceTo(q.kam.position) < 0.05, `vyn glider ${ref.distanceTo(q.kam.position).toFixed(1)} m efter ett snabbt drag`)
+  q.t.stoppa()
+}
+// --- Den som följer någon ------------------------------------------------------------------------------------------
+{
+  // En låtsaskatt som går ett varv på gatan, tätt förbi häckar och bilar
+  const { hojd } = await server.ssrLoadModule('/src/varld/gata/hojd.ts'), vag = karta.vagar[0], katt = { id: 'sigge', namn: 'Sigge', hojd: 0.35, plats: { x: 0, y: 0, z: 0, yaw: 0 }, syns: true, finns: () => katt.syns, gor: () => 'Sigge går över gatan', intresse: () => 0.8 }
+  let s = 0
+  const ga = (dt) => {
+    s += dt * 1.1; let kvar = s, i = 0
+    for (;;) { const a = vag[i % vag.length], b = vag[(i + 1) % vag.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (kvar > l) { kvar -= l; i++; continue } const u = l ? kvar / l : 0, x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u; Object.assign(katt.plats, { x, z, y: hojd(x, z) + 0.2, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) }); break }
+  }
+  ga(0)
+  const q = await ny('hela'); q.t.prov.liv = { foljbara: [katt], tomte: null }
+  q.t.folj('sigge')
+  const mal = new Vector3(), fore = new Vector3(), rikt = new Vector3(), rikt0 = new Vector3(), dt = 1 / 30
+  let storst = 0, vridning = 0, langst = 0, lagst = 9, sned = 0
+  for (let i = 0; i < 30 * 200; i++) {
+    ga(dt); fore.copy(q.kam.position); q.t.uppdatera(dt); q.kam.getWorldDirection(rikt)
+    if (i > 300) { // åkningen dit är klar
+      mal.set(katt.plats.x, katt.plats.y, katt.plats.z)
+      storst = Math.max(storst, fore.distanceTo(q.kam.position) / dt); langst = Math.max(langst, mal.distanceTo(q.kam.position)); lagst = Math.min(lagst, q.over()); vridning = Math.max(vridning, (rikt.angleTo(rikt0) / dt) * 57.3); sned = Math.max(sned, rikt.angleTo(mal.sub(q.kam.position)) * 57.3)
+    }
+    rikt0.copy(rikt)
+  }
+  if (process.env.VISA) console.log(`följer: ${storst.toFixed(1)} m/s, vrider ${vridning.toFixed(0)}°/s, längst bort ${langst.toFixed(1)} m, lägst ${lagst.toFixed(2)} m, som mest ${sned.toFixed(0)}° fel`)
+  ok(storst < 9 && langst < 4.5 && lagst > 0.3 && sned < 12 && vridning < 120, `följer illa: ${storst.toFixed(1)} m/s, vrider ${vridning.toFixed(0)}°/s, längst bort ${langst.toFixed(1)} m, lägst ${lagst.toFixed(2)} m, som mest ${sned.toFixed(0)}° fel`)
+  // Besökaren vrider och zoomar utan att tappa den
+  const a = q.kam.position.clone().sub(mal.set(katt.plats.x, katt.plats.y, katt.plats.z)); q.pek('pointerdown', 800, 400); for (let i = 1; i < 12; i++) { q.pek('pointermove', 800 + i * 30, 400, i * 16); q.t.uppdatera(1 / 60) } q.pek('pointerup', 1160, 400, 200)
+  for (let i = 0; i < 20; i++) { q.hjul(120); q.t.uppdatera(1 / 60) } q.kor(1)
+  const c = q.kam.position.clone().sub(mal)
+  ok(q.lag.at(-1) === 'folj' && c.length() > a.length() * 1.4, `zoom ut från ${a.length().toFixed(1)} till ${c.length().toFixed(1)} m, läget är ${q.lag.at(-1)}`)
+  // Försvinner den stannar kameran, och "Livet på gatan" letar upp den igen
+  katt.syns = false; q.kor(0.2); ok(q.lag.at(-1) === 'fri', `läget är ${q.lag.at(-1)} när den som följs försvinner`)
+  katt.syns = true; q.t.gaTill('livet'); q.kor(1)
+  let dolda = 0, prov = 0, klipp = 0; const plats = q.kam.position.clone()
+  for (let i = 0; i < 30 * 120; i++) { ga(dt); q.t.uppdatera(dt); if (plats.distanceTo(q.kam.position) > 1) klipp++; plats.copy(q.kam.position); mal.set(katt.plats.x, katt.plats.y, katt.plats.z); if (i % 15 === 0) { prov++; if (g.fri(mal.x, mal.y, mal.z, plats.x, plats.y, plats.z) < 1) dolda++ } }
+  if (process.env.VISA) console.log(`livet: ${klipp} klipp på två minuter, dold ${dolda} av ${prov}`)
+  ok(klipp > 3 && klipp < 20 && dolda < prov * 0.12, `livet på gatan: ${klipp} klipp på två minuter, dold ${dolda} av ${prov} gånger`)
   q.t.stoppa()
 }
 console.log(`${lage}: ${vaggar.length} väggar, ${stolpar.length} stolpar och ${husytor.length} slutna rum räknades på ${rakna.toFixed(0)} ms (allt ${laddtid.toFixed(0)} ms). ${start} promenader, ${steg} steg, ${tidSteg.toFixed(3)} ms per steg, i snitt ${(sum / start).toFixed(0)} m, kortast ${minst.toFixed(1)} m.`)

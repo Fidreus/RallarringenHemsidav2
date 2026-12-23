@@ -220,6 +220,8 @@ export interface Lopp {
   hoppaOver(): void
   /** Det bästa varvet i den här omgången, om det slog `val.spoke`. */
   nyttSpoke(): Spoke | null
+  /** Så fort kan det som allra mest gå, i sekunder: ett varv, hela loppet och alla gömda bullar. Snabbare tider är fel. */
+  readonly minst: { varv: number; lopp: number; bullar: number }
 }
 
 export const STEG = 1 / 120

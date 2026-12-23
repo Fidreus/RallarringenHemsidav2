@@ -18,6 +18,7 @@ const VARLD = `import { PerspectiveCamera, Scene } from 'three/webgpu'
 export const harWebGL2 = () => true
 export class Varld {
   scen = new Scene(); kamera = new PerspectiveCamera(45, 1, 0.1, 600); duk = document.createElement('canvas'); takt = 60; fel = []; u = null
+  liv = { tomte: null, foljbara: [['sigge', 'Sigge', 'Sigge har satt sig mitt på vägen'], ['vegas', 'Vegas', 'Vegas kollar läget på 64:an'], ['skottare', 'Han på 7', 'Skottar taket'], ['traktor', 'Traktorn', 'Kaffepaus på 64'], ['nisse', 'En nisse', 'Kikar in genom ett fönster'], ['v70', 'V70:n', 'På väg hem']].map(([id, namn, gor], i) => ({ id, namn, plats: { x: -43 - i * 0.6, y: 0.2, z: i * 14 - 30, yaw: 0 }, hojd: 0.6, finns: () => true, gor: () => gor, intresse: () => 0.5 })) }
   static async skapa(val) {
     const v = new Varld(); v.lage = val.lage; v.kvalitet = val.kvalitet; window.__varld = v
     v.duk.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;background:' + (val.lage === 'jul' ? '#1c2a40' : '#7f8f6c')
@@ -58,12 +59,12 @@ async function oppna({ vag = '', ...o }) {
 }
 const matt = (s) => s.evaluate(() => {
   const r = (e) => { const b = e?.getBoundingClientRect(); return b && b.width ? [b.left, b.top, b.right, b.bottom] : null }
-  const rutor = Object.fromEntries(['.bild', '.rad', '.guide', '.guide-knapp', '.kors', '.bygger', '.karta'].map((q) => [q, r(document.querySelector(q))]))
+  const rutor = Object.fromEntries(['.bild', '.rad', '.guide', '.guide-knapp', '.kors', '.bygger', '.karta', '.foljlista', '.handelse'].map((q) => [q, r(document.querySelector(q))]))
   const text = (e) => (e.ariaLabel || e.textContent).trim().slice(0, 24)
   return {
     rutor,
     // Dag och Jul har en osynlig kant runt om att trycka på
-    sma: [...document.querySelectorAll('.rad button, .rad select, .hjalp button, .karta .knapp')].filter((e) => { const b = r(e); return b && b[3] - b[1] < 43.5 }).map(text),
+    sma: [...document.querySelectorAll('.rad button, .rad select, .hjalp button, .foljlista button, .karta .knapp')].filter((e) => { const b = r(e); return b && b[3] - b[1] < 43.5 }).map(text),
     kapat: [...document.querySelectorAll('.rad button, .guide li span, .guide h2')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map(text),
     ute: [...document.querySelectorAll('.rad *, .hjalp *')].filter((e) => !e.closest('.vyer') || e.matches('.vyer')).filter((e) => { const b = r(e); return b && (b[2] > innerWidth + 1 || b[0] < -1 || b[3] > innerHeight + 1 || b[1] < -1) }).map(text)
   }
@@ -71,7 +72,7 @@ const matt = (s) => s.evaluate(() => {
 const krockar = (a, b) => a && b && Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1
 async function granska(s, namn) {
   const m = await matt(s), q = m.rutor
-  for (const [a, b] of [['.guide', '.kors'], ['.guide-knapp', '.kors'], ['.guide', '.bygger'], ['.guide-knapp', '.bygger'], ['.kors', '.bygger'], ['.guide', '.rad'], ['.kors', '.rad']]) ok(!krockar(q[a], q[b]), `${namn}: ${a} ligger på ${b}`)
+  for (const [a, b] of [['.guide', '.kors'], ['.guide-knapp', '.kors'], ['.guide', '.bygger'], ['.guide-knapp', '.bygger'], ['.kors', '.bygger'], ['.guide', '.rad'], ['.kors', '.rad'], ['.foljlista', '.guide'], ['.foljlista', '.guide-knapp'], ['.foljlista', '.rad'], ['.handelse', '.guide'], ['.handelse', '.guide-knapp'], ['.handelse', '.foljlista'], ['.handelse', '.rad']]) ok(!krockar(q[a], q[b]), `${namn}: ${a} ligger på ${b}`)
   for (const [vad, l] of Object.entries({ 'för låg': m.sma, kapad: m.kapat, 'utanför skärmen': m.ute })) ok(!l.length, `${namn}: ${vad}: ${l.join(', ')}`)
   await s.screenshot({ path: `${mapp}/${namn.replaceAll(' ', '-')}.png` })
 }
@@ -88,6 +89,15 @@ for (const [w, h, finger] of [[1920, 1080, 0], [1440, 900, 0], [1280, 720, 0], [
   // Förloppet "Anpassar bilden" kommer upp medan kvaliteten byts
   await s.evaluate(() => { const p = document.createElement('p'); p.className = 'bygger'; p.innerHTML = '<span>Anpassar bilden till din dator</span><span>45 %</span>'; document.querySelector('.bild').append(p) })
   await granska(s, `${n} bygger`)
+  await s.evaluate(() => document.querySelector('.bild > p.bygger:last-child')?.remove())
+  if (await s.getByRole('button', { name: 'Sluta gå' }).isVisible()) await tryck('Sluta gå')
+  await tryck('Livet på gatan'); await s.waitForTimeout(1500)
+  ok((await s.locator('.handelse').textContent()).length > 4, `${n}: ingen mening om det som händer`)
+  await granska(s, `${n} livet`)
+  await tryck('Följ någon'); await s.waitForTimeout(300)
+  await granska(s, `${n} lista`)
+  await tryck('Vegas'); await s.waitForTimeout(300)
+  ok((await s.locator('.vyer [data-pa]').textContent()) === 'Följer Vegas' && !(await s.locator('.foljlista').count()), `${n}: följer inte Vegas`)
   await s.context().close()
 }
 {

@@ -9,6 +9,7 @@ import { textur } from '../texturer'
 import { T, brus, brusCpu, lut, upp, type Nod } from './brus'
 import { BAK66, HUSKROPPAR, NARA, STEN68, klamp, mjuk, sdHus, sdMur, sdPoly, sdRekt, sdSten, sdVag, type Pt } from './former'
 import { markhojd } from './hojd'
+import { plogfri } from './plogfri'
 
 // Kartan är tätare mitt på: styckvis linjär väg från meter till uv.
 const KX = [NARA.x0, -13, 19, NARA.x1], UX = [0, 0.07, 0.9, 1], KZ = [NARA.z0, -1.5, 20, NARA.z1], UZ = [0, 0.08, 0.98, 1]
@@ -55,7 +56,7 @@ function tjocklek(x: number, z: number, V: number, S: number, E: number, H: numb
   if (kvar < 1) t = t * kvar + (1 - kvar) * Math.max(0, 0.013 * (b1 - 0.36) + 0.009 * (brusCpu(2, x * 2.2, z * 0.6, 5) - 0.5) + 0.004 * (b3 - 0.4))
   smuts = (1 - kvar) * 0.3
   const v0 = (s - 0.27) / 0.24
-  if (v0 < 3) t += (0.12 + 0.15 * (b2 - 0.4)) * Math.exp(-v0 * v0) * mjuk(-0.1, 0.3, V) * mjuk(-0.05, 0.05, s)
+  let vall = v0 < 3 ? (0.12 + 0.15 * (b2 - 0.4)) * Math.exp(-v0 * v0) * mjuk(-0.1, 0.3, V) * mjuk(-0.05, 0.05, s) : 0
   // Gatan
   const kv = 1 - mjuk(-0.35, 0.02, V + 0.12 * (b2 - 0.5))
   if (kv > 0) {
@@ -69,15 +70,17 @@ function tjocklek(x: number, z: number, V: number, S: number, E: number, H: numb
     const pack = 0.012 + 0.022 * b1 * b1 + 0.02 * Math.max(0, b2 - 0.42) + 0.004 * b3, modd = 0.014 * klamp(kor * 3) * (1 - kor) * b2
     const g = (pack + modd) * (1 - kor * 0.55) * (1 - rand) - 0.0012 * rand + 0.004 * b3 * b2 * rand
     t = t * (1 - kv) + Math.max(0, g) * kv
+    vall *= 1 - kv
     smuts = smuts * (1 - kv) + kv * klamp(0.22 + 0.4 * b1 + 0.55 * kor)
   }
   // Plogvall, bruten vid infarter
   const vidMur = z > 5 && z < 8.5 && x > 0 && x < 13.6 ? 1 : 0, p = (V + (vidMur ? 0.3 : 0.1) + 0.25 * (b1 - 0.5)) / (vidMur ? 0.2 : 0.27)
   if (p > -2.6 && p < 2.6) {
     const h = Math.exp(-p * p) * (0.11 + 0.2 * klamp(b2 * 1.5 - 0.25) + 0.012 * b3) * (vidMur ? 0.62 : 1) * mjuk(0.15, 0.75, S)
-    t += h
+    vall += h
     if (h > 0.02) smuts = Math.max(smuts * 0.6, 0.12 + 0.3 * (b3 * 0.5 + b2 * 0.5) * klamp(-p + 0.9))
   }
+  t = plogfri(x, z, t, vall)
   if (E < 0.4) t *= 0.03 + 0.97 * mjuk(-0.35, 0.2, E + 0.35 * (b2 - 0.5))
   if (H < 0.8) t *= mjuk(0, 0.12, H) * (0.55 + 0.45 * mjuk(0.05, 0.7, H))
   // Föremål

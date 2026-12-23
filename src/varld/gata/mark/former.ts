@@ -119,6 +119,9 @@ function sdLinjer(lista: Bit[], x: number, z: number, fria: boolean) {
   return smin(ut, g, 2.4)
 }
 
+/** Meter till närmaste vägkant, 99 långt ifrån. Gångstigar räknas inte. */
+export const avstVag = (x: number, z: number) => sdLinjer(VAG.rutor.get(nyckel(Math.floor(x / RUTA), Math.floor(z / RUTA))) ?? [], x, z, false)
+
 // --- Kartan ----------------------------------------------------------------------------------------------------------------------
 /** Fälten. De sex första är markens sorter (resten är gräs), sedan skottat på vintern och under tak. */
 export const F = { asfalt: 0, marksten: 1, sten: 2, tra: 3, grus: 4, rabatt: 5, skottat: 6, tak: 7 } as const
@@ -154,10 +157,18 @@ export interface Karta {
   /** Hur mycket bredare snövallarna görs där nätet är glest. */
   grov: number
 }
+/** Marken och skogen runt om slutar i en cirkel. Bortom den ritar himlen landskapet (ljus/himmel.ts). */
+export const MITT: P2 = [25, 45], RADIE = 500
 const INRE = { x0: -112, x1: 166, z0: -58, z1: 186 }, YTTRE = { x0: -300, x1: 340, z0: -300, z1: 340 }
 
+/** Husen runt om byggs bara så här nära gatans egna hus (gata/husB/index.ts och runtom.ts), meter. Längre bort ligger gräs och skog i stället för tomma grunder. */
+export const RACKVIDD: Record<Kvalitet, number> = { lag: 80, mellan: 130, hog: 150 }
+const GATANS_HUS: P2[] = [...HUSA.map((h) => h.plats.o), ...HUSB.map(({ delar: [{ poly: p }] }): P2 => [(p[0][0] + p[2][0]) / 2, (p[0][1] + p[2][1]) / 2])]
+/** Meter till närmaste hus på gatan (världens koordinater). */
+export const avstGatan = (x: number, z: number) => Math.min(...GATANS_HUS.map((h) => Math.hypot(h[0] - x, h[1] - z)))
+
 /** Taken: fram till dem ligger snön, och innanför är marken torr. */
-export function takytor(): P2[][] {
+function takytor(kval: Kvalitet): P2[][] {
   const ut: P2[][] = []
   const egna = new Set([...HUSA, ...HUSB].map((h) => h.nr))
   for (const h of HUSA) {
@@ -169,7 +180,10 @@ export function takytor(): P2[][] {
   }
   for (const h of HUSB) for (const d of h.delar) ut.push(d.poly.map(iRam))
   for (const t of TOMTER) for (const b of t.bodar) ut.push(b.poly.map(iRam))
-  for (const b of karta.byggnader as { nr?: number; horTill?: number; kontur: number[][] }[]) if (!egna.has((b.nr ?? b.horTill)!)) ut.push(b.kontur.map(iRam))
+  for (const b of karta.byggnader as { nr?: number; horTill?: number; kontur: number[][] }[]) {
+    const mitt = (q: 0 | 1) => b.kontur.reduce((s, p) => s + p[q], 0) / b.kontur.length
+    if (!egna.has((b.nr ?? b.horTill)!) && avstGatan(mitt(0), mitt(1)) <= RACKVIDD[kval]) ut.push(b.kontur.map(iRam))
+  }
   return ut
 }
 
@@ -264,7 +278,7 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
   }
 
   // Husen har en smal grusremsa längs väggarna, som på gatan utanför nr 66
-  const tak = takytor()
+  const tak = takytor(kval)
   for (const t of tak) { mala(t, F.tak); yield }
   for (const t of tak) { mala(t, F.grus, 0, -0.12); yield }
   // Vägar som bara finns som linjer, sedan de avlästa ytorna i ritordning

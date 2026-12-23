@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import { spel, useSpel, type Resultat as Data } from '../lager'
+import type { Listslag } from '../topplista'
 import { FORARE } from '../typer'
 import { Pall } from './Affisch'
 import { Gomd, Portratt } from './Bilder'
 import { useMenystyrning } from './fokus'
 import { GOMDA, ORDNING, PLATSORD, SVAR, antal, skillnad, tidtext } from './text'
+import { Topplista, Toppruta } from './Topplista'
 
 function rubrik(r: Data) {
   if (r.lage === 'lopp') return r.tid === null ? 'Loppet är slut' : PLATSORD[r.plats]
@@ -20,15 +23,16 @@ function omRekordet({ bastaVarv, forra, rekord }: Data) {
 }
 
 export function Resultat() {
-  const r = useSpel((s) => s.resultat)
-  return r && <Blad r={r} />
+  const r = useSpel((s) => s.resultat), [topp, sattTopp] = useState<Listslag | null>(null), [last, sattLast] = useState(false)
+  if (topp) return <Topplista slag={topp} stang={() => { sattLast(true); sattTopp(null) }} />
+  return r && <Blad r={r} vila={last ? 0 : VILA} topp={sattTopp} />
 }
 
 /** Så länge tar arket inte emot tryck (ms). Den som sladdar över mållinjen har tummen på mellanslag, och ska hinna se hur det gick. */
 const VILA = 1200
 
-function Blad({ r }: { r: Data }) {
-  const ref = useMenystyrning<HTMLElement>(spel.tillMenyn, false, VILA), [a, b, c] = r.rader, lopp = r.lage === 'lopp', { prova } = r
+function Blad({ r, vila, topp }: { r: Data; vila: number; topp(slag: Listslag): void }) {
+  const ref = useMenystyrning<HTMLElement>(spel.tillMenyn, false, vila), [a, b, c] = r.rader, lopp = r.lage === 'lopp', { prova } = r
   const basta = r.varvtider.length ? Math.min(...r.varvtider) : null, forst = a?.tid ?? null
   return (
     <section ref={ref} className="rr-ark rr-resultat" aria-labelledby="rr-resultat">
@@ -38,6 +42,7 @@ function Blad({ r }: { r: Data }) {
           <h2 id="rr-resultat" className="rr-rubrik">{rubrik(r)}</h2>
           {r.stampel && <p className="rr-stampel">{r.stampel}</p>}
         </div>
+        <Toppruta oppna={topp} />
         {lopp && (
           <table className="rr-tabell">
             <caption>Så gick loppet, {SVAR[r.svarighet].toLowerCase()} svårighet</caption>

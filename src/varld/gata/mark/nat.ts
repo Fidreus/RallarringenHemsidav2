@@ -6,7 +6,8 @@ import { BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three/webgpu'
 import type { Kvalitet } from '../../typer'
 import { markhojd, niva } from '../../mark/hojd'
 import { hojd } from '../hojd'
-import { F, avstRekt, klamp, mjuk, urRam, type Hal, type Karta } from './former'
+import { ovardat, vallruta } from '../vall'
+import { F, MITT, RADIE, avstRekt, klamp, mjuk, urRam, type Hal, type Karta } from './former'
 import { lutningar, snotjocklek } from './sno'
 
 /** Husramens höjd: marken i världen, avläst i husramens koordinater. */
@@ -45,8 +46,8 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
   for (let j = nz - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) { const n = j * nx + i; if (i + 1 < nx) vagnara[n] = Math.min(vagnara[n], vagnara[n + 1] + 1); if (j + 1 < nz) vagnara[n] = Math.min(vagnara[n], vagnara[n + nx] + 1) }
   await paus()
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const n = j * nx + i, d = vagnara[n], ytter = avstRekt(x0 + i, z0 + j, inre) > 0
-    vill[n] = Math.min(vill[n], ytter ? (d < 1 ? (hog ? 8 : 16) : 32) : d < 9 ? (hog ? 2 : 4) : d < (hog ? 24 : 14) ? 4 : 8)
+    const n = j * nx + i, d = vagnara[n], ytter = avstRekt(x0 + i, z0 + j, inre) > 0, w = urRam(x0 + i + 0.5, z0 + j + 0.5)
+    vill[n] = Math.min(vill[n], ytter ? (d < 1 ? (hog ? 8 : 16) : 32) : d < 9 ? (hog ? 2 : 4) : d < (hog ? 24 : 14) ? 4 : 8, vallruta(w[0], w[1], hog))
   }
   /** Minsta önskade ruta och alla ytslag inom en stor ruta. */
   const samla = (X: number, Z: number, s: number): [number, number] => {
@@ -74,8 +75,9 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
   }
   const inuti = (L: number, i: number, j: number) => { const s = sida(L), X = i * s - HALV, Z = j * s - HALV; return X >= hal.x0 && X + s <= hal.x1 && Z >= hal.z0 && Z + s <= hal.z1 }
   const i_ = (L: number, i: number, j: number, r: Hal, helt: boolean) => { const s = sida(L), X = i * s - HALV, Z = j * s - HALV; return helt ? X >= r.x0 && X + s <= r.x1 && Z >= r.z0 && Z + s <= r.z1 : X < r.x1 && X + s > r.x0 && Z < r.z1 && Z + s > r.z0 }
-  /** Rutan ritas inte: den ligger i hålet och inte i någon lapp. */
-  const bort = (L: number, i: number, j: number) => inuti(L, i, j) && !LAPPAR.some((r) => i_(L, i, j, r, false))
+  const utom = (L: number, i: number, j: number) => { const s = sida(L), X = i * s - HALV, Z = j * s - HALV; return Math.hypot(klamp(MITT[0], X, X + s) - MITT[0], klamp(MITT[1], Z, Z + s) - MITT[1]) > RADIE - 15 }
+  /** Rutan ritas inte: den ligger bortom skogen, eller i hålet och inte i någon lapp. */
+  const bort = (L: number, i: number, j: number) => utom(L, i, j) || inuti(L, i, j) && !LAPPAR.some((r) => i_(L, i, j, r, false))
   const ko: [number, number, number][] = []
   const lagg = (L: number, i: number, j: number) => {
     if (bort(L, i, j)) return
@@ -145,7 +147,9 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
     const ax = (hojdRam(X - e, Z) - hojdRam(X + e, Z)) / (2 * e), az = (hojdRam(X, Z - e) - hojdRam(X, Z + e)) / (2 * e), l = Math.sqrt(ax * ax + az * az + 1)
     nor[v * 3] = ax / l; nor[v * 3 + 1] = 1 / l; nor[v * 3 + 2] = az / l
     lutningar(k, X, Z, sno, v * 4)
-    sno[v * 4 + 3] = vildmark(k, X, Z)
+    // På vallen växer gräset fritt: där går talet upp till 2
+    const w = ovardat(...urRam(X, Z))
+    sno[v * 4 + 3] = w ? vildmark(k, X, Z) * (1 - w) + 2 * w : vildmark(k, X, Z)
   }
   const P = new BufferAttribute(pos, 3), Nn = new BufferAttribute(nor, 3), Sn = new BufferAttribute(sno, 4)
   const gor = (b: number) => idx.slice(b * 4, b * 4 + 4).filter((i) => i.length).map((i) => {

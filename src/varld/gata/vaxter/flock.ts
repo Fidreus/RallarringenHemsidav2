@@ -1,5 +1,5 @@
 /** Håller reda på alla exemplar av varje kloss: vilka som syns, hur täta de ska vara på sitt avstånd, och skriver dem till ritbuffertarna när kameran flyttats. */
-import { BufferGeometry, DynamicDrawUsage, Frustum, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, type MeshStandardNodeMaterial, Sphere, Vector3, type Camera } from 'three/webgpu'
+import { BufferGeometry, Frustum, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, type MeshStandardNodeMaterial, Sphere, Vector3, type Camera } from 'three/webgpu'
 import { SKUGGLAGER } from '../../miljo'
 import { uVinter } from '../../vaxter/kort'
 import { MJUK } from './material'
@@ -7,7 +7,7 @@ import type { Kloss } from './moduler'
 
 const TAL = 16
 /** Så många extra trianglar det får kosta att spara ett ritanrop. */
-const IHOP = 2000
+const IHOP = 5000
 export interface Avstand {
   /** Alla kort ritas inom så många meter. */
   nara: number
@@ -42,7 +42,7 @@ export class Flock {
     const n = data.length / TAL
     if (!n) return
     const buffert = (andel: number, niva: number): Buff => {
-      const data = new InstancedInterleavedBuffer(new Float32Array(n * TAL), TAL); data.setUsage(DynamicDrawUsage)
+      const data = new InstancedInterleavedBuffer(new Float32Array(n * TAL), TAL) // inte DynamicDrawUsage: då skickar three hela bufferten till grafikkortet varje bild
       const antal = Math.min(k.antal, Math.ceil(k.antal * andel)), o = nat(k.kort, data, 0, antal * 6, this.kort), w = k.ved
       const vn = w && Math.min(w.niva.length - 1, niva + this.grovt), v = w && nat(w.g, data, w.niva.slice(0, vn).reduce((a, b) => a + b, 0), w.niva[vn!], this.ved)
       this.grupp.add(o); if (v) this.grupp.add(v)

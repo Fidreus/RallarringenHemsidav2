@@ -73,7 +73,7 @@ const bild = (s, n) => s.screenshot({ path: `${mapp}/${n}.png` })
 
 try {
   if (bara !== 'mobil') {
-  const s = await oppna({ vag: '?prov' })
+  const s = await oppna({ vag: '?lage=dag&prov' })
   await steg('laddskärmen visar förlopp', async () => {
     await s.waitForFunction(() => Number(document.querySelector('.forlopp')?.getAttribute('aria-valuenow')) > 12)
     await bild(s, '1-laddar')
@@ -91,14 +91,19 @@ try {
     await stilla(s)
     return (await s.locator('.vyer [aria-pressed=true]').count()) === 0
   })
-  for (const namn of ['Entrén', 'Uppfarten', 'Från ovan', 'Från gatan']) {
-    await steg(`vy: ${namn}`, async () => {
-      const a = await kamera(s)
-      await s.getByRole('button', { name: namn }).click()
-      const b = await stilla(s)
-      await bild(s, `2-${namn.toLowerCase().replace(/[^a-z]/g, '')}`)
-      return avstand(a, b) > 1 && (await s.locator('.vyer [aria-pressed=true]').textContent()) === namn ? `flyttad ${avstand(a, b).toFixed(1)} m` : false
-    })
+  // Åkturerna rör sig av sig själva: vänta tills kameran är framme och se att den åker vidare
+  const akt = async (sida, namn, fil) => {
+    const a = await kamera(sida)
+    await sida.getByRole('button', { name: namn }).click()
+    await sida.waitForTimeout(6500)
+    const c = await kamera(sida)
+    await bild(sida, fil)
+    await sida.waitForTimeout(2500)
+    const d = await kamera(sida)
+    return avstand(a, c) > 1 && avstand(c, d) > 0.2 && (await sida.locator('.vyer [aria-pressed=true]').textContent()) === namn ? `flyttad ${avstand(a, c).toFixed(1)} m, åker ${(avstand(c, d) / 2.5).toFixed(1)} m/s` : false
+  }
+  for (const namn of ['Längs gatan', 'Över taken', 'Hela gatan']) {
+    await steg(`åktur: ${namn}`, () => akt(s, namn, `2-${namn.toLowerCase().replace(/[^a-z]/g, '')}`))
   }
   await steg('piltangenterna går framåt, i ögonhöjd', async () => {
     const a = await kamera(s)
@@ -143,7 +148,10 @@ try {
     return s.getByRole('button', { name: 'Gå på gatan' }).isVisible()
   })
   await steg('kameran går aldrig under marken eller in i huset', async () => {
-    await s.getByRole('button', { name: 'Entrén' }).click()
+    await s.getByRole('button', { name: 'Hitta ditt hus' }).click()
+    await s.locator('.karta').waitFor()
+    await s.getByRole('button', { name: 'Nummer 40', exact: true }).click()
+    await s.keyboard.press('Escape')
     await stilla(s)
     const r = await s.locator('.duk').boundingBox()
     await s.mouse.move(r.x + r.width / 2, r.y + r.height / 2)
@@ -156,14 +164,14 @@ try {
     await s.locator('.vaxel label', { hasText: 'Jul' }).click()
     await lugn(s)
     await bild(s, '4-jul')
-    return (await s.evaluate(() => location.search)).includes('lage=jul') && (await s.getByRole('button', { name: 'Granen' }).isVisible())
+    return (await s.evaluate(() => document.documentElement.dataset.lage)) === 'jul' && (await s.getByRole('button', { name: 'Runt granen' }).isVisible())
   })
-  await steg('vy: Granen', async () => { await s.getByRole('button', { name: 'Granen' }).click(); await stilla(s); await bild(s, '5-granen'); return s.url().includes('vy=granen') })
+  await steg('åktur: Runt granen', () => akt(s, 'Runt granen', '5-granen'))
   await steg('tillbaka till dag flyttar från granen', async () => {
     await s.locator('.vaxel input[value=jul]').focus()
     await s.keyboard.press('ArrowLeft')
     await lugn(s)
-    return (await s.locator('.vyer [aria-pressed=true]').textContent()) === 'Från gatan'
+    return (await s.locator('.vyer [aria-pressed=true]').textContent()) === 'Hela gatan'
   })
   await steg('byte av bildkvalitet', async () => {
     const nu = await s.evaluate(() => window.__varld.kvalitet), ny = nu === 'lag' ? 'mellan' : 'lag'
@@ -241,13 +249,13 @@ try {
   }
 
   if (bara !== 'dator') {
-  const m = await oppna({ vag: '?lage=jul&vy=entre&prov', viewport: { width: 375, height: 740 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })
-  await steg('mobil: länk till jul och entrén, utan inledande åkning', async () => {
+  const m = await oppna({ vag: '?lage=jul&vy=langs&prov', viewport: { width: 375, height: 740 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })
+  await steg('mobil: länk till jul och Längs gatan, stilla för den som valt mindre rörelse', async () => {
     await klar(m)
     const a = await kamera(m)
     await m.waitForTimeout(1200)
     await bild(m, '10-mobil')
-    return avstand(a, await kamera(m)) < 0.01 && (await m.locator('.vyer [aria-pressed=true]').textContent()) === 'Entrén'
+    return avstand(a, await kamera(m)) < 0.01 && (await m.locator('.vyer [aria-pressed=true]').textContent()) === 'Längs gatan'
   })
   await steg('mobil: inget sticker ut i sidled och knapparna är minst 44 px höga', async () => m.evaluate(() => {
     const ute = [...document.querySelectorAll('.rad *')].filter((e) => { if (e.closest('.vyer') && !e.matches('.vyer')) return false // går att dra i sidled
@@ -268,7 +276,7 @@ try {
     await bild(m, '11-mobil-gar')
     await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     const b = await stilla(m)
-    await m.getByRole('button', { name: 'Entrén' }).tap()
+    await m.getByRole('button', { name: 'Över taken' }).tap()
     await stilla(m)
     return avstand(a, b) > 0.8 ? `gick ${avstand(a, b).toFixed(1)} m` : false
   })

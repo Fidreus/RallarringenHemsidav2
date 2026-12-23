@@ -16,6 +16,7 @@ import { slump } from '../../../varld/slump'
 import type { Kvalitet, Lage } from '../../../varld/typer'
 import { STEG, type Bana, type Bilddel, type Handelse, type Kart, type Lopp } from '../typer'
 import { FASTEN } from './kart'
+import { snodjup } from './snodjup'
 
 const T = TSL as any // eslint-disable-line -- samma som i mark/brus.ts: läsbara uttryck, kontrolleras när shadern byggs
 type Nod = any // eslint-disable-line
@@ -258,13 +259,13 @@ function gnistmarkor(uT: Nod) {
   return m
 }
 
-/** Lågor ur avgasrören och sken vid hjulen. Skrivs om varje bild. iA plats+längd, iB riktning+bredd, iC färg+form, iD frö. */
+/** Lågor ur avgasrören och sken vid hjulen. Skrivs om varje bild. iA plats+längd, iB riktning+bredd (platt sken: markens lutning i x och z), iC färg+form, iD frö. */
 function eldmaterial(uT: Nod) {
   const m = forgangrad(new MeshBasicNodeMaterial()), A = attr('iA'), B = attr('iB'), C = attr('iC'), D = attr('iD')
   const av = T.cameraPosition.sub(A.xyz), laga = T.step(C.w, 0.5), platt = T.step(1.5, C.w), u = g.x, v = g.y
   const sida = T.cross(B.xyz, av).normalize(), svaj = uT.mul(31).add(D.x.mul(40)).sub(u.mul(5)).sin().mul(0.6).add(uT.mul(57).add(D.x.mul(17)).sub(u.mul(9)).sin().mul(0.4)).mul(u.mul(u)).mul(0.16)
   const rok = B.xyz.mul(u.sub(0.04).mul(A.w)).add(sida.mul(v.add(svaj)).mul(B.w))
-  const sken = T.mix(skarm(u.mul(2).sub(1).mul(B.w), v.mul(B.w)), T.vec3(u.mul(2).sub(1).mul(B.w), 0, v.mul(B.w)), platt)
+  const a = u.mul(2).sub(1).mul(B.w), b = v.mul(B.w), sken = T.mix(skarm(a, b), T.vec3(a, a.mul(B.x).add(b.mul(B.z)), b), platt)
   m.positionNode = A.xyz.add(T.mix(sken, rok, laga))
   const q = varm(T.vec2(u, v)), vL = varm(laga), fro = varm(D.x)
   // Lågan: vit kärna, gul mitt, färgad kant, med flikar som rinner bakåt.
@@ -398,8 +399,8 @@ export function skapaEffekter(val: EffektVal): Effekter {
 
   // Färdiga smällar --------------------------------------------------------------------------------------
   const marken = (): Farg => (jul ? SNO : ROK)
-  /** Markens höjd under karten. Snön ligger ett par centimeter ovanpå asfalten och en decimeter på gräset. */
-  const golv = (k: Kart, bana: Bana) => (k.luft ? Math.min(k.y, bana.hojd(k.x, k.z)) : k.y) + (!jul ? 0 : k.underlag === 'gras' || k.underlag === 'rabatt' ? 0.1 : 0.03)
+  /** Markens höjd under karten, uppe på snön. */
+  const golv = (k: Kart, bana: Bana) => (k.luft ? Math.min(k.y, bana.hojd(k.x, k.z)) : k.y) + snodjup(k.x, k.z) + (jul ? 0.02 : 0)
   /** n tussar i en krans utåt. */
   function krans(n: number, x: number, y: number, z: number, fart: number, upp: number, r1: number, liv: number, tat: number, f: Farg) {
     const v0 = rnd() * TAU
@@ -465,9 +466,14 @@ export function skapaEffekter(val: EffektVal): Effekter {
     elden++
     d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = langd; d[o + 4] = dx; d[o + 5] = dy; d[o + 6] = dz; d[o + 7] = bredd; d[o + 8] = r; d[o + 9] = gr; d[o + 10] = b; d[o + 11] = form; d[o + 12] = fro
   }
+  /** Sken på marken. Det följer lutningen, annars skär snövallen och gatans bombering av det i en rak kant. */
+  function skenPaMark(bana: Bana, x: number, z: number, bredd: number, r: number, gr: number, b: number) {
+    const h = (a: number, c: number) => bana.hojd(x + a, z + c) + snodjup(x + a, z + c), e = bredd * 0.6, x0 = h(-e, 0), x1 = h(e, 0), z0 = h(0, -e), z1 = h(0, e)
+    sattEld(x, Math.max(h(0, 0), (x0 + x1) / 2, (z0 + z1) / 2) + (jul ? 0.05 : 0.02), z, 0, (x1 - x0) / (2 * e), 0, (z1 - z0) / (2 * e), bredd, r, gr, b, 2, 0)
+  }
 
   function kor(k: Kart, i: number, bana: Bana, dt: number, alfa: number, egen: boolean) {
-    const bak = (1 - alfa) * STEG, x = k.x - k.vx * bak, y = k.y - k.vy * bak, z = k.z - k.vz * bak
+    const bak = (1 - alfa) * STEG, x = k.x - k.vx * bak, z = k.z - k.vz * bak, y = k.y - k.vy * bak + snodjup(x, z)
     const fx = -Math.sin(k.rikt), fz = -Math.cos(k.rikt), hx = -fz, hz = fx // framåt och höger
     const avst = Math.hypot(x - kamera.position.x, z - kamera.position.z)
     const fart = Math.hypot(k.vx, k.vz), glid = k.vx * hx + k.vz * hz, bakhx = x - fx * FASTEN.bakhjul.z, bakhz = z - fz * FASTEN.bakhjul.z
@@ -477,7 +483,7 @@ export function skapaEffekter(val: EffektVal): Effekter {
     const slir = k.luft ? 0 : klamp(Math.max(k.sladd ? 0.55 + klamp(Math.abs(glid) / 9) * 0.45 : 0, (Math.abs(glid) - 1.6) / 4, k.snurr > 0 ? klamp(fart / 5) : 0, spinn))
     // Spår: gummi bara när det glider, i snö och mjuk mark hela tiden.
     const slag = jul ? 1 : hart ? 0 : 2, tryck = k.luft ? 0 : slag === 1 ? klamp(0.5 + slir * 0.5) * klamp(fart * 2) : slag === 0 ? slir * 0.8 : (k.underlag === 'gras' ? 0.45 : 0.6) + slir * 0.3
-    if (avst < 90) sparstycke(i, bakhx, y + (jul ? (hart ? 0.034 : 0.13) : 0.004), bakhz, hx * FASTEN.bakhjul.x, hz * FASTEN.bakhjul.x, tryck, slag)
+    if (avst < 90) sparstycke(i, bakhx, y + (jul ? 0.034 : 0.004), bakhz, hx * FASTEN.bakhjul.x, hz * FASTEN.bakhjul.x, tryck, slag)
     if (avst > 60) return
     const tat = (avst > 28 ? 0.45 : 1) * mangd * (egen ? 1 : 0.7)
 
@@ -511,7 +517,7 @@ export function skapaEffekter(val: EffektVal): Effekter {
       if (niva) {
         const puls = 0.75 + 0.25 * Math.sin(tid * 34 + i), s = (niva === 2 ? 0.5 : 0.55) * puls
         for (let sida = -1; sida < 2; sida += 2) sattEld(bakhx + hx * sida * (FASTEN.bakhjul.x + 0.04), mark + 0.1, bakhz + hz * sida * (FASTEN.bakhjul.x + 0.04), 0, 0, 1, 0, niva === 2 ? 0.42 : 0.34, f[0] * s, f[1] * s, f[2] * s, 1, 0)
-        sattEld(bakhx, mark + 0.02, bakhz, 0, 0, 1, 0, 1.25, f[0] * 0.09 * puls, f[1] * 0.09 * puls, f[2] * 0.09 * puls, 2, 0)
+        skenPaMark(bana, bakhx, bakhz, 1.25, f[0] * 0.09 * puls, f[1] * 0.09 * puls, f[2] * 0.09 * puls)
       }
     }
 
@@ -525,7 +531,7 @@ export function skapaEffekter(val: EffektVal): Effekter {
       }
       sattEld(x - fx * 1.3, y + 0.42, z - fz * 1.3, 0, 0, 1, 0, 0.75, 0.6 * s, 0.24 * s, 0.05 * s, 1, 0)
       const sken = s * klamp(1 - over * 0.8) // bleknar när karten lyfter
-      if (sken > 0) sattEld(x - fx * 1.4, mark + 0.02, z - fz * 1.4, 0, 0, 1, 0, 1.7 + over, 0.55 * sken, 0.2 * sken, 0.035 * sken, 2, 0)
+      if (sken > 0) skenPaMark(bana, x - fx * 1.4, z - fz * 1.4, 1.7 + over, 0.55 * sken, 0.2 * sken, 0.035 * sken)
       kvarOvrigt[i] = Math.min(3, kvarOvrigt[i] + 22 * tat * dt)
       while (kvarOvrigt[i] >= 1) { kvarOvrigt[i]--; const sida = rnd() < 0.5 ? -1 : 1; nyGnista(x + hx * sida * FASTEN.avgas.x - fx * 1.3, y + FASTEN.avgas.y, z + hz * sida * FASTEN.avgas.x - fz * 1.3, k.vx * 0.55 + ro(), 0.5 + rnd() * 1.4, k.vz * 0.55 + ro(), 0.25 + rnd() * 0.3, 0.009, 0.03, ORANGE, 0.5 + rnd() * 0.5, mark, 2, 2) }
     } else if (k.fika > 0) {
@@ -560,7 +566,7 @@ export function skapaEffekter(val: EffektVal): Effekter {
     if (h.typ === 'rakna') return
     const k = hitta(lopp, h.kart), i = lopp.karts.indexOf(k!) % PLATSER
     if (!k) return
-    const { x, y, z } = k, fx = -Math.sin(k.rikt), fz = -Math.cos(k.rikt), egen = k.id === spelare, mark = golv(k, lopp.bana)
+    const { x, z } = k, y = k.y + snodjup(x, z), fx = -Math.sin(k.rikt), fz = -Math.cos(k.rikt), egen = k.id === spelare, mark = golv(k, lopp.bana)
     switch (h.typ) {
       case 'rivstart':
         if (h.lyckad) { krans(7, x - fx * 0.7, y, z - fz * 0.7, 1.8, 0.7, 0.8, 0.9, 0.5, marken()); gnistsmall(14, x - fx, y + 0.3, z - fz, -fx * 3, -fz * 3, 1.5, 1.6, ORANGE, 0.8, mark) } else hjulspinn[i] = 0.9
@@ -647,7 +653,7 @@ export function skapaEffekter(val: EffektVal): Effekter {
   function skjut(lopp: Lopp, sida: number, id: number) {
     const { punkter, langd } = lopp.bana, k = id < 0 ? null : hitta(lopp, id), s = k ? k.s + 5 + Math.hypot(k.vx, k.vz) * 0.8 : 0
     const p = punkter[Math.floor(s / (langd / punkter.length)) % punkter.length], ut = sida * klamp(sida < 0 ? p.vanster : p.hoger, 1.8, 3.6), x = p.x - p.tz * ut, z = p.z + p.tx * ut
-    const mark = lopp.bana.hojd(x, z) + (jul ? 0.06 : 0)
+    const mark = lopp.bana.hojd(x, z) + snodjup(x, z) + (jul ? 0.02 : 0)
     konfetti(k ? 58 : 20, x, mark + 0.5, z, p.tz * sida * 7.5 + p.tx * 2, 19, p.tz * 2 - p.tx * sida * 7.5, 3.6, mark)
     krans(3, x, mark, z, 0.8, 1.4, 0.6, 0.8, 0.5, ANGA)
   }

@@ -5,6 +5,7 @@ import { pudrat } from '../hus/material'
 import { kupa, PANNA } from '../hus/pannor'
 import { medSno, SNOFARG, uNatt } from '../miljo'
 import { speglingsnod } from '../oppningar/material'
+import { byggPanorama, panoramasteg } from '../oppningar/spegling'
 import { slump } from '../slump'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -196,8 +197,41 @@ function sken() {
   return m
 }
 
-export function skapaMaterial(panorama: Texture, fin: boolean): GrannMaterial {
+function skapaMaterial(panorama: Texture, fin: boolean): GrannMaterial {
   const p = panelbild(), t = tegelbild(fin ? 512 : 256), spegel = speglingsnod(panorama) as unknown as Node<'vec4'> & { value: Texture }
   const ut = { vagg: vagg(p, fin), tak: tak(t, fin), glas: glas(spegel, fin), lampa: lampa(), sken: sken() }
   return { ...ut, spegel, kasta() { p.dispose(); t.dispose(); Object.values(ut).forEach((m) => m.dispose()) } }
+}
+
+// --- Lånet: grannarna intill, gata/husA och gata/husB delar material, taktegel och spegelbild ---
+export interface Grannlan { mat: GrannMaterial; /** Speglingen i glaset byts mellan dag och kväll. Den andra bilden räknas fram lite i taget. */ uppdatera(tid: number): void; kasta(): void }
+async function byggLan(fin: boolean): Promise<Grannlan> {
+  const nu = () => (uNatt.value > 0.5 ? 1 : 0), bredd = fin ? 512 : 256, bilder: Texture[] = [], paus = () => new Promise<void>((r) => setTimeout(r))
+  await paus()
+  bilder[nu()] = byggPanorama(nu() === 1, bredd)
+  await paus()
+  const mat = skapaMaterial(bilder[nu()], fin)
+  let pagar: ReturnType<typeof panoramasteg> | undefined, senast = -1
+  return {
+    mat,
+    uppdatera(tid) {
+      if (tid === senast) return // någon av de andra har redan gjort det i den här bilden
+      senast = tid
+      const n = nu(), annat = bilder[n] ? 1 - n : n
+      if (bilder[n]) mat.spegel.value = bilder[n]
+      if (!bilder[annat]) { pagar ??= panoramasteg(annat === 1, bredd); const s = pagar.next(); if (s.done) { bilder[annat] = s.value; pagar = undefined } }
+    },
+    kasta() { mat.kasta(); bilder.forEach((t) => t.dispose()) }
+  }
+}
+const lan = new Map<boolean, { antal: number; klart: Promise<Grannlan> }>()
+export function lanaGrannmaterial(fin: boolean) {
+  const l = lan.get(fin) ?? { antal: 0, klart: byggLan(fin) }
+  l.antal++; lan.set(fin, l)
+  return l.klart
+}
+export function lamnaGrannmaterial(fin: boolean) {
+  const l = lan.get(fin)
+  if (!l || --l.antal > 0) return
+  lan.delete(fin); void l.klart.then((q) => q.kasta())
 }

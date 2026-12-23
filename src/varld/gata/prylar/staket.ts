@@ -4,7 +4,7 @@ import { slump } from '../../slump'
 import { add, hex, HOPPA, i, inre, ljushet, type Nat, type Ram, type Snonat, type V3, type Yta } from './form'
 import { motGatan, type Staketbit } from './lista'
 
-const FACK: Record<Staketbit['stil'], number> = { plank: 1.8, liggande: 1.75, ranch: 1.95, spjal: 1.72, prydnad: 1.8, racke: 1.5, ribbor: 1.75 }
+const FACK: Record<Staketbit['stil'], number> = { plank: 1.8, liggande: 1.75, ranch: 1.95, spjal: 1.72, prydnad: 1.8, racke: 1.5 }
 
 export function staket(s: Staketbit, m: Nat, sno: Snonat, fro: number, fin: boolean) {
   const r = slump(9000 + fro), hel = hex(s.farg), vader = ljushet(hel) < 0.42 && !['#DEDFDB'].includes(s.farg), yta: Yta = { farg: hel, ra: vader ? 0.88 : 0.52, slag: vader ? 2 : 1 }, stolpyta: Yta = s.stolpe ? { farg: hex(s.stolpe), ra: 0.6, slag: 1 } : yta
@@ -65,10 +65,6 @@ export function staket(s: Staketbit, m: Nat, sno: Snonat, fro: number, fin: bool
       const luft = s.nr === 30 ? 0.12 : 0.02, glest = s.nr === 10 ? 0.045 : 0.02, n = Math.max(2, Math.round((h - 0.1) / (s.nr === 10 ? 0.12 : 0.14))), b = (h - 0.08 - (s.nr === 30 ? luft : 0)) / n
       for (let q = 0; q < n; q++) regel(f, l, 0.08 + (q + 0.5) * b, b - glest, 0.022, 0)
       regel(f, l, h - 0.014, 0.03, 0.1, -0.02, yta, 0.01); kapa(f, l, h, -0.02, 0.1, 0.07)
-    } else if (s.stil === 'ribbor') {
-      const n = Math.round((h - 0.12) / 0.075)
-      for (let q = 0; q < n; q++) regel(f, l, 0.14 + q * 0.075, 0.045, 0.022, 0)
-      kapa(f, l, 0.14 + (n - 1) * 0.075 + 0.022, 0, 0.03, 0.03)
     } else if (s.stil === 'ranch') {
       const n = s.slanor ?? 2, tunt = s.nr === 26, b = tunt ? 0.05 : 0.118
       for (let q = 0; q < n; q++) { const y = h - 0.08 - b / 2 - (q * (h - 0.3)) / n; regel(f, l, y + (r() - 0.5) * 0.012, b, 0.03, 0, yta, 0.05); if (!tunt || !q) kapa(f, l, y + b / 2, 0, 0.036, 0.028) }
@@ -106,7 +102,7 @@ export function staket(s: Staketbit, m: Nat, sno: Snonat, fro: number, fin: bool
     }
     if (s.stil === 'ranch') { stolpe(k, s.nr === 26 ? 0.07 : 0.095, H + 0.02, s.nr === 26 ? 0.045 : 0.063, stolpyta); return }
     if (s.stil === 'racke') { stolpe(k, 0.09, H + (slut ? 0.05 : -0.036), 0, stolpyta, slut); return }
-    if (s.stil === 'spjal' || s.stil === 'ribbor') { stolpe(k, 0.07, H + 0.02, s.stil === 'spjal' ? 0.075 : 0.05, stolpyta); return }
+    if (s.stil === 'spjal') { stolpe(k, 0.07, H + 0.02, 0.075, stolpyta); return }
     // Planken: stolparna står på insidan. De låga vita har synliga stolpar med lock där linjen slutar
     const synlig = slut && !vader && h <= 1.25, ra = stolpe(k, 0.095, synlig ? H + 0.05 : H - 0.03, synlig ? 0 : 0.105, stolpyta, synlig)
     if (synlig) m.lada(ra, 0, H + 0.062, 0, 0.13, 0.024, 0.13, stolpyta, 0.006)

@@ -6,6 +6,8 @@ import { hittaKontroll, KONTROLL } from '../styrning'
 type Riktning = 'v' | 'h' | 'u' | 'n'
 const PIL: Record<string, Riktning> = { ArrowLeft: 'v', ArrowRight: 'h', ArrowUp: 'u', ArrowDown: 'n' }
 const FOKUSBART = 'button:not(:disabled), input:not(:disabled), a[href]'
+/** Där man skriver sköter webbläsaren tangenterna själv, utom pil upp och ner, Tab och Esc. */
+const skrivs = (e: Event) => e.target instanceof HTMLInputElement && e.target.type === 'text'
 const synlig = (e: HTMLElement) => e.getClientRects().length > 0
 
 /** Bland flera val i en grupp går det att komma in bara via det valda, som i webbläsarens egna radioknappar. */
@@ -56,7 +58,7 @@ export function useMenystyrning<T extends HTMLElement>(tillbaka?: () => void, fa
     // Mellanslag trycker på knappen när det släpps, Enter när det trycks ner och en gång till för varje upprepning
     let mitt = false
     const tryck = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return
+      if ((e.key !== 'Enter' && e.key !== ' ') || skrivs(e)) return
       if (e.type === 'keyup') { if (!mitt) e.preventDefault(); mitt = false } else if (e.repeat || vilar()) e.preventDefault(); else mitt = true
     }
     const klick = (e: MouseEvent) => { if (vilar() && ram.contains(e.target as Node)) { e.preventDefault(); e.stopPropagation() } }
@@ -68,6 +70,7 @@ export function useMenystyrning<T extends HTMLElement>(tillbaka?: () => void, fa
         return
       }
       const at = PIL[e.key]
+      if (at && skrivs(e) && (at === 'v' || at === 'h')) return
       if (at) {
         e.preventDefault()
         anmalEnhet('tangentbord')

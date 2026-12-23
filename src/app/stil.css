@@ -88,7 +88,7 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
   content: ''; position: absolute; left: 0; right: 0; bottom: 8px; height: 2px; background: var(--markor);
   transform: scaleX(0); transform-origin: left; transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.vyer button[aria-pressed='true']::after { transform: none; }
+.vyer button[aria-pressed='true']::after, .vyer button[data-pa]::after { transform: none; }
 
 .verktyg { display: flex; align-items: center; gap: 22px; font-size: 15px; color: var(--text2); }
 .kvalitet { display: flex; align-items: center; gap: 6px; }
@@ -165,6 +165,23 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 @media (max-width: 1080px) { .ram[data-helskarm] .hjalp { bottom: 164px; } }
 @media (max-width: 720px) { .ram[data-helskarm] .hjalp { bottom: 214px; } }
 @media (max-height: 480px) and (min-width: 600px) { .ram[data-helskarm] .hjalp { bottom: 62px; } }
+
+/* Följ någon, och meningen om det som händer i "Livet på gatan" ------------------ */
+.foljlista { position: absolute; right: 16px; bottom: 16px; z-index: 2; width: min(360px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 12px 16px 10px; background: var(--yta); border: 3px solid var(--foder); box-shadow: 0 3px 5px rgb(0 0 0 / 0.2); animation: fram 0.25s both; }
+.foljlista h2 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+.foljlista .stang svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.foljlista ul { list-style: none; padding: 0; margin-top: 4px; }
+.foljlista li { border-top: 1px solid color-mix(in srgb, var(--text) 18%, transparent); }
+.foljlista li button { display: grid; width: 100%; min-height: 52px; align-content: center; text-align: left; line-height: 1.25; padding: 7px 0; }
+.foljlista li b { font-size: 17px; font-weight: 600; }
+.foljlista li span { font-size: 15px; color: var(--text2); }
+.foljlista li [aria-pressed='true'] b { text-decoration: underline var(--markor) 2px; text-underline-offset: 4px; }
+@media (hover: hover) { .foljlista li button:hover b { color: var(--markor); } }
+.handelse { position: absolute; left: 0; top: 0; max-width: min(70%, 34em); padding: 10px 18px 12px; background: var(--panel); font-size: 18px; line-height: 1.3; pointer-events: none; animation: fram 0.4s both; }
+@media (max-width: 720px) { .foljlista { left: 10px; right: 10px; bottom: 10px; width: auto; max-height: calc(100% - 20px); } .handelse { font-size: 16px; padding: 8px 12px 10px; } }
+.ram[data-ui='nej'] .handelse, .ram[data-ui='nej'] .foljlista { display: none; }
+.ram[data-helskarm] .foljlista { bottom: 82px; max-height: calc(100% - 98px); }
+@media (max-width: 1860px) { .ram[data-helskarm] .foljlista { bottom: 120px; max-height: calc(100% - 136px); } }
 
 /* Hitta ditt hus -------------------------------------------------------------- */
 .karta { position: absolute; inset: 0 auto 0 0; z-index: 2; display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(430px, 100%); padding: 16px 18px 18px; background: var(--yta); border-right: 4px solid var(--foder); transition: background-color var(--ton), border-color var(--ton); }

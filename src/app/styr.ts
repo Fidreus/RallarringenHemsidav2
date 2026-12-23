@@ -2,7 +2,8 @@
 import type { Varld } from '../varld/varld'
 import { spel, useSpel } from '../spel/gokart/lager'
 import type { Kvalitet, Lage } from '../varld/typer'
-import { adress, skrivAdress, type Kvalitetsval } from './adress'
+import type { Foljbar } from '../varld/liv/typer'
+import { adress, skrivAdress, type FoljId, type Kvalitetsval } from './adress'
 import { gissaNiva } from './gissa'
 import { las, satt } from './lager'
 import type { Knapp, Titta } from './titta/titta'
@@ -44,13 +45,37 @@ const gissaKvalitet = (): Kvalitet => forut() ?? gissaNiva({
 
 const nyTitta = () => {
   const { vy, hus } = las()
-  satt({ vy: hus ? null : vy ?? 'hela', nedtryckt: new Set() })
+  satt({ vy: hus ? null : vy ?? 'hela', folj: null, handelse: '', nedtryckt: new Set() })
   return new Titta_!({
     vy: las().vy, hus,
     rord: () => { satt({ vy: null, hus: null }); spara() },
     andrat: (laget) => satt(laget === 'gar' ? { laget, besked: 'Nu går du på gatan' } : { laget }),
-    knappar: (nedtryckt) => satt({ nedtryckt })
+    knappar: (nedtryckt) => satt({ nedtryckt }),
+    foljer: (folj) => { satt({ folj, besked: folj ? `Följer ${namnet(folj)}` : '' }); spara() },
+    hander: (vem) => { visad = vem; satt({ handelse: vem ? mening(vem) : '' }) }
   })
+}
+
+// Livet på gatan ---------------------------------------------------------------------------------
+
+let visad: Foljbar | null = null
+const mening = (f: Foljbar) => f.gor?.() ?? f.namn
+const namnet = (id: FoljId) => varld?.liv?.foljbara.find((f) => f.id === id)?.namn ?? ''
+/** Vad var och en gör just nu, till listan "Följ någon". */
+export const vadGor = (id: FoljId) => varld?.liv?.foljbara.find((f) => f.id === id)?.gor?.() ?? ''
+/** Vilka som går att följa ändras med årstiden, och meningen under bilden med det som händer. */
+function kollaLivet() {
+  if (!varld || las().fas !== 'klar') return
+  // Tomten går alltid att ropa på i jul, även när han inte syns
+  const liv = (varld.liv?.foljbara ?? []).filter((f) => f.finns() || (f.id === 'tomte' && las().lage === 'jul' && varld!.liv!.tomte)).map(({ id, namn }) => ({ id, namn })), nu = las().liv
+  if (liv.length !== nu.length || liv.some((f, i) => f.id !== nu[i].id)) satt({ liv })
+  if (visad && las().vy === 'livet') { const handelse = mening(visad); if (handelse !== las().handelse) satt({ handelse }) }
+}
+let klocka = 0
+
+export function folj(id: FoljId) {
+  satt({ vy: null, hus: null })
+  titta?.folj(id)
 }
 
 export async function starta(el: HTMLElement) {
@@ -94,6 +119,10 @@ export async function starta(el: HTMLElement) {
     // Användaren kan ha bytt läge medan allt laddades.
     if (las().lage !== s.lage) void valjLage(las().lage)
     if (las().vy !== s.vy || las().hus !== s.hus) titta.gaTill(las().vy, las().hus)
+    clearInterval(klocka)
+    klocka = window.setInterval(kollaLivet, 700)
+    kollaLivet()
+    if (adress.folj && nr === 1) folj(adress.folj)
     if (adress.spel && nr === 1) oppnaSpel()
   } catch (e) {
     console.error(e)
@@ -112,6 +141,8 @@ export function matvarden() {
 
 export function stoppa() {
   omgang++
+  clearInterval(klocka)
+  visad = null
   varld?.kasta()
   varld = titta = null
 }
@@ -124,10 +155,10 @@ export function forsokIgen() {
 
 export async function valjLage(lage: Lage) {
   const { vy } = las(), finns = !vy || vyerFor(lage).some((v) => v.id === vy)
-  satt({ lage, vy: finns ? vy : 'gatan', byter: !!varld })
+  satt({ lage, vy: finns ? vy : 'hela', byter: !!varld })
   spara()
   if (!varld) return
-  if (!finns) titta?.gaTill('gatan')
+  if (!finns) titta?.gaTill('hela')
   try { await varld.sattLage(lage) } finally { if (las().lage === lage) satt({ byter: false, besked: lage === 'jul' ? 'Nu är det jul' : 'Nu är det dag' }) }
 }
 
@@ -188,6 +219,6 @@ export async function valjKvalitet(kvalitet: Kvalitetsval) {
 }
 
 function spara() {
-  const { lage, vy, hus, kvalitet } = las()
-  skrivAdress({ lage, vy, hus, kvalitet, spel: useSpel.getState().oppet })
+  const { lage, vy, hus, folj, kvalitet } = las()
+  skrivAdress({ lage, vy, hus, folj, kvalitet, spel: useSpel.getState().oppet })
 }

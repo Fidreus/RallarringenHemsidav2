@@ -17,7 +17,8 @@ const spann = (r: Slump, a: number, b: number) => a + (b - a) * r()
 const sfar = (r: Slump, min = -1): V3 => { const y = spann(r, min, 1), a = r() * 6.2832, s = Math.sqrt(1 - y * y); return [Math.cos(a) * s, y, Math.sin(a) * s] }
 const UPP: V3 = [0, 1, 0]
 
-export function skapaBuskar(kvalitet: Kvalitet) {
+export async function skapaBuskar(kvalitet: Kvalitet) {
+  const paus = () => new Promise<void>((r) => setTimeout(r)) // sidan får rita mellan stegen
   const grupp = new Group(), sno: Object3D[] = [], tat = { lag: 0.34, mellan: 0.65, hog: 1 }[kvalitet], stor = { lag: 1.5, mellan: 1.2, hog: 1 }[kvalitet]
   const ruta = (m: number) => (kvalitet === 'lag' ? 0 : m) // i lag ritas varje sort i ett enda anrop
   const kvist = bladMaterial({ ro: 0.7, genom: 0.42, finblad: 0.6, kvalitet }), blank = bladMaterial({ ro: 0.6, genom: 0.24, sno: [0.3, 0.75], nara: 5, kvalitet })
@@ -56,12 +57,14 @@ export function skapaBuskar(kvalitet: Kvalitet) {
         s.lagg({ p, y, z, s: spann(r, 0.048, 0.08) * (t > 0.85 ? 0.75 : 1) * stor, n, ao, cell: `lager${1 + Math.floor(r() * 8)}` as Cell, farg: [(0.35 + gul * 0.34) * sken * ung, (0.52 + gul * 0.14) * sken * ung, (0.55 - gul * 0.15) * sken], vind: 0.18 + t * 0.35 })
       }
     }
+    await paus()
     // Blad utan synligt skott fyller mellanrummen, tätast upptill
     for (let i = 0; i < 4600 * tat; i++) {
       const a = 0.92 * r() ** 0.75, v = r() * 6.2832, n = normal(a, v), djup = spann(r, -0.02, 0.15), k = kupol(a, v), ton = spann(r, 0.7, 1.2)
       if (k[1] < 0.06) continue
       inre.lagg({ p: add(k, n, -djup), y: norm(add(add(sfar(r), n, 0.35), UPP, -0.25 - a * 0.5)), z: norm(add(add(n, UPP, 0.4), sfar(r), 0.6)), s: spann(r, 0.05, 0.08) * stor, n, ao: (0.95 - Math.max(0, djup) * 6) * (0.5 + 0.5 * Math.min(1, k[1] / 0.55)), cell: `lager${1 + (i % 8)}` as Cell, farg: [0.36 * ton, 0.53 * ton, 0.55 * ton], vind: 0.2 })
     }
+    await paus()
     // Stora mörka blad närmast kärnan
     for (let i = 0; i < 3000 * tat; i++) {
       const a = 0.96 * r() ** 0.7, v = r() * 6.2832, n = normal(a, v), k = kupol(a, v), ton = spann(r, 0.35, 0.7)
@@ -69,11 +72,13 @@ export function skapaBuskar(kvalitet: Kvalitet) {
     }
     // Några skott som sticker upp ur klippningen
     for (let i = 0; i < 46 * tat; i++) { const a = 0.45 * Math.sqrt(r()), v = r() * 6.28, b = kupol(a, v), n = normal(a, v), d = norm(add(add(n, UPP, 0.5), sfar(r), 0.35)); for (let j = 0; j < 7; j++) { const y = norm(add(d, sfar(r), 0.95)); s.lagg({ p: add(b, d, j * 0.017 - 0.02), y, z: norm(add(UPP, sfar(r), 0.7)), s: spann(r, 0.035, 0.058) * stor, n, ao: 0.95, cell: `lager${1 + (j % 8)}` as Cell, farg: [0.72, 0.8, 0.6], vind: 0.5 }) } }
+    await paus()
     grupp.add(s.bygg(), inre.bygg(false))
     nat.yta(18, 28, (a, b) => { const k = kupol(a, b * 6.2832), n = normal(a, b * 6.2832); return add(k, n, -0.25) }, (_a, _b, p) => { const l = 0.1 + brus(p[0] * 9, p[1] * 9, p[2] * 9) * 0.08; return [0.022 * l, 0.034 * l, 0.012 * l] }, true)
     tacke.yta(22, 60, (a, b) => { const v = b * 6.2832, A = a * (0.45 + 0.07 * brus(Math.cos(v) * 3, 4, Math.sin(v) * 3, 5)), k = kupol(A, v), n = normal(A, v), f = brus(k[0] * 3.2, 1, k[2] * 3.2, 5) * 0.6 + brus(k[0] * 9, 1, k[2] * 9, 6) * 0.4; return add(add(k, UPP, 0.075 * (1 - a ** 1.7)), n, 0.045 * f * (0.4 + a) + 0.012 - 0.24 * a ** 3.4) }, [1, 1, 1], true)
   }
 
+  await paus()
   // --- Häcken mot 64 ---
   {
     const { x0, x1, z0, z1, h: H } = HACK, B = x1 - x0, bage = 0.16, langd = 2 * H + B
@@ -103,13 +108,15 @@ export function skapaBuskar(kvalitet: Kvalitet) {
       grupp.add(inre.bygg(false))
     }
     const bort = new Kortsats(PLAN, vissen)
-    langs(-10.5, z1 - 0.04, Math.round(12400 * tat), stor, nara); langs(z0, -10.5, Math.round(5200 * tat), 1.6 * stor, bort)
+    langs(-10.5, z1 - 0.04, Math.round(12400 * tat), stor, nara); await paus(); langs(z0, -10.5, Math.round((-10.5 - z0) * 267 * tat), 1.6 * stor, bort)
+    await paus()
     // Gaveln mot gatan
     const r = slump(6401)
     for (let i = 0; i < 900 * tat; i++) {
       const y0 = spann(r, 0.03, H - 0.04), x = spann(r, x0 + 0.03, x1 - 0.03), djup = i % 5 < 2 ? spann(r, 0.05, 0.14) : spann(r, -0.03, 0.03), l = brus(x * 2, y0 * 2, 3, 8) * 0.05, n: V3 = norm([((x - x0) / B - 0.5) * 0.8, 0.12, 1]), y = norm(add(add(sfar(r), n, 0.5), UPP, 0.5)), st = spann(r, 0.13, 0.19) * stor, ton = spann(r, 0.72, 1.12), g = r()
       nara.lagg({ p: add([x, y0, z1 + l - djup], y, -st / 2), y, z: norm(add(n, sfar(r), 0.6)), s: st, n, ao: Math.max(0.1, (1 - djup * 4.6) * (0.45 + 0.55 * Math.min(1, y0 / 0.5))), cell: `hack${1 + Math.floor(r() * 3)}` as Cell, farg: [(0.3 + g * g * 0.12) * ton, 0.43 * ton, 0.46 * ton], vind: 0.12 })
     }
+    await paus()
     grupp.add(nara.bygg(true, ruta(9)), bort.bygg())
     // Mörk kärna så att man inte ser rakt igenom, och stammar nertill
     const c = 0.24, prof: [number, number][] = [[x0 + c, 0], [x0 + c, H - c - 0.05], [x0 + c + 0.1, H - c], [x1 - c - 0.1, H - c], [x1 - c, H - c - 0.05], [x1 - c, 0]], mork: V3 = [0.005, 0.0075, 0.003]
@@ -120,6 +127,7 @@ export function skapaBuskar(kvalitet: Kvalitet) {
     tacke.yta(n, 14, (e, b) => { const k0 = e * n, a = ((k0 < n1 ? ((mitt - z0) * k0) / n1 : mitt - z0 + ((z1 - mitt) * (k0 - n1)) / (n - n1))) / (z1 - z0), z = z0 + 0.02 + (z1 - z0) * a, u = b * 2 - 1, x = (x0 + x1) / 2 + u * (B / 2 + 0.01), k = Math.min(1, Math.min(a, 1 - a) * (z1 - z0) / 0.12), f = brus(x * 1.6, 0, z * 1.6, 11) * 0.6 + brus(x * 6, 0, z * 6, 12) * 0.4, kant = Math.abs(u) ** 5; return [x, H + 0.075 + f * 0.03 + brus(z * 0.35, 0, 0, 9) * 0.04 - kant * (0.15 + f * 0.09) - (1 - k) * 0.12, z] }, [1, 1, 1])
   }
 
+  await paus()
   // --- Buskar i allmänhet: några klot med kvistar och ett grenverk som syns på vintern ---
   const kvistar = new Kortsats(VIKT, kvist), bak = new Kortsats(PLAN, kvist)
   interface Klot { x: number; y: number; z: number; r: number; h?: number }
@@ -160,6 +168,7 @@ export function skapaBuskar(kvalitet: Kvalitet) {
   buske(6808, [{ x: -5.85, y: 1.75, z: -4.6, r: 0.62, h: 0.5 }, { x: -5.55, y: 1.55, z: -5.05, r: 0.5, h: 0.45 }], { rot: [[-5.7, -5.0]], cell: ['silver'], antal: 520, s: [0.22, 0.34], upp: -0.15 })
   // Klippta runda buskar i bädden framför 64
   for (const [x, z, R, f] of [[17.75, 5.75, 0.62, 1], [22.75, 5.6, 0.55, 2]] as const) buske(6460 + f, [{ x, y: 0.5, z, r: R, h: 0.55 }], { rot: [[x, z]], cell: ['hack1', 'hack2', 'hack3'], vinter: 'hack2', antal: 950, s: [0.1, 0.16], farg: [0.66, 0.78, 0.74] })
+  await paus()
   // Vildvuxen rad i trädgården bakom 68 och 66
   const BAK: [number, number, number, number, number, V3][] = [
     [-7.6, -40, 1.9, 1.9, 1, [0.7, 0.84, 0.8]], [-5.9, -37.2, 1.6, 1.4, 1, [0.92, 0.98, 0.8]], [-5.4, -34.4, 1.55, 1.45, 0, [0.82, 0.94, 0.84]], [-7.3, -32.6, 1.6, 1.7, 0, [0.6, 0.76, 0.74]], [-5.0, -31.4, 1.5, 1.4, 1, [0.95, 1, 0.8]], [-4.7, -28.6, 1.4, 1.35, 0, [0.8, 0.94, 0.8]], [-4.5, -26.3, 1.4, 1.3, 1, [0.96, 1, 0.78]], [-6.3, -28.2, 1.3, 1.2, 0, [0.6, 0.72, 0.7]],
@@ -168,6 +177,7 @@ export function skapaBuskar(kvalitet: Kvalitet) {
   ]
   BAK.forEach(([x, z, R, y, c, f], i) => buske(6900 + i, [{ x, y, z, r: R, h: Math.min(R, y * 0.97) }, { x: x + 0.45 * R, y: y * 0.8, z: z - 0.7 * R, r: R * 0.75, h: R * 0.7 }], { rot: [[x, z]], cell: c ? ['buske1', 'buske2'] : ['buske2', 'hack1', 'buske1'], antal: Math.round(560 * R * R), s: [0.24, 0.38], farg: f, topp: [1.15, 1.08, 0.95] }))
 
+  await paus()
   // Gräsliknande perenner, ogräs vid murens fot och i fogarna
   {
     const r = slump(77), stra = (x: number, z: number, m: number, a: number, b: number, sp: number, F: V3) => { for (let i = 0; i < m; i++) { const v = r() * 6.28, d: V3 = [Math.cos(v), 0, Math.sin(v)]; kvistar.lagg({ p: [x + d[0] * sp * r(), -0.01, z + d[2] * sp * r()], y: norm(add(UPP, d, spann(r, 0, 0.45))), z: d, s: spann(r, a, b), n: norm(add(d, UPP, 0.5)), ao: 0.7, cell: 'stra', vinter: 'stra', farg: F.map((f) => f * spann(r, 0.75, 1.2)) as V3, vind: 0.7 }) } }
@@ -205,7 +215,9 @@ export function skapaBuskar(kvalitet: Kvalitet) {
     for (let i = 0; i < 80 * tat; i++) lov(spann(r, 4, 13.2), spann(r, -4, 6.6), spann(r, 0.025, 0.045))
     for (const t of GEMENSAMT.trad) if (t.slag === 'björk' && Math.hypot(t.x + 53, t.z - 30) < 60) { const h = tillHus66(new Vector3(t.x, 0, t.z)); for (let i = 0; i < 70 * tat; i++) { const v = r() * 6.28, q = 0.4 + 7.5 * r() ** 0.8; lov(h.x + Math.cos(v) * q, h.z + Math.sin(v) * q, spann(r, 0.035, 0.08)) } }
   }
+  await paus()
   grupp.add(kvistar.bygg(true, ruta(12)), bak.bygg(true, ruta(30)))
+  await paus()
 
   // --- Funkia och ormbunkar: egna böjda blad ---
   {

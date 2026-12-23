@@ -7,12 +7,17 @@ import { T, brus, type Nod } from '../../../varld/mark/brus'
 import { skapaGlod } from '../../../varld/jul/lampor'
 import { uNatt, uSno, uVind, uTid } from '../../../varld/miljo'
 import { slump } from '../../../varld/slump'
+import { GEMENSAMT, TOMTER } from '../../../varld/gata/data'
+import karta from '../../../../data/karta.json'
 import type { Lage, Sammanhang } from '../../../varld/typer'
+import { inne } from '../bana'
 import type { Bana, Bilddel, Foremal, Handelse, Lopp, Ramp } from '../typer'
+import { skapaGast } from './gast'
 import { STOLPHOJD, bygga, granris, lampor, type Bagmatt } from './bage'
 import { Form, SLAG, SOPAD, flytt, markskugga, v3, type Ruta, type Yta } from './sakform'
 import { BAL, guldbulle, halmbal, klippare, paketDag, paketJul, pepparkaka, snoboll, vattenballong, type Niva } from './sakmodeller'
 import { FARG, RUTA, foljRorelse, halmmaterial, halmtextur, sakmaterial, lanaBildkarta, speglad, tvasidig } from './sakyta'
+import { snodjup } from './snodjup'
 
 const { cos, sin, PI, min, max, abs, hypot } = Math
 export const NIVA: Record<Sammanhang['kvalitet'], Niva> = { lag: 0, mellan: 1, hog: 2 }
@@ -61,7 +66,7 @@ function malmaterial() {
   const vag = (v: Nod) => { const t = T.fract(v), e = px.mul(1.2); return T.abs(t.sub(0.5)).sub(0.25).div(e).clamp(-1, 1) }, schack = vag(p.x).mul(vag(p.y.add(0.25))).mul(0.5).add(0.5)
   const mal = { f: T.mix(T.vec3(0.018, 0.018, 0.02), T.vec3(0.83, 0.82, 0.78), schack), a: inom(lada(d.y, d.z, 0.02)).mul(nott.mul(0.35).add(0.63)) }
   // Turbo: mörk platta med ram och tre rader spetsar som pekar framåt, ljuset löper genom dem
-  const t = uTid, sd = lada(d.y, d.z, 0.16), v = p.y.sub(T.abs(p.x).mul(0.62)), per = 0.62, fas = T.fract(v.div(per)), spets = T.smoothstep(0, px.div(per).mul(1.6).add(0.02), fas.sub(0.12)).mul(T.smoothstep(0, px.div(per).mul(1.6).add(0.02), T.float(0.66).sub(fas))).mul(inom(lada(d.y.sub(0.17), d.z.sub(0.17), 0.08)))
+  const t = uTid, sd = lada(d.y, d.z, 0.16), v = p.y.add(T.abs(p.x).mul(0.62)), per = 0.62, fas = T.fract(v.div(per)), spets = T.smoothstep(0, px.div(per).mul(1.6).add(0.02), fas.sub(0.12)).mul(T.smoothstep(0, px.div(per).mul(1.6).add(0.02), T.float(0.66).sub(fas))).mul(inom(lada(d.y.sub(0.17), d.z.sub(0.17), 0.08)))
   // På håll flyter spetsarna ihop: låt hela plattan lysa i stället för att bli grå
   const langt = T.smoothstep(0.07, 0.24, px).mul(inom(sd.add(0.1))).toVar()
   const ram = inom(sd.add(0.05)).mul(inom(sd.add(0.1)).oneMinus()), lopp = T.fract(T.floor(v.div(per)).mul(0.31).sub(t.mul(1.7))), puls = T.pow(lopp.oneMinus(), 3)
@@ -85,8 +90,6 @@ export function lutning(bana: Bana, x: number, z: number, e = 0.7) {
   return LUT
 }
 
-/** Snötäcket på gräs och i rabatter är över en decimeter tjockt: så mycket högre ligger skuggor och ringar där. */
-export const snoyta = (bana: Bana, x: number, z: number) => { const s = uSno.value as number; if (s < 0.01) return 0; const u = bana.underlag(x, z); return u === 'gras' || u === 'rabatt' ? s * 0.1 : 0 }
 
 /** Mjuk skugga och ljusring under saker. Per instans: x = ring, y = skugga (0 till 1), z = guld. */
 export class Flackar {
@@ -223,14 +226,15 @@ function pilskyltar(f: Form, bana: Bana, n: Niva) {
 
 /** Balarna längs varje halmvägg: en hel rad och en glesare ovanpå, mitt på väggens linje. */
 function balrader(bana: Bana) {
-  const r = slump(1907), ut: Matrix4[] = [], L = BAL.l + 0.02
+  // I jul står balarna på snön och har tryckt ihop den lite
+  const r = slump(1907), ut: Matrix4[] = [], L = BAL.l + 0.02, yta = (x: number, z: number) => bana.hojd(x, z) + snodjup(x, z) * 0.8
   for (const v of bana.vaggar) {
     if (v.slag !== 'halm') continue
     const dx = v.b[0] - v.a[0], dz = v.b[1] - v.a[1], l = hypot(dx, dz), n = max(1, Math.round(l / L)), nx = -dz / l, nz = dx / l, ry = Math.atan2(-dz, dx)
     for (let rad = 0; rad < 2; rad++) for (let k = 0; k < n - rad; k++) {
       if (rad && r() < 0.16) continue
-      const t = (k + 0.5 + rad * 0.5) / n, o = (r() - 0.5) * 0.07, x = v.a[0] + dx * t + nx * o, z = v.a[1] + dz * t + nz * o, ux = dx / l, uz = dz / l, lut = Math.atan2(bana.hojd(x + ux * 0.45, z + uz * 0.45) - bana.hojd(x - ux * 0.45, z - uz * 0.45), 0.9), vand = r() < 0.5
-      ut.push(new Matrix4().compose(v3(x, bana.hojd(x, z) + rad * (BAL.h - 0.012) - (bana.underlag(x, z) === 'gras' ? 0.035 : 0.01), z), new Quaternion().setFromEuler(new Euler(0, ry + (r() - 0.5) * 0.09 + (vand ? PI : 0), vand ? -lut : lut, 'YXZ')), v3(min(1.12, l / n / L) * (0.98 + r() * 0.03), 0.96 + r() * 0.07, 1)))
+      const t = (k + 0.5 + rad * 0.5) / n, o = (r() - 0.5) * 0.07, x = v.a[0] + dx * t + nx * o, z = v.a[1] + dz * t + nz * o, ux = dx / l, uz = dz / l, lut = Math.atan2(yta(x + ux * 0.45, z + uz * 0.45) - yta(x - ux * 0.45, z - uz * 0.45), 0.9), vand = r() < 0.5
+      ut.push(new Matrix4().compose(v3(x, yta(x, z) + rad * (BAL.h - 0.012) - (bana.underlag(x, z) === 'gras' ? 0.035 : 0.01), z), new Quaternion().setFromEuler(new Euler(0, ry + (r() - 0.5) * 0.09 + (vand ? PI : 0), vand ? -lut : lut, 'YXZ')), v3(min(1.12, l / n / L) * (0.98 + r() * 0.03), 0.96 + r() * 0.07, 1)))
     }
   }
   return ut
@@ -305,15 +309,33 @@ function vimpelmaterial(uJul: Nod) {
   return m
 }
 
-/** Band mellan lyktstolpar som står efter varandra, och från bågen till närmaste stolpe eller träd. */
+/** Kronorna och husen i vägen för vimplarna. Husens konturer följer takfoten, så de räcker som de är. */
+const KRONOR = [...TOMTER.flatMap((t) => t.trad), ...GEMENSAMT.trad].map((t) => ({ x: t.x, z: t.z, r: t.kronradie * 0.85, fot: t.hojd * (t.slag === 'tuja' ? 0 : 0.3), topp: t.hojd }))
+const HUS = karta.byggnader.map((h) => h.kontur as [number, number][])
+
+/** Band mellan lyktstolpar som står efter varandra, och från bågen till närmaste stolpe eller träd. Inget band går genom ett hus eller en krona. */
 function repdragning(bana: Bana, bage: Vector3[]) {
   const ut: { a: Vector3; b: Vector3; hang: number }[] = [], H = 4.6
+  const granar = bana.stolpar.filter((s) => s.slag === 'trad' && s.r > 0.6).map((s) => ({ x: s.x, z: s.z, r: s.r, fot: 0, topp: 9 }))
+  const fritt = (a: Vector3, b: Vector3, hang: number, n = Math.ceil(a.distanceTo(b) / 0.4)) => {
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t - hang * 4 * t * (1 - t) - bana.hojd(x, z)
+      // Trädet som bandet är knutet i får det hänga i
+      if ([...KRONOR, ...granar].some((q) => hypot(x - q.x, z - q.z) < q.r && y > q.fot && y < q.topp && hypot(b.x - q.x, b.z - q.z) > 0.3) || HUS.some((h) => inne(x, z, h))) return false
+    }
+    return true
+  }
+  const lagg = (a: Vector3, b: Vector3) => { const l = a.distanceTo(b), hang = min(1.1, 0.12 + l * 0.028), ja = l > 4 && l < 46 && fritt(a, b, hang); if (ja) ut.push({ a, b, hang }); return ja }
   const lyktor = bana.stolpar.filter((s) => s.slag === 'lykta').map((s) => ({ p: v3(s.x, bana.hojd(s.x, s.z) + H, s.z), s: bana.narmast(s.x, s.z).s })).sort((a, b) => a.s - b.s)
-  const lagg = (a: Vector3, b: Vector3) => { const l = a.distanceTo(b); if (l > 4 && l < 46) ut.push({ a, b, hang: min(1.1, 0.12 + l * 0.028) }) }
   if (lyktor.length > 1) lyktor.forEach((q, k) => { if (k < lyktor.length - 1 || lyktor.length > 2) lagg(q.p, lyktor[(k + 1) % lyktor.length].p) })
   const fasten = bana.stolpar.filter((s) => s.slag === 'lykta' || (s.slag === 'trad' && s.r > 0.08)).map((s) => v3(s.x, bana.hojd(s.x, s.z) + (s.slag === 'lykta' ? H : 3.6), s.z))
-  // Bara utåt från bågen, annars hänger vimplarna framför skylten
-  bage.forEach((b, k) => { const an = bage[1 - k], v = fasten.map((p) => ({ p, d: p.distanceTo(b) })).filter(({ p, d }) => d > 5 && d < 34 && (p.x - b.x) * (b.x - an.x) + (p.z - b.z) * (b.z - an.z) > 0).sort((x, y) => x.d - y.d); for (const { p } of v.slice(0, 2)) lagg(b, p) })
+  bage.forEach((b, k) => {
+    const an = bage[1 - k]
+    // Bara utåt från bågen, annars hänger vimplarna framför skylten
+    const v = fasten.map((p) => ({ p, d: p.distanceTo(b) })).filter(({ p, d }) => d > 5 && d < 34 && (p.x - b.x) * (b.x - an.x) + (p.z - b.z) * (b.z - an.z) > 0).sort((x, y) => x.d - y.d)
+    let kvar = 2
+    for (const { p } of v) if (kvar && lagg(b, p)) kvar--
+  })
   return ut
 }
 
@@ -422,7 +444,8 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
   polar.castShadow = false
   polar.renderOrder = 3
   stad.push(gPol)
-  const flackar = new Flackar(antalP + antalB + MAXFOREMAL)
+  const gast = skapaGast(bana, ctx.lage === 'jul', n, (namn, g) => { stad.push(g); return rorlig(namn, g, mSak, 1) })
+  const flackar = new Flackar(antalP + antalB + MAXFOREMAL + 1), sist = flackar.mesh.count - 1 // den sista är gästens
   grupp.add(flackar.mesh)
   grupp.updateMatrixWorld(true)
 
@@ -451,7 +474,7 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
     if (s > 0.002) satt(o, k, x, y + hojd + gung * 0.055, z, 0.1 * sin(klocka * 1.3 + k), klocka * vrid + k * 0.8, 0.12 + 0.05 * gung, s)
     else o.setMatrixAt(k, EJ)
     const v = svall[k]
-    flackar.satt(flack, x, y + snoyta(bana, x, z), z, (finns ? 0.55 * s : 0) + (v > 0 ? 0.6 + (1 - v) * 0.9 : 0), max(v * 1.4, finns ? s * (0.75 + 0.2 * gung) : 0), finns ? s * 0.9 : 0, guld, lut[flack * 2], lut[flack * 2 + 1])
+    flackar.satt(flack, x, y + snodjup(x, z), z, (finns ? 0.55 * s : 0) + (v > 0 ? 0.6 + (1 - v) * 0.9 : 0), max(v * 1.4, finns ? s * (0.75 + 0.2 * gung) : 0), finns ? s * 0.9 : 0, guld, lut[flack * 2], lut[flack * 2 + 1])
   }
 
   const sattLage = (lage: Lage) => {
@@ -495,12 +518,12 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
         // Ballongen dallrar och drar ut sig i fartens riktning
         const dal = sin(klocka * 22 + f.id) * 0.07, jul = uJul.value as number, d = 1 + 0.1 * (1 - jul) + dal * (1 - jul)
         bollar.setMatrixAt(nb, _m.compose(_p.set(x, a[7], z), _q.setFromEuler(_e.set(jul ? klocka * 14 : 0, f.rikt, 0)), _s.set(2 - d, 2 - d, d)))
-        if (i < flackar.mesh.count) flackar.satt(i++, x, bana.hojd(x, z) + snoyta(bana, x, z), z, 0.42, 0, 1, 0, lutning(bana, x, z).x, LUT.z)
+        if (i < sist) flackar.satt(i++, x, bana.hojd(x, z) + snodjup(x, z), z, 0.42, 0, 1, 0, lutning(bana, x, z).x, LUT.z)
         nb++
       } else if (f.slag === 'pol' && np < MAXFOREMAL) {
         const a = (polAlder.get(f.id) ?? 0) + dt
         polAlder.set(f.id, a)
-        satt(polar, np, f.x, bana.hojd(f.x, f.z) + snoyta(bana, f.x, f.z), f.z, 0, f.rikt + f.id, 0, POLR * studs(min(1, a / 0.35)) * min(1, max(0.01, f.liv / 0.7)))
+        satt(polar, np, f.x, bana.hojd(f.x, f.z) + snodjup(f.x, f.z), f.z, 0, f.rikt + f.id, 0, POLR * studs(min(1, a / 0.35)) * min(1, max(0.01, f.liv / 0.7)))
         lutning(bana, f.x, f.z)
         const e = polar.instanceMatrix.array, o = np++ * 16
         e[o + 1] = LUT.x * e[o] + LUT.z * e[o + 2]; e[o + 9] = LUT.x * e[o + 8] + LUT.z * e[o + 10]
@@ -508,14 +531,18 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
         const w = klocka * 31 + f.id * 3, a = folj(f, steg, bak), x = a[6], z = a[8]
         lutning(bana, x, z)
         satt(klipp, nk++, x, a[7] + 0.008 * sin(w * 1.3), z, 0.012 * sin(w) - LUT.x * sin(f.rikt) - LUT.z * cos(f.rikt), f.rikt + 0.05 * sin(klocka * 7), 0.014 * sin(w * 0.8) + LUT.x * cos(f.rikt) - LUT.z * sin(f.rikt), 1)
-        if (i < flackar.mesh.count) flackar.satt(i++, x, bana.hojd(x, z) + snoyta(bana, x, z), z, 0.72, 0, 1, 0, LUT.x, LUT.z)
+        if (i < sist) flackar.satt(i++, x, bana.hojd(x, z) + snodjup(x, z), z, 0.72, 0, 1, 0, LUT.x, LUT.z)
       }
     }
     // Glöm pölar som torkat, men inte de som ligger kvar (de skulle växa fram igen)
     if (polAlder.size > np + 8) for (const id of polAlder.keys()) if (!finnsKvar(lopp, id)) polAlder.delete(id)
     if (spar.size > lopp.foremal.length + 4) for (const id of spar.keys()) if (!finnsKvar(lopp, id)) spar.delete(id)
     bollar.count = nb; polar.count = np; klipp.count = nk
-    for (; i < flackar.mesh.count; i++) flackar.satt(i, 0, LAGST, 0, 0, 0, 0)
+    for (; i < sist; i++) flackar.satt(i, 0, LAGST, 0, 0, 0, 0)
+    gast.uppdatera(lopp, dt)
+    const { x: gx, z: gz, r } = gast.flack
+    lutning(bana, gx, gz)
+    flackar.satt(sist, gx, bana.hojd(gx, gz) + snodjup(gx, gz), gz, r, 0, r ? 1 : 0, 0, LUT.x, LUT.z)
     bollar.instanceMatrix.needsUpdate = polar.instanceMatrix.needsUpdate = klipp.instanceMatrix.needsUpdate = true
   }
 

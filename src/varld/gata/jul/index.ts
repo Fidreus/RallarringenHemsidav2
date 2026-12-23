@@ -89,9 +89,9 @@ export async function skapaGatujul(ctx: Sammanhang, egna: Record<number, number>
       const kort: Kort[] = (lag ? enkelkrans : krans)({ ...s, saker: k.fin }, M, 0.165)
       barr.lagg(kort, [], 1, 0, 1, v3(M.elements[12], M.elements[13], M.elements[14]))
     }
-    // Lyktor och tomte på trappan, på den sida där det finns plats
+    // Lyktor och tomte på trappan, på den sida där det finns plats. Trappan på nr 46 slutar 0,26 m utanför dörren.
     const vid = (u: number, ut: number) => d.p.clone().addScaledVector(d.hoger, u).addScaledVector(d.n, ut).setY(d.p.y - 0.005), v = Math.atan2(d.n.x, d.n.z)
-    for (let i = 0; i < (plan.lyktor ?? 0); i++) { const p = i && plan.nisse ? vid(-d.b / 2 - 0.12, 0.3) : vid(d.b / 2 + (i ? 0.02 : 0.24), i ? 0.62 : 0.3), h = i ? 0.3 : 0.44; lykta(s, p.x, p.y, p.z, v + 0.2 - i * 0.5, h); if (!i) pol(p.x, p.z, 1.3, 3.2, 0.28, () => d.p.y - lyft + 0.035) }
+    for (let i = 0; i < (plan.lyktor ?? 0); i++) { const p = i && plan.nisse ? vid(-d.b / 2 - 0.12, 0.3) : vid(d.b / 2 + (i ? 0.02 : 0.14), i ? 0.62 : 0.3), h = i ? 0.3 : 0.44; lykta(s, p.x, p.y, p.z, v + 0.2 - i * 0.5, h); if (!i) pol(p.x, p.z, 1.3, 3.2, 0.28, () => d.p.y - lyft + 0.035) }
     if (plan.nisse) { const p = vid(d.b / 2 + 0.1, 0.68); nisse(s, p.x, p.y, p.z, v - 0.2, 0.52, r() < 0.5 ? 0x9c1512 : 0x7d1a1a, lag) }
   }
   function fonster(hus: Hus, plan: Husplan, k: Kvarter, r: () => number) {
@@ -174,7 +174,7 @@ export async function skapaGatujul(ctx: Sammanhang, egna: Record<number, number>
   const urval: Urval[] = []
   for (const [d, m, ut] of [[del.ms, ms, 0], [del.sno, rullad, 0], [del.pynt, fonstermaterial, 1]] as const) if (d.length) urval.push(await Urval.skapa(d, m!, paus, ut))
   for (const l of alaga) lampor.push({ p: l.p.clone().setY(l.p.y + l.h * 0.3), d: v3(0, 1, 0), r: l.h * 0.12, l: 0, styrka: 0.75 * l.styrka, glod: l.h * 2.4, takt: 1 })
-  const glas = lampglas(lampor, rnd, lag, hog ? 340 : lag ? 150 : 220), narmast = [...barr.nat(), glas, glodkort(lampor, rnd)]; await paus()
+  const glas = lampglas(lampor, rnd, lag), narmast = [...barr.nat(), glas, glodkort(lampor, rnd)]; await paus()
   const skenet = sken.mesh(), skenurval = await Urval.skapa([{ g: skenet.geometry, langt: LANGT[3] }], skenet.material as Material, paus, 0.7); skenurval.mesh.renderOrder = skenet.renderOrder; skenurval.mesh.receiveShadow = false; urval.push(skenurval); await paus()
   const slang: Texture[] = [], stj = stjarnor(toppar.map((m) => ({ m, n: 5, R: 0.46, inre: 0.2, djup: 0.15, slag: 1 }))); slang.push(stj.textur)
   grupp.add(...[...narmast, ...urval].map((n) => n.mesh), lagor(alaga, rnd), stj.mesh); await paus()

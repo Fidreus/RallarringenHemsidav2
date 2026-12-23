@@ -1,5 +1,4 @@
 // Ritverktygen för husen av typ A. Allt byggs i husets egen ram med marken på 0 och flyttas ut i världen när rutorna slås ihop (se index.ts).
-import type { Mesh } from 'three/webgpu'
 import { Hus, Lager } from '../../grannar/enkelhus'
 import { dela, enhet, farg, kryss, linje, minus, mjuk, Nat, plus, prick, ton, utanfor, type V3, type V4 } from '../../hus/geo'
 import { ranna as finranna, stupror as finstupror } from '../../hus/lister'
@@ -33,13 +32,6 @@ export function laktsida(eu: V3, n: V3, sol: V3): V3 {
 }
 /** Så nära, i meter, måste kameran vara ett av gruppens hus för att lockläkten ska ritas som geometri. */
 export const LAKTAVSTAND = { lag: 38, mellan: 45, hog: 60 }
-/** Läkten, som ligger efter index `bas`, ritas inte i skuggkartorna: den är tunn som kartans punkter, och i släpljus blir skuggan lösa streck på väggen. */
-export function utanLaktskugga(mesh: Mesh, bas: number) {
-  const g = mesh.geometry
-  let antal = Infinity
-  mesh.onBeforeShadow = () => { antal = g.drawRange.count; g.setDrawRange(0, bas) }
-  mesh.onAfterShadow = () => g.setDrawRange(0, antal)
-}
 
 export interface Vaggval { takfot?: number; lakt?: boolean; sockel?: boolean; panel?: number; hal?: boolean; ao?: number }
 

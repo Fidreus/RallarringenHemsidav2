@@ -18,6 +18,7 @@ import { skapaEffekter, type Effekter } from './bild/effekter'
 import { skapaSpelkamera, type Spelkamera } from './bild/kamera'
 import { FORARID, skapaKarts, type Karts } from './bild/kart'
 import { skapaLossaker } from './bild/lossaker'
+import { lasSnodjup } from './bild/snodjup'
 import { kopplaMotor, lasSpel, loppval, sattArstid, spel, visaMatare, visaResultat, type Forlopp } from './lager'
 import { skapaLjud, type Speljud } from './ljud'
 import { skapaLopp } from './lopp'
@@ -69,6 +70,8 @@ export class Gokart implements Upplevelse {
   #senast = 0
   #takt = 0.02
   #tystad = false
+  /** Bilden står still därför att menyn täcker den. */
+  #vilar = false
 
   constructor(private val: GokartVal) {}
 
@@ -102,7 +105,7 @@ export class Gokart implements Upplevelse {
         return this.#stall(val, this.val.dator === true, forlopp)
       },
       paus: () => { ljud.paus(true); rorelse.skuggor = false },
-      fortsatt: () => ljud.paus(false),
+      fortsatt: () => { this.#vakna(); ljud.paus(false) },
       tillMenyn: () => this.#visaMeny(),
       avsluta: () => {
         this.#omgang++ // det som håller på att byggas behövs inte längre
@@ -112,7 +115,7 @@ export class Gokart implements Upplevelse {
       hoppaOver: () => { if (this.#lopp?.fas === 'inflygning') this.#lopp.hoppaOver() }
     })
     // Byggs världen om mitt i ett lopp kommer inga bilder alls: då får inte motorn brumma vidare och tangenterna hänga kvar
-    if (!this.val.dator) this.#vakt = window.setInterval(() => this.#vaka(), 250)
+    this.#vakt = window.setInterval(() => this.#vaka(), 250)
     v.duk.addEventListener('webglcontextlost', () => { spel.paus(); ljud.tyst(); spel.borta(true) }, { signal: this.#av.signal })
     // Esc ur helskärm når aldrig fram som tangent, men den som trycker på Esc vill ha paus
     let helt = !!document.fullscreenElement
@@ -124,6 +127,7 @@ export class Gokart implements Upplevelse {
     this.#slut = true
     this.#omgang++
     clearInterval(this.#vakt)
+    this.#vakna()
     this.#lasNiva(false)
     this.#av.abort()
     this.#loss()
@@ -156,6 +160,7 @@ export class Gokart implements Upplevelse {
   #stall(val: Loppval, dator: boolean, forlopp: Forlopp, bakom = false) {
     const nr = ++this.#omgang, galler = () => nr === this.#omgang && !this.#slut
     this.#lopp = null
+    this.#vakna()
     const p = this.#ko.then(() => (galler() ? this.#bygg(val, dator, forlopp, bakom, galler) : undefined))
     this.#ko = p.catch(() => {})
     return p
@@ -167,6 +172,7 @@ export class Gokart implements Upplevelse {
     await bildruta()
     if (!galler()) return
     if (this.#scen && (this.#scen.lage !== ctx.lage || this.#scen.kvalitet !== ctx.kvalitet)) this.#riv()
+    if (!this.#scen) lasSnodjup(ctx.lage === 'jul' ? v.scen : null)
     const s = (this.#scen ??= { ...ctx, bana: null, saker: null, losa: null, karts: null, eff: null })
     // Reglerna följer världen man ser, även om sidan hinner före med att byta årstid i menyn
     const bana = skapaBana(ctx.lage, val.lage), lopp = skapaLopp({ ...val, arstid: ctx.lage }, bana, { dator })
@@ -275,6 +281,7 @@ export class Gokart implements Upplevelse {
       if (!l || !s) return
       if (s.kvalitet !== v.kvalitet) return this.#nyNiva(l)
       this.#steg(l, s, Math.min(MEST, dt))
+      this.#kanskeVila()
     } catch (e) {
       // Går något sönder ska gatan ändå gå att titta på
       console.error('Spelet stannade:', e)
@@ -286,16 +293,33 @@ export class Gokart implements Upplevelse {
   /** Säger till världens automatik att inte byta kvalitet av sig själv under ett lopp. Byts den ändå blir det paus, se `#vaka`. */
   #lasNiva(pa: boolean) { this.#v.lasNiva = pa }
 
+  /** På en telefon täcker menyn, pausen och resultatet hela bilden. Då ritas den inte, så att telefonen får vila. */
+  #kanskeVila() {
+    if (this.#tackt(lasSpel().skede) !== 1) return
+    this.#vilar = true
+    this.#v.stopp()
+  }
+
+  #vakna() {
+    if (!this.#vilar) return
+    this.#vilar = false
+    this.#senast = performance.now()
+    this.#v.start()
+  }
+
   /** Går fyra gånger i sekunden, även när inga bilder ritas. */
   #vaka() {
-    if (lasSpel().skede !== 'kor' || !this.#lopp) return
+    const { skede } = lasSpel()
+    if (this.#vilar && (this.#tackt(skede) < 1 || this.#v.lage !== this.#arstid)) this.#vakna() // telefonen vreds, eller sidan bytte årstid
+    if (skede !== 'kor' || !this.#lopp || this.val.dator) return
     if (this.#scen && this.#scen.kvalitet !== this.#v.kvalitet) return spel.paus(ANPASSAR)
     const tyst = (performance.now() - this.#senast) / 1000
     if (tyst > Math.max(STOPP, this.#takt * 4)) spel.paus()
     else if (tyst > Math.max(TYST, this.#takt * 3) && !this.#tystad) { this.#tystad = true; this.#ljud.paus(true) }
   }
 
-  #steg(l: Lopp, s: Scen, dt: number) {
+  #steg(l: Lopp, s: Scen, riktig: number) {
+    let dt = riktig
     const { skede } = lasSpel(), kor = skede === 'kor' && !this.#bakom, gar = this.#bakom ? skede === 'meny' : kor || skede === 'resultat'
     if (!gar) dt = 0
     this.#rest += dt
@@ -306,7 +330,9 @@ export class Gokart implements Upplevelse {
     }
     const h = l.handelser(), jag = l.karts[0]
     this.#kam.bakat = kor && (this.bakat ?? this.#sista?.bakat === true)
-    this.#kam.skift = this.#skift(skede)
+    const tackt = this.#tackt(skede)
+    this.#kam.skift = tackt < 1 ? tackt : 0
+    this.#kam.skjut(riktig)
     this.#rita(s, l, h, dt, this.#rest / STEG)
     rorelse.skuggor = gar
     if (!kor) return
@@ -338,10 +364,12 @@ export class Gokart implements Upplevelse {
     s.eff!.uppdatera(l, h, dt, alfa)
   }
 
-  /** På breda skärmar täcker menyn och resultatet vänstra delen (samma gränser som .rr-ark i spel.css). Motivet flyttas till det som syns. */
-  #skift(skede: string) {
-    const { clientWidth: b, clientHeight: h } = this.#v.duk
-    return (skede === 'meny' || skede === 'resultat') && b >= 900 && h > 520 ? Math.min(752, Math.max(560, b / 2)) / b : 0
+  /** Hur stor del av bilden arket till vänster täcker: 0 = inget ark, 1 = allt. Samma gränser och mått som .rr-ark i spel.css. */
+  #tackt(skede: string) {
+    const { clientWidth: b, clientHeight: h } = this.#v.duk, paus = skede === 'paus'
+    if (!paus && skede !== 'meny' && skede !== 'resultat') return 0
+    if (b < 900 || h <= 520) return 1
+    return (paus ? Math.min(540, Math.max(430, b * 0.34)) : Math.min(752, Math.max(560, b / 2))) / b
   }
 
   // Världen ändras under spelet ---------------------------------------------------------------------------
@@ -363,6 +391,7 @@ export class Gokart implements Upplevelse {
       if (!galler()) return
       const v = this.#v, ctx = { lage: v.lage, kvalitet: v.kvalitet }
       this.#riv()
+      lasSnodjup(ctx.lage === 'jul' ? v.scen : null)
       const falt = l.karts.map((k) => k.forare), karts = await skapaKarts([...falt, ...FORARID.filter((f) => !falt.includes(f))], ctx, { spelare: 0, spoke: spokforare(l.val) ?? undefined })
       if (!galler()) return karts.kasta()
       const s: Scen = (this.#scen = { ...ctx, bana: l.bana, karts, saker: skapaBansaker(l.bana, ctx), losa: skapaLossaker(l.bana, ctx), eff: skapaEffekter({ kvalitet: ctx.kvalitet, arstid: ctx.lage, kamera: v.kamera, spelare: 0 }) })

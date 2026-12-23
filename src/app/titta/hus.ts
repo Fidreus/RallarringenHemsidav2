@@ -1,16 +1,26 @@
-/** Kameraplatserna framför varje hus på gatan. Räknade av verktyg/gatukarta.py. */
+/** Kameraplatserna framför varje hus på gatan, en för breda skärmar och en för höga. Räknade av verktyg/gatukarta.py. */
 import { Vector3 } from 'three/webgpu'
 import karta from '../../../data/gatukarta.json'
 import { hojd } from '../../varld/gata/hojd'
 
 export interface Husvy { fran: Vector3; mot: Vector3; fov: number }
 
-/** Utsnittet framför ett hus. Smala skärmar backar inte, för då hamnar man i grannens häck: de får bredare vinkel. */
+/** Hur stor del av bilden "Hitta ditt hus" täcker från vänster. På små skärmar täcker kartan allt, men där stängs den när man valt. */
+function tackt() {
+  const k = globalThis.document?.querySelector('.karta'), del = k ? k.clientWidth / k.parentElement!.clientWidth : 0
+  return del < 0.9 ? del : 0
+}
+
+/** Utsnittet framför ett hus, mitt i den del av bilden som syns bredvid kartan. */
 export function husvy(nr: number, form: number): Husvy | null {
-  const k = karta.hus.find((h) => h.nr === nr)?.kam
-  if (!k) return null
-  const [x, y, z] = k.fran, [mx, my, mz] = k.mot
-  // Spara bredden på bilden när skärmen är smalare än 16:9, men inte längre än att huset fortfarande känns naturligt.
-  const bredd = 2 * Math.atan(Math.tan((k.fov * Math.PI) / 360) * Math.max(1, Math.min(1.75, 16 / 9 / form)))
-  return { fran: new Vector3(x, hojd(x, z) + y, z), mot: new Vector3(mx, hojd(mx, mz) + my, mz), fov: Math.min(72, (bredd * 180) / Math.PI) }
+  const h = karta.hus.find((q) => q.nr === nr)
+  if (!h) return null
+  const kant = tackt(), fri = form * (1 - kant), hog = fri < 0.85, k = hog ? h.hog : h.kam
+  // Utsnitten är räknade för 0,52 och 16:9. En bild däremellan tar först av luften bredvid huset och får sedan bredare vinkel.
+  const smal = Math.tan((k.fov * Math.PI) / 360), lod = Math.min(0.72, smal * Math.max(1, (hog ? 0.52 : 1.65) / fri))
+  // Perspektivet drar ut det som ligger vid sidan av bildens mitt, så huset vrids mindre ju bredare det är. Då blir luften lika stor på båda sidor
+  const vrid = -Math.atan((kant * lod * form) / (1 + ((hog ? 0.5 : 1.35) * smal) ** 2))
+  const [x, y, z] = k.fran, [mx, my, mz] = k.mot, c = Math.cos(vrid), s = Math.sin(vrid)
+  const tx = x + (mx - x) * c - (mz - z) * s, tz = z + (mx - x) * s + (mz - z) * c
+  return { fran: new Vector3(x, hojd(x, z) + y, z), mot: new Vector3(tx, hojd(mx, mz) + my, tz), fov: (Math.atan(lod) * 360) / Math.PI }
 }

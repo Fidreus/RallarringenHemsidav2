@@ -11,19 +11,54 @@ Ett gokartspel mitt i 3D-världen, för barn och vuxna på gatan. Man ska först
 
 ## Banan
 
-Slingan i kartan (`data/karta.json`): från nr 66 norrut längs västra skänkeln, höger vid nr 56–58, österut på norra gatan, höger vid nr 22–24 och tillbaka sydväst förbi 20, 18, 16 och 14 till hårnålen vid nr 12 och 66. Ungefär 320 m. Mål och start ligger på raksträckan utanför nr 64 och 66. Tre varv.
+Slingan i kartan (`data/karta.json`): från nr 66 norrut längs västra skänkeln, höger vid nr 56–58, österut på norra gatan, höger vid nr 22–24 och tillbaka sydväst förbi 20, 18, 16 och 14 till hårnålen vid nr 12 och 66. Ungefär 310 m. Mål och start ligger på raksträckan utanför nr 64 och 66. Tre varv.
 
 - Asfalt är snabbast. Gräs, grus och rabatter bromsar men stoppar inte. Triangeln i mitten går att gena över: ojämn, bromsar, men med en hopprampa av plywood som gör genvägen lönsam bara om man träffar rampen med turbo.
-- Hus, häckar, murar, stolpar, träd och parkerade bilar är fasta. Man studsar mjukt och glider längs dem, man fastnar aldrig. Den som ändå hamnar fel, står fast eller kör bakvänt länge lyfts tillbaka till banan.
+- Hus, häckar, murar, stolpar, träd, bänkar, postlådor och parkerade bilar är fasta. De läses ur samma data som världen byggs av (`HINDER` i `gata/prylar/hinder.ts`, tomterna och `GEMENSAMT` i `gata/data.ts`, `PLATSER` för julpyntet, väggarna på typ B och C i `gata/husB/form.ts`, övriga hus ur `data/karta.json`), så att det man ser och det man kör på är samma sak. Bara de yttersta kvistarna på en buske får man skrapa i, och växter under en halvmeter går att köra över. Man studsar mjukt och glider längs hindren, man fastnar aldrig. Den som ändå hamnar fel, står fast eller kör bakvänt länge lyfts tillbaka till banan.
 - Uppfarter och tomter går att köra in på en bit, men spelet leder tillbaka.
 - Halmbalar i ytterkurvorna, koner, vimplar mellan stolpar, pilskyltar, startbåge med texten RALLARRALLYT, schackrutig mållinje. Inga namn på boende, inga registreringsskyltar, inga verkliga personer.
 - Lösa saker som flyger när man kör på dem: koner, kartonger, bollar, tomma sopkärl. I julläget också snögubbar på triangeln som går i bitar. De kommer tillbaka efter en stund.
+- Vid starten kommer någon förbi. På dagen ska grannens robotgräsklippare över gatan mitt i nedräkningen, stannar framför kartarna, får bråttom och klipper sedan på gräset. I jul står en snögubbe där som vinkar när man kommer och hoppar när man går i mål. De är bara bild (`bild/gast.ts`) och håller sig utanför vägen när loppet är igång.
 
 ## Lägen
 
 1. **Lopp**: du mot fem förare, tre varv, med paket att plocka. Svårighet: Lugn, Lagom, Vild.
-2. **Tidskörning**: ensam, tre bullar per varv, spökförare av ditt bästa varv. Rekordet sparas i webbläsaren.
+2. **Tidskörning**: ensam, tre bullar per varv, spökförare av ditt bästa varv.
 3. **Fri körning**: kör var du vill på hela gatan och leta tio gömda bullar (jul: pepparkakor). Ingen tid, inga motståndare. Bra för de minsta: med "hjälpratt" håller karten sig på gatan av sig själv.
+
+Hjälpratten går att slå på i alla lägen. Den gasar och svänger med, likadant på tangentbord, handkontroll och telefon.
+
+Rekorden sparas i webbläsaren, dag och jul för sig: bästa varv, bästa placering och tid per svårighet, flest hittade bullar, och det bästa med var och en av förarna. I menyn sitter en rosett med placeringen på de förare man kommit på pallen med, och affischen räknar hur många av de sex man vunnit med. Första segern med en förare får en egen stämpel på resultatet.
+
+## Topplistan
+
+Tio platser på varje lista, dag och jul för sig: **snabbaste varvet** (lopp och tidskörning), **snabbaste loppet** (tre varv i lopp) och **snabbast till alla tio** gömda bullar i fri körning. Ett lopp ger högst en rad på varje lista. Svårigheten och hjälpratten hindrar ingen från att komma med men står på raden. Vid lika tid står den kvar som var först.
+
+Kom tiden med står platsen i resultatet, med ett namnfält som är ifyllt sedan förra gången. Fältet tar aldrig fokus själv. Den som kör vidare utan att trycka på Spara får det namn som står i fältet, och är det tomt står det "Hemlig förare". Varvet i ett lopp som avbryts räknas också. I menyn finns hela listan, och tiden att slå i det valda läget.
+
+Koden är `topplista.ts` (listorna och var de bor) och `ui/Topplista.tsx`. En tid under det som banan medger tas aldrig in: `minstaTider` i `lopp.ts` räknar med högsta fart med turbo och vindsug hela vägen, och genvägen varje varv.
+
+### Servern
+
+Utan server gäller listan "på den här enheten" och sparas i webbläsaren. Med en adress i `VITE_TOPPLISTA` när sidan byggs (till exempel i `.env.local`) gäller den "hela gatan". Enhetens lista visas direkt och byts mot serverns när den kommer. Svarar servern inte inom 6 sekunder väntar raden på enheten och skickas nästa gång. Allt servern ska kunna:
+
+- `GET <adress>?lista=jul-varv` svarar `{"rader":[...]}`, de tio bästa. Listorna heter `dag` eller `jul`, bindestreck, `varv`, `lopp` eller `bullar`.
+- `POST <adress>?lista=jul-varv` med en rad som JSON (skickas som `text/plain`, så att webbläsaren inte frågar om lov först) sparar den och svarar `{"rader":[...],"plats":3}`, eller `"plats":null` om den inte kom med.
+- Svara med `Access-Control-Allow-Origin` om sidan ligger på en annan adress.
+
+| fält | |
+|---|---|
+| `id` | text, 1–40 tecken. Samma id en gång till ger ingen ny rad och ändrar inte den gamla, men svaret är som vanligt: spelet skickar igen när svaret kom bort |
+| `namn` | 0–14 tecken utan styrtecken och utan mellanslag i kanterna. Tomt = hemlig förare |
+| `forare` | `rav`, `alg`, `igelkott`, `skata`, `ekorre`, `gravling` |
+| `tid` | sekunder med högst tre decimaler |
+| `nar` | när tiden sattes, millisekunder sedan 1970 |
+| `svarighet` | `lugn`, `lagom`, `vild`, eller `null` för den som körde ensam |
+| `hjalpratt` | sant eller falskt |
+
+Servern kan inte lita på det som skickas. Den måste själv kontrollera listans namn, alla fält ovan, att tiden är rimlig (varv minst 13,8 s, lopp minst 41,4 s, bullar minst 21,8 s, allt högst en timme; siffrorna skrivs ut av `node verktyg/toppprov.mjs` och ändras om banan gör det), att `nar` inte ligger i framtiden, och att det inte kommer fler än ungefär tio rader i minuten från samma håll. Den som bygger den behöver också kunna ta bort en rad, för namnen syns för hela gatan, och ska inte spara något mer om den som körde än raden själv.
+
+Svarskoder: 400, 409, 413 och 422 betyder att raden aldrig tas in, då slänger spelet den. Allt annat, till exempel 429 för den som skickar för ofta och 500, betyder försök igen senare.
 
 ## Förarna
 
@@ -47,10 +82,11 @@ Paketen svävar i rader över vägen (dag: bruna postpaket, jul: julklappar). Ma
 
 - Gas, broms och back, styr, sladd (hopp + sladd), använd sak, titta bakåt, tillbaka till banan.
 - Sladda genom en kurva: gnistor efter 0,7 s (blå, liten turbo) och 1,5 s (orange, stor turbo) när man släpper.
-- Startskott: gasa i rätt ögonblick vid nedräkningen så får man en rivstart, för tidigt ger hjulspinn.
+- Startskott: gasa i rätt ögonblick vid nedräkningen så får man en rivstart. Den som gasar för tidigt missar den bara. Hjulspinn får man på Vild, och inte med hjälpratt.
 - Dra på bakom någon: vindsug efter 1 s.
 - Vinter: mindre grepp på asfalten, längre sladdar, snörök i stället för däckrök.
-- Tangentbord (pilar eller WASD, mellanslag sladd, skift eller X sak, C titta bakåt, R tillbaka, Esc paus), handkontroll, och telefon: styr med vänster tumme, gasen går av sig själv, stora knappar för sladd och sak till höger.
+- Tangentbord (pilar eller WASD, mellanslag eller Z sladd, skift eller X sak, C titta bakåt, R tillbaka, Esc paus), handkontroll, och telefon: styr med vänster tumme, gasen går av sig själv, stora knappar för sladd och sak till höger.
+- Tillbaka till banan: ett tryck räcker för den som står fast eller är fel ute. Den som är på väg åt rätt håll på vägen måste hålla in knappen i 0,6 s, för den sitter bredvid sladd och sak. En gång var tredje sekund räcker.
 
 ## Ljudet
 
@@ -61,9 +97,16 @@ Allt skapas i webbläsaren med Web Audio, inga ljudfiler: motorer, däck, studsa
 `src/spel/gokart/typer.ts` är avtalet mellan delarna.
 
 - **Reglerna** (`bana.ts`, `fysik.ts`, `lopp.ts`, `forare.ts`, `saker.ts`) är ren TypeScript utan Three.js och utan DOM. Fasta steg på 1/120 s, slump bara genom `slump(frö)`. Samma knapptryckningar ger alltid samma lopp, så allt går att prova utan webbläsare med `node verktyg/spelprov.mjs`.
-- **Bilden** (`bild/`) läser reglernas läge och ritar: gokartar och förare, banans saker, effekter, kameran.
+- **Bilden** (`bild/`) läser reglernas läge och ritar: gokartar och förare, banans saker, effekter, kameran. Reglerna räknar med barmark även i jul. `snodjup.ts` läser av hur tjock snön är i världens egna marknät, så att kartar, halmbalar och skuggor står uppe på plogvallarna och inte inuti dem.
 - **Ljudet** (`ljud.ts`) och bildens effekter lyssnar på reglernas händelser.
-- **Rutorna** (`ui/`) är React: meny, mätare, minikarta, resultat, tumknappar.
-- `index.ts` är en `Upplevelse` (se `varld.ts`) som knyter ihop allt.
+- **Rutorna** (`ui/`) är React: meny, mätare, minikarta, resultat, topplista, tumknappar. `lager.ts` håller skedet, valen och rekorden, `topplista.ts` topplistorna.
+- `index.ts` är en `Upplevelse` (se `varld.ts`) som knyter ihop allt. Där ett ark täcker en del av bilden (menyn, pausen, resultatet på bred skärm) glider motivet åt sidan så att karten syns bredvid. På telefon täcker arket allt, och då ritas ingenting förrän man kör igen eller vrider skärmen.
 
 Världens koordinater används överallt: x öster, y upp, z söder, meter. En kart med riktning 0 pekar mot -z (norr), och riktningen ökar moturs sett uppifrån (som `rotation.y`).
+
+## Prova
+
+- `node verktyg/spelprov.mjs` kör alla regelprov utan webbläsare: varvtider, sladd, ramp, hårnål, tusentals slumpade körningar mot hindren, hela lopp. Provet `varlden` jämför hindren med det som står i världen, dag och jul: inget synligt får gå att köra rakt igenom, och ingen osynlig vägg får stå där det ser fritt ut. Kör det när något flyttats på gatan.
+- `node verktyg/toppprov.mjs` provar topplistan: ordningen, namnen, trasigt minne, gränserna och en låtsasserver som går ner och kommer upp igen. Med `--bilder` även rutorna, i sju storlekar och utan 3D-världen, med bilder i `.foto/topp`.
+- `node verktyg/spelfoto.mjs --prov "kvalitet=lag&lage=dag"` provar spelet i den riktiga sidan: bildtakter, paus, byte av årstid och kvalitet, läckor, och att gatan är som förut efteråt. `SPEL_NIVA=mellan` provar i en annan nivå.
+- `node verktyg/spelfoto.mjs <mapp> "kvalitet=lag&lage=jul" 960x540 start hopp mal` tar bilder i valda ögonblick. Överst i filen står vilka som finns.

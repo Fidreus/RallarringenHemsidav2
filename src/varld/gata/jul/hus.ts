@@ -13,8 +13,8 @@ import type { Ruta } from './fonster'
 export interface Fonster extends Ruta { nr: number; vagg: 'fram' | 'gavel' | 'bak'; slag: 'fonster' | 'dorr'; form?: 'rund' | 'halv' | 'sol'; /** Antal lufter bredvid varandra. */ luft: number; /** Höjd från marken till rutans underkant. */ over: number }
 /** Dörren: tröskelns mitt på väggens utsida. hoger = längs fasaden åt den sida där det finns plats på trappan. */
 export interface Dorr { p: Vector3; n: Vector3; hoger: Vector3; b: number; h: number; blad: number }
-/** Gaveln sedd utifrån: fot, nock, fot i takets ytterkant. inat = meter från takets kant in till väggen, botten = så långt ner väggen är fri. */
-export interface Gavel { a: Vector3; t: Vector3; b: Vector3; ut: Vector3; inat: number; botten: number; fram: boolean }
+/** Gaveln sedd utifrån: fot, nock, fot i takets ytterkant. inat = meter från takets kant in till väggen, botten = så långt ner väggen är fri. slat = väggen fortsätter i samma liv nedanför, så ljuset måste tona ut dit. */
+export interface Gavel { a: Vector3; t: Vector3; b: Vector3; ut: Vector3; inat: number; botten: number; fram: boolean; slat?: true }
 export interface Takfot { a: Vector3; b: Vector3; ut: Vector3; fram: boolean; garage: boolean }
 export interface Stolpe { fot: Vector3; topp: Vector3; halv: number }
 export interface Hus { nr: number; niva: number; rutor: Fonster[]; dorr?: Dorr; gavlar: Gavel[]; takfot: Takfot[]; stolpar: Stolpe[] }
@@ -51,7 +51,7 @@ export function allaHus(egna: Record<number, number>): Map<number, Hus> {
       const l = alla.slice(i + 1).find((q) => q.del === k.del && Math.abs(q.b[0] - k.b[0]) + Math.abs(q.b[1] - k.b[1]) < 0.05)
       if (!l) return
       const dl = f.delar.find((q) => q.i === k.del)!, n = k.n, inat = n[0] ? Math.abs((n[0] > 0 ? dl.r.x1 : dl.r.x0) - (n[0] > 0 ? dl.v.x1 : dl.v.x0)) : Math.abs((n[1] > 0 ? dl.r.z1 : dl.r.z0) - (n[1] > 0 ? dl.v.z1 : dl.v.z0)), a = W2(k.a, k.ya), b = W2(l.a, l.ya), ut = R(n), hor = v3(ut.z, 0, -ut.x)
-      gavlar.push({ ...(b.clone().sub(a).dot(hor) > 0 ? { a, b } : { a: b, b: a }), t: W2(k.b, k.yb), ut, inat, botten: f.hus.niva + (dl.anv === 'garage' ? 2.2 : 2.35), fram: ut.dot(fr) > 0.5 })
+      gavlar.push({ ...(b.clone().sub(a).dot(hor) > 0 ? { a, b } : { a: b, b: a }), t: W2(k.b, k.yb), ut, inat, botten: f.hus.niva + (dl.anv === 'garage' ? 2.2 : 2.35), slat: true, fram: ut.dot(fr) > 0.5 })
     })
     ut.set(nr, {
       nr, niva: f.hus.niva,

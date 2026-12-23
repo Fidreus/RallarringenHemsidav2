@@ -3,9 +3,10 @@ import { DynamicDrawUsage, Euler, Group, InstancedMesh, Matrix4, Quaternion, Vec
 import { slump } from '../../../varld/slump'
 import type { Sammanhang } from '../../../varld/typer'
 import type { Bana, Bilddel, Handelse, Losdel, Lopp } from '../typer'
-import { Flackar, LAGST, LUT, NIVA, lutning, snoyta } from './bansaker'
+import { Flackar, LAGST, LUT, NIVA, lutning } from './bansaker'
 import { HALVHOJD, boll, hatt, kartong, kon, snobit, snogubbe, sopkarl } from './sakmodeller'
 import { foljRorelse, lanaBildkarta, sakmaterial } from './sakyta'
+import { snodjup } from './snodjup'
 
 type Slag = Losdel['slag']
 const { min, max, abs, hypot, sin, cos, PI } = Math
@@ -80,9 +81,9 @@ export function skapaLossaker(bana: Bana, ctx: Sammanhang): Bilddel & { grupp: G
       else if (steg > 1e-4) { V[o] = (l.x - F[o]) / steg; V[o + 1] = (l.y - F[o + 1]) / steg; V[o + 2] = (l.z - F[o + 2]) / steg }
       const vx = V[o], vy = V[o + 1], vz = V[o + 2], fart = hypot(vx, vz)
       F[o] = l.x; F[o + 1] = l.y; F[o + 2] = l.z
-      const x = l.x - vx * bak, z = l.z - vz * bak, mark = bana.hojd(x, z), y = max(mark, l.y - vy * bak), h = HALV[slag], m = mesh[slag]!
+      const x = l.x - vx * bak, z = l.z - vz * bak, sno = snodjup(x, z), mark = bana.hojd(x, z), y = max(mark, l.y - vy * bak), h = HALV[slag], m = mesh[slag]!
       if (slag === 'snogubbe') {
-        if (hel[k] && !l.hel) spricker(k, l.x, mark, l.z, vx, vz)
+        if (hel[k] && !l.hel) spricker(k, l.x, mark + sno, l.z, vx, vz)
         if (!hel[k] && l.hel) trasig[k] = -1
       }
       hel[k] = l.hel ? 1 : 0
@@ -108,11 +109,11 @@ export function skapaLossaker(bana: Bana, ctx: Sammanhang): Bilddel & { grupp: G
         hojd = abs(2 * (a * b + d * c)) * h[0] + abs(1 - 2 * (a * a + c * c)) * h[1] + abs(2 * (b * c - d * a)) * h[2]
       }
       const platt = !l.hel ? 0.35 : 1 // en trasig kartong är tillplattad
-      m.setMatrixAt(slag === 'snogubbe' ? hela++ : nr[k], _m.compose(_p.set(x, y + hojd * platt, z), _q, _s.set(1, platt, 1)))
+      m.setMatrixAt(slag === 'snogubbe' ? hela++ : nr[k], _m.compose(_p.set(x, y + sno + hojd * platt, z), _q, _s.set(1, platt, 1)))
       if (slag === 'snogubbe' && hattar) { _a.set(0.01, HATT, 0.02).applyQuaternion(_q); hattar.setMatrixAt(nr[k], _m.compose(_p.add(_a), _r.setFromAxisAngle(_a.set(0.3, 0, 1).normalize().applyQuaternion(_q), 0.12).multiply(_q), _s.setScalar(1))) }
       const over = max(0, y - mark)
       lutning(bana, x, z)
-      flackar.satt(k, x, mark + snoyta(bana, x, z), z, FLACK[slag] * (1 + over * 0.35), 0, max(0, 1 - over * 0.55), 0, LUT.x, LUT.z)
+      flackar.satt(k, x, mark + sno, z, FLACK[slag] * (1 + over * 0.35), 0, max(0, 1 - over * 0.55), 0, LUT.x, LUT.z)
     }
     forsta = false
     if (mesh.snogubbe) mesh.snogubbe.count = hela
@@ -130,7 +131,7 @@ export function skapaLossaker(bana: Bana, ctx: Sammanhang): Bilddel & { grupp: G
           const o = (t * BITAR + b) * 8, s = B[o + 6]
           B[o + 4] -= 9.8 * dt
           B[o] += B[o + 3] * dt; B[o + 1] += B[o + 4] * dt; B[o + 2] += B[o + 5] * dt
-          const g = bana.hojd(B[o], B[o + 2]) + s * 0.72
+          const g = bana.hojd(B[o], B[o + 2]) + snodjup(B[o], B[o + 2]) + s * 0.72
           if (B[o + 1] < g) { B[o + 1] = g; B[o + 4] = B[o + 4] < -2 ? -B[o + 4] * 0.2 : 0; const f = max(0, 1 - 5 * dt); B[o + 3] *= f; B[o + 5] *= f }
           if (!kvar) B[o + 6] = max(0, s - dt * 0.35)
           const v = B[o + 7] + min(alder[t], 1.1) * 7
@@ -143,7 +144,7 @@ export function skapaLossaker(bana: Bana, ctx: Sammanhang): Bilddel & { grupp: G
         const o = nr[k] * 9
         H[o + 4] -= 7 * dt // lite luftmotstånd
         H[o] += H[o + 3] * dt; H[o + 1] += H[o + 4] * dt; H[o + 2] += H[o + 5] * dt
-        const g = bana.hojd(H[o], H[o + 2]) + 0.03
+        const g = bana.hojd(H[o], H[o + 2]) + snodjup(H[o], H[o + 2]) + 0.03
         if (H[o + 1] < g) { H[o + 1] = g; H[o + 4] = H[o + 4] < -1.5 ? -H[o + 4] * 0.35 : 0; const f = max(0, 1 - 6 * dt); H[o + 3] *= f; H[o + 5] *= f; H[o + 6] *= f; H[o + 8] *= f } else H[o + 6] = sin((g + 3 - H[o + 1]) * 1.4) * 0.5
         H[o + 7] += H[o + 8] * dt
         hattar.setMatrixAt(nr[k], _m.compose(_p.set(H[o], H[o + 1], H[o + 2]), _q.setFromEuler(_e.set(H[o + 6], H[o + 7], 0)), _s.setScalar(1)))

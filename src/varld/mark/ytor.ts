@@ -79,7 +79,7 @@ function vagritning(kval: Kvalitet) {
     linje([m, [m[0] + 0.5 * (r() - 0.3), m[1] + 0.25], [m[0] + 0.9, m[1] + 0.2 * r()]], 'rgb(66,0,0)', 0.014, 0.05)
   }
   for (let i = 0; i < 16; i++) { const a = [10.2 + r() * 1.6, 12.2 + r() * 1.1]; linje([a, [a[0] + r() - 0.5, a[1] + (r() - 0.5) * 0.7]], 'rgb(64,0,0)', 0.014, 0.05) }
-  // Lagningar: den mörka kilen vid infarten, ljus rund lagning, två rektangulära
+  // Lagningar: den mörka kilen vid infarten, ljus rund lagning, en rektangulär
   // Kanterna är ojämna och hörnen rundade, som när massan har rakats ut för hand
   const poly = (p: number[][], g: number, hack = 0.035) => {
     const q: number[][] = []
@@ -92,8 +92,7 @@ function vagritning(kval: Kvalitet) {
     k.strokeStyle = 'rgb(58,0,0)'; k.lineWidth = 0.022 * sk; k.stroke()
   }
   poly([[-8.2, 6.8], [-3.75, 6.8], [-3.8, 7.09], [-4.05, 7.28], [-4.66, 7.58], [-5.9, 7.63], [-8.2, 7.7]], 230)
-  poly([[23.2, 9.2], [24.9, 9.15], [24.95, 10.6], [23.25, 10.65]], 190)
-  poly([[-15.5, 11.2], [-13.2, 11.0], [-13.1, 12.1], [-15.4, 12.3]], 150)
+  poly([[-15.5, 11.2], [-13.2, 11.0], [-13.1, 12.1], [-15.4, 12.3]], 80)
   k.fillStyle = 'rgb(0,70,0)'; k.beginPath(); k.ellipse(X(-4.7), Z(8.75), 0.55 * sk, 0.5 * sk, 0, 0, 7); k.fill()
   // Fukt som dröjer kvar i svackan mot andra sidan, och droppar av olja
   for (const [x, z, a, b, s] of [[7.2, 11.95, 1.5, 0.62, 0.75], [6.3, 12.2, 0.9, 0.42, 0.5], [8.1, 11.7, 0.7, 0.4, 0.4], [-2.2, 12.6, 1.4, 0.35, 0.45], [15.5, 12.7, 2.2, 0.4, 0.45], [3.4, 13.1, 1.8, 0.25, 0.4]]) for (let q = 0; q < 7; q++) {
@@ -135,7 +134,7 @@ export function asfalt(sno: Snokarta, kval: Kvalitet) {
   f = f.mul(korn.mul(2.3).add(1).max(0.15)).add(T.smoothstep(0.62, 0.9, a.f.x).mul(0.09))
   f = f.mul(T.smoothstep(0.35, 0.62, a.h.add(litet.z.mul(0.12))).mul(0.35).add(0.68))
   // Remsan mot tomten är mörkare och brunare, mest framför gången och gräsmattan
-  const hus = T.smoothstep(7.95, 6.95, p.y.add(litet.x.sub(0.5).mul(0.5)).add(stort.z.sub(0.5).mul(0.35))).mul(inne).mul(T.step(p.y, 9)), mest = T.max(T.smoothstep(0.2, 1, p.x).mul(T.smoothstep(3.6, 2.6, p.x)), T.smoothstep(7.4, 8.6, p.x).mul(T.smoothstep(13.6, 12.4, p.x)))
+  const hus = T.smoothstep(7.95, 6.95, p.y.add(litet.x.sub(0.5).mul(0.5)).add(stort.z.sub(0.5).mul(0.35))).mul(inne).mul(T.step(p.y, 9)).mul(T.smoothstep(-16, -10, p.x)).mul(T.smoothstep(37, 31, p.x)), mest = T.max(T.smoothstep(0.2, 1, p.x).mul(T.smoothstep(3.6, 2.6, p.x)), T.smoothstep(7.4, 8.6, p.x).mul(T.smoothstep(13.6, 12.4, p.x)))
   f = f.mul(T.mix(T.vec3(1), T.vec3(0.64, 0.6, 0.545), hus.mul(mest.mul(0.4).add(0.6))))
   // Finkornig jord och löst grus samlas mot kanterna, mossgrönt längst ut
   const jord = T.smoothstep(-0.36, 0.06, kn).mul(T.smoothstep(0.4, 0.72, litet.z.mul(0.7).add(litet.x.mul(0.3)).add(kn.mul(0.5)).add(0.1))).mul(kv.y.mul(0.85).add(0.15)).toVar()

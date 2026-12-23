@@ -2,6 +2,7 @@
 import { slump } from '../../slump'
 import type { V3 } from '../../vaxter/kort'
 import { EGNA, GEMENSAMT, hojd, TOMTER, type Hack, type P2 } from '../data'
+import { lagePaVallen, ovardat } from '../vall'
 import { artnr, ARTER, tradmatt, type Art, type Klossnamn, type Tradslag } from './moduler'
 import RAND from './skogsrand.json'
 
@@ -130,7 +131,17 @@ export function planera(): Plan {
   }
   for (const h of GEMENSAMT.hackar) hack(100, h)
   for (const q of GEMENSAMT.trad) trad(q.x, q.z, q.kronradie, q.hojd, q.slag ?? 'lövträd')
+  // Vallen mot Kungsgårdsvägen (vall.ts): fjolårsgräs i tuvor överallt och låga kala buskar, tätast i diket och slänten mot vägen
+  const paVallen = (x: number, z: number) => { const [e, g] = lagePaVallen(x, z); return z > -9 && e > 0 && g > -0.5 && ovardat(x, z) > 0.4 }
+  const ris = (x: number, z: number, R: number, H: number) => { const r = tal(x, z, 7), y = hojd(x, z); satt('sly', x, y - 0.12, z, r() * 6.2832, [R, H, R], Math.min(1, Math.max(0.55, (R + H * 0.5) / 2.4)), tontal(r, r() < 0.7 ? [0.95, 0.86, 0.72] : [0.9, 0.94, 0.62], 0.16), r() < 0.8 ? 'lovkal' : 'buske', 'lovkal', 0, [x, y + H / 2, z], Math.hypot(R, H / 2) + 0.4) }
+  for (let i = 0; i < 19; i++) for (let j = 0; j < 58; j++) {
+    const r = tal(i, j, 11), z = -9 + (j + r()) * 1.5, x = -97 - 0.048 * z - (i + r()) * 1.5, [e, g] = lagePaVallen(x, z)
+    if (!paVallen(x, z) || e < 1.6) continue
+    const mot = e < 13, H = 0.38 + 0.34 * r() + (e < 5 ? 0.3 * r() : 0), R = 0.8 + 0.5 * r(), y = hojd(x, z)
+    if (r() < (mot ? 0.1 : g < 8 ? 0.045 : 0.03)) ris(x, z, 0.7 + 0.8 * r(), 0.6 + 0.9 * r() * (mot ? 1.3 : 1))
+    else satt('gras', x, y - 0.05, z, r() * 6.28, [R, 1, R], H, tontal(r, r() < 0.8 ? [1.02, 0.94, 0.66] : [0.86, 0.98, 0.6], 0.14), r() < 0.75 ? 'halm' : 'stra', 'halm', 0, [x, y + H / 2, z], R)
+  }
   // Slänterna och dungarna runt om (verktyg/vaxter/gata_skog.py)
-  for (const [sort, x, z, H, R] of RAND as [string, number, number, number, number][]) { if (inuti(SKUGGAT, x, z)) continue; if (sort === 's') sly(x, z, R, H); else trad(x, z, R, H, { b: 'björk', t: 'tall', g: 'gran', r: 'lövträd' }[sort]!, 4) }
+  for (const [sort, x, z, H, R] of RAND as [string, number, number, number, number][]) { if (inuti(SKUGGAT, x, z) || paVallen(x, z)) continue; if (sort === 's') sly(x, z, R, H); else trad(x, z, R, H, { b: 'björk', t: 'tall', g: 'gran', r: 'lövträd' }[sort]!, 4) }
   return { ex, raka, kroppar, fjarran, skuggor }
 }

@@ -17,7 +17,7 @@ export interface Ljus extends Del {
 }
 
 const LJUS = {
-  dag: { farg: 0xfff0dc, styrka: 5.4, solvidd: 0.0058, skuggar: true },
+  dag: { farg: 0xfff0dc, styrka: 5.1, solvidd: 0.0058, skuggar: true },
   jul: { farg: 0xffb48a, styrka: 0.1, solvidd: 0.09, skuggar: false } // skenet efter solen: för svagt för att ge skuggor
 } as const
 

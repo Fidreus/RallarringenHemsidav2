@@ -115,6 +115,7 @@ export class Matverk {
     this.#karta?.sok(-1)
     this.#ropKvar = this.#felTid = 0
     this.#d.rop.removeAttribute('data-pa')
+    this.rot.removeAttribute('data-mal')
     for (const r of this.#rader) { r.kvar = 0; r.el.removeAttribute('data-pa') }
   }
 
@@ -180,6 +181,7 @@ export class Matverk {
         if (!min) { if (h.plats <= 3 && jag.mal === null) this.#rad(`${FORARE[lopp.karts[h.kart].forare].namn} i mål som ${ORDNING[h.plats]}`, false); break }
         this.#sag(lage === 'lopp' ? `${PLATSORD[h.plats]}, ${tidtext(h.tid)}` : `I mål, ${tidtext(h.tid)}`)
         for (const r of this.#rader) { r.kvar = 0; r.el.removeAttribute('data-pa') }
+        this.rot.dataset.mal = ''
         this.#rop('remsa', 'I mål', lage === 'lopp' ? PLATSORD[h.plats] : tidtext(h.tid), 6)
         break
       case 'hittade':

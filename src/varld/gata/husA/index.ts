@@ -1,19 +1,17 @@
-// De 26 husen av typ A. Varje hus byggs i sin egen ram och skrivs sedan ut i världen, ihopslaget per material och husgrupp så att det som är utom synhåll slipper ritas.
-import { BufferAttribute, BufferGeometry, Group, Mesh, type Material, type Texture } from 'three/webgpu'
+// De 26 husen av typ A. Varje hus byggs i sin egen ram och skrivs sedan ut i världen, ihopslaget per material (samnat.ts).
+import { BufferAttribute, BufferGeometry, Group, Mesh, type Material } from 'three/webgpu'
 import type { Lager } from '../../grannar/enkelhus'
-import { skapaMaterial } from '../../grannar/material'
+import { lamnaGrannmaterial, lanaGrannmaterial } from '../../grannar/material'
 import type { Nat } from '../../hus/geo'
 import { lamnaMaterial, lanaMaterial } from '../../hus/material'
 import { uNatt, uSno } from '../../miljo'
-import { byggPanorama, panoramasteg } from '../../oppningar/spegling'
 import type { Del, Sammanhang } from '../../typer'
 import { iVarlden, type HusA } from '../data'
+import { Samnat } from '../samnat'
 import { byggHus, type Huslager } from './bygg'
 import { formerna } from './form'
-import { LAKTAVSTAND, utanLaktskugga } from './verktyg'
+import { LAKTAVSTAND } from './verktyg'
 
-/** Grannar på rad ritas ihop. En ruta på 50 m med ett ensamt hus delar grupp med nästa, så att ritanropen räcker. */
-const GRUPPER = [[1, 7], [3, 24, 42], [8, 10, 70], [14, 16], [18, 20, 22], [26, 28, 30, 34], [38, 40], [50, 52], [54, 56, 58], [60, 62]]
 type Lagernamn = keyof Lager
 interface Byggt { h: HusA; l: Huslager }
 
@@ -71,59 +69,48 @@ function varlden(hus: Byggt[], namn: Lagernamn): BufferGeometry | null {
 }
 
 export async function skapaHusA(ctx: Sammanhang): Promise<Del> {
-  const grupp = new Group(), fin = ctx.kvalitet === 'hog', lag = ctx.kvalitet === 'lag', bredd = lag ? 256 : 512, bilder: Partial<Record<'dag' | 'jul', Texture>> = {}, nu = (): 'dag' | 'jul' => (uNatt.value > 0.5 ? 'jul' : 'dag')
-  bilder[nu()] = byggPanorama(nu() === 'jul', bredd)
-  const mat = skapaMaterial(bilder[nu()]!, !lag), snomat = lanaMaterial().sno, geometrier: BufferGeometry[] = [], snonat: Mesh[] = [], lysnat: Mesh[] = [], vaggar: { g: BufferGeometry; hus: [number, number][] }[] = []
+  const grupp = new Group(), fin = ctx.kvalitet === 'hog', lan = await lanaGrannmaterial(ctx.kvalitet !== 'lag'), { mat } = lan, snomat = lanaMaterial().sno, snonat: Mesh[] = [], lysnat: Mesh[] = []
   let t0 = performance.now(), summa = 0, langst = 0
   const paus = async (ms = 25) => { const d = performance.now() - t0; if (d > ms) { summa += d; langst = Math.max(langst, d); await new Promise((r) => setTimeout(r)); t0 = performance.now() } }
-  const lagg = (hus: Byggt[], lager: Lagernamn, m: Material, namn: string, skugga = false, ordning = 0) => {
-    const g = varlden(hus, lager)
+  const lagg = (lager: 'glas' | 'sno' | 'lampa' | 'sken', m: Material, ordning = 0) => {
+    const g = varlden(alla, lager)
     if (!g) return
     const mesh = new Mesh(g, m), lyser = lager === 'lampa' || lager === 'sken'
-    mesh.name = `husA-${lager}-${namn}`
-    mesh.castShadow = skugga
+    mesh.name = `husA-${lager}`
     mesh.receiveShadow = !lyser
     mesh.renderOrder = ordning
     mesh.matrixAutoUpdate = false
-    geometrier.push(g)
     grupp.add(mesh)
-    if (lager === 'vagg') utanLaktskugga(mesh, g.userData.bas)
-    if (lager === 'vagg') vaggar.push({ g, hus: hus.map(({ h }) => iVarlden(h.plats, 3, -4)) })
     if (lyser) lysnat.push(mesh); else if (lager === 'sno') snonat.push(mesh)
   }
-  const alla: Byggt[] = []
-  for (const nr of GRUPPER) {
-    const hus: Byggt[] = []
-    for (const f of formerna()) if (nr.includes(f.nr)) { hus.push({ h: f.h, l: byggHus(f, fin) }); await paus() }
-    const namn = nr.join('-')
-    lagg(hus, 'vagg', mat.vagg, namn, true) // takets skugga kastas av undertaket, som ligger bland väggarna
-    await paus()
-    lagg(hus, 'tak', mat.tak, namn)
-    await paus()
-    // Glas, snö och lampor är så få trianglar att de ritas i ett anrop för hela sidan. Släpp resten
-    for (const q of hus) { const { glas, sno, lampa, sken } = q.l; alla.push({ h: q.h, l: { glas, sno, lampa, sken } as Huslager }) }
+  const alla: Byggt[] = [], vagg: BufferGeometry[] = [], tak: BufferGeometry[] = []
+  for (const f of formerna()) {
+    const l = byggHus(f, fin), hus = [{ h: f.h, l }]; await paus()
+    vagg.push(varlden(hus, 'vagg')!); tak.push(varlden(hus, 'tak')!); await paus()
+    // Släpp det som är utskrivet
+    alla.push({ h: f.h, l: { glas: l.glas, sno: l.sno, lampa: l.lampa, sken: l.sken } as Huslager })
   }
-  lagg(alla, 'glas', mat.glas, 'alla')
-  lagg(alla, 'sno', snomat, 'alla')
-  await paus()
-  lagg(alla, 'lampa', mat.lampa, 'alla', false, 6)
-  lagg(alla, 'sken', mat.sken, 'alla', false, 5)
+  const vaggnat = new Samnat(vagg, mat.vagg); await paus()
+  const taknat = new Samnat(tak, mat.tak); await paus()
+  vaggnat.mesh.name = 'husA-vagg'; taknat.mesh.name = 'husA-tak'
+  /** Väggarna med och utan läkt. Läkten kastar ingen skugga: den är tunn som skuggkartans punkter, och i släpljus blir skuggan lösa streck. Takets skugga kastas av undertaket, som ligger bland väggarna. */
+  const vaggar = vaggnat.bitar.map((bit, i) => ({ bit, plats: iVarlden(alla[i].h.plats, 3, -4), nara: bit.ix, bort: [bit.ix[0].subarray(0, vagg[i].userData.bas)] }))
+  grupp.add(vaggnat.mesh, taknat.mesh, ...vaggnat.skuggor(vaggar.map((v) => v.bort[0])))
+  lagg('glas', mat.glas); lagg('sno', snomat); await paus()
+  lagg('lampa', mat.lampa, 6); lagg('sken', mat.sken, 5)
 
-  if (import.meta.env.DEV) console.warn(`gata/husA: ${(summa + performance.now() - t0).toFixed(0)} ms i steg om högst ${langst.toFixed(0)} ms, ${grupp.children.reduce((q, m) => q + (m as Mesh).geometry.index!.count / 3, 0)} trianglar i ${grupp.children.length} nät`)
+  if (import.meta.env.DEV) console.warn(`gata/husA: ${(summa + performance.now() - t0).toFixed(0)} ms i steg om högst ${langst.toFixed(0)} ms, ${grupp.children.reduce((q, m) => q + (m.castShadow ? 0 : (m as Mesh).geometry.index!.count / 3), 0)} trianglar`)
   const syns = () => { for (const m of snonat) m.visible = uSno.value > 0.02; for (const m of lysnat) m.visible = uNatt.value > 0.02 }
-  let pagar: ReturnType<typeof panoramasteg> | null = null
   syns()
   return {
     grupp,
-    uppdatera(_dt, _t, kamera) {
+    uppdatera(_dt, tid, kamera) {
       const { x, y, z } = kamera.position
-      for (const { g, hus } of vaggar) g.setDrawRange(0, hus.some((p) => Math.hypot(p[0] - x, y, p[1] - z) < LAKTAVSTAND[ctx.kvalitet]) ? Infinity : g.userData.bas)
-      // Speglingen i glaset byts mellan dag och kväll. Den andra bilden räknas fram lite i taget
-      const n = nu(), b = bilder[n], annat = b ? (n === 'dag' ? 'jul' : 'dag') : n
-      if (b && mat.spegel.value !== b) mat.spegel.value = b
-      if (!bilder[annat]) { pagar ??= panoramasteg(annat === 'jul', bredd); const s = pagar.next(); if (s.done) { bilder[annat] = s.value; pagar = null } }
+      for (const v of vaggar) v.bit.ix = Math.hypot(v.plats[0] - x, y, v.plats[1] - z) < LAKTAVSTAND[ctx.kvalitet] ? v.nara : v.bort
+      vaggnat.uppdatera(kamera); taknat.uppdatera(kamera)
+      lan.uppdatera(tid)
       syns()
     },
-    kasta() { geometrier.forEach((g) => g.dispose()); mat.kasta(); Object.values(bilder).forEach((t) => t?.dispose()); lamnaMaterial() }
+    kasta() { grupp.children.forEach((m) => (m as Mesh).geometry.dispose()); lamnaGrannmaterial(ctx.kvalitet !== 'lag'); lamnaMaterial() }
   }
 }

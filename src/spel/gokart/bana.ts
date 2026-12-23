@@ -8,32 +8,19 @@
  * pinnar, så att det inte finns några osynliga väggar), ramper, turboplattor, paket och lösa saker.
  */
 import karta from '../../../data/karta.json'
-import { BILAR, ELSKAP, GATLYKTA, GRAS, HACK, HUS64, HUS68, KLOTBUSKE, MURAR, PLANTERING_68, RABATT, SOPKARL, STENBUMLINGAR, TRIANGEL, type Rekt } from '../../varld/tomt'
+import { EGNA, GEMENSAMT, HUSA, HUSB, TOMTER, iVarlden, type Hack, type Trad } from '../../varld/gata/data'
 import { hojd as markhojd } from '../../varld/gata/hojd'
+import { former, ruta as horn, tillVarlden } from '../../varld/gata/husB/form'
+import { PLATSER, type Slag as Julslag } from '../../varld/gata/jul/platser'
+import { HINDER } from '../../varld/gata/prylar/hinder'
+import { BILAR, ELSKAP, GATLYKTA, GRAS, HACK, HUS64, HUS68, KLOTBUSKE, MURAR, PLANTERING_68, RABATT, SOPKARL, STENBUMLINGAR, TRADGARDSLAMPA, TRIANGEL, type Rekt } from '../../varld/tomt'
 import type { Lage } from '../../varld/typer'
 import { BROMS, DRAG, GREPP, TJOCK, greppPa } from './fysik'
 import {
   TOPPFART, type Bana, type Banpunkt, type Losdel, type P2, type Paketplats, type Ramp, type Spellage, type Stolpe, type Turboplatta, type Underlag, type Vagg
 } from './typer'
 
-// --- Kartläggningen av gatan. Banan går att bygga utan den, och den får vara uppdelad i områden ----------
-
 type Pt = [number, number]
-interface Yta { poly: number[][]; slag: string }
-interface Vaxtlighet { hackar?: { linje: number[][]; bredd?: number }[]; trad?: { x: number; z: number; hojd?: number }[]; ytor?: Yta[] }
-interface Tomt extends Vaxtlighet {
-  nr: number
-  staket?: { linje: number[][]; slag?: string }[]
-  buskar?: { x: number; z: number; radie: number }[]
-  bodar?: { poly: number[][] }[]
-  murar?: { linje: number[][]; bredd?: number }[]
-  /** x, z och radie. */
-  stenar?: number[][]
-}
-/** Hus av typ A i sin egen ram: `plats` flyttar till världen. Typ B och C har sina delar direkt i världen. */
-interface Typhus { nr: number; plats?: { o: number[]; ex: number[]; ez: number[]; s: number }; garage?: { slag: string; X0?: number; Z0?: number; Z1?: number }; bakut?: { X0: number; X1: number; djup: number }; delar?: { poly: number[][]; anvandning: string }[] }
-export interface Gata { husA?: Typhus[]; husB?: Typhus[]; tomter?: Tomt[]; gemensamt?: Vaxtlighet & { lyktstolpar?: number[][] } }
-const FIL = Object.values(import.meta.glob('../../../data/gata.json', { eager: true, import: 'default' }))[0] as Gata | Gata[] | undefined
 
 // --- Ramen för nr 66 -------------------------------------------------------------------------------------
 
@@ -47,8 +34,14 @@ const rekt66 = (r: Rekt): Pt[] => [ur66(r.x0, r.z0), ur66(r.x1, r.z0), ur66(r.x1
 // Nr 64: murar och rabatter vid uppfarten, som i mark/former.ts
 const MUR64: Rekt[] = [{ x0: 16.4, x1: 20.9, z0: 6.3, z1: 6.6 }, { x0: 20.65, x1: 20.95, z0: 5, z1: 6.3 }, { x0: 16.4, x1: 16.7, z0: 5, z1: 6.3 }, { x0: 22.5, x1: 26.6, z0: 6.15, z1: 6.45 }, { x0: 22.4, x1: 22.7, z0: 4.75, z1: 6.15 }]
 const BADD64: Rekt[] = [{ x0: 16.4, x1: 20.9, z0: 5, z1: 6.55 }, { x0: 22.5, x1: 26.6, z0: 4.75, z1: 6.4 }]
-/** Björkarna i triangeln, som i vaxter/trad.ts, tills kartläggningen har dem. */
-const BJORKAR: Pt[] = [[-30.2, 9.6], [-32.1, 5], [-32.4, -1.8], [-25.7, 0.3], [-32.4, -19.2], [-17.9, -3.1]]
+/** Buskarna vid nr 64 och 68, som i vaxter/buskar.ts: X, Z och radie i husramen. */
+const BUSKAR66: [number, number, number][] = [[17.83, 5.75, 0.6], [22.75, 5.6, 0.55], [-8.55, 4.2, 0.8], [-8.7, 5.3, 0.75], [-9.05, 6.15, 0.65], [-8, 3.25, 0.45], [-9.6, 5, 0.35], [-7.65, 2.1, 0.3], [-5.7, -4.8, 0.45]]
+/** Entréstolpar, laddstolpe, tunna, utemöbler och krukor vid 66 och 64, som i hus/matt.ts, mark/prylar.ts och grannar/nara.ts. */
+const PRYLAR66: [number, number, number][] = [[6.32, 2.62, 0.1], [21.68, 2.62, 0.1], [-4.9, -0.42, 0.12], [TRADGARDSLAMPA.x, TRADGARDSLAMPA.z, 0.06], [8.02, 0.72, 0.3], [7.2, 0.98, 0.35], [8.98, 0.95, 0.35], [19.6, 0.92, 0.33], [18.75, 0.95, 0.33], [20.42, 1.05, 0.33], [17.97, 0.62, 0.17], [21, 0.6, 0.2]]
+/** Julens egna hinder vid nr 66: den stora granen i triangeln, trädgårdsgranen, snögubben och sparken (jul/index.ts). */
+const JUL66: [number, number, number][] = [[9, 19, 2], [8.3, 4.6, 0.75], [10.25, 3.45, 0.42], [12.2, 3.2, 0.45]]
+/** Radien på det gata/jul ställer ut. En gran räknas ur höjden, marschallerna är låga burkar. */
+const JULMATT: Record<Julslag, number> = { gran: 0, ren: 0.45, renbetar: 0.45, snogubbe: 0.42, spark: 0.45, bock: 0.35, ljustrad: 0.12, snolykta: 0.24, nisse: 0.18, brevlada: 0.25, marschall: 0 }
 
 // --- Räknehjälp --------------------------------------------------------------------------------------------
 
@@ -64,7 +57,7 @@ const korsas = (ax: number, az: number, bx: number, bz: number, w: Vagg) => {
   const ex = bx - ax, ez = bz - az, fx = w.b[0] - w.a[0], fz = w.b[1] - w.a[1], n = ex * fz - ez * fx, dx = w.a[0] - ax, dz = w.a[1] - az, t = (dx * fz - dz * fx) / n, u = (dx * ez - dz * ex) / n
   return t > 0 && t < 1 && u >= 0 && u <= 1
 }
-function inne(x: number, z: number, p: readonly (readonly number[])[]) {
+export function inne(x: number, z: number, p: readonly (readonly number[])[]) {
   let i = false
   for (let a = 0, b = p.length - 1; a < p.length; b = a++) if (p[a][1] > z !== p[b][1] > z && x < ((p[b][0] - p[a][0]) * (z - p[a][1])) / (p[b][1] - p[a][1]) + p[a][0]) i = !i
   return i
@@ -157,17 +150,17 @@ const SLAG: Underlag[] = ['gras', 'asfalt', 'sten', 'grus', 'rabatt'], KOD: Reco
 
 const klara = new Map<string, Bana>()
 /** Banan ändras aldrig när den väl är byggd, så samma bana lämnas ut nästa gång. Första bygget tar något hundratal millisekunder. */
-export function skapaBana(arstid: Lage, lage: Spellage = 'lopp', gata: Gata | Gata[] | undefined = FIL): Bana {
-  const nyckel = `${arstid} ${lage === 'fri'}`, gammal = gata === FIL && klara.get(nyckel)
-  if (gammal) return gammal
-  const b = bygg(arstid, lage, gata)
-  if (gata === FIL) klara.set(nyckel, b)
+export function skapaBana(arstid: Lage, lage: Spellage = 'lopp'): Bana {
+  const nyckel = `${arstid} ${lage === 'fri'}`, b = klara.get(nyckel) ?? bygg(arstid, lage)
+  klara.set(nyckel, b)
   return b
 }
 
-function bygg(arstid: Lage, lage: Spellage, gata: Gata | Gata[] | undefined): Bana {
-  const oppen = lage === 'fri', omraden = gata ? (Array.isArray(gata) ? gata : [gata]) : [], tomter = omraden.flatMap((g) => g.tomter ?? []), gemensamt = omraden.map((g) => g.gemensamt ?? {}), matta = omraden.flatMap((g) => [...(g.husA ?? []), ...(g.husB ?? [])]).filter((h) => ![64, 66, 68].includes(h.nr) && (h.plats || h.delar))
-  const kartlagt = new Set(tomter.map((t) => t.nr))
+/** Så breda ritas häckarna (gata/vaxter/plan.ts). */
+const hackbredd = (h: Hack) => Math.max(0.55, h.bredd ?? 1.2)
+
+function bygg(arstid: Lage, lage: Spellage): Bana {
+  const oppen = lage === 'fri', kartlagt = new Set(TOMTER.map((t) => t.nr))
 
   // --- Underlaget -------------------------------------------------------------------------------------------
   const mark = new Uint8Array(NX * NZ), vag = new Float32Array(NX * NZ).fill(20)
@@ -185,7 +178,7 @@ function bygg(arstid: Lage, lage: Spellage, gata: Gata | Gata[] | undefined): Ba
   // Uppfarter vid husen som inte är kartlagda: från garaget rakt mot gatan, lika breda som i världen
   const byggnader = karta.byggnader as { nr?: number; horTill?: number; kontur: number[][] }[]
   for (const b of byggnader) {
-    if (!b.horTill || kartlagt.has(b.horTill) || [64, 66, 68].includes(b.horTill)) continue
+    if (!b.horTill || kartlagt.has(b.horTill) || EGNA.has(b.horTill)) continue
     const mx = b.kontur.reduce((s, p) => s + p[0], 0) / b.kontur.length, mz = b.kontur.reduce((s, p) => s + p[1], 0) / b.kontur.length
     let bast = 32, tx = 0, tz = 0
     for (const v of vagbitar) {
@@ -199,7 +192,7 @@ function bygg(arstid: Lage, lage: Spellage, gata: Gata | Gata[] | undefined): Ba
     vag[c] = Math.min(19.9, sdVag(x, z, vagbitar))
     if (vag[c] < 0) mark[c] = 1
   })
-  for (const y of [...tomter.flatMap((t) => t.ytor ?? []), ...gemensamt.flatMap((g) => g.ytor ?? [])]) if (y.slag in KOD) mala(y.poly, KOD[y.slag])
+  for (const y of [...TOMTER, GEMENSAMT].flatMap((t) => t.ytor)) if (y.slag in KOD) mala(y.poly, KOD[y.slag])
   // Nr 64-68, uppmätta
   mala(rekt66({ x0: -6.2, x1: 5.8, z0: 0, z1: 7 }), 2)
   mala(rekt66({ x0: 14.6, x1: 32, z0: -0.3, z1: 7 }), 2)
@@ -271,51 +264,68 @@ function bygg(arstid: Lage, lage: Spellage, gata: Gata | Gata[] | undefined): Ba
   h66([[28, 0], [28, 2.72], [23.77, 2.72], [23.77, 0], [18.03, 0], [18.03, -10.39], [28, -10.39]])
   h66(HUS64.garage)
   h66(HUS68.kontur)
+  const stolpe = (x: number, z: number, r: number, slag: Stolpe['slag']) => { stolpar.push({ x, z, r, slag }) }
   // Uppmätta hus står där världen ritar dem, de andra (radhusen och villorna runt om) där kartan har dem
-  for (const h of matta) {
-    const p = h.plats, i = ([X, Z]: readonly [number, number]): Pt => [p!.o[0] + X * p!.s * p!.ex[0] + Z * p!.ez[0], p!.o[1] + X * p!.s * p!.ex[1] + Z * p!.ez[1]]
-    if (p) {
-      const g = h.garage, x0 = g?.X0 ?? -3.82, z0 = g?.Z0 ?? -10.39, z1 = g?.Z1 ?? 0, bak = h.bakut
-      hus(([[0, 0], [0, 2.72], [4.23, 2.72], [4.23, 0], [9.97, 0], [9.97, -10.39], ...(bak ? [[bak.X1, -10.39], [bak.X1, -10.39 - bak.djup], [bak.X0, -10.39 - bak.djup], [bak.X0, -10.39]] : []), [0, -10.39]] as Pt[]).map(i))
-      if (g && g.slag !== 'inget') {
-        rad(([[0, z0], [x0, z0], [x0, z1]] as Pt[]).map(i), 'hus')
-        // En carport är öppen framåt: där går det att köra in
-        if (g.slag === 'garage') rad(([[x0, z1], [0, z1]] as Pt[]).map(i), 'hus')
-      }
+  for (const h of HUSA) {
+    if (EGNA.has(h.nr)) continue
+    const i = ([X, Z]: Pt): Pt => iVarlden(h.plats, X, Z), g = h.garage, x0 = g?.X0 ?? -3.82, z0 = g?.Z0 ?? -10.39, z1 = g?.Z1 ?? 0, bak = h.bakut
+    hus(([[0, 0], [0, 2.72], [4.23, 2.72], [4.23, 0], [9.97, 0], [9.97, -10.39], ...(bak ? [[bak.X1, -10.39], [bak.X1, -10.39 - bak.djup], [bak.X0, -10.39 - bak.djup], [bak.X0, -10.39]] : []), [0, -10.39]] as Pt[]).map(i))
+    if (g && g.slag !== 'inget') {
+      rad(([[0, z0], [x0, z0], [x0, z1]] as Pt[]).map(i), 'hus')
+      // En carport är öppen framåt: där går det att köra in
+      if (g.slag === 'garage') rad(([[x0, z1], [0, z1]] as Pt[]).map(i), 'hus')
     }
-    for (const d of h.delar ?? []) {
-      if (d.anvandning === 'carport' || d.anvandning === 'entré') { for (const q of d.poly) stolpar.push({ x: q[0], z: q[1], r: 0.1, slag: 'annat' }) } else hus(d.poly.map((q): Pt => [q[0], q[1]]))
-    }
+    for (const t of h.tillbyggt ?? []) if (t.slag === 'uterum' || t.slag === 'förråd') hus(t.poly.map(i))
+    for (const [X, Z] of h.entre?.stolpar ?? []) stolpe(...i([X, Z]), 0.1, 'annat')
   }
-  const husnr = new Set([64, 66, 68, ...matta.map((h) => h.nr)])
+  // Typ B och C: världens egna väggar runt de slutna rummen. Under carportens och entréns tak är det öppet mellan stolparna
+  for (const f of former()) {
+    for (const d of f.delar) for (const r of d.rum) hus(horn(r).map((p) => tillVarlden(f.ram, p)))
+    for (const o of f.fack) for (const p of o.stolpar) stolpe(...tillVarlden(f.ram, p), 0.1, 'annat')
+  }
+  const husnr = new Set([...EGNA, ...HUSA.map((h) => h.nr), ...HUSB.map((h) => h.nr)])
   for (const b of byggnader) if (!husnr.has(b.nr ?? b.horTill ?? 0) && cell(b.kontur[0][0], b.kontur[0][1]) >= 0) hus(krymp(b.kontur, 0.62))
   for (const m of [...MURAR, ...MUR64]) { const lang = m.x1 - m.x0 > m.z1 - m.z0, x = (m.x0 + m.x1) / 2, z = (m.z0 + m.z1) / 2, t = (lang ? m.z1 - m.z0 : m.x1 - m.x0) / 2; rad(lang ? [ur66(m.x0 + t, z), ur66(m.x1 - t, z)] : [ur66(x, m.z0 + t), ur66(x, m.z1 - t)], 'mur', t) }
-  rad([ur66(14, HACK.z0), ur66(14, HACK.z1 - 0.7)], 'hack', 0.7)
-  const st = (X: number, Z: number, r: number, slag: Stolpe['slag']) => { const [x, z] = ur66(X, Z); stolpar.push({ x, z, r, slag }) }
-  st(KLOTBUSKE.x, KLOTBUSKE.z, KLOTBUSKE.r * 0.85, 'buske')
+  /** Häcken slutar tvärt i världen men en vägg slutar runt: den kortas i ändarna så att inget står kvar i luften utanför. */
+  const hack = (l: readonly Pt[], bredd: number) => {
+    const t = bredd / 2, in_ = (a: Pt, b: Pt): Pt => { const n = langd2(b[0] - a[0], b[1] - a[1]), k = Math.min(0.45, (t * 0.7) / n); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k] }, n = l.length - 1
+    rad(l.map((p, i) => (i === 0 ? in_(p, l[1]) : i === n ? in_(p, l[n - 1]) : p)), 'hack', t)
+  }
+  hack([ur66(14, HACK.z0), ur66(14, HACK.z1)], HACK.x1 - HACK.x0)
+  const st = (X: number, Z: number, r: number, slag: Stolpe['slag']) => stolpe(...ur66(X, Z), r, slag)
+  st(KLOTBUSKE.x + 0.08, KLOTBUSKE.z + 0.38, KLOTBUSKE.r * 0.74, 'buske') // i jämnhöjd med balarna bredvid: de yttersta kvistarna får man skrapa i
   st(ELSKAP.x, ELSKAP.z, 0.25, 'annat')
   st(GATLYKTA.x, GATLYKTA.z, 0.1, 'lykta')
+  for (const [X, Z, r] of BUSKAR66) st(X, Z, r, 'buske')
+  for (const [X, Z, r] of PRYLAR66) st(X, Z, r, 'annat')
   for (const s of SOPKARL) st(s.x, s.z, 0.36, 'annat')
   for (const s of STENBUMLINGAR) st(s.x, s.z, s.r, 'sten')
   // Bilarna på uppfarten, 4,7 x 1,9 m: tre cirklar räcker
   for (const b of Object.values(BILAR)) for (const d of [-1.45, 0, 1.45]) st(b.x, b.z + d, 0.93, 'bil')
-
-  for (const t of tomter) {
-    if (t.nr === 66) continue
-    for (const h of t.hackar ?? []) rad(h.linje, 'hack', klamp((h.bredd ?? 1) / 2, 0.3, 0.9))
-    for (const s of t.staket ?? []) rad(s.linje, s.slag === 'mur' ? 'mur' : 'staket')
-    for (const m of t.murar ?? []) rad(m.linje, 'mur', m.bredd ? m.bredd / 2 : undefined)
-    for (const b of t.bodar ?? []) hus(krymp(b.poly, 0.25))
-    for (const o of t.stenar ?? []) stolpar.push({ x: o[0], z: o[1], r: o[2], slag: 'sten' })
-    for (const b of t.buskar ?? []) stolpar.push({ x: b.x, z: b.z, r: b.radie * 0.8, slag: 'buske' })
+  if (arstid === 'jul') {
+    JUL66.forEach(([X, Z, r], i) => st(X, Z, r, i < 2 ? 'trad' : 'annat'))
+    for (const [nr, slag, x, z, matt] of PLATSER) if (slag !== 'marschall') stolpe(x, z, slag !== 'gran' ? JULMATT[slag] : nr ? matt * 0.3 : 2.1, slag === 'gran' ? 'trad' : 'annat')
   }
-  for (const h of gemensamt.flatMap((g) => g.hackar ?? [])) rad(h.linje, 'hack', klamp((h.bredd ?? 1) / 2, 0.3, 0.9))
-  const trad = [...tomter, ...gemensamt].flatMap((t) => t.trad ?? [])
-  if (!trad.some((t) => inne(t.x, t.z, triangel))) for (const [x, z] of BJORKAR) trad.push({ x, z, hojd: 14 })
-  for (const t of trad) stolpar.push({ x: t.x, z: t.z, r: 0.12 + 0.011 * (t.hojd ?? 7), slag: 'trad' })
-  for (const [x, z] of gemensamt.flatMap((g) => g.lyktstolpar ?? [])) if (!stolpar.some((s) => s.slag === 'lykta' && Math.hypot(s.x - x, s.z - z) < 3)) stolpar.push({ x, z, r: 0.1, slag: 'lykta' })
-  // Kartläggningen är läst ur foton på någon decimeter när. Inget fast får stå på själva körbanan
-  stolpar = stolpar.filter((s) => cell(s.x, s.z) >= 0 && vag[cell(s.x, s.z)] > s.r - 0.25)
+
+  // De höga lövträden i triangeln har två stammar bredvid varandra
+  const stam = (q: Trad) => stolpe(q.x, q.z, q.slag === 'tuja' ? q.kronradie * 0.85 : q.slag === 'lövträd' && q.hojd > 15 ? 0.52 : 0.12 + 0.011 * q.hojd, 'trad')
+  // Det som växer, med samma urval som gata/vaxter/plan.ts. Örter under en halvmeter går att köra i
+  for (const t of TOMTER) {
+    for (const b of t.bodar) hus(krymp(b.poly, 0.25))
+    for (const q of t.trad) stam(q)
+    if (EGNA.has(t.nr)) continue
+    for (const h of t.hackar) hack(h.linje, hackbredd(h))
+    for (const b of t.buskar) if (b.hojd > 0.5 && !t.trad.some((q) => langd2(q.x - b.x, q.z - b.z) < 0.8)) stolpe(b.x, b.z, b.art === 'tall' ? 0.2 : b.radie * 0.85, 'buske')
+  }
+  for (const h of GEMENSAMT.hackar) hack(h.linje, hackbredd(h))
+  for (const q of GEMENSAMT.trad) stam(q)
+  // Allt som gatuprylarna ställer ut: lyktor, staket, murar, stenar, brevlådor, skåp, möbler. Kantstenar kör man över
+  for (const h of HINDER) {
+    if (h.h < 0.16) continue
+    if (h.form === 'cirkel') { stolpe(h.x, h.z, h.r, h.slag === 'lykta' || h.slag === 'sten' ? h.slag : 'annat'); continue }
+    const lang = h.l >= h.b, v = lang ? h.v : h.v + Math.PI / 2, t = Math.min(h.l, h.b) / 2, d = Math.max(h.l, h.b) / 2 - t, x = Math.cos(v) * d, z = Math.sin(v) * d
+    rad([[h.x - x, h.z - z], [h.x + x, h.z + z]], h.slag === 'mur' ? 'mur' : 'staket', t)
+  }
   const fasta = vaggar.length
 
   // --- Spelets egna hinder ----------------------------------------------------------------------------------------------
@@ -410,7 +420,7 @@ function bygg(arstid: Lage, lage: Spellage, gata: Gata | Gata[] | undefined): Ba
   const lagg = <U>(m: U[][], t: U, x0: number, x1: number, z0: number, z1: number, traffar: (x: number, z: number) => boolean) => {
     for (let j = Math.floor((z0 - RACK - Z0) / RN); j <= Math.floor((z1 + RACK - Z0) / RN); j++) for (let i = Math.floor((x0 - RACK - X0) / RN); i <= Math.floor((x1 + RACK - X0) / RN); i++) if (i >= 0 && j >= 0 && i < W && j < HH && traffar(X0 + (i + 0.5) * RN, Z0 + (j + 0.5) * RN)) (m[j * W + i] ??= []).push(t)
   }
-  for (const w of vaggar) lagg(VV, w, Math.min(w.a[0], w.b[0]), Math.max(w.a[0], w.b[0]), Math.min(w.a[1], w.b[1]), Math.max(w.a[1], w.b[1]), (x, z) => avst(x, z, w.a[0], w.a[1], w.b[0], w.b[1]) < RACK + RN * 0.71 + 0.9)
+  for (const w of vaggar) { const t = w.tjock ?? TJOCK[w.slag]; lagg(VV, w, Math.min(w.a[0], w.b[0]) - t, Math.max(w.a[0], w.b[0]) + t, Math.min(w.a[1], w.b[1]) - t, Math.max(w.a[1], w.b[1]) + t, (x, z) => avst(x, z, w.a[0], w.a[1], w.b[0], w.b[1]) < RACK + RN * 0.71 + t) }
   for (const s of stolpar) lagg(SS, s, s.x - s.r, s.x + s.r, s.z - s.r, s.z + s.r, (x, z) => Math.hypot(x - s.x, z - s.z) < RACK + RN * 0.71 + s.r)
   const svar = { vaggar: TOMV as readonly Vagg[], stolpar: TOMS as readonly Stolpe[] }, flerV: Vagg[] = [], flerS: Stolpe[] = []
   const nara: Bana['nara'] = (x, z, r) => {

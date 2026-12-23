@@ -22,6 +22,7 @@ import { solriktning } from '../../../varld/plats'
 import { slump } from '../../../varld/slump'
 import type { Lage, Sammanhang } from '../../../varld/typer'
 import { foljRorelse } from './sakyta'
+import { snodjup } from './snodjup'
 import { FORARE, STEG, type Bana, type Bilddel, type ForarId, type Handelse, type Kart, type Lopp } from '../typer'
 
 const T = TSL as any // eslint-disable-line -- samma som i mark/brus.ts: läsbara uttryck, kontrolleras när shadern byggs
@@ -241,7 +242,7 @@ class Figur {
   private rnd: () => number
   // mjukade värden
   private rull = 0; private styr = 0; private lutZ = 0; private lutX = 0; private gir = 0; private ax = 0; private ay = 0; private blick = 0; private blinka = 2; private tid = 0; private sneglar = 0; private nastaSnegel = 3
-  private forrikt = 0; private forfart = 0; private forvy = 0; private forsta = true; private hojd = 0; private glad = 0; private spinn = 0; private jul = false; private fikat = 0; private kast = 0; private haj = 0; private svans = 1
+  private forrikt = 0; private forfart = 0; private forvy = 0; private forsta = true; private hojd = 0; private sno = [0, 0, 0]; private glad = 0; private spinn = 0; private jul = false; private fikat = 0; private kast = 0; private haj = 0; private svans = 1
 
   constructor(readonly forare: ForarId, modell: Modell, material: Material, djup: Material | null, fro: number) {
     const f = FORARE[forare], nat = (n: string) => { const x = modell.nat.get(n); if (!x) throw new Error(`Gokartmodellen saknar ${n}`); return x }
@@ -311,12 +312,20 @@ class Figur {
   /** Ställer figuren. `bakom` = någon ligger tätt bakom, då sneglar föraren över axeln ibland. */
   stall(k: Kart, bana: Bana | null, dt: number, alfa: number, bakom: boolean) {
     const bak = (1 - alfa) * STEG, { b, vila, fj, rot } = this, x = k.x - k.vx * bak, z = k.z - k.vz * bak, y = k.y - k.vy * bak, jul = this.jul
+    const forst = this.forsta
     if (this.forsta) { this.forrikt = k.rikt; this.forfart = k.fart; this.forvy = k.vy; this.forsta = false }
     const steg = dt > 0 ? dt : 1 / 60, dg = vinkel(k.rikt - this.forrikt)
     this.forrikt = k.rikt
     if (abs(dg) < 1.2) this.gir = mot(this.gir, dg / steg, 14, dt)
-    rot.position.set(x, y, z)
-    rot.rotation.set(k.nick, k.rikt - this.gir * bak, k.krang)
+    // I jul åker karten uppe på snön. Varje hjul känner sin höjd, så att den kränger över plogvallen, och snön ger efter lite
+    if (jul) {
+      const c = cos(k.rikt), s = sin(k.rikt), h = (a: number, b: number) => snodjup(x + a * c + b * s, z - a * s + b * c) * 0.85, { x: B, z: L } = FASTEN.bakhjul
+      const fv = h(-B, -L), fh = h(B, -L), bv = h(-B, L), bh = h(B, L), nu = [(fv + fh + bv + bh) / 4, (fv + fh - bv - bh) / (4 * L), (fh + bh - fv - bv) / (4 * B)]
+      nu.forEach((v, i) => (this.sno[i] = forst ? v : mot(this.sno[i], v, 25, dt)))
+    }
+    const sno = this.sno
+    rot.position.set(x, y + sno[0], z)
+    rot.rotation.set(k.nick + sno[1], k.rikt - this.gir * bak, k.krang + sno[2])
     if (dt <= 0) return
     this.tid += dt
     const t = this.tid + this.mesh.id, fart = k.fart, full = klamp(abs(fart) / 15), spinner = k.snurr > 0, iluft = k.luft
@@ -458,7 +467,7 @@ class Markremsa {
     this.g.boundingSphere!.center.set(s * -3, y, c * -3)
     for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) {
       const lx = TVARS[j] * SNITT[i][1], lz = SNITT[i][0], x = lx * c + lz * s, z = -lx * s + lz * c, k = (i * 3 + j) * 3
-      p[k] = x; p[k + 1] = (bana ? bana.hojd(x0 + x, z0 + z) : 0) + lyft; p[k + 2] = z
+      p[k] = x; p[k + 1] = (bana ? bana.hojd(x0 + x, z0 + z) + snodjup(x0 + x, z0 + z) : 0) + lyft; p[k + 2] = z
     }
     this.g.getAttribute('position').needsUpdate = true
     const antal = (n - 1) * 12

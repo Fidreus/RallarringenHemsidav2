@@ -69,14 +69,14 @@ export function glodkort(lampor: Ljus[], rnd: () => number) {
   return kort
 }
 
-/** Lamporna i knippen om tjugo längs slingan, så att urvalet går fort. */
+/** Lamporna i knippen om högst tjugo längs slingan, så att urvalet går fort. Ett knippe får inte nå över till nästa hus, för då ligger dess mitt för långt bort och glasen försvinner framför kameran. */
 function knippen(L: Ljus[], ut: number, rad: (l: Ljus) => number[], N = 20) {
-  const enheter: Enhet[] = []
-  for (let i = 0; i < L.length; i += N) {
-    const del = L.slice(i, i + N), p = del.reduce((a, l) => a.add(l.p), new Vector3()).divideScalar(del.length)
-    enheter.push({ p, r: Math.max(...del.map((l) => l.p.distanceTo(p))) + ut, rader: Float32Array.from(del.flatMap(rad)) })
-  }
-  return enheter
+  const delar: Ljus[][] = []
+  for (const l of L) { const del = delar.at(-1); if (del && del.length < N && del[0].p.distanceTo(l.p) < 7) del.push(l); else delar.push([l]) }
+  return delar.map((del): Enhet => {
+    const p = del.reduce((a, l) => a.add(l.p), new Vector3()).divideScalar(del.length)
+    return { p, r: Math.max(...del.map((l) => l.p.distanceTo(p))) + ut, rader: Float32Array.from(del.flatMap(rad)) }
+  })
 }
 
 /** Droppformat glas och sockel i ett: normalen är noll på y < 0 i attributet `del`. */
@@ -86,8 +86,8 @@ function lampform(sid: number, ring: number) {
   return svarvad(pkt, sid)
 }
 
-/** Glas och sockel för lamporna närmast kameran. */
-export function lampglas(lampor: Ljus[], rnd: () => number, lag: boolean, antal = lag ? 150 : 400) {
+/** Glas och sockel för lamporna närmast kameran. Så många att en gran intill kameran inte tar alla från slingan på huset bredvid. */
+export function lampglas(lampor: Ljus[], rnd: () => number, lag: boolean) {
   const m = new MeshStandardNodeMaterial({ metalness: 0 }), A = T.attribute('iA', 'vec4'), B = T.attribute('iB', 'vec4'), C = T.attribute('iC', 'vec4'), D = T.attribute('iD', 'vec4'), g = T.positionGeometry
   const d = B.xyz, h = T.mix(T.vec3(1, 0, 0), T.vec3(0, 0, 1), T.step(0.8, d.x.abs())), s = T.normalize(T.cross(h, d)), t = T.cross(d, s), v = (q: Nod): Nod => s.mul(q.x).add(d.mul(q.y)).add(t.mul(q.z))
   // Sockeln är lika lång som den är bred, glaset följer lampans längd
@@ -101,5 +101,5 @@ export function lampglas(lampor: Ljus[], rnd: () => number, lag: boolean, antal 
   const rand = T.mix(T.vec3(1.7, 0.62, 0.16), f.mul(1.9), kulort), inre = T.mix(T.vec3(17, 11.6, 6.2), T.mix(f, T.vec3(1), 0.22).mul(10), kulort)
   m.emissiveNode = T.mix(f.mul(hylsa).mul(T.smoothstep(-0.7, 0.1, y)).mul(0.9), T.mix(rand, inre, het.mul(het)), glas).mul(st).mul(uNatt)
   const enheter = knippen(lampor.filter((l) => l.r && l.l && !l.plan), 0.1, (l) => { const f = l.farg ?? VARM; return [l.p.x, l.p.y, l.p.z, l.r, l.d.x, l.d.y, l.d.z, l.l, l.styrka, rnd(), l.sockel ?? 0, l.takt ?? 0, ...f, f === VARM ? 0 : 1] })
-  return new Narmast(lampform(lag ? 4 : 5, lag ? 2 : 3), ['iA', 'iB', 'iC', 'iD'], m, enheter, antal, (a) => (a < (lag ? 16 : 26) ? 1 : 0))
+  return new Narmast(lampform(lag ? 4 : 5, lag ? 2 : 3), ['iA', 'iB', 'iC', 'iD'], m, enheter, lag ? 220 : 340, (a) => (a < (lag ? 16 : 26) ? 1 : 0))
 }

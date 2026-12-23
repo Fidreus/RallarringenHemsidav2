@@ -8,7 +8,7 @@
  *   skog.ts, gras.ts
  */
 import { Group, type Material, type Mesh } from 'three/webgpu'
-import { SKUGGLAGER, uSno } from '../../miljo'
+import { uSno } from '../../miljo'
 import type { Del, Lage, Sammanhang } from '../../typer'
 import { uOga, uVinter } from '../../vaxter/kort'
 import { arTrad, avstand, SKUGGA, TAT } from './avstand'
@@ -29,10 +29,10 @@ export async function skapaGatuvaxter(ctx: Sammanhang): Promise<Del> {
   const plan = planera(); await klocka()
   const kort = kortmaterial(kv), ved = vedmaterial(), karna = karnmaterial(kv), flock = new Flock(kort, ved, kv === 'lag' ? 40 : 75, kv === 'lag' ? 1 : 0), skog = skapaSkog(kv, plan.fjarran); await klocka()
   for (const [k, e] of plan.ex) { const tr = arTrad(k); flock.lagg(k, byggKloss(k, buf, TAT[kv]), e.data, e.klot, avstand(k, kv), tr ? SKUGGA[kv] : 0, tr ? (i) => skog.visa(k, i) : undefined); await klocka() }
-  const karnor = byggKarnor(plan.raka, plan.kroppar, karna, kv); await klocka()
-  const skugga = byggSkuggor(plan.skuggor, karna); skugga.layers.set(SKUGGLAGER); skugga.receiveShadow = false; await klocka()
+  const karnor = await byggKarnor(plan.raka, plan.kroppar, karna, kv, klocka); await klocka()
+  const skugga = byggSkuggor(plan.skuggor, karna); await klocka()
   const gras = kv === 'lag' ? undefined : skapaGras(kv)
-  grupp.add(...karnor, skugga, flock.grupp, skog.o); if (gras) grupp.add(...gras.meshar)
+  grupp.add(karnor.nat.mesh, ...karnor.skuggor, skugga, flock.grupp, skog.o); if (gras) grupp.add(...gras.meshar)
   if (import.meta.env.DEV) console.warn(`gata/vaxter: ${tider.reduce((a, b) => a + b, 0)} ms, längsta steget ${Math.max(...tider)} ms (${tider.join(' ')}), ${skog.antal} träd i skogen`)
 
   // Samma omslag mellan sommar och vinter som i varld/vaxter, så att det fungerar också när bara den här delen visas
@@ -47,6 +47,7 @@ export async function skapaGatuvaxter(ctx: Sammanhang): Promise<Del> {
       forra = sno
       kamera.getWorldPosition(uOga.value)
       if (flock.uppdatera(kamera, () => skog.borja())) skog.klart()
+      karnor.nat.uppdatera(kamera)
       gras?.uppdatera(kamera)
     },
     kasta() { flock.kasta(); grupp.traverse((o) => { const m = o as Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as Material).dispose() } }) }

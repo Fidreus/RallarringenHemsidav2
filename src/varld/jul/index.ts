@@ -50,6 +50,7 @@ export async function skapaJul(ctx: Sammanhang): Promise<Del> {
     granbotten(sken, kallor, val.x, val.z, val.radie, snoyta, stor ? 5.6 : 2.1, stor ? 4.6 : 1.5, lag ? [10, 28] : stor ? [18, 46] : [13, 32])
     await paus()
     const volym = ljusvolym(kallor, { cell: stor ? 0.12 : 0.055, racker: stor ? 1.3 : 0.75, nara: stor ? 0.1 : 0.05, styrka: stor ? 0.022 : 0.0048 })
+    await paus()
     const trad = [...kortMeshar(gran.kort, barrMaterial(volym), 2), kuddMesh(gran.kuddar, snoMaterial(volym, stor ? 0.03 : 0.018), stor || lag)]
     g.add(...trad)
     bortom.push(...(stor ? [trad[1]] : trad)) // av den stora granen bara de finaste kvistarna
@@ -83,6 +84,7 @@ export async function skapaJul(ctx: Sammanhang): Promise<Del> {
     for (const l of slinga) sken.kort(l.p, 0.17, 0.12, 1.3)
   }
 
+  await paus()
   // Klotbusken: slingan ringlar ner längs bladen under snötäcket. Formen är buskens egen kupol: rund upptill, nästan lodrät nertill.
   {
     const x0 = KLOTBUSKE.x + 0.08, z0 = KLOTBUSKE.z + 0.38, R0 = KLOTBUSKE.r - 0.1, H0 = KLOTBUSKE.h - 0.04, kna = 0.62, n = lag ? 70 : 118
@@ -150,16 +152,18 @@ export async function skapaJul(ctx: Sammanhang): Promise<Del> {
   meshar[0].castShadow = true // husets lampor kastar skuggor av det som står vid dörren
   for (const m of meshar) { m.receiveShadow = true; g.add(m) }
 
+  await paus()
   // Allt ovan står plant (se GRANPLATS i mark/hojd.ts). Bara skenet på snön når ut dit marken lutar.
   const skenet = sken.mesh()
   lyft(new Group().add(skenet), niva, { lutning: false })
   const lamplista = [...nara, ...fjarran, ...bort]
   g.add(...skapaLampor({ nara, fjarran, bort: bort.filter((l) => l.l) }, rnd, ctx.kvalitet), skenet)
   g.add(skapaGlod([...lamplista, { p: lampa[0].p, d: v3(0, 1, 0), r: 0.05, l: 0, styrka: 1.1, sockel: 'ingen', glod: 0.55 }, ...s.lagor.map((l): Lampa => ({ p: l.p.clone().add(v3(0, l.h * 0.3, 0)), d: v3(0, 1, 0), r: l.h * 0.12, l: l.h * 0.3, styrka: 0.75 * l.styrka, sockel: 'ingen', glod: l.h * 2.4, lever: true }))], rnd))
+  await paus()
   const eld = lagor(s.lagor, rnd), roken = rok(v3(...SKORSTEN), ctx.kvalitet, rnd); g.add(eld, roken)
   roken.userData.alltid = true // syns över taken långt bort (gata/skymd.ts)
   // Det som bara är någon bildpunkt långt bortifrån ritas inte. Lamporna och den stora granen syns alltid.
-  const sma = [meshar[0], meshar[2], meshar[3], ...kransen, eld], har = tillVarld(6, 1, 4), oga = new Vector3()
+  const sma = [meshar[0], meshar[2], meshar[3], ...kransen], har = tillVarld(6, 1, 4), oga = new Vector3()
   g.add(snofall(ctx.kvalitet, rnd, [
     [TRADGARDSGRAN.x, 1.2, TRADGARDSGRAN.z, 0.75], [STOR_GRAN.x, 2.6, STOR_GRAN.z, 4], [5.9, 1.75, 0.5, 0.6], [2.2, 1.5, 3.1, 0.8], [KLOTBUSKE.x, 0.9, KLOTBUSKE.z + 0.3, 0.5], [5.03, 0.3, 5.6, 0.5], [3.2, 4.2, 3.4, 0.7], [17.2, 5.6, 7.6, 2.2]
   ]))
@@ -178,6 +182,7 @@ export async function skapaJul(ctx: Sammanhang): Promise<Del> {
     uppdatera(_dt, tid, kamera) {
       const d = kamera.getWorldPosition(oga).distanceTo(har)
       for (const m of sma) m.visible = d < 65
+      eld.visible = d < 45 // glöden runt lågorna ritas för sig och syns ändå
       for (const m of bortom) m.visible = d < 130
       if (jul) l2.intensity = 1.3 * (0.94 + 0.07 * Math.sin(tid * 9.1) + 0.05 * Math.sin(tid * 14.7 + 1) + 0.07 * Math.sin(tid * 3.3))
     },

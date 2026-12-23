@@ -13,7 +13,14 @@
       noscript { display: block; padding: 24px; font: 16px/1.5 system-ui, sans-serif; }
     </style>
     <script>
-      if (/[?&]lage=jul\b/.test(location.search) || /^#(.*-)?jul\b/.test(location.hash)) document.documentElement.dataset.lage = 'jul'
+      // Jul från första advent till tjugondag Knut, om inget annat står i adressen
+      (function () {
+        var nu = new Date(), a = new Date(nu.getFullYear(), 11, 24), rot = document.documentElement.dataset
+        a.setDate(24 - a.getDay() - 21)
+        rot.sasong = nu >= a || (nu.getMonth() === 0 && nu.getDate() < 14) ? 'jul' : 'dag'
+        var val = /[?&]lage=(jul|dag)\b/.exec(location.search) || /^#(?:.*-)?(jul|dag)\b/.exec(location.hash)
+        rot.lage = val ? val[1] : rot.sasong
+      })()
     </script>
   </head>
   <body>

@@ -3,6 +3,7 @@ import { MeshPhysicalNodeMaterial } from 'three/webgpu'
 import { uSno } from '../../miljo'
 import { textur } from '../../texturer'
 import { T, brus, brusCpu, brusTextur, lut, type Nod } from '../../mark/brus'
+import { plogfri } from '../../mark/plogfri'
 import { snofarg } from '../../mark/sno'
 import { F, avstRekt, mjuk, type Karta } from './former'
 
@@ -18,12 +19,13 @@ export function snotjocklek(k: Karta, x: number, z: number): number {
   t *= mjuk(-0.1, 0.12, s)
   // Det som skottats bort ligger i en vall bredvid
   const v0 = (s - 0.27 * grov) / (0.24 * grov)
-  if (v0 < 3) t += (0.12 + 0.15 * (b2 - 0.4)) * Math.exp(-v0 * v0) * mjuk(-0.1, 0.3, V) * mjuk(-0.05, 0.05, s)
+  let vall = v0 < 3 ? (0.12 + 0.15 * (b2 - 0.4)) * Math.exp(-v0 * v0) * mjuk(-0.1, 0.3, V) * mjuk(-0.05, 0.05, s) : 0
   const kv = 1 - mjuk(-0.35, 0.02, V + 0.12 * (b2 - 0.5))
-  if (kv > 0) t = t * (1 - kv) + Math.min(0.016, 0.01 + 0.012 * b1 * b1) * kv
-  // Plogvall, bruten vid infarterna. Längs gångvägarna är den låg. Den får inte nå in i körbanan: där kör spelet
+  if (kv > 0) { t = t * (1 - kv) + Math.min(0.016, 0.01 + 0.012 * b1 * b1) * kv; vall *= 1 - kv }
+  // Plogvall, bruten vid infarterna. Längs gångvägarna är den låg. Där spelet kör ligger ingen (mark/plogfri.ts)
   const p = (V + (b1 - 0.5) * 0.25 + 0.02 - 0.3 * (grov - 1)) / (0.27 * grov)
-  if (p > -2.6 && p < 2.6) t += Math.exp(-p * p) * (0.11 + 0.2 * Math.min(1, Math.max(0, b2 * 1.5 - 0.25)) + 0.012 * b3) * mjuk(0.15, 0.75, S) * mjuk(-0.5, -0.12, V) * (k.gatkant(x, z) ? 1 : 0.35)
+  if (p > -2.6 && p < 2.6) vall += Math.exp(-p * p) * (0.11 + 0.2 * Math.min(1, Math.max(0, b2 * 1.5 - 0.25)) + 0.012 * b3) * mjuk(0.15, 0.75, S) * mjuk(-0.5, -0.12, V) * (k.gatkant(x, z) ? 1 : 0.35)
+  t = plogfri(x, z, t, vall)
   if (E < 0.4) t *= 0.03 + 0.97 * mjuk(-0.35, 0.2, E + 0.35 * (b2 - 0.5))
   return t * mjuk(0, 1.4, utanfor)
 }

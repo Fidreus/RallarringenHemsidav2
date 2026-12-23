@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useSpel } from '../spel/gokart/lager'
 import type { Lage } from '../varld/typer'
 import { adress, type Kvalitetsval } from './adress'
+import { Foljlista } from './Foljlista'
 import { Gatukarta } from './Gatukarta'
 import { Guide } from './Guide'
 import { useLager, type Fas } from './lager'
@@ -46,9 +47,9 @@ const slapp = (e: HTMLElement) => { if (!e.matches(':focus-visible')) e.blur() }
 
 export function App() {
   const bild = useRef<HTMLDivElement>(null)
-  const { fas, andel, vad, lage, vy, hus, laget, kvalitet, niva, byter, bygger, besked } = useLager()
+  const { fas, andel, vad, lage, vy, hus, liv, folj, handelse, laget, kvalitet, niva, byter, bygger, besked } = useLager()
   const spelar = useSpel((s) => s.oppet), skede = useSpel((s) => s.skede)
-  const [om, sattOm] = useState(false), [karta, sattKarta] = useState(false)
+  const [om, sattOm] = useState(false), [karta, sattKarta] = useState(false), [lista, sattLista] = useState(false)
   const skarm = useHelskarm()
 
   useEffect(() => {
@@ -63,18 +64,22 @@ export function App() {
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', lage === 'jul' ? '#101a2a' : '#d2ccc0')
   }, [lage])
 
-  useEffect(() => { if (spelar) sattKarta(false) }, [spelar])
-  useEffect(() => { document.querySelector('.vyer [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [vy, spelar])
+  useEffect(() => { if (spelar) { sattKarta(false); sattLista(false) } }, [spelar])
+  useEffect(() => { if (!liv.length) sattLista(false) }, [liv])
+  useEffect(() => { document.querySelector('.vyer [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [vy, folj, spelar])
 
   const fel = FEL[fas]
-  const vyer = vyerFor(lage), procent = Math.round(andel * 100)
+  // Utan djur och grannar finns inget liv att visa
+  const vyer = vyerFor(lage).filter((v) => v.id !== 'livet' || liv.length), procent = Math.round(andel * 100)
   return (
     <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || undefined} data-spel={spelar ? (skede === 'meny' ? 'meny' : 'kor') : undefined}>
       <main className="bild">
         <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spelar ? 'Gokartspelet Rallarrallyt' : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${lage === 'jul' ? 'i juletid' : 'på dagen'}. ${laget === 'gar' ? 'Pil upp och ner går, pil åt sidan vrider. Escape tar dig upp över gatan igen.' : 'Piltangenterna tar dig ner på gatan. Zooma med plus och minus.'}`} />
         {spelar && fas === 'klar' && <Suspense><Spelrutor /></Suspense>}
         {karta && fas === 'klar' && <Gatukarta valt={hus} valj={(nr) => { valjHus(nr); if (smal()) sattKarta(false) }} stang={() => sattKarta(false)} />}
-        {!spelar && fas === 'klar' && adress.ui && <Guide gomd={karta} />}
+        {!spelar && fas === 'klar' && adress.ui && <Guide gomd={karta || (lista && smal())} />}
+        {lista && !spelar && fas === 'klar' && <Foljlista stang={() => sattLista(false)} />}
+        {handelse && !lista && !spelar && fas === 'klar' && adress.ui && <p className="handelse">{handelse}</p>}
         <div className="vantan" data-klar={fas === 'klar' || undefined} aria-hidden={fas === 'klar'}>
           <div className="vantan-inne">
             <Ritning andel={fel ? 1 : 0.13 + 0.87 * andel} />
@@ -100,19 +105,20 @@ export function App() {
         <fieldset className="vaxel" role="radiogroup" aria-label="Dag eller jul">
           {(['dag', 'jul'] as Lage[]).map((l) => (
             <label key={l}>
-              <input type="radio" name="lage" value={l} checked={lage === l} onChange={(e) => { void valjLage(l); slapp(e.target) }} />
+              <input type="radio" name="lage" value={l} checked={lage === l} onClick={(e) => slapp(e.currentTarget)} onChange={(e) => { void valjLage(l); slapp(e.target) }} />
               <span>{l === 'dag' ? 'Dag' : 'Jul'}</span>
             </label>
           ))}
         </fieldset>
         {!spelar && <nav className="vyer" aria-label="Vyer">
           {vyer.map((v) => (
-            <button key={v.id} type="button" aria-pressed={vy === v.id} disabled={fas !== 'klar'} onClick={() => valjVy(v.id)}>{v.namn}</button>
+            <button key={v.id} type="button" aria-pressed={vy === v.id} disabled={fas !== 'klar'} onClick={() => { sattLista(false); valjVy(v.id) }}>{v.namn}</button>
           ))}
+          {!!liv.length && <button type="button" data-pa={!!folj || undefined} aria-expanded={lista} disabled={fas !== 'klar'} onClick={() => { sattKarta(false); sattLista(!lista) }}>{folj ? `Följer ${liv.find((f) => f.id === folj)?.namn ?? ''}` : 'Följ någon'}</button>}
         </nav>}
         {!spelar && <div className="gor">
-          <button type="button" className="knapp" disabled={fas !== 'klar'} data-pa={laget === 'gar' || undefined} onClick={(e) => { sattKarta(false); gaPaGatan(); slapp(e.currentTarget) }}>{laget === 'gar' ? 'Sluta gå' : 'Gå på gatan'}</button>
-          <button type="button" className="knapp" disabled={fas !== 'klar'} aria-expanded={karta} onClick={() => sattKarta(!karta)}>{hus ? `Hus nr ${hus}` : 'Hitta ditt hus'}</button>
+          <button type="button" className="knapp" disabled={fas !== 'klar'} data-pa={laget === 'gar' || undefined} onClick={(e) => { sattKarta(false); sattLista(false); gaPaGatan(); slapp(e.currentTarget) }}>{laget === 'gar' ? 'Sluta gå' : 'Gå på gatan'}</button>
+          <button type="button" className="knapp" disabled={fas !== 'klar'} aria-expanded={karta} onClick={() => { sattLista(false); sattKarta(!karta) }}>{hus ? `Hus nr ${hus}` : 'Hitta ditt hus'}</button>
           <button type="button" className="knapp kor" disabled={fas !== 'klar'} onPointerEnter={hamtaSpel} onFocus={hamtaSpel} onClick={oppnaSpel}>Kör gokart</button>
         </div>}
         {!spelar && <div className="verktyg">

@@ -38,14 +38,14 @@ export class Slingor {
   gavel(b: Bygge, g: Gavel, f: Slingfarg = 'varm') {
     const ner = 0.225, avst = this.lag ? 0.34 : 0.29, F = g.ut.clone().multiplyScalar(0.036), alla: Ljus[] = [], upp = v3(0, 1, 0)
     for (const [fot, e] of [[g.a, 0], [g.b, 1]] as const) {
-      const s = g.t.clone().sub(fot).normalize(), n = v3(0, -1, 0).addScaledVector(s, s.y).normalize(), p0 = fot.clone().addScaledVector(n, ner).add(F), p1 = g.t.clone().addScaledVector(upp, -ner / Math.hypot(s.x, s.z)).add(F)
+      const s = g.t.clone().sub(fot).normalize(), n = v3(0, -1, 0).addScaledVector(s, s.y).normalize(), p0 = fot.clone().addScaledVector(s, 0.12).addScaledVector(n, ner).add(F), p1 = g.t.clone().addScaledVector(upp, -ner / Math.hypot(s.x, s.z)).add(F)
       alla.push(...this.hang(b, e ? p1 : p0, e ? p0 : p1, avst, f, e * 2))
     }
     // Väggen: rutnät från strax under takskivan och ner så långt gaveln är fri
     const hor = v3(g.ut.z, 0, -g.ut.x), A = g.a, w = g.b.clone().sub(A).dot(hor), t = g.t.clone().sub(A).dot(hor), in_ = g.ut.clone().multiplyScalar(-g.inat + 0.055), sl = [(g.t.y - g.a.y) / t, (g.t.y - g.b.y) / (w - t)]
     this.sken.yta(this.lag ? 12 : 16, this.lag ? 2 : 3, (u, v) => {
       const x = blanda(0.55, w - 0.55, u), tak = g.t.y - (x < t ? (t - x) * sl[0] : (x - t) * sl[1]) - 0.24, y = Math.max(g.botten, tak - v * v * 1.5), p = A.clone().addScaledVector(hor, x).add(in_).setY(y)
-      return { p, e: infall(alla, p, g.ut) * (f === 'varm' ? 1.9 : 0.8) * (1 - v) }
+      return { p, e: infall(alla, p, g.ut) * (f === 'varm' ? 1.9 : 0.8) * (1 - v) * (g.slat ? Math.min(1, (y - g.botten) / 0.4) : 1) }
     })
   }
 

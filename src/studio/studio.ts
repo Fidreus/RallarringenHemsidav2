@@ -1,7 +1,7 @@
 /**
  * Studio: visar en enskild modul i riktigt ljus. Används med verktyg/foto.mjs.
  * studio.html?modul=hus&lage=dag&kvalitet=hog&kam=ref-dronare&bilder=6&bild=1&tid=0
- * modul kan vara flera, åtskilda med komma, även gata/husA. sno=0..1 och natt=0..1 åsidosätter läget.
+ * modul kan vara flera, åtskilda med komma, även gata/husA och liv/djur. sno=0..1 och natt=0..1 åsidosätter läget.
  * kam = namn i data/kameror.json, hus40 (från gatan) eller bak40 (från baksidan), eller x,y,z,målX,målY,målZ,fov i VÄRLDEN. Med ram=66 tolkas talen i husramen.
  */
 import { CircleGeometry, Mesh, MeshStandardNodeMaterial, PerspectiveCamera, Quaternion, Scene, Vector3, WebGPURenderer } from 'three/webgpu'
@@ -16,7 +16,7 @@ import type { Kvalitet, Lage, Sammanhang, StudioScen } from '../varld/typer'
 
 const q = new URLSearchParams(location.search)
 const foto: { klar: boolean; fel?: string; info?: unknown; ta?(o: { lage: string; kam: string; bilder?: number }): Promise<object> } = ((window as never as { __foto: object }).__foto = { klar: false }) as never
-const moduler = import.meta.glob<{ default: (ctx: Sammanhang) => StudioScen | Promise<StudioScen> }>(['../varld/*/studio.ts', '../varld/gata/*/studio.ts'])
+const moduler = import.meta.glob<{ default: (ctx: Sammanhang) => StudioScen | Promise<StudioScen> }>(['../varld/*/studio.ts', '../varld/gata/*/studio.ts', '../varld/liv/*/studio.ts'])
 
 async function start() {
   const ctx: Sammanhang = { lage: (q.get('lage') as Lage) ?? 'dag', kvalitet: (q.get('kvalitet') as Kvalitet) ?? 'hog' }

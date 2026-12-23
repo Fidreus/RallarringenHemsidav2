@@ -11,6 +11,7 @@ import { skapaGrannar } from './grannar'
 import { skapaHus66 } from './hus'
 import { skapaJul } from './jul'
 import { skapaBild, skapaLjus } from './ljus'
+import type { Liv } from './liv/typer'
 import { skapaMark } from './mark'
 import { sattMiljo, uNatt, uSno, uTid } from './miljo'
 import { skapaOppningar } from './oppningar'
@@ -141,6 +142,8 @@ export class Varld {
   }
 
   get duk() { return this.#r.domElement }
+  /** Djuren, nissarna, bilarna och tomten. null tills delen är byggd. */
+  get liv() { return (this.#delar.find((d) => d.id === 'liv')?.del as Liv | undefined) ?? null }
   get upplevelse() { return this.#upplevelse }
 
   async #starta() {

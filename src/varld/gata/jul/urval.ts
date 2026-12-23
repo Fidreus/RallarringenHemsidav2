@@ -1,5 +1,5 @@
-// Vad kameran ser av julen. Hela gatans pynt ligger i några få nät, och bara det som är nära nog och framför kameran läggs i det som ritas. Urvalet görs om när kameran har flyttat eller vridit sig en bit.
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, Sphere, Vector3, type Camera, type Material } from 'three/webgpu'
+// Vad kameran ser av julen. Hela gatans pynt ligger i några få nät, och bara det som är nära nog och framför kameran läggs i det som ritas. Buffertarna är inte DynamicDrawUsage, för då skickar three dem till grafikkortet varje bild. Urvalet görs om när kameran har flyttat eller vridit sig en bit.
+import { BufferAttribute, BufferGeometry, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, Sphere, Vector3, type Camera, type Material } from 'three/webgpu'
 
 /** Så långt får kameran flytta sig innan urvalet görs om, och så mycket får den vrida sig, i radianer. */
 const STEG = 1.5, VRID = 0.16
@@ -36,7 +36,6 @@ export class Narmast {
     this.g.index = bas.index
     for (const k of Object.keys(bas.attributes)) this.g.setAttribute(k, bas.attributes[k])
     this.buf = new InstancedInterleavedBuffer(new Float32Array(this.plats * this.steg), this.steg)
-    this.buf.setUsage(DynamicDrawUsage)
     namn.forEach((n, i) => this.g.setAttribute(n, new InterleavedBufferAttribute(this.buf, 4, i * 4)))
     this.g.boundingSphere = new Sphere(new Vector3(), 1e4)
     this.g.instanceCount = 0
@@ -73,7 +72,7 @@ export class Urval {
       this.g.setAttribute(namn, new BufferAttribute(v, a.itemSize))
     }
     this.alla = new Uint32Array(hela)
-    this.ix = new BufferAttribute(new Uint32Array(hela), 1); this.ix.setUsage(DynamicDrawUsage)
+    this.ix = new BufferAttribute(new Uint32Array(hela), 1)
     this.g.setIndex(this.ix); this.g.boundingSphere = new Sphere(new Vector3(), 1e4)
     this.mesh = new Mesh(this.g, mat); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true
   }

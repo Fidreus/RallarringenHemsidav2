@@ -10,6 +10,7 @@
  */
 import { create } from 'zustand'
 import type { Lage } from '../../varld/typer'
+import { topplista } from './topplista'
 import { FORARE, type ForarId, type Handelse, type Lopp, type Loppval, type SakId, type Spellage, type Spoke, type Svarighet } from './typer'
 
 export type Skede = 'meny' | 'laddar' | 'kor' | 'paus' | 'resultat'
@@ -26,7 +27,10 @@ export interface Arsrekord {
   /** Flest hittade bullar i fri körning, och snabbaste tiden för alla. */
   bullar: number
   bullartid: number | null
+  /** Det bästa med var och en av förarna. Menyn visar det, så att det finns en anledning att prova allihop. */
+  med: Partial<Record<ForarId, Forarrekord>>
 }
+export interface Forarrekord { varv?: number; lopp?: Partial<Record<Svarighet, { plats: number; tid: number }>> }
 
 export interface Resultatrad { forare: ForarId; jag: boolean; plats: number; tid: number | null; bastaVarv: number | null }
 export interface Resultat {
@@ -107,7 +111,7 @@ export const SVARIGHETER: readonly Svarighet[] = ['lugn', 'lagom', 'vild']
 export const LAGEN: readonly Spellage[] = ['lopp', 'tid', 'fri']
 
 function lasRekord(r: Partial<Arsrekord> | undefined): Arsrekord {
-  const ut: Arsrekord = { varv: null, lopp: {}, bullar: 0, bullartid: null }
+  const ut: Arsrekord = { varv: null, lopp: {}, bullar: 0, bullartid: null, med: {} }
   if (!r || typeof r !== 'object') return ut
   if (arTal(r.varv?.tid)) ut.varv = { tid: r.varv.tid, forare: ettAv(r.varv.forare, FORAR_ID, 'rav') }
   for (const s of SVARIGHETER) {
@@ -116,6 +120,11 @@ function lasRekord(r: Partial<Arsrekord> | undefined): Arsrekord {
   }
   if (arTal(r.bullar)) ut.bullar = r.bullar
   if (arTal(r.bullartid)) ut.bullartid = r.bullartid
+  for (const f of FORAR_ID) {
+    const m = r.med?.[f], lopp: Forarrekord['lopp'] = {}
+    for (const s of SVARIGHETER) { const l = m?.lopp?.[s]; if (l && arTal(l.tid) && arTal(l.plats)) lopp[s] = { plats: l.plats, tid: l.tid } }
+    if (m) ut.med[f] = { varv: arTal(m.varv) ? m.varv : undefined, lopp }
+  }
   return ut
 }
 
@@ -189,6 +198,7 @@ export function loppval(): Loppval {
 
 function kor(igen: boolean) {
   const nr = ++omgang
+  topplista.spara() // den som kör igen utan att trycka på Spara får det namn som står i fältet
   satt({ skede: 'laddar', laddar: { andel: 0, vad: 'Ställer fram konerna' }, fel: null, resultat: null, pausorsak: null })
   const gor = async () => {
     const m = motor!, val = loppval(), forlopp: Forlopp = (andel, vad) => { if (nr === omgang) satt({ laddar: { andel, vad } }) }
@@ -236,6 +246,7 @@ export const spel = {
     const { skede } = lasSpel()
     if (skede === 'meny') return
     omgang++
+    topplista.spara()
     satt({ skede: 'meny', resultat: null, pausorsak: null })
     if (motor?.tillMenyn) motor.tillMenyn()
     else motor?.paus()
@@ -243,6 +254,7 @@ export const spel = {
   avsluta() {
     omgang++
     vantar = null
+    topplista.spara()
     satt({ oppet: false, skede: 'meny', resultat: null, fel: null, pausorsak: null })
     motor?.avsluta()
   },
@@ -281,6 +293,7 @@ export function visaMatare(lopp: Lopp, handelser: readonly Handelse[], dt: numbe
     const k = lopp.karts[h.kart]
     if (!k?.manniska) continue
     varvtider.push(h.tid)
+    topplista.anmal(lopp, k)
     if (lopp.val.lage === 'tid') sparaVarv(lopp, h.tid, k.forare)
   }
   ritare?.(lopp, handelser, dt)
@@ -289,7 +302,8 @@ export function visaMatare(lopp: Lopp, handelser: readonly Handelse[], dt: numbe
 const sattRekord = (arstid: Lage, r: Partial<Arsrekord>) => { satt((s) => ({ rekord: { ...s.rekord, [arstid]: { ...s.rekord[arstid], ...r } } })); spara() }
 
 function sparaVarv(lopp: Lopp, tid: number, forare: ForarId) {
-  const { arstid } = lopp.val, forut = lasSpel().rekord[arstid].varv
+  const { arstid } = lopp.val, { varv: forut, med } = lasSpel().rekord[arstid]
+  if (tid < (med[forare]?.varv ?? Infinity)) sattRekord(arstid, { med: { ...med, [forare]: { ...med[forare], varv: tid } } })
   if (forut && forut.tid <= tid) return
   sattRekord(arstid, { varv: { tid, forare } })
   const s = lopp.nyttSpoke()
@@ -317,7 +331,7 @@ export function visaResultat(lopp: Lopp) {
   if (lasSpel().skede !== 'kor') return
   const { lage, arstid, svarighet } = lopp.val, jag = jagI(lopp), gammalt = lasSpel().rekord[arstid]
   const hittade = lage === 'fri' ? sparaBullar(lopp) : 0
-  let forra: number | null = null, rekord = false
+  let forra: number | null = null, rekord = false, forstaSegern = false
   const klar = jag.mal ?? lopp.tid
   if (lage === 'tid') {
     forra = forraVarv
@@ -327,18 +341,22 @@ export function visaResultat(lopp: Lopp) {
     forra = f?.tid ?? null
     rekord = !f || jag.mal < f.tid
     if (rekord || jag.plats < f!.plats) sattRekord(arstid, { lopp: { ...gammalt.lopp, [svarighet]: { plats: Math.min(jag.plats, f?.plats ?? 9), tid: Math.min(jag.mal, f?.tid ?? Infinity), forare: rekord ? jag.forare : f!.forare } } })
+    const med = gammalt.med[jag.forare], egen = med?.lopp?.[svarighet]
+    forstaSegern = jag.plats === 1 && !SVARIGHETER.some((s) => med?.lopp?.[s]?.plats === 1)
+    sattRekord(arstid, { med: { ...gammalt.med, [jag.forare]: { ...med, lopp: { ...med?.lopp, [svarighet]: { plats: Math.min(jag.plats, egen?.plats ?? 9), tid: Math.min(jag.mal, egen?.tid ?? Infinity) } } } } })
   } else if (lage === 'fri') {
     forra = gammalt.bullartid
     rekord = hittade === lopp.hittade.length && (forra === null || klar < forra)
     if (rekord) sattRekord(arstid, { bullartid: klar })
   }
+  topplista.anmal(lopp, jag)
   satt({
     skede: 'resultat',
     resultat: {
       lage, arstid, svarighet, forare: jag.forare, plats: jag.plats, tid: lage === 'lopp' ? jag.mal : klar,
       rader: lopp.ordning.map((id, i) => { const k = lopp.karts[id]; return { forare: k.forare, jag: k === jag, plats: i + 1, tid: k.mal, bastaVarv: k.bastaVarv } }),
       varvtider: [...varvtider], bastaVarv: jag.bastaVarv, forra, rekord, hittade, gomda: lopp.hittade.length,
-      stampel: !rekord || forra === null ? null : lage === 'lopp' && jag.plats > 3 ? 'Din bästa tid hittills' : 'Nytt rekord',
+      stampel: forstaSegern ? `Första segern med ${FORARE[jag.forare].namn}` : !rekord || forra === null ? null : lage === 'lopp' && jag.plats > 3 ? 'Din bästa tid hittills' : 'Nytt rekord',
       prova: foresla(lopp.val, jag.plats, jag.mal)
     }
   })

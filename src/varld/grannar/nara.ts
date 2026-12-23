@@ -28,14 +28,18 @@ function takyta(h: Hus, t: Takfall, bitar: number[][][], fran: number) {
   for (const b of bitar) h.l.tak.yta((fran ? dela(b, (q) => q[1] - fran)[0] : b).map(([u, v]) => h.W(P(u, v, 0.012))), nw, uw, vw, h.f.tak, (p) => [1, 0.08 + 0.34 * mjuk(0.7, 1, (p[1] - fot) / (topp - fot)), 0.95, 0.86], [0, v0])
 }
 
+const paus = () => new Promise<void>((r) => setTimeout(r)) // sidan får rita mellan stegen
 /** Hus ur byggsatsen, spegelvänt och ställt på plats, med adventsljus i fönstren. */
-function husUrSats(v: Val, ctx: Sammanhang, l: Lager): Del {
-  const { o, ez } = v.plats, grupp = new Group(), tak = farg(v.spec.farger.tak), ram = new Hus(l, v.plats, true, { fasad: tak, tak, vind: VIT, foder: VIT, ranna: VIT }, 1), hus = byggHusA({ ...v.spec, takyta: (t, bitar, fran) => takyta(ram, t, bitar, fran) }, ctx), opp = byggOppningar(v.oppningar, { ljusUt: false, fjarr: true, ...v.opp }, ctx), spegel = new Group(), jul = new Group(), rnd = slump(v.spec.fro ?? 1)
+async function husUrSats(v: Val, ctx: Sammanhang, l: Lager): Promise<Del> {
+  const { o, ez } = v.plats, grupp = new Group(), tak = farg(v.spec.farger.tak), ram = new Hus(l, v.plats, true, { fasad: tak, tak, vind: VIT, foder: VIT, ranna: VIT }, 1), hus = byggHusA({ ...v.spec, takyta: (t, bitar, fran) => takyta(ram, t, bitar, fran) }, ctx)
+  await paus()
+  const opp = byggOppningar(v.oppningar, { ljusUt: false, fjarr: true, ...v.opp }, ctx), spegel = new Group(), jul = new Group(), rnd = slump(v.spec.fro ?? 1)
   grupp.position.set(o[0], 0, o[1]); grupp.rotation.y = Math.atan2(ez[0], ez[1])
   spegel.scale.x = -1
   spegel.add(opp.grupp, jul)
   grupp.add(hus.grupp, spegel)
   grupp.updateMatrixWorld(true)
+  await paus()
   // Ljusstakar och stjärna
   const saker = new Bygge(rnd), lampor: Lampa[] = [], op = (id: string) => v.oppningar.find((q) => q.id === id)!
   v.stakar.forEach(([id, dx]) => ljusstake(op(id), dx, saker, lampor, rnd, { z: -0.2, bredd: 0.38, trad: { farg: [0xb88a56, 0x8f1a16, 0xe9e2d2][Math.floor(rnd() * 3)], grov: 0.5, glod: 0.35 } }))
@@ -95,9 +99,9 @@ function kruka(h: Hus, x: number, z: number, R: number, H: number, c: V3, blad: 
 
 const byt = (id: string, nytt: Partial<Oppning>) => (o: Oppning) => (o.id === id ? { ...o, ...nytt } : o)
 
-export function skapa64(ctx: Sammanhang, l: Lager, plats: Plats, ram66: Plats): Del {
+export async function skapa64(ctx: Sammanhang, l: Lager, plats: Plats, ram66: Plats): Promise<Del> {
   const fasad = '#4a5458', mork = '#434d54', oppningar = [...OPPNINGAR, { ...KUPAFONSTER, mitt: 4.4, y: 3.85, b: 3.2, h: 1.1 }].map((o) => ({ ...o, sprojs: o.slag === 'fonster' ? ([1, 2] as [number, number]) : undefined })).map(byt('gavel-n-1', { mitt: -4.25, y: 3.36, b: 0.94, h: 1.38 })).map(byt('gavel-n-2', { mitt: -6.12, y: 3.36, b: 0.94, h: 1.38 })).map(byt('gavel-n-3', { mitt: -5.12, y: 0.73, b: 0.77, h: 1.31 })).map(byt('bak-1', { mitt: 8.65, b: 1.05, h: 1.2 })).map(byt('bak-dorr', { mitt: 7.5, b: 0.88, h: 2.1 })), takfonster = [{ x: 5.47, z: -1.95, b: 0.8, l: 1.08 }]
-  const del = husUrSats({
+  const del = await husUrSats({
     plats, oppningar,
     spec: { farger: { fasad, foder: mork, vindskiva: '#414b52', stolpe: '#a5662f', sockel: '#7c7d7b', tak: '#985a4c', plat: '#9c5349', ranna: '#25282b' }, spegel: true, garage: 'garage', oppningar, takfonster, huvar: HUVAR, entrelampa: ENTRELAMPA, bak: { kupa: { x0: 1.65, x1: 6.95, sida: 0.56 }, rokror: false }, garagetak: { nockZ: -6.1, in: 0.6 }, ljus: 0, detalj: 'fjarr', fro: 64 },
     opp: { foder: 0x434d54, foderTopp: 0xab6f38, karm: 0xe9e9e6, dorr: 0xc2cdcc, port: 0x4a5258, smyg: 0xa56832, morkSmyg: OPPNINGAR.map((o) => o.id), frostade: ['garage-syd', 'kupa'], rum: { kok: 0.85, kontor: 0.45 }, takfonster, uterum: { stil: '64', ljus: 0.3 } },
@@ -166,10 +170,10 @@ export function skapa64(ctx: Sammanhang, l: Lager, plats: Plats, ram66: Plats): 
 }
 
 /** Nr 68. Utan `ctx` byggs huskroppen i förenklad form (låg kvalitet). */
-export function skapa68(ctx: Sammanhang | null, l: Lager, h68: HusA): Del | null {
+export async function skapa68(ctx: Sammanhang | null, l: Lager, h68: HusA): Promise<Del | null> {
   const plats = h68.plats
   const oppningar = OPPNINGAR.filter((o) => !['garage', 'garage-syd', 'bak-dorr'].includes(o.id)).map(byt('kontor', { luft: 2, b: 1.3 })).map(byt('bak-1', { mitt: 8.2, y: 0.75, b: 1.4, h: 1.4, luft: 2 }))
-  const del = ctx && husUrSats({
+  const del = ctx && await husUrSats({
     plats, oppningar,
     spec: { farger: { fasad: SVART68, foder: '#eceae4', vindskiva: '#eeede9', stolpe: '#e9e7e1', sockel: '#7f7e79', tak: '#8c5044', plat: '#8f4540' }, spegel: true, garage: 'carport', oppningar, takfonster: [], huvar: [{ x: 0.62, z: -0.82 }], entrelampa: ENTRELAMPA, bak: false, ljus: 0, detalj: 'fjarr', fro: 68 },
     opp: { foder: 0xe6e6e2, karm: 0xe9e9e6, dorr: 0x2c2e31, smyg: 0xdcdcd8, morkSmyg: [], frostade: ['gavel-n-3'], rum: { kok: 0.7 }, takfonster: [] },

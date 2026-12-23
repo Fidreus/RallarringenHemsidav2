@@ -12,10 +12,10 @@
  * den som lyfts tillbaka hamnar där den senast var på vägen.
  */
 import { skapaBana } from './bana'
-import { nyKart, skapaFysik, vinkel } from './fysik'
+import { TURBOFART, nyKart, skapaFysik, vinkel } from './fysik'
 import { skapaForare, type Synfalt } from './forare'
 import { TRE, skapaSaker } from './saker'
-import { FORARE, STEG, type Bana, type Fas, type ForarId, type Handelse, type Kart, type Lopp, type Loppval, type Spoke, type Styrning } from './typer'
+import { FORARE, STEG, TOPPFART, type Bana, type Fas, type ForarId, type Handelse, type Kart, type Lopp, type Loppval, type Spoke, type Styrning } from './typer'
 import { slump } from '../../varld/slump'
 
 export const INFLYGNING = 5.5 // sekunder, lika lång som kamerans svep
@@ -37,6 +37,21 @@ const FREDAD = 1.5
 /** Tillbaka-knappen sitter bredvid sladd och sak: den som är på väg åt rätt håll måste hålla in den, och en gång var tredje sekund räcker. */
 const HALLTID = 0.6, LYFTVILA = 3
 const GENVAGEN = 50 // meter: rampen över triangeln sparar 43. Längre kliv längs banan räknas inte förrän man är tillbaka där man var
+
+/** Den snabbaste föraren med turbo och vindsug, m/s. */
+const FORTAST = TOPPFART * Math.max(...Object.values(FORARE).map((f) => f.topp)) * TURBOFART * 1.035
+/** Så fort kan det som allra mest gå: högsta fart hela vägen och genvägen varje varv. En riktigt bra förare behöver ungefär halva tiden till. */
+export function minstaTider(b: Bana, varv: number) {
+  const ett = (b.langd - GENVAGEN) / FORTAST, kvar = b.gomda.map(([x, z]) => ({ x, z, d: Math.hypot(x - b.start[0].x, z - b.start[0].z) }))
+  // Bullarna: det kortaste nätet mellan starten och alla tio. Ingen runda kan vara kortare. Man når dem på lite håll
+  let nat = 0
+  while (kvar.length) {
+    const p = kvar.sort((a, c) => c.d - a.d).pop()!
+    nat += Math.max(0, p.d - 2 * HITTR)
+    for (const q of kvar) q.d = Math.min(q.d, Math.hypot(q.x - p.x, q.z - p.z))
+  }
+  return { varv: ett, lopp: ett * varv, bullar: nat / FORTAST }
+}
 
 export interface Extra {
   /** Även kart 0 körs av datorn: för provkörningar, eller ett lopp att titta på bakom menyn. */
@@ -327,6 +342,7 @@ export function skapaLopp(val: Loppval, bana: Bana = skapaBana(val.arstid, val.l
       return h
     },
     hoppaOver() { if (fas === 'inflygning') nu = fri ? -1 : -Math.round(NEDRAKNING / STEG) - 1 },
-    nyttSpoke: () => basta
+    nyttSpoke: () => basta,
+    get minst() { return minstaTider(bana, val.varv) }
   }
 }

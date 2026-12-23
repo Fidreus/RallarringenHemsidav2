@@ -35,8 +35,8 @@ export const LYKTOR: Lykta[] = GEMENSAMT.lyktstolpar.filter((p) => nara(p, LYKTA
 })
 
 // --- Staket, plank och räcken ---
-/** plank = stående täta brädor, liggande = liggande brädor, ranch = stolpar med liggande slanor, spjal = spjälor, prydnad = lågt med bågad överkant, racke = räcke med överliggare, ribbor = glesa vågräta ribbor. */
-export type Stil = 'plank' | 'liggande' | 'ranch' | 'spjal' | 'prydnad' | 'racke' | 'ribbor'
+/** plank = stående täta brädor, liggande = liggande brädor, ranch = stolpar med liggande slanor, spjal = spjälor, prydnad = lågt med bågad överkant, racke = räcke med överliggare. */
+export type Stil = 'plank' | 'liggande' | 'ranch' | 'spjal' | 'prydnad' | 'racke'
 export interface Staketbit { nr: number; linje: P2[]; hojd: number; stil: Stil; farg: Hex; /** Slanor per fack. */ slanor?: number; stolpe?: Hex; plint?: boolean; /** Högre avslut i linjens början. */ avslut?: number }
 const TRA: Record<number, Partial<Staketbit>> = {
   2: { stil: 'ranch', slanor: 2 }, 6: { stil: 'ranch', slanor: 2 }, 18: { stil: 'racke' }, 26: { stil: 'ranch', slanor: 2 }, 38: { stil: 'plank' }, 44: { stil: 'ranch', slanor: 3 }, 48: { stil: 'prydnad' }, 62: { stil: 'spjal' }
@@ -44,7 +44,7 @@ const TRA: Record<number, Partial<Staketbit>> = {
 /** Det som slaget i datan inte säger: nr 1 har ett högre avslut mot uppfarten, nr 10 och 12 har liggande brädor (filmen), nr 30 en springa under överliggaren. */
 const EGET: Record<string, Partial<Staketbit>> = {
   '1:0': { avslut: 0.42 }, '10:0': { stil: 'liggande' }, '12:0': { stil: 'liggande' }, '30:0': { stil: 'liggande' }, '48:0': { farg: '#868883' }, '48:1': { farg: '#868883' },
-  '66:0': { stil: 'ribbor', farg: '#ECECE8' }, '68:0': { stil: 'spjal', stolpe: '#2B2A2A', plint: true }, '68:1': { stil: 'spjal', stolpe: '#2B2A2A', plint: true }
+  '68:0': { stil: 'spjal', stolpe: '#2B2A2A', plint: true }, '68:1': { stil: 'spjal', stolpe: '#2B2A2A', plint: true }
 }
 export const STAKET: Staketbit[] = TOMTER.flatMap((t) => t.staket.map((s, i): Staketbit => ({
   nr: t.nr, linje: s.linje, hojd: s.hojd, farg: s.farg ?? '#8E8980', stil: 'plank', ...(s.slag === 'trä' ? TRA[t.nr] ?? { stil: 'ranch', slanor: 2 } : {}), ...EGET[`${t.nr}:${i}`]
@@ -77,8 +77,8 @@ export const JORD62 = { a: [-56.8, -2.4] as P2, b: [-49.5, -2.3] as P2, bredd: 0
 
 // --- Stenblock ---
 export interface Sten { x: number; z: number; /** Halva bredden. */ r: number; /** Höjd över mark. */ h: number; ton: number; platt?: boolean; /** Längdriktningen, annars slumpad. */ v?: number }
-/** De två stora blocken på gräsytan i triangeln, uppmätta i filmen: [x, z, radie, höjd, ljushet]. */
-const ALLMANNA: [number, number, number, number, number, number][] = [[-33.5, -16.66, 0.86, 0.62, 1.3, -0.41], [-23.4, -16, 0.78, 0.72, 0.95, -0.7]]
+/** De två stora blocken på gräsytan i triangeln, uppmätta i filmen, och några mindre i vallen mot Kungsgårdsvägen: [x, z, radie, höjd, ljushet]. */
+const ALLMANNA: [number, number, number, number, number, number][] = [[-33.5, -16.66, 0.86, 0.62, 1.3, -0.41], [-23.4, -16, 0.78, 0.72, 0.95, -0.7], [-100.6, 13.4, 0.42, 0.34, 1, 0.5], [-103.6, 34.2, 0.34, 0.3, 0.85, 1.9], [-101.9, 47.6, 0.5, 0.4, 1.1, -1.1], [-108.4, 6.1, 0.55, 0.46, 0.95, 2.4], [-107.3, 60.6, 0.4, 0.36, 1.05, 0.2]]
 export const STENAR: Sten[] = [
   // Ett block i halvmetersklassen är ungefär 0,9 gånger så högt som det är brett över marken, resten ligger i jorden
   ...TOMTER.filter((t) => t.nr !== 66).flatMap((t) => t.stenar.map(([x, z, r], i): Sten => ({ x, z, r: t.nr === 62 ? r * 1.06 : r, h: r * (0.95 + 0.3 * ((i * 0.618) % 1)), ton: 0.8 + 0.45 * ((i * 0.381 + 0.2) % 1) }))),

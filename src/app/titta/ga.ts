@@ -10,6 +10,8 @@ export const GAFOV = 62
 const GANG = 2.6, SPRING = 6.5, VRID = 1.7, KROPP = 0.32
 /** Halva tjockleken när väggen inte själv anger den. */
 const TJOCK: Record<Vagg['slag'], number> = { hus: 0.05, hack: 0.45, mur: 0.15, staket: 0.05 }
+/** Så högt skymmer den för en kamera, meter. */
+const SKYMMER: Record<Vagg['slag'], number> = { hus: 5, hack: 1.7, mur: 0.9, staket: 0.9 }
 /** Så långt utanför husen går det att gå. */
 const UT = 22, RUTA = 4, KANT = (() => { const p = karta.hus.flatMap((h) => h.form), x = p.map((q) => q[0]), z = p.map((q) => q[1]); return { x0: Math.min(...x) - UT, x1: Math.max(...x) + UT, z0: Math.min(...z) - UT, z1: Math.max(...z) + UT } })()
 type Ruta = { vaggar: Vagg[]; stolpar: Stolpe[] }
@@ -97,6 +99,28 @@ export class Gang {
       const p = this.#plats(this.x, this.z)
       this.x = p.x; this.z = p.z
     } catch { if (this.#lage === lage) { this.#lage = null; this.#vantaTill = performance.now() + 5000 } }
+  }
+
+  /** Går det att stå här? */
+  ledig(x: number, z: number) {
+    const p = this.#plats(x, z)
+    return Math.hypot(p.x - x, p.z - z) < 0.05
+  }
+  /** Hur långt en rak linje går fri från hus, häckar och stammar, 0 till 1. Höjderna räknas över havet som hojd(). */
+  fri(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) {
+    if (!this.#rutor) return 1
+    const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.3)
+    for (let i = 1; i <= n; i++) {
+      const t = i / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, h = y0 + (y1 - y0) * t - hojd(x, z), r = this.#rutor.get(nyckel(Math.floor(x / RUTA), Math.floor(z / RUTA)))
+      if (!r) continue
+      for (const w of r.vaggar) {
+        if (h > SKYMMER[w.slag]) continue
+        const p = narmastPa(w.a[0], w.a[1], w.b[0], w.b[1], x, z)
+        if (Math.hypot(p.x - x, p.z - z) < (w.tjock ?? TJOCK[w.slag]) + 0.2) return t
+      }
+      for (const s of r.stolpar) if (s.slag === 'bil' && h < 1.6 && Math.hypot(s.x - x, s.z - z) < s.r + 0.1) return t
+    }
+    return 1
   }
 
   borja(x: number, z: number, yaw: number) {
