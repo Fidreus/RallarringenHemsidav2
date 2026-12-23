@@ -10,6 +10,8 @@ import { narmasteGata, type Gang } from './ga'
 /** Sekunder: kortaste och längsta tagning, och hur länge något får skymma. */
 const KORTAST = 8, LANGST = [15, 24] as const, SKYMD = 1.3
 const RIKTNINGAR = 18
+/** Halva längden på det som är stort nog att skymma, meter. */
+const LANGD: Partial<Record<Foljbar['id'], number>> = { v70: 2.4, traktor: 3.6, ladcykel: 1.2 }
 
 export interface Tagning { vem: Foljbar; fran: Vector3; fov: number }
 
@@ -28,6 +30,16 @@ export class Smyg {
   constructor(private gang: Gang) {}
 
   #intresse = (f: Foljbar) => f.intresse?.() ?? 0.4
+  /** Fri sikt förbi hus, häckar, granar och de andra bilarna på gatan? */
+  #ser(alla: readonly Foljbar[], f: Foljbar, px: number, py: number, pz: number, x: number, y: number, z: number) {
+    if (this.gang.fri(px, py, pz, x, y, z, true) < 1) return false
+    for (const { finns, id, plats: b } of alla) {
+      if (id === f.id || !(id in LANGD) || !finns()) continue
+      const s = Math.sin(b.yaw), c = Math.cos(b.yaw), n = Math.ceil(Math.hypot(x - px, z - pz) / 0.5)
+      for (let i = 1; i <= n; i++) { const u = i / n, dx = px + (x - px) * u - b.x, dz = pz + (z - pz) * u - b.z; if (Math.abs(dx * s + dz * c) < LANGD[id]! + 0.3 && Math.abs(dx * c - dz * s) < 1.3) return false }
+    }
+    return true
+  }
   /** Vem som är roligast att titta på nu. Den som nyss visats får vänta. */
   #valj(alla: readonly Foljbar[]) {
     let bast: Foljbar | null = null, poang = -1
@@ -52,9 +64,9 @@ export class Smyg {
         const v = start + (i / RIKTNINGAR) * 2 * Math.PI, r = r0 + (r1 - r0) * andel, x = p.x + Math.sin(v) * r, z = p.z + Math.cos(v) * r
         if (!this.gang.ledig(x, z)) continue
         const y = hojd(x, z) + h
-        if (this.gang.fri(p.x, p.y, p.z, x, y, z) < 1) continue
+        if (!this.#ser(alla, f, p.x, p.y, p.z, x, y, z)) continue
         // Helst fri sikt också dit den är på väg, snett framifrån, lågt, och inte mitt på gatan
-        const fram = this.gang.fri(p.x + fx * 5, p.y, p.z + fz * 5, x, y, z), g = narmasteGata(x, z), vinkel = Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - 0.55)
+        const fram = this.gang.fri(p.x + fx * 5, p.y, p.z + fz * 5, x, y, z, true), g = narmasteGata(x, z), vinkel = Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - 0.55)
         const s = fram * 1.2 - vinkel * 0.5 - (h > 2 ? 0.25 : 0) - (Math.hypot(g.x - x, g.z - z) < 2.6 ? 0.6 : 0) + Math.random() * 0.35
         if (s > bast) { bast = s; this.#fran.set(x, y, z) }
       }
@@ -89,7 +101,7 @@ export class Smyg {
     this.#kolla -= dt
     if (this.#kolla > 0) return false
     this.#kolla = 0.25
-    this.#skymd = this.gang.fri(p.x, p.y, p.z, fran.x, fran.y, fran.z) < 1 ? this.#skymd + 0.25 : 0
+    this.#skymd = !this.#ser(alla, f, p.x, p.y, p.z, fran.x, fran.y, fran.z) ? this.#skymd + 0.25 : 0
     if (this.#skymd > SKYMD || langt > (f.id === 'tomte' ? 120 : 30)) return true
     if (this.#t < KORTAST) return false
     const nu = this.#intresse(f)

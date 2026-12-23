@@ -106,8 +106,8 @@ export class Gang {
     const p = this.#plats(x, z)
     return Math.hypot(p.x - x, p.z - z) < 0.05
   }
-  /** Hur långt en rak linje går fri från hus, häckar och stammar, 0 till 1. Höjderna räknas över havet som hojd(). */
-  fri(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) {
+  /** Hur långt en rak linje går fri från hus, häckar och bilar, 0 till 1. Höjderna räknas över havet som hojd(). vaxter = granar, tujor, stammar och buskar skymmer också. */
+  fri(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, vaxter = false) {
     if (!this.#rutor) return 1
     const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.3)
     for (let i = 1; i <= n; i++) {
@@ -118,7 +118,10 @@ export class Gang {
         const p = narmastPa(w.a[0], w.a[1], w.b[0], w.b[1], x, z)
         if (Math.hypot(p.x - x, p.z - z) < (w.tjock ?? TJOCK[w.slag]) + 0.2) return t
       }
-      for (const s of r.stolpar) if (s.slag === 'bil' && h < 1.6 && Math.hypot(s.x - x, s.z - z) < s.r + 0.1) return t
+      for (const s of r.stolpar) {
+        const bred = s.slag === 'bil' ? (h < 1.6 ? s.r + 0.1 : 0) : !vaxter ? 0 : s.slag === 'trad' ? (s.r > 0.55 ? s.r * 1.35 + 0.2 : s.r + 0.08) : s.slag === 'buske' && h < 1.5 ? s.r + 0.2 : 0
+        if (Math.hypot(s.x - x, s.z - z) < bred) return t
+      }
     }
     return 1
   }
