@@ -39,6 +39,8 @@ export interface Figur {
   grupp: Object3D
   /** `avstand` = meter till kameran: långt bort räcker en enklare form. */
   uppdatera(dt: number, r: Readonly<Rorelse>, avstand: number): void
+  /** En bils strålkastare träffar den: styrkan 0 till 1, och riktningen mot lyktorna i världen. */
+  lys?(styrka: number, x: number, y: number, z: number): void
   kasta(): void
 }
 export type Skapa = (ctx: Sammanhang) => Figur | Promise<Figur>
@@ -79,7 +81,8 @@ export interface Flock {
 /** Tomten med släde och renar. Bestämmer själv när och var den flyger. */
 export interface Tomte {
   grupp: Object3D
-  uppdatera(dt: number, tid: number, kamera: { x: number; y: number; z: number }): void
+  /** `foljd` = kameran följer den, så den behöver inte väja. */
+  uppdatera(dt: number, tid: number, kamera: { x: number; y: number; z: number }, foljd?: boolean): void
   /** Var släden är, och om den syns just nu. */
   plats: { x: number; y: number; z: number; yaw: number; flyger: boolean }
   /** Börjar en ny runda nu, om ingen pågår. */

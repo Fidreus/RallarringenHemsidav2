@@ -2,29 +2,34 @@
  * Grannarnas bilar på uppfarterna (platser.ts). På håll är alla ett enda nät (fjarr.glb, byggt av verktyg/bilar_fjarr.mjs) som finns från första bilden.
  * Kommer kameran nära en bil hämtas dess riktiga modell, och byts in när den är hemma. 66:ans Teslor och grannarnas är samma filer och samma material.
  */
-import { BufferAttribute, BufferGeometry, Euler, Group, Matrix4, Mesh, Quaternion, Vector3, Vector4, type Camera } from 'three/webgpu'
+import { BufferAttribute, BufferGeometry, Euler, Frustum, Group, Matrix4, Mesh, Quaternion, Vector3, Vector4, type Camera, type Material, type Object3D } from 'three/webgpu'
 import { hojd } from '../gata/hojd'
 import { Samnat } from '../gata/samnat'
+import { gloria, maskin, rok } from '../liv/fordon/fordon'
 import type { Fordon } from '../liv/typer'
 import { SKUGGLAGER, uSno } from '../miljo'
 import type { Del, Kvalitet, Sammanhang } from '../typer'
-import { bildavstand, Lan, mjukSkugga, natur, vanligDetalj } from './bil'
+import { bildavstand, Lan, natur, vanligDetalj } from './bil'
 import { fjarrMaterial, LACKER, skuggMaterialMang } from './material'
-import { BILMATT, tillMitten, type Bilmatt, type BilModell, type Lack } from './matt'
-import { GRANNBILAR, type Grannbil } from './platser'
+import { BILMATT, fordonsmatt, tillMitten, type Bilmatt, type BilModell, type Lack } from './matt'
+import { GRANNBILAR, tomma, type Grannbil } from './platser'
 
 /** Så nära (meter, se Bil.avstand) ritas den riktiga modellen. På längre håll skiljer de sig mindre än en bildpunkt eller två. */
 const NARA: Record<Kvalitet, number> = { lag: 15, mellan: 24, hog: 38 }
 const TROGHET = 2, FORSPRANG = 25 // meter: byter tillbaka senare än den byter in, och börjar hämta i god tid
-const SKUGGA_SYNS = 110, OSEDD = 60
+const SKUGGA_SYNS = 110, OSEDD = 160
 
-/** Bilar som är ute och kör: deras plats står tom. Den töms och fylls när ingen ser det, eller på långt håll. */
-const ute = new Set<string>()
-export const bilnyckel = (b: Pick<Grannbil, 'nr' | 'modell'>) => `${b.nr}${b.modell}`
-export function sattUte(b: Pick<Grannbil, 'nr' | 'modell'>, borta: boolean) { if (borta) ute.add(bilnyckel(b)); else ute.delete(bilnyckel(b)) }
+/** De som ska vara ute och köra. Platsen på uppfarten töms och fylls bara när ingen ser det. */
+const ute = new Set<Grannbil>(), sedda = new Set<Grannbil>()
+let genast = false
+export function sattUte(b: Grannbil, borta: boolean) { if (borta) ute.add(b); else ute.delete(b) }
+/** Alla hem på en gång, också om det syns: i ett lopp ska det som man kan köra på stå där det står. */
+export function allaHem() { ute.clear(); genast = true }
+/** Kan bilen åka i väg nu utan att den försvinner från uppfarten medan någon tittar? */
+export const kanAka = (b: Grannbil) => !sedda.has(b)
 
-/** Fjärrmodellen med sin lack, flyttad av M. */
-function fjarrgeometri(o: Mesh, lack: Exclude<Lack, 'rod'>, M: Matrix4): BufferGeometry {
+/** Fjärrmodellen med sin lack, flyttad av M. `sno` = den får ett täcke på vintern. */
+function fjarrgeometri(o: Mesh, lack: Exclude<Lack, 'rod'>, M: Matrix4, sno = true): BufferGeometry {
   const a = o.geometry.attributes, n = a.position.count, S = o.scale.x, P = new Float32Array(n * 3), N = new Float32Array(n * 3), farg = new Uint8Array(n * 4), egen = new Uint8Array(n * 4), v = new Vector3(), { kant, rakt, metall } = LACKER[lack]
   for (let i = 0; i < n; i++) {
     const y = v.fromBufferAttribute(a.position, i).multiplyScalar(S).y, ar = a.uv.getY(i)
@@ -33,7 +38,7 @@ function fjarrgeometri(o: Mesh, lack: Exclude<Lack, 'rod'>, M: Matrix4): BufferG
     for (let k = 0; k < 3; k++) farg[i * 4 + k] = Math.round(255 * (ar > 0.5 ? Math.sqrt(kant[k] * 0.25 + rakt[k] * 0.75) : a.color.getComponent(i, k)))
     farg[i * 4 + 3] = Math.round(255 * a.color.getW(i))
     const t = Math.min(1, Math.max(0, (0.6 - y) / 0.5))
-    egen.set([ar > 0.5 ? metall * 255 : a.uv.getX(i) * 255, a.uv1.getX(i) * 255, a.uv1.getY(i) * 255, t * t * (3 - 2 * t) * 255], i * 4)
+    egen.set([ar > 0.5 ? metall * 255 : a.uv.getX(i) * 255, +sno * a.uv1.getX(i) * 255, a.uv1.getY(i) * 255, t * t * (3 - 2 * t) * 255], i * 4)
   }
   return new BufferGeometry().setAttribute('position', new BufferAttribute(P, 3)).setAttribute('normal', new BufferAttribute(N, 3)).setAttribute('farg', new BufferAttribute(farg, 4, true)).setAttribute('egen', new BufferAttribute(egen, 4, true))
     .setIndex(new BufferAttribute(new Uint32Array(o.geometry.index!.array), 1))
@@ -69,7 +74,7 @@ export async function skapaGrannbilar(ctx: Sammanhang): Promise<Del> {
 
   const bilar = GRANNBILAR.map((b, i) => {
     const plats = new Group(), kropp = new Mesh(fil[`${b.modell}_skugga`].geometry, l.material('skuggkropp'))
-    plats.name = bilnyckel(b)
+    plats.name = `${b.nr} ${b.modell}`
     M[i].decompose(plats.position, plats.quaternion, plats.scale)
     kropp.scale.copy(fil[`${b.modell}_skugga`].scale)
     kropp.castShadow = true; kropp.layers.set(SKUGGLAGER)
@@ -77,13 +82,15 @@ export async function skapaGrannbilar(ctx: Sammanhang): Promise<Del> {
     return { b, plats, kropp, fjarrix: fjarr.bitar[i].ix, mjukix: mjuk.bitar[i].ix, nat: null as Group | null, sno: null as Mesh | null, hamtad: false, nara: false, borta: false }
   })
   type En = (typeof bilar)[number]
+  const egna: BufferGeometry[] = [], synfalt = new Frustum(), vy = new Matrix4()
   const hamta = async (q: En) => {
     q.hamtad = true
     const { modell, lack } = q.b
     try {
       const fil = await l.fil(`${modell}_lag`)
       if (kastad) return l.lamna()
-      const detalj = vanligDetalj(fil.detalj, modell), nat = natur(fil, lack, BILMATT[modell], l, { skugga: false, detalj })
+      const detalj = vanligDetalj(fil.detalj, modell), nat = natur(fil, lack, l, { skugga: false, detalj })
+      egna.push(detalj)
       q.sno = nat.sno
       q.nat = new Group().add(...Object.values(nat))
       q.nat.visible = false
@@ -94,57 +101,82 @@ export async function skapaGrannbilar(ctx: Sammanhang): Promise<Del> {
   }
 
   const uppdatera = (_dt: number, _tid: number, kamera: Camera) => {
-    let narmast = Infinity
+    let narmast = Infinity, bytt = false
+    kamera.updateWorldMatrix(true, false)
+    synfalt.setFromProjectionMatrix(vy.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse))
     bilar.forEach((q, i) => {
-      const d = bildavstand(q.plats, kamera), vill = ute.size > 0 && ute.has(q.plats.name)
-      if (q.borta !== vill && (d > OSEDD || !fjarr.bitar[i].ritad)) q.borta = vill
+      const d = bildavstand(q.plats, kamera), sedd = d < OSEDD && synfalt.intersectsSphere(fjarr.bitar[i].klot), vill = ute.has(q.b)
+      if (sedd) sedda.add(q.b); else sedda.delete(q.b)
+      if (q.borta !== vill && (!sedd || genast)) { q.borta = vill; if (vill) tomma.add(q.b); else tomma.delete(q.b) }
       const { borta } = q
       narmast = Math.min(narmast, d)
       if (!q.hamtad && d < grans + FORSPRANG && !borta) void hamta(q)
-      q.nara = !!q.nat && !borta && d < grans + (q.nara ? TROGHET : 0)
+      // En bil i taget: första gången ska näten upp till grafikkortet, och på 38 står det två
+      const nara = !!q.nat && !borta && d < grans + (q.nara ? TROGHET : 0) && (q.nara || !bytt)
+      bytt ||= nara && !q.nara
+      q.nara = nara
       if (q.nat) q.nat.visible = q.nara
       if (q.sno) q.sno.visible = uSno.value > 0.02
       q.kropp.visible = !borta
       fjarr.bitar[i].ix = q.nara || borta ? TOM : q.fjarrix
       mjuk.bitar[i].ix = borta ? TOM : q.mjukix
     })
+    genast = false
     fjarr.uppdatera(kamera)
     mjuk.mesh.visible = narmast < SKUGGA_SYNS
     if (mjuk.mesh.visible) mjuk.uppdatera(kamera)
   }
   return {
     grupp, uppdatera,
-    kasta() { kastad = true; l.lamna(); for (const o of [fjarr.mesh, mjuk.mesh]) { o.geometry.dispose(); (o.material as { dispose(): void }).dispose() } for (const g of [...delar, ...skuggor]) g.dispose() }
+    kasta() { kastad = true; sedda.clear(); tomma.clear(); l.lamna(); for (const o of [fjarr.mesh, mjuk.mesh]) { o.geometry.dispose(); (o.material as { dispose(): void }).dispose() } for (const g of [...delar, ...skuggor, ...egna]) g.dispose() }
   }
 }
 
+/** Mitten på strålkastaren på bilens vänstra sida (+x), utläst ur lampmasken utom ljuslisten mellan lyktorna och dimljusen. */
+function stralkastaren(o: Mesh) {
+  const { position: p, uv } = o.geometry.attributes, S = o.scale.x, mitt = new Vector3(), v = new Vector3()
+  let n = 0
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).multiplyScalar(S); if (uv.getY(i) > 0.5 && v.z > 0 && v.x > 0.45 && v.y > 0.5) { mitt.add(v); n++ } }
+  return mitt.divideScalar(Math.max(1, n))
+}
+/** De som går på bensin, så att avgaserna syns i kylan. De andra kör på el i villakvarter. */
+const BENSIN: BilModell[] = ['mini', 'passat']
+
 /**
- * En granne som är ute och kör: samma bil som på uppfarten men med hjul som rullar och svänger, redo för trafiken i varld/liv. Bara den enkla formen på håll.
- * `lack` behövs bara om bilen har en annan färg än modellens vanliga.
+ * En granne som är ute och kör: samma bil som på uppfarten, men med hjul som rullar och svänger och utan snötäcke, redo för trafiken i varld/liv.
+ * Skuggan, skenet på vägen och avgaserna är desamma som på de andra bilarna där. `lack` behövs bara om bilen har en annan färg än grannens.
  */
 export async function laddaGrannbil(modell: BilModell, ctx: Sammanhang, lack: Lack = GRANNBILAR.find((b) => b.modell === modell)?.lack ?? BILMATT[modell].lack): Promise<Fordon> {
-  const l = new Lan(), m = BILMATT[modell], [fil, enkla] = await Promise.all([l.fil(`${modell}_lag`), l.fil('fjarr')]), t = tillMitten(m), kor = new Vector4()
-  const grupp = new Group(), kropp = new Group(), detalj = vanligDetalj(fil.detalj, modell, true), nat = natur(fil, lack, m, l, { rullar: true, skugga: false, detalj }), nara = new Group().add(...Object.values(nat))
-  const geo = fjarrgeometri(enkla[modell], (lack === 'rod' ? 'vit' : lack), new Matrix4()), langt = new Mesh(geo, fjarrMaterial()), skugga = mjukSkugga(m), kastar = new Mesh(enkla[`${modell}_skugga`].geometry, l.material('skuggkropp'))
+  const l = new Lan(), m = BILMATT[modell], [fil, enkla] = await Promise.all([l.fil(`${modell}_lag`), l.fil('fjarr')]), t = tillMitten(m), L = m.langd / 2, kor = new Vector4(), lykta = stralkastaren(fil.detalj)
+  const kropp = new Group(), detalj = vanligDetalj(fil.detalj, modell, true), { sno: _, ...nat } = natur(fil, lack, l, { rullar: true, skugga: false, detalj }), nara = new Group().add(...Object.values(nat))
+  const geo = fjarrgeometri(enkla[modell], lack === 'rod' ? 'vit' : lack, new Matrix4(), false), langt = new Mesh(geo, fjarrMaterial())
+  lykta.z -= t
+  const f = maskin(ctx, {
+    matt: fordonsmatt(modell), bak: -L, framme: L, spar: m.spar, stral: lykta.x, nar: 17, mjukhet: [0, 0],
+    bygg({ glas }, niva) {
+      if (niva && BENSIN.includes(modell)) rok(glas, new Vector3(m.bredd / 2 - 0.45, 0.3, -L - 0.03), new Vector3(0, 0.16, -0.55), 6, { f: 0xc9ced6, tat: 0.2, stor: 0.34, liv: 1.7 })
+      glas.spegla(() => gloria(glas, lykta, new Vector3(0, 0, 1), 0xfff1dc, 0.2, 0.55))
+    },
+    varje(v) { v.extra.y *= Math.max(0, 1 - Math.abs(v.kropp.w) / 9) }
+  }), bort: Object3D[] = []
+  f.grupp.traverse((o) => { if (o.name === 'tat') bort.push(o) }) // karossen kommer härifrån
+  for (const o of bort) o.removeFromParent()
   Object.assign(nat.detalj.userData, { kor, nav: new Vector4(m.hjulradie, m.axelavstand / 2, m.spar, 0) })
-  kastar.scale.copy(enkla[`${modell}_skugga`].scale); kastar.castShadow = true; kastar.layers.set(SKUGGLAGER)
   langt.receiveShadow = true
-  // Fordonens origo är mitt under bilen, modellernas mitt mellan axlarna
-  kropp.position.z = -t
-  kropp.add(nara, langt, skugga, kastar)
-  grupp.name = `grannbil ${modell}`
-  grupp.add(kropp)
+  kropp.position.z = -t // fordonens origo är mitt under bilen, modellernas mitt mellan axlarna
+  kropp.add(nara, langt)
+  f.grupp.name = `grannbil ${modell}`
+  f.grupp.add(kropp)
   return {
-    grupp, sate: null, matt: { langd: m.langd, bredd: m.bredd, hjulbas: m.axelavstand, hojd: m.hojd, fram: m.axelavstand / 2 - t },
+    grupp: f.grupp, sate: null, matt: f.matt,
     uppdatera(dt, k, avstand) {
-      kor.x = (kor.x + (k.fart * dt) / m.hjulradie) % (Math.PI * 2)
-      kor.y = k.styr
-      nat.detalj.userData.lampa = k.ljus
+      f.uppdatera(dt, k, avstand)
+      const { ror, lampor } = f.lagen
+      kor.set((ror.x / m.hjulradie) % (Math.PI * 2), ror.y, lampor.y, lampor.z - lampor.w)
+      nat.detalj.userData.lampa = lampor.x
       nara.visible = avstand < NARA[ctx.kvalitet] + (nara.visible ? TROGHET : 0)
       langt.visible = !nara.visible
-      nat.sno.visible = uSno.value > 0.02
-      skugga.visible = avstand < SKUGGA_SYNS
     },
-    kasta() { l.lamna(); geo.dispose(); for (const o of [langt, skugga]) (o.material as { dispose(): void }).dispose(); skugga.geometry.dispose() }
+    kasta() { f.kasta(); l.lamna(); detalj.dispose(); geo.dispose(); (langt.material as Material).dispose() }
   }
 }

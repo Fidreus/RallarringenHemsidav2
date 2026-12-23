@@ -30,7 +30,7 @@ export default (ctx: Sammanhang): StudioScen => {
   }
   const n = 8, f = skapaNissar(ctx, n), H: Hallning[] = ['sta', 'ga', 'spring', 'smyg', 'spana', 'anteckna', 'vinka', 'sitt']
   grupp.add(f.grupp)
-  if (visa === 'fonster') return fonster(ctx, f, grupp, q)
+  if (visa === 'fonster') return fonster(f, grupp, q)
   const steg = visa === 'steg' || visa === 'ga' || visa === 'smyg', fart = { steg: 2.6, ga: 0.6, smyg: 0.35 }[visa] ?? 0, r: Rorelse = { fart: 0, svang: 0, hallning: 'sta', blick: [0, 0] }
   let t = 0
   const ett = (dt: number) => {
@@ -50,7 +50,7 @@ export default (ctx: Sammanhang): StudioScen => {
 }
 
 /** Åtta väggbitar med fönster och bleck, och en nisse framför varje. Klockorna startas så att alla är framme vid sitt ögonblick samtidigt. */
-function fonster(ctx: Sammanhang, f: ReturnType<typeof skapaNissar>, grupp: Group, q: URLSearchParams): StudioScen {
+function fonster(f: ReturnType<typeof skapaNissar>, grupp: Group, q: URLSearchParams): StudioScen {
   const n = 8, kant = Number(q.get('kant') ?? 0.95), vrid = (Number(q.get('vrid') ?? 90) * Math.PI) / 180, gor = q.has('gor'), bit = Number(q.get('avst') ?? 1.2), B = 0.082, ut = 0.6
   const m = (h: number, g: number, glod = 0) => { const y = new MeshStandardNodeMaterial({ color: new Color(h), roughness: g }); if (glod) { y.emissive = new Color(0xffb060); y.emissiveIntensity = glod } return y }
   const M = [m(0xb8b4a8, 0.8), m(0xe4e4e0, 0.6), m(0x6a4a2a, 0.3, 0.5), m(0xe8f0ff, 0.9)], jul = q.get('lage') !== 'dag', vagg = q.get('vagg') !== '0'

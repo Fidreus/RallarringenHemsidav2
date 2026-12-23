@@ -58,7 +58,7 @@ export class Lan {
 }
 
 /** En bils nät, redo att ritas. `rullar` = hjulen vrids efter userData.kor (se detaljMaterial). */
-export function natur(nat: Record<string, Mesh>, lack: Lack, matt: Bilmatt, l: Lan, o: { rullar?: boolean; skugga?: boolean; detalj?: BufferGeometry } = {}): Record<string, Mesh> {
+export function natur(nat: Record<string, Mesh>, lack: Lack, l: Lan, o: { rullar?: boolean; skugga?: boolean; detalj?: BufferGeometry } = {}): Record<string, Mesh> {
   const ut: Record<string, Mesh> = {}
   for (const namn of ['lack', 'detalj', 'glas', 'sno', ...(o.skugga === false ? [] : ['skuggkropp'])]) {
     const k = nat[namn], m = new Mesh(namn === 'detalj' && o.detalj ? o.detalj : k.geometry, l.material(namn === 'lack' && lack === 'rod' ? 'rod' : namn === 'detalj' && o.rullar ? 'rullar' : (namn as 'lack')))
@@ -126,7 +126,7 @@ export async function laddaBil(modell: 'model3' | 'modelY', ctx: Sammanhang): Pr
 
   /** Lack, detalj, glas och snö i varsitt nät, och en grov, sluten kropp som bara syns i skuggkartorna. */
   const hamta = async (niva: 'hog' | 'lag') => {
-    const nat = natur(await l.fil(`${modell}_${niva}`, niva), matt.lack, matt, l), del = new Group().add(...Object.values(nat))
+    const nat = natur(await l.fil(`${modell}_${niva}`, niva), matt.lack, l), del = new Group().add(...Object.values(nat))
     if (kastad) l.lamna()
     lampor.push(nat.detalj)
     grupp.add(del)

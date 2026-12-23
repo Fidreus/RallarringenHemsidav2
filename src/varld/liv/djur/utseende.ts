@@ -75,8 +75,8 @@ export const VEGAS: Utseende = {
   pals: { kropp: 0.0085, krage: 0.011, mage: 0.011, byxor: 0.011, ben: 0.005, ansikte: 0.0035, svans: 0.012 },
   tofs: { kropp: 0.08, krage: 0.15 },
   farg: {
-    rygg: '#585759', sida: '#525052', mage: '#5f5e60', krage: '#5c5a5d', hjassa: '#4b494c', mask: '#424143', kind: '#525153',
-    ora: '#3e3c3f', orainne: '#5a4e50', ben: '#615f62', tass: '#636264', svans: '#434144', svanstopp: '#3a383b', ogon: '#c9cf84', nos: '#1e1d22', halsband: '#26262a'
+    rygg: '#545355', sida: '#504e51', mage: '#5b5a5c', krage: '#585659', hjassa: '#535154', mask: '#4a484c', kind: '#585659',
+    ora: '#3e3c3f', orainne: '#5a4e50', ben: '#59575a', tass: '#5a595c', svans: '#434144', svanstopp: '#3a383b', ogon: '#c9cf84', nos: '#1e1d22', halsband: '#26262a'
   },
   hange: { slag: 'bricka', farg: '#62d977' },
   gang: { huvud: 0.16, hej: true },

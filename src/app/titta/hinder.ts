@@ -78,7 +78,23 @@ export function underTak(p: Vector3, marginal: number) {
     const q = tillHus66(p)
     if (avstand(HUS66RUTA, q.x, q.z) < marginal) for (const { r, h } of HUS) if (avstand(r, q.x, q.z) < marginal && over < h(klam(q.x, r.x0, r.x1), klam(q.z, r.z0, r.z1)) + marginal) return true
   }
-  return HUSEN.some((b) => over < b.h && avstand(b.r, p.x, p.z) < marginal && tillKontur(b.k, p.x, p.z) < marginal)
+  const { x, z } = p
+  return HUSEN.some(({ r, k, h }) => over < h && x > r.x0 - marginal && x < r.x1 + marginal && z > r.z0 - marginal && z < r.z1 + marginal && tillKontur(k, x, z) < marginal)
+}
+/** Lägre än så här är man under takutsprånget, meter över marken. */
+const TAKFOT = 2.2
+/** Går siktlinjen genom ett tak? Den som visas står kanske tätt intill väggen, under takutsprånget. Någon som är uppe på taket syns alltid. */
+export function takSkymmer(x: number, y: number, z: number, x1: number, y1: number, z1: number) {
+  if (y - hojd(x, z) > TAKFOT) return false
+  const n = Math.ceil(Math.hypot(x1 - x, z1 - z) / 0.3), a = Math.min(x, x1), b = Math.max(x, x1), c = Math.min(z, z1), d = Math.max(z, z1), nara = HUSEN.filter(({ r }) => r.x1 > a && r.x0 < b && r.z1 > c && r.z0 < d)
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, px = x + (x1 - x) * t, pz = z + (z1 - z) * t, py = y + (y1 - y) * t, over = py - hojd(px, pz)
+    if (over < TAKFOT || over > 8.5) continue
+    if (nara.some((h) => over < h.h && avstand(h.r, px, pz) === 0 && tillKontur(h.k, px, pz) === 0)) return true
+    const q = tillHus66(P.set(px, py, pz))
+    if (avstand(HUS66RUTA, q.x, q.z) < 0.5) for (const { r, h } of HUS) if (avstand(r, q.x, q.z) < 0.5 && over < h(klam(q.x, r.x0, r.x1), klam(q.z, r.z0, r.z1)) + 0.1) return true
+  }
+  return false
 }
 /** Står punkten bland grenarna i ett träd? Under kronan på ett högt träd är det fritt. */
 export const iKrona = (x: number, y: number, z: number) => TRADEN.some((t) => {

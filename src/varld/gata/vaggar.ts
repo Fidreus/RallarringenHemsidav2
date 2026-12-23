@@ -4,7 +4,7 @@
  */
 import karta from '../../../data/karta.json'
 import type { Lage } from '../typer'
-import { BILCIRKLAR } from '../bilar/platser'
+import { BILCIRKLAR, type Grannbil } from '../bilar/platser'
 import { BILAR, ELSKAP, GATLYKTA, HACK, HUS64, HUS68, KLOTBUSKE, MURAR, SOPKARL, STENBUMLINGAR, TRADGARDSLAMPA, type Rekt } from '../tomt'
 import { EGNA, GEMENSAMT, HUSA, HUSB, TOMTER, iVarlden, type Hack, type Trad } from './data'
 import { former, ruta as horn, tillVarlden } from './husB/form'
@@ -14,7 +14,7 @@ import { HINDER } from './prylar/hinder'
 export type Pt = [number, number]
 /** En vägg från a till b. `tjock` är halva tjockleken. */
 export interface Vagg { a: Pt; b: Pt; slag: 'hus' | 'hack' | 'mur' | 'staket'; tjock?: number }
-export interface Stolpe { x: number; z: number; r: number; slag: 'trad' | 'lykta' | 'sten' | 'bil' | 'buske' | 'annat' }
+export interface Stolpe { x: number; z: number; r: number; slag: 'trad' | 'lykta' | 'sten' | 'bil' | 'buske' | 'annat'; /** En granne som kan vara ute och köra, se `tomma` i bilar/platser.ts. */ bil?: Grannbil }
 
 /** Samma tal som HUS66 i varld/plats.ts, som inte går att läsa härifrån utan Three.js. */
 const RAM66 = { x: -53.092, z: 29.774, rotY: 1.647 }
@@ -101,7 +101,7 @@ export function vaggarOchStolpar(arstid: Lage): { vaggar: Vagg[]; stolpar: Stolp
   for (const s of STENBUMLINGAR) st(s.x, s.z, s.r, 'sten')
   // Bilarna på uppfarten, 4,7 x 1,9 m: tre cirklar räcker
   for (const b of Object.values(BILAR)) for (const d of [-1.45, 0, 1.45]) st(b.x, b.z + d, 0.93, 'bil')
-  for (const [x, z, r] of BILCIRKLAR) stolpe(x, z, r, 'bil') // grannarnas
+  for (const [x, z, r, bil] of BILCIRKLAR) stolpar.push({ x, z, r, slag: 'bil', bil }) // grannarnas
   if (arstid === 'jul') {
     JUL66.forEach(([X, Z, r], i) => st(X, Z, r, i < 2 ? 'trad' : 'annat'))
     for (const [nr, slag, x, z, matt] of PLATSER) if (slag !== 'marschall') stolpe(x, z, slag !== 'gran' ? JULMATT[slag] : nr ? matt * 0.3 : 2.1, slag === 'gran' ? 'trad' : 'annat')

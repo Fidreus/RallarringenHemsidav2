@@ -26,7 +26,7 @@ export function skapaTomte(ctx: Sammanhang): Tomte & { /** Ställer den s meter 
   grupp.add(rs.mesh, ss.mesh, sken.mesh)
   const banor: (Bana | undefined)[] = BANOR.map(() => undefined), hamta = (i: number) => (banor[i] ??= new Bana(i)), plats = { x: 0, y: 200, z: 0, yaw: 0, flyger: false }
   const p = new Float64Array(3), led = new Float64Array(3), a = new Float64Array(3), L = new Float64Array(3), undan = new Float64Array(3), mal = new Float64Array(3), kam0 = new Float64Array(3)
-  let bana: Bana | null = null, s = 0, vantar = FORST, tid = 0, galopp = 0, roll = 0, rollfart = 0, kast = 0, kastfart = 0, forr = -1, skuld = 0, kamfart = 0, harKam = false, forraV = 10, bit = 0
+  let bana: Bana | null = null, s = 0, vantar = FORST, tid = 0, galopp = 0, roll = 0, rollfart = 0, kast = 0, kastfart = 0, forr = -1, skuld = 0, kamfart = 0, harKam = false, forraV = 10, gas = 0, bit = 0
   rs.antal = ss.antal = 0; sken.mesh.visible = false
 
   function valj(k: { x: number; y: number; z: number }) {
@@ -42,12 +42,12 @@ export function skapaTomte(ctx: Sammanhang): Tomte & { /** Ställer den s meter 
     }
     return bast
   }
-  function borja(i: number) { bana = hamta(i); forr = i; s = 0; roll = rollfart = kast = kastfart = 0; undan.fill(0); slade.borja(); vantar = MINST + rnd() * (MEST - MINST); plats.flyger = true }
+  function borja(i: number) { bana = hamta(i); forr = i; s = 0; roll = rollfart = kast = kastfart = 0; undan.fill(0); forraV = bana.fart(0); gas = 0; slade.borja(); vantar = MINST + rnd() * (MEST - MINST); plats.flyger = true }
   function sluta() { bana = null; plats.flyger = false; rs.antal = ss.antal = 0 }
   /** Väjer för kameran: hela ekipaget glider åt sidan i god tid. En kamera som själv följer med släden får komma hur nära den vill. */
-  function vaj(dt: number, k: { x: number; y: number; z: number }) {
+  function vaj(dt: number, k: { x: number; y: number; z: number }, foljd: boolean) {
     mal.fill(0)
-    if (bana && kamfart < 7 && k.y - hojd(k.x, k.z) > 10) {
+    if (bana && !foljd && kamfart < 7 && k.y - hojd(k.x, k.z) > 10) {
       let nara = 1e9, bs = 0
       for (let q = -14; q < 75; q += 4) { bana.plats(s + q, a); const d = hypot(a[0] - k.x, a[1] - k.y, a[2] - k.z); if (d < nara) { nara = d; bs = s + q } }
       if (nara < FRITT) {
@@ -68,11 +68,12 @@ export function skapaTomte(ctx: Sammanhang): Tomte & { /** Ställer den s meter 
     galopp = (galopp + dt * (1.25 + v * 0.055)) % 1000
     // Släden först: den lutar i svängen, kränger ut och svänger tillbaka som en pendel
     b.led(s - 1, led)
-    const vill = -max(-0.62, min(0.62, atan((v * v * led[2]) / 9.8) * 1.15)), h = min(dt, 0.05), acc = (v - forraV) / max(dt, 0.008)
+    const vill = -max(-0.62, min(0.62, atan((v * v * led[2]) / 9.8) * 1.15)), h = min(dt, 0.05)
+    if (dt > 0) gas = mot(gas, (v - forraV) / dt, 4, dt)
     forraV = v
     rollfart += ((vill - roll) * 13 - rollfart * 3.1) * h; roll += rollfart * h
     kastfart += ((vill * 1.5 - kast) * 7 - kastfart * 2.1) * h; kast += kastfart * h
-    const skak = sin(galopp * 6.283) * 0.5 + sin(galopp * 12.57 + 1) * 0.25, trav = -led[1] * 0.85 + skak * 0.018 - max(-0.1, min(0.1, acc * 0.01))
+    const skak = sin(galopp * 6.283) * 0.5 + sin(galopp * 12.57 + 1) * 0.25, trav = -led[1] * 0.85 + skak * 0.018 - max(-0.1, min(0.1, gas * 0.01))
     stall(0, kast)
     const yaw = led[0] - kast * 0.07 + rollfart * 0.05, sx = p[0], sy = p[1] + skak * 0.05, sz = p[2]
     // Spanar över husen: lutar sig ut mot den sida där gatan ligger, och vinkar ibland
@@ -127,7 +128,7 @@ export function skapaTomte(ctx: Sammanhang): Tomte & { /** Ställer den s meter 
   const natt = () => uSno.value > 0.5 && uNatt.value > 0.4
   return {
     grupp, plats,
-    uppdatera(dt, t, kamera) {
+    uppdatera(dt, t, kamera, foljd = false) {
       tid = t
       if (harKam && dt > 0.001) kamfart = mot(kamfart, min(60, hypot(kamera.x - kam0[0], kamera.y - kam0[1], kamera.z - kam0[2]) / dt), 3, dt)
       kam0[0] = kamera.x; kam0[1] = kamera.y; kam0[2] = kamera.z; harKam = true
@@ -136,7 +137,7 @@ export function skapaTomte(ctx: Sammanhang): Tomte & { /** Ställer den s meter 
       if (!bana && vantar <= 0) borja(valj(kamera))
       if (bana) {
         s += bana.fart(s) * dt
-        vaj(dt, kamera)
+        vaj(dt, kamera, foljd)
         if (s >= bana.langd) sluta(); else rita(dt, kamera)
       } else for (let i = 0; i < 4; i++) sken.satt(i, 0, -999, 0, 0, 0, 0, 0, 0, 0, RUND)
       if ((sken.mesh.visible = !!bana || sken.lever)) sken.skicka()

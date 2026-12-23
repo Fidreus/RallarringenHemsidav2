@@ -4,9 +4,11 @@
  * Varje mapp läses in för sig: går en av dem sönder försvinner bara den.
  */
 import { Group, MathUtils, Vector3, type Camera, type Object3D } from 'three/webgpu'
+import { KORANDE, type Grannbil } from '../bilar/platser'
 import { hojd } from '../gata/hojd'
 import { lasSnodjup, snodjup } from '../../spel/gokart/bild/snodjup'
 import type { Kvalitet, Lage, Sammanhang } from '../typer'
+import { uNatt } from '../miljo'
 import { NISSAR, Regi, STEGE7, type Varelse } from './regi'
 import type { Bil } from './trafik'
 import type { Figur, Flock, Foljbar, Fordon, Liv, Rorelse, Tomte } from './typer'
@@ -76,6 +78,9 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   const [djur, nissmapp, fordon, manniska] = await Promise.all([
     import('./djur').catch(ned('djuren')), import('./nissar').catch(ned('nissarna')), import('./fordon').catch(ned('bilarna')), import('./manniska').catch(ned('människorna'))
   ])
+  // Grannarna är också ute och kör. Deras bilar är filer, så de hämtas medan resten byggs
+  const grannar = KORANDE[kval].length ? await import('../bilar/grannbilar').catch(ned('grannarnas bilar')) : null, korande = new Map<number, Grannbil>()
+  const hamtas = grannar ? KORANDE[kval].map((g) => grannar.laddaGrannbil(g.modell, ctx, g.lack).catch(ned(`bilen på ${g.nr}`))) : []
   // En i taget, med ett andetag emellan, så att bilden inte står still medan de byggs
   const bygg = async <T>(namn: string, f: () => T | Promise<T>): Promise<T | null> => { await new Promise((r) => setTimeout(r)); try { return await f() } catch (e) { return ned(namn)(e) } }
   const sigge = djur && (await bygg('Sigge', () => djur.skapaSigge(ctx))), katt14 = djur && (await bygg('katten på 14', () => djur.skapaKatt14(ctx))), vegas = djur && (await bygg('Vegas', () => djur.skapaVegas(ctx)))
@@ -83,6 +88,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   const v70 = fordon && (await bygg('V70:n', () => fordon.skapaV70(ctx))), traktor = fordon && (await bygg('traktorn', () => fordon.skapaTraktor(ctx))), cykel = fordon && (await bygg('lådcykeln', () => fordon.skapaLadcykel(ctx)))
   const besok: Fordon[] = []
   if (fordon) for (let i = 0; i < BESOK[kval]; i++) { const f = await bygg('en besöksbil', () => fordon.skapaBesoksbil(ctx, i)); if (f) besok.push(f) }
+  for (const [i, h] of hamtas.entries()) { const f = await h; if (f && besok.length) korande.set(besok.push(f) - 1, KORANDE[kval][i]) }
   const skottare = manniska && (await bygg('han på 7', () => manniska.skapaManniska(ctx, 'skottare'))), bonde = manniska && (await bygg('han med traktorn', () => manniska.skapaManniska(ctx, 'traktor'))), cyklist = manniska && (await bygg('cyklisten', () => manniska.skapaManniska(ctx, 'cyklist')))
   const stege = manniska && (await bygg('stegen', () => manniska.skapaStege(ctx)))
 
@@ -100,6 +106,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   }
   /** Knyter figurerna till en ny regi. */
   const knyt = () => {
+    regi.farKora = (i) => { const g = korande.get(i); return !g || grannar!.kanAka(g) }
     const g = (v: Varelse, f: Figur | null, s: number) => (f ? [new Gangare(v, f, s)] : []), b = (q: Bil, f: Fordon | null) => (f ? [new Vagn(q, f, sBil, GLAS[kval])] : [])
     gangare = [...g(regi.sigge, sigge, sDjur), ...g(regi.katt14, katt14, sDjur), ...g(regi.vegas, vegas, sDjur), ...g(regi.skottare, skottare, sFolk), ...g(regi.bonde, bonde, sFolk), ...g(regi.cyklist, cyklist, sFolk)]
     vagnar = [...b(regi.v70, v70), ...b(regi.traktor, traktor), ...b(regi.ladcykel, cykel)]
@@ -191,14 +198,28 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
     if (stege) { stege.visible = jul(); stege.position.y = mark(stege.position.x, stege.position.z) - 0.05 }
     if (skottare) skottare.grupp.visible = jul()
   }
+  /** Lyser någon bil på den? Samma kägla som ljuspölen på vägen (fordon/material.ts). */
+  const belys = ({ v, f }: Gangare) => {
+    let bast = 0, x = 0, z = 0
+    if (uNatt.value > 0.05) for (const b of regi.bilar) {
+      if (!b.syns || b.k.ljus < 0.05) continue
+      const S = Math.sin(b.yaw), C = Math.cos(b.yaw), dx = v.x - b.x, dz = v.z - b.z, l = dx * S + dz * C - b.matt.langd / 2, t = Math.abs(dx * C - dz * S)
+      if (l < 0.1 || l > 16 || t > 6) continue
+      const s = b.k.ljus * MathUtils.smoothstep(l, 0, 1.5) * Math.exp(l * -0.11) * (1 - MathUtils.smoothstep(t, 0.9 + l * 0.2, 1.4 + l * 0.34)) * (1 - MathUtils.smoothstep(l, 9, 16))
+      if (s > bast) { bast = s; x = -S; z = -C }
+    }
+    f.lys!(bast * uNatt.value, x, 0.2, z)
+  }
   function rita(dt: number, tid: number, k: Vector3) {
     for (const g of gangare) {
       const { v } = g, sate = v === regi.bonde && regi.sitter.traktor ? traktor?.sate : v === regi.cyklist && regi.sitter.ladcykel ? cykel?.sate : null
       if (sate) { const c = v === regi.bonde, b = c ? regi.traktor : regi.ladcykel; g.avstand = Math.hypot(k.x - b.x, k.y - hojd(b.x, b.z), k.z - b.z); KORD.fart = CYKLAD.fart = b.k.fart; KORD.blick[0] = CYKLAD.blick[0] = b.stoppadAv === regi.sigge ? 0 : MathUtils.clamp(b.k.styr * 0.7, -0.5, 0.5); g.stall(dt, k, grupp, sate, c ? KORD : CYKLAD) } else g.stall(dt, k, grupp, null, KORD)
+      if (g.f.lys && g.f.grupp.visible) belys(g)
     }
     for (const w of vagnar) w.stall(dt, k)
     if (stege) stege.visible = jul() && Math.hypot(k.x - stege.position.x, k.z - stege.position.z) < (kval === 'lag' ? 45 : sFolk + 30)
     for (let i = 0; i < besoksvagnar.length; i++) { const w = besoksvagnar[i], j = i % besok.length; if (w.b.sort === j && w.b.syns) w.stall(dt, k); else if (!regi.besok.some((b) => b.syns && b.sort === j)) w.gom() }
+    for (const [i, g] of korande) grannar!.sattUte(g, regi.besok.some((b) => b.syns && b.sort === i))
     if (flock && jul()) {
       for (let i = 0; i < regi.nissar.length; i++) { const v = regi.nissar[i]; flock.satt(i, v.x, mark(v.x, v.z), v.z, v.yaw, v.ror, v.syns) }
       flock.uppdatera(dt, tid)
@@ -207,7 +228,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
       if (h) { upp[0] += (h.f - upp[0]) * a; upp[1] += (h.y - upp[1]) * a }
       if (nisse) { pa(P.nisse, nisse, mark(nisse.x, nisse.z) + 0.38 + upp[1]); P.nisse.x += Math.sin(nisse.yaw) * upp[0]; P.nisse.z += Math.cos(nisse.yaw) * upp[0] }
     }
-    if (tomte && jul()) tomte.uppdatera(dt, tid, k)
+    if (tomte && jul()) tomte.uppdatera(dt, tid, k, regi.foljs === 'tomte')
     const yta = (v: Varelse) => v.y ?? mark(v.x, v.z)
     pa(P.sigge, regi.sigge, yta(regi.sigge) + 0.2); pa(P.katt14, regi.katt14, yta(regi.katt14) + 0.18); pa(P.vegas, regi.vegas, yta(regi.vegas) + 0.2); pa(P.skottare, regi.skottare, yta(regi.skottare) + 0.95)
     // Under kaffepausen följer man honom som kör traktorn, inte den tomma hytten
@@ -219,7 +240,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
 
   return {
     grupp, foljbara, tomte,
-    lopp(pagar) { lopp = pagar; regi.sattLopp(pagar) },
+    lopp(pagar) { lopp = pagar; regi.sattLopp(pagar); if (pagar) grannar?.allaHem() },
     foljer(id) { regi.foljs = id },
     sattLage(nytt) {
       if (nytt === lage) return
@@ -237,6 +258,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
     },
     kasta() {
       kastad = true
+      grannar?.allaHem()
       for (const f of figurer) f.kasta()
       flock?.kasta(); tomte?.kasta(); stege?.kasta()
       flock = tomte = null

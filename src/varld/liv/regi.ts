@@ -113,6 +113,8 @@ export class Regi {
   readonly ladcykel = new Bil('ladcykel', MATT.ladcykel)
   readonly besok: Bil[]
   readonly bilar: Bil[]
+  /** Får besöksbil nummer i komma nu? En granne kan inte köra förbi medan bilen syns på uppfarten. */
+  farKora: (i: number) => boolean = () => true
   /** Vem som sitter i sätet just nu. */
   readonly sitter = { traktor: false, ladcykel: false }
   readonly kamera: Kamera = { x: 0, y: 1000, z: 0 }
@@ -425,7 +427,7 @@ export class Regi {
   *#halsa(v: Varelse, o: Varelse, kommer: boolean, tillbaka: () => Manus): Manus {
     v.gor = 'hälsar'
     if (kommer) {
-      const a = mot(o.x, o.z, v.x, v.z), p = this.#plats(o.x + Math.sin(a) * 0.62, o.z + Math.cos(a) * 0.62, 0.28, 0.8)
+      const a = mot(o.x, o.z, v.x, v.z), p = this.#plats(o.x + Math.sin(a) * 0.62, o.z + Math.cos(a) * 0.62, 0.42, 0.8)
       yield* this.ga(v, p.x, p.z, 1.1, 'ga', mot(p.x, p.z, o.x, o.z))
       this.#notera('katterna hälsar')
     } else { v.slutyaw = mot(v.x, v.z, o.x, o.z); yield () => o.framme || v.avst(o) < 0.9 }
@@ -903,7 +905,7 @@ export class Regi {
       const b = this.besok.find((q) => !q.syns)!, hall: Hall = r() < 0.6 ? 'medurs' : 'moturs', k = this.#varv[hall], nr = val(r, hall === 'medurs' ? [16, 18, 20, 50, 60, 70] : [3, 5, 0]), stannar = r() < 0.55 && nr in PARK && !upptagna.has(nr)
       if (this.bilar.some((q) => q.syns && q !== b && q.matt.langd > 3 && langd(q.x - k.x[0], q.z - k.z[0]) < 25)) { this.#nasta = this.tid + 6; continue }
       // En annan bil än förra gången, om det finns någon
-      const ledig = this.#sorter.map((_, i) => i).filter((i) => i !== b.sort && !this.besok.some((q) => q !== b && q.syns && q.sort === i))
+      const ledig = this.#sorter.map((_, i) => i).filter((i) => i !== b.sort && this.farKora(i) && !this.besok.some((q) => q !== b && q.syns && q.sort === i))
       if (ledig.length) { b.sort = val(r, ledig); b.sattMatt(this.#sorter[b.sort]) }
       b.syns = true; this.#bokade.add(b)
       this.#notera('besöksbil')
@@ -1037,7 +1039,7 @@ export class Regi {
   #moten() {
     const { sigge: s, katt14: k, vegas: v, traktor: t } = this
     if (this.lopp) return
-    if (s.syns && !s.vikt && !k.vikt && this.tid > this.#halsade && s.avst(k) < 7.5 && this.falt.gata(s.x, s.z) > 0.8 && this.falt.gata(k.x, k.z) > 0.8) {
+    if (s.syns && !s.vikt && !k.vikt && this.tid > this.#halsade && s.avst(k) < 7.5 && this.falt.gata(s.x, s.z) > 0.8 && this.falt.gata(k.x, k.z) > 0.8 && this.falt.fritt(s.x, s.z) > 0.9) { // inte med nosen i häcken
       this.#halsade = this.tid + 110
       this.sand(s, s.x, s.z, 1); s.stilla = 'sta'
       this.satt(k, this.#halsa(k, s, true, () => this.#katt14()), 1); this.satt(s, this.#halsa(s, k, false, () => this.#sigge()), 1)

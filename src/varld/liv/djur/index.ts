@@ -31,7 +31,7 @@ export function skapaDjur(ctx: Sammanhang, u: Utseende, fro: number): Djur {
   mesh.renderOrder = 5
   mesh.receiveShadow = true
   mesh.boundingSphere = new Sphere(new Vector3(0, u.matt.ben, 0), nat.radie)
-  const p = u.pals.kropp, data: Djurdata = { a: new Vector4(0, 0.62, 0.22, 1), b: new Vector4(1 / (0.0014 + p * 0.055), 1 / (0.008 + p * 0.55), u.glans, 0) }
+  const p = u.pals.kropp, data: Djurdata = { a: new Vector4(0, 0.62, 0.22, 1), b: new Vector4(1 / (0.0014 + p * 0.055), 1 / (0.008 + p * 0.55), u.glans, 0), c: new Vector4() }
   mesh.userData.djur = data
   const satt = (n: number) => { const lager = nivaer[n], [s, l] = n > 1 ? nat.grov : nat.fin; g.instanceCount = lager; data.a.x = 1 / (lager - 1); if (g.drawRange.start !== s) g.setDrawRange(s, l) }
   g.setDrawRange(...nat.fin)
@@ -52,6 +52,7 @@ export function skapaDjur(ctx: Sammanhang, u: Utseende, fro: number): Djur {
       spel.hej = u.gang.hej && narmar > (spel.hej ? 0.35 : 0.65)
       spel.uppdatera(dt, r)
     },
+    lys(styrka, x, y, z) { data.c.set(x, y, z, styrka) },
     hoppa(r, sekunder) { spel.hoppa(r, sekunder) },
     kasta() {
       mesh.removeFromParent(); g.dispose(); skelett.dispose()

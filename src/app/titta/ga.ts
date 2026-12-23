@@ -1,6 +1,7 @@
 /** Att gå på gatan: ögonhöjd, blicken med mus eller finger, och väggar, häckar och bilar som man inte går igenom. */
 import type { PerspectiveCamera, Vector3 } from 'three/webgpu'
 import karta from '../../../data/gatukarta.json'
+import { tomma } from '../../varld/bilar/platser'
 import { hojd } from '../../varld/gata/hojd'
 import type { Stolpe, Vagg } from '../../varld/gata/vaggar'
 import type { Lage } from '../../varld/typer'
@@ -211,7 +212,7 @@ export class Gang {
         x = nx + (dx / d) * r; z = nz + (dz / d) * r; flyttad = true
       }
       for (const w of vaggar) { const p = narmastPa(w.a[0], w.a[1], w.b[0], w.b[1], x, z); ut(p.x, p.z, KROPP + (w.tjock ?? TJOCK[w.slag])) }
-      for (const o of stolpar) ut(o.x, o.z, KROPP + o.r)
+      for (const o of stolpar) if (!o.bil || !tomma.has(o.bil)) ut(o.x, o.z, KROPP + o.r)
       if (!flyttad) break
     }
     return { x, z }

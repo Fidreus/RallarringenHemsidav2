@@ -377,25 +377,30 @@ export class Varld {
     this.#r.setAnimationLoop(document.hidden ? null : this.#bild)
   }
 
-  #bild = () => {
-    const nu = performance.now(), ms = nu - this.#forra
+  /** `nu` = bildens egen tid från webbläsaren. Den går jämnt, till skillnad från när koden råkar köras, och då rör sig allt jämnt. */
+  #bild = (nu = performance.now()) => {
+    const ms = Math.max(0.1, nu - this.#forra)
     this.#forra = nu
     this.#snitt += (Math.min(ms, 1000) - this.#snitt) * (this.#snitt ? 0.05 : 1)
     this.steg(Math.min(0.25, ms / 1000))
     this.#bedom(ms)
   }
 
+  #ror(d: { id: string; del: Del }, dt: number) {
+    try { d.del.uppdatera?.(dt, this.#tid, this.kamera) } catch (e) {
+      this.#notera(d.id, e)
+      d.del.uppdatera = undefined
+    }
+  }
+
   /** Räknar fram och ritar en bild. Fotoverktyget anropar den själv för att få samma bild varje gång. */
   steg(dt: number) {
     this.#tid += dt
     uTid.value = this.#tid
+    // De som bor på gatan först: kameran som följer någon måste veta var den är i den här bilden, annars skakar den
+    for (const d of this.#delar) if (d.id === 'liv') this.#ror(d, dt)
     this.#upplevelse?.uppdatera(dt, this.#tid)
-    for (const d of this.#delar) {
-      try { d.del.uppdatera?.(dt, this.#tid, this.kamera) } catch (e) {
-        this.#notera(d.id, e)
-        d.del.uppdatera = undefined
-      }
-    }
+    for (const d of this.#delar) if (d.id !== 'liv') this.#ror(d, dt)
     const m = this.#miljo
     if (m) {
       // Mörkret först, snön lite långsammare efter.

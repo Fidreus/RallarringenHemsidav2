@@ -42,7 +42,8 @@ export class Bana {
     const q = Math.min(this.langd - 1.001, Math.max(0, s)), i = Math.floor(q), t = s - i, d = this.d, a = i * 4
     for (let k = 0; k < 3; k++) ut[o + k] = d[a + k] + (d[a + 4 + k] - d[a + k]) * t
   }
-  fart(s: number) { return this.d[Math.min(this.langd, Math.max(0, Math.round(s))) * 4 + 3] }
+  /** Mjukt mellan raderna. Ett hopp i farten varje meter får släden att nicka till. */
+  fart(s: number) { const q = Math.min(this.langd - 1.001, Math.max(0, s)), i = Math.floor(q), a = i * 4 + 3; return this.d[a] + (this.d[a + 4] - this.d[a]) * (q - i) }
   /** Riktningen och svängen: [yaw, stigning (radianer uppåt), krökning i 1/m åt vänster]. */
   led(s: number, ut: Float64Array) {
     const p = this.#p

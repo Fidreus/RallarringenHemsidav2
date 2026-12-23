@@ -3,7 +3,7 @@
  * `sken`: skuggfläckar, ljuspölar, glöd, snöpuffar och glitter, alla platta rutor i samma ritanrop.
  */
 import {
-  AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, OneFactor,
+  AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, OneFactor,
   OneMinusSrcAlphaFactor, VelocityNode
 } from 'three/webgpu'
 import { SNOFARG, uNatt, uSno, uTid } from '../../miljo'
@@ -103,7 +103,6 @@ export class Sken {
     this.#d = new Float32Array(n * FALT)
     for (let i = 0; i < n; i++) { this.#d[i * FALT + 3] = -1e4; this.#d[i * FALT + 7] = 1e-3 }
     this.#buf = new InstancedInterleavedBuffer(this.#d, FALT, 1)
-    this.#buf.setUsage(DynamicDrawUsage)
     this.#geo.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3))
     this.#geo.setIndex([0, 1, 2, 0, 2, 3])
     ;['iA', 'iB', 'iC', 'iD'].forEach((k, i) => this.#geo.setAttribute(k, new InterleavedBufferAttribute(this.#buf, 4, i * 4)))

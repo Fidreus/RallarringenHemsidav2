@@ -69,7 +69,7 @@ const SKALA = 2.36 // lägena är packade till -1..1 av en halv billängd
 
 /**
  * Allt tätt utom lacken i ett enda material. Färg, råhet, metall, lampmask och skymning ligger i hörnen (se verktyg/blender/bygg.py). userData.lampa = 1 tänder halv- och bakljus.
- * `rullar` = hjulen (hörnen med uv1.x = 1) vrids efter userData.kor: [rullad vinkel, framhjulens vinkel, 0, 0], med naven i userData.nav: [höjd, halva axelavståndet, från mitten i sidled, 0].
+ * `rullar` = hjulen (hörnen med uv1.x = 1) vrids efter userData.kor: [rullad vinkel, framhjulens vinkel, bromsljus, blinkers från -1 = höger till 1 = vänster], med naven i userData.nav: [höjd, halva axelavståndet, från mitten i sidled, 0].
  */
 export function detaljMaterial(rullar = false) {
   const m = new MeshStandardNodeMaterial({ side: DoubleSide }), c = attribute('color', 'vec4'), e = attribute('uv', 'vec2'), farg = c.xyz.mul(c.xyz)
@@ -80,6 +80,9 @@ export function detaljMaterial(rullar = false) {
   m.emissiveNode = farg.mul(step(0.5, e.y)).mul(eget<number, 'float'>(0, (d) => d.lampa ?? 0)).mul(14)
   if (rullar) {
     const kor = eget<Vector4, 'vec4'>(new Vector4(), (d) => d.kor ?? STILLA), nav = eget<Vector4, 'vec4'>(new Vector4(), (d) => d.nav ?? STILLA)
+    // Bromsljuset är bakljuset fast starkare, och blinkersen lyser i samma glas
+    const p = positionGeometry, blink = kor.w.mul(sign(p.x)).max(0).mul(step(0.5, e.y))
+    m.emissiveNode = (m.emissiveNode as Vek).mul(kor.z.mul(step(p.z, 0)).mul(0.6).add(1)).mul(blink.mul(0.8).oneMinus()).add(vec3(1, 0.27, 0.01).mul(blink).mul(2.5))
     m.positionNode = Fn(() => {
       const p = positionGeometry.toVar(), n = normalGeometry.toVar(), N = nav.div(modelScale.x).toVar() // lägena är packade
       If((attribute('uv1', 'vec2') as Node<'vec2'>).x.greaterThan(0.5), () => {

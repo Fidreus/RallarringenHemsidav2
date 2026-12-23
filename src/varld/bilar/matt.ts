@@ -14,3 +14,5 @@ export type BilModell = keyof typeof BILMATT
 export type Bilmatt = (typeof BILMATT)[BilModell]
 /** Från modellens origo, mitt mellan axlarna, till bilens mitt. */
 export const tillMitten = (m: Bilmatt) => (m.fram - m.bak) / 2
+/** Måtten som trafiken i varld/liv vill ha dem: origo mitt under bilen, `fram` = därifrån till framaxeln. */
+export const fordonsmatt = (modell: BilModell) => { const m = BILMATT[modell]; return { langd: m.langd, bredd: m.bredd, hjulbas: m.axelavstand, hojd: m.hojd, fram: m.axelavstand / 2 - tillMitten(m) } }

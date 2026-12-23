@@ -1,5 +1,5 @@
 /** Det som svävar runt en människa: skuggor på marken, andedräkt, ånga och snö från skyffeln. Ett ritanrop, en ring av bitar som skrivs bara när något föds. */
-import { DynamicDrawUsage, Float32BufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, Sphere, Vector3, Vector4, type Material } from 'three/webgpu'
+import { Float32BufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, Sphere, Vector3, Vector4, type Material } from 'three/webgpu'
 import { max, min } from './form'
 import { BIT } from './yta'
 
@@ -18,7 +18,7 @@ export class Svav {
     const d = (this.d = new Float32Array(n * 16)), g = this.geo
     for (let i = 0; i < n; i++) { d[i * 16 + 3] = -1e4; d[i * 16 + 10] = BIT.puff } // de ofödda får inte vara skuggor
     ;[[BIT.fot, 0], [BIT.fot, 1], [BIT.kropp, 0]].forEach(([s, f], i) => { d[i * 16 + 7] = 1; d[i * 16 + 10] = s; d[i * 16 + 11] = f })
-    this.buf = new InstancedInterleavedBuffer(d, 16, 1).setUsage(DynamicDrawUsage) as InstancedInterleavedBuffer
+    this.buf = new InstancedInterleavedBuffer(d, 16, 1)
     g.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
     g.setIndex([0, 1, 2, 0, 2, 3])
     ;['iA', 'iB', 'iC', 'iD'].forEach((k, i) => g.setAttribute(k, new InterleavedBufferAttribute(this.buf, 4, i * 4)))
