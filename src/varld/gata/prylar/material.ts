@@ -4,8 +4,7 @@ import { T, brus, markTextur, type Nod } from '../../mark/brus'
 import { snomaterial } from '../../mark/sno'
 import { SNOFARG, medSno, snomask, uNatt, uSno } from '../../miljo'
 import { textur } from '../../texturer'
-import { NARA66 as N66 } from '../mark/former'
-import { LYKTFARG as VARMT } from '../mark/lyktsken'
+import { LYKTFARG as VARMT, polandel } from '../mark/lyktsken'
 
 /** Skylttexternas rutor i kartan: [u0, v0, u1, v1] och bredd genom höjd. */
 export const TEXT = { gatan: { uv: [0, 0.625, 1, 1] as Uv, b: 5.33 }, tavla: { uv: [0, 0.25, 1, 0.625] as Uv, b: 5.33 }, siffra: (n: number) => ({ uv: [n / 10, 0, (n + 1) / 10, 0.25] as Uv, b: 0.8 }) }
@@ -103,14 +102,14 @@ function sno() {
  */
 function pol() {
   const m = new MeshBasicNodeMaterial({ depthWrite: false, fog: false }), s = T.varying(T.attribute('sken', 'vec3')), h = T.varying(T.attribute('ram', 'vec3')), v = T.cameraViewMatrix.mul(T.vec4(T.positionGeometry.add(T.vec3(0, T.attribute('ram', 'vec3').z.mul(uSno), 0)), 1)), l = T.length(v.xyz)
-  const inne = T.min(T.min(h.x.sub(N66.x0), T.float(N66.x1).sub(h.x)), T.min(h.y.sub(N66.z0), T.float(N66.z1).sub(h.y)))
-  m.maskNode = inne.greaterThan(0)
+  // Vid kanten tar markens eget lyktljus vid (mark/lyktsken.ts)
+  const andel = polandel(h.xy).toVar()
+  m.maskNode = andel.greaterThan(0)
   m.blending = CustomBlending; m.blendSrc = DstColorFactor; m.blendDst = OneMinusSrcAlphaFactor
   m.vertexNode = T.cameraProjectionMatrix.mul(T.vec4(v.xyz.mul(T.float(1).sub(T.min(l.mul(0.1), 1.6).div(l.max(0.2)).min(0.5))), 1))
   // Armaturen lyser brett: jämnt ljus närmast under och ett långt mjukt avtagande utåt
   const r2 = s.xy.dot(s.xy), k = T.float(1).sub(r2).max(0)
-  // Tonas ut mot kanten: där tar markens eget lyktljus vid, och några centimeters höjdskillnad får inte ge en ljus rand
-  m.colorNode = T.vec3(...VARMT).mul(k.mul(k).div(r2.mul(3.2).add(1))).mul(s.z).mul(uNatt).mul(T.smoothstep(0, 0.35, inne))
+  m.colorNode = T.vec3(...VARMT).mul(k.mul(k).div(r2.mul(3.2).add(1))).mul(s.z).mul(uNatt).mul(andel)
   m.opacityNode = T.float(0)
   return m
 }

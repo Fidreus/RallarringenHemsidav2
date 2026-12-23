@@ -29,7 +29,7 @@ const TUNT = { lag: 0.045, mellan: 0.04, hog: 0.026 }
 const kvarter = (x: number, z: number) => { let b = 0, d = 1e9; KVARTER.forEach(([a, c], k) => { const q = (x - a) ** 2 + (z - c) ** 2; if (q < d) { d = q; b = k } }); return b }
 
 /** Ljuspölarna på den färdiga marken runt nr 66 och skensprajterna. All annan mark har lyktornas ljus i sina material (mark/lyktsken.ts), så pölarna slutar vid kanten. */
-function skenet(L: Ljus[], fin: boolean) {
+function skenet(L: Ljus[]) {
   const P: number[] = [], S: number[] = [], M: number[] = [], I: number[] = [], Q: number[] = [], K: number[] = [], J: number[] = []
   for (const l of L) {
     // Rutnät i polära koordinater som följer marken, lite längre i sidled längs gatan
@@ -152,7 +152,7 @@ export async function skapaGatuprylar(ctx: Sammanhang): Promise<Del> {
     else { o.castShadow = true; o.onBeforeShadow = () => g.setDrawRange(0, k.stort); o.onAfterShadow = () => g.setDrawRange(0, k.allt) }
     await paus()
   }
-  const sk = skenet(ljus, fin)
+  const sk = skenet(ljus)
   lagg(fotskuggor(), mat.fot, 'fot', 1)
   lysnat.push(lagg(sk.pol, mat.pol, 'pol', 2), lagg(sk.sprajt, mat.sprajt, 'sprajt', 6))
   // Snö och ljus ritas med en enda triangel när de inte syns, så att deras shader ändå är byggd när läget byts

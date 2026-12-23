@@ -6,7 +6,7 @@ import { avluftning, parabol, ventilhuv } from '../../hus/tillbehor'
 import { slump } from '../../slump'
 import { B, bakfall, DJ, H, Q, S, takhojd, TAN, UT, type Farg, type Form, type Till } from './form'
 import { dorr, fonster, glasvagg, port, type Dorrstil, type Rum } from './oppning'
-import { Bygge, neg, NX, NZ, X, Y, Z, type Fall, type Kulorer } from './verktyg'
+import { Bygge, neg, NX, NZ, solIRam, X, Y, Z, type Fall, type Kulorer } from './verktyg'
 
 /** Bakre takfallets höjd. */
 const bak = (p: V3) => H + TAN * (DJ + UT + p[2])
@@ -30,7 +30,7 @@ export type Huslager = Lager & { lakt: Nat }
 export function byggHus(f: Form, fin: boolean): Huslager {
   const { h, U, F: Fr, G, K, Bu } = f, nr = f.nr, fg = h.farger, rnd = slump(nr * 131 + 7), vit = farg('#eceae4'), mork = ['#3B3F45', '#4B5157'].includes(fg.vindskiva)
   const c: Kulorer = { fasad: malad(fg.fasad, nr), tak: pannfarg(h.tak.farg, nr), vind: malad(fg.vindskiva, nr + 100), foder: malad(fg.foder, nr + 200), ranna: fg.stupror ? farg(fg.stupror) : mork ? SVART : malad('#EFEEE9', nr + 300), sockel: farg(fg.sockel ?? '#8E8B86', 0.9), vit, plat: nr === 16 || nr === 56 ? farg('#4a2b28') : farg('#5d302d') }
-  const g = new Bygge(f.op, fin, c, nr * 77 + 3), { l } = g, bandfarg = (q: Farg): V3 => ({ vagg: ton(c.fasad, 1.06), foder: c.foder, mork: ton(c.fasad, 0.8), vit })[q]
+  const g = Object.assign(new Bygge(f.op, fin, c, nr * 77 + 3), { sol: solIRam(h.plats) }), { l } = g, bandfarg = (q: Farg): V3 => ({ vagg: ton(c.fasad, 1.06), foder: c.foder, mork: ton(c.fasad, 0.8), vit })[q]
   const lakt = true, inre = (z: number) => takhojd(z) - 0.15 / COS
 
   // --- Väggar ---

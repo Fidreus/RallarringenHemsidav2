@@ -167,7 +167,7 @@ export function byggKloss(namn: Klossnamn, buf: ArrayBuffer, t: number): Kloss {
   switch (namn) {
     case 'hack': return hack(Math.round(460 * t))
     case 'gavel': return gavel(Math.round(230 * t))
-    case 'buske': return buske(Math.round(1000 * t))
+    case 'buske': return buske(Math.round(840 * t))
     case 'sly': return sly(Math.round(110 * Math.max(0.6, t)))
     case 'klot': return klot(Math.round(620 * t))
     case 'kon': return kon(Math.round(620 * t))

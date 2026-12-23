@@ -26,10 +26,11 @@ export async function skapaGrannar(ctx: Sammanhang): Promise<Del> {
     for (const k of Object.keys(l) as (keyof Lager)[]) { lyftNat(l[k].p, y); nara[k].fogaTill(l[k]) }
     if (d) { d.grupp.position.y += y; delar.push(d); grupp.add(d.grupp) }
   }
+  const paus = () => new Promise<void>((r) => setTimeout(r)) // sidan får rita mellan husen
   const golv = (n: number) => HUSA.find((h) => h.nr === n)!.niva
-  stall(golv(64), (l) => skapa64(ctx, l, nr(64).plats, ram66))
-  stall(golv(68), (l) => skapa68(lag ? null : ctx, l, nr(68)))
-  stall(Math.min(niva(-4.5, -10.5), niva(-2.72, -10.5), niva(-4.5, -12.95), niva(-2.72, -12.95)) - 0.02, (l) => bodenPa66(l, ram66))
+  await paus(); stall(golv(64), (l) => skapa64(ctx, l, nr(64).plats, ram66))
+  await paus(); stall(golv(68), (l) => skapa68(lag ? null : ctx, l, nr(68)))
+  await paus(); stall(Math.min(niva(-4.5, -10.5), niva(-2.72, -10.5), niva(-4.5, -12.95), niva(-2.72, -12.95)) - 0.02, (l) => bodenPa66(l, ram66))
 
   const lagg = (g: BufferGeometry, m: Material, namn: string, skugga: boolean, ordning = 0) => {
     const mesh = new Mesh(g, m)

@@ -281,6 +281,8 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
     // Den ljusa kanten runt triangeln är gammal marksten med jord och mossa i fogarna. Plattorna över gatan vid infarten är gulare
     const p = y.poly, mz = p.reduce((s, q) => s + q[1], 0) / p.length, mx = p.reduce((s, q) => s + q[0], 0) / p.length
     const q = bit(p, y.slag, y.farg, 0, y.slag === 'sten' ? (mx < -80 && mz > 60 ? 'overgang' : 'armerad') : 'vanlig')
+    // Runt plattorna tvärs över gatan är det asfalt hela vägen fram, annars sticker det upp gräs i deras sneda hörn
+    if (y.slag === 'sten' && mx < -80 && mz > 60) mala(q.p, F.asfalt, 0, 0.6)
     mala(q.p, y.slag === 'gras' ? -1 : F[y.slag], q.id)
     // Den slutar tvärt vid den färdiga ytan, där den är övervuxen: gräset kryper in från båda håll
     if (y.slag === 'sten') for (let j = ruta.j0; j <= ruta.j1; j++) for (let i = ruta.i0; i <= ruta.i1; i++) {
@@ -459,6 +461,8 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
   yield
   // Skottat på vintern: uppfarterna och gångarna fram till gatan, och en gång från varje dörr
   for (const y of bitar) {
+    // Plattorna tvärs över gatan plogas med den, annars räknas de som gräs och får en vall på sig
+    if (y.typ === 'overgang') { mala(y.poly, F.skottat, 0, 0.25); continue }
     if (!y.tomt || y.typ === 'hel') continue
     const mx = y.poly.reduce((s, q) => s + q[0], 0) / y.poly.length, mz = y.poly.reduce((s, q) => s + q[1], 0) / y.poly.length
     let vid = 99

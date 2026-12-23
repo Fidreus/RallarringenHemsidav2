@@ -28,7 +28,8 @@ class Karnnat {
 const ytart = (a: Art) => Math.min(5, a === 'lovkal' ? 2 : a === 'tall' ? 5 : artnr(a))
 
 export function byggKarnor(raka: Rak[], kroppar: Kropp[], m: Material, kvalitet: Kvalitet): Mesh[] {
-  const rutor = new Map<string, Karnnat>(), lag = kvalitet === 'lag', natet = (x: number, z: number) => { const id = ruta(x, z); return rutor.get(id) ?? rutor.set(id, new Karnnat()).get(id)! }
+  // I lag är näten så små att större rutor sparar mer i ritanrop än de kostar i trianglar
+  const rutor = new Map<string, Karnnat>(), lag = kvalitet === 'lag', natet = (x: number, z: number) => { const id = lag ? ruta(x / 2, z / 2) : ruta(x, z); return rutor.get(id) ?? rutor.set(id, new Karnnat()).get(id)! }
   for (const q of raka) {
     const L = Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]), d: P2 = [(q.b[0] - q.a[0]) / L, (q.b[1] - q.a[1]) / L], s: P2 = [-d[1], d[0]], n = Math.max(1, Math.round(L / (lag ? 1.6 : 0.6))), w = q.w / 2 - IN, H = q.h - IN, som = ytart(q.som), vin = ytart(q.vin), f = q.ton.map((t, i) => t * [0.84, 0.78, 0.84][i])
     // Tvärsnittet, med rundade axlar och lite bredare fot: [i sidled, höjd, normal i sidled, normal uppåt, skugga, snö]
@@ -68,9 +69,9 @@ function kropp(nat: Karnnat, q: Kropp, runt: number, upp: number) {
   for (let i = 0; i <= upp; i++) for (let j = 0; j <= runt; j++) {
     const v = (j / runt) * 6.2832, c = Math.cos(v), s = Math.sin(v), t = i / upp; let r: number, h: number, ny: number
     if (q.form === 'kon') { h = t; r = Math.min(1, 1.12 * (1 - h) ** 0.72) * Math.min(1, 0.8 + h * 1.6) * 0.94; ny = 0.35 } else { const e = -1.35 + t * 2.92; r = Math.cos(e); h = 0.5 + Math.sin(e) * 0.5; ny = Math.sin(e) }
-    // Slyets mitt är knölig, och sjunker ihop till en låg driva under de kala kvistarna när det snöat
+    // Slyets mitt är knölig, och sjunker ner i marken när det snöat, så att bara de kala kvistarna syns
     const nr = q.form === 'kon' ? 1 : Math.max(0.02, r); if (q.grov) ny *= 0.42
-    nat.horn(q.x + c * r * R, y + h * H - (q.y0 || i ? 0 : 0.05), q.z + s * r * R, c * nr, ny, s * nr, (j / runt) * 6.2832 * Math.max(0.3, q.r) + q.x, h * H * 1.2 + q.z, a, vin, 0.35 + 0.65 * Math.min(1, h * 1.6), q.grov ? -6 * h * H : Math.max(0, ny - 0.25) * (q.form === 'kon' ? 0.3 : 0.75), f, q.grov ? 5 : Math.min(1, q.r))
+    nat.horn(q.x + c * r * R, y + h * H - (q.y0 || i ? 0 : 0.05), q.z + s * r * R, c * nr, ny, s * nr, (j / runt) * 6.2832 * Math.max(0.3, q.r) + q.x, h * H * 1.2 + q.z, a, vin, 0.35 + 0.65 * Math.min(1, h * 1.6), q.grov ? -10 * (h * H + 0.3) : Math.max(0, ny - 0.25) * (q.form === 'kon' ? 0.3 : 0.75), f, q.grov ? 5 : Math.min(1, q.r))
   }
   for (let i = 0; i < upp; i++) for (let j = 0; j < runt; j++) { const k = o + i * (runt + 1) + j, l = k + runt + 1; nat.i.push(k, l, k + 1, l, l + 1, k + 1) }
   if (q.stam) { const b = nat.antal; for (const t of [-0.4, 0.3]) for (let j = 0; j <= 6; j++) { const c = Math.cos(j * 1.0472), s = Math.sin(j * 1.0472); nat.horn(q.x + c * 0.03, y + (t < 0 ? -q.y0 - 0.05 : t), q.z + s * 0.03, c, 0, s, j, t, 2, 2, 0.8, 0, [0.7, 0.75, 0.75], 0) } for (let j = 0; j < 6; j++) nat.i.push(b + j, b + j + 7, b + j + 1, b + j + 1, b + j + 7, b + j + 8) }

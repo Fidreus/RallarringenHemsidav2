@@ -60,10 +60,11 @@ export async function skapaGatujul(ctx: Sammanhang, egna: Record<number, number>
     return { ...k }
   }
   const samling = (k: Kvarter): Samling => ({ saker: k.grov, sno: k.sno, kuddar: k.kuddar, lagor: alaga, rnd })
-  /** Ljuspöl på snön: ligger längs marken, så att den aldrig får en rak kant. h = lampans höjd över ytan. */
-  const pol = (x: number, z: number, R: number, e: number, h: number, yta: (x: number, z: number) => number = snoyta) => sken.yta(hog ? 3 : 2, hog ? 10 : 8, (u, v) => {
+  /** Ljuspöl på snön: ligger längs marken, så att den aldrig får en rak kant. h = lampans höjd över ytan. Lyft så mycket som markens grova nät kan sticka upp över snöns form, annars klipps pölen av snön. */
+  const lyft = { lag: 0.085, mellan: 0.065, hog: 0.045 }[kval]
+  const pol = (x: number, z: number, R: number, e: number, h: number, yta: (x: number, z: number) => number = snoyta) => sken.yta(hog ? 6 : 4, hog ? 18 : 12, (u, v) => {
     const r = u ** 1.4 * R, a = v * Math.PI * 2, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r
-    return { p: v3(X, yta(X, Z) + 0.035, Z), e: (e * h * h * h) / (r * r + h * h) ** 1.5 * (1 - u * u) ** 2 }
+    return { p: v3(X, yta(X, Z) + lyft, Z), e: (e * h * h * h) / (r * r + h * h) ** 1.5 * (1 - u * u) ** 2 }
   })
 
   // --- Husen ---
@@ -90,7 +91,7 @@ export async function skapaGatujul(ctx: Sammanhang, egna: Record<number, number>
     }
     // Lyktor och tomte på trappan, på den sida där det finns plats
     const vid = (u: number, ut: number) => d.p.clone().addScaledVector(d.hoger, u).addScaledVector(d.n, ut).setY(d.p.y - 0.005), v = Math.atan2(d.n.x, d.n.z)
-    for (let i = 0; i < (plan.lyktor ?? 0); i++) { const p = i && plan.nisse ? vid(-d.b / 2 - 0.12, 0.3) : vid(d.b / 2 + (i ? 0.02 : 0.24), i ? 0.62 : 0.3), h = i ? 0.3 : 0.44; lykta(s, p.x, p.y, p.z, v + 0.2 - i * 0.5, h); if (!i) pol(p.x, p.z, 1.3, 3.2, 0.28, () => d.p.y) }
+    for (let i = 0; i < (plan.lyktor ?? 0); i++) { const p = i && plan.nisse ? vid(-d.b / 2 - 0.12, 0.3) : vid(d.b / 2 + (i ? 0.02 : 0.24), i ? 0.62 : 0.3), h = i ? 0.3 : 0.44; lykta(s, p.x, p.y, p.z, v + 0.2 - i * 0.5, h); if (!i) pol(p.x, p.z, 1.3, 3.2, 0.28, () => d.p.y - lyft + 0.035) }
     if (plan.nisse) { const p = vid(d.b / 2 + 0.1, 0.68); nisse(s, p.x, p.y, p.z, v - 0.2, 0.52, r() < 0.5 ? 0x9c1512 : 0x7d1a1a, lag) }
   }
   function fonster(hus: Hus, plan: Husplan, k: Kvarter, r: () => number) {
@@ -126,7 +127,7 @@ export async function skapaGatujul(ctx: Sammanhang, egna: Record<number, number>
       b.paSno = true
       if (slag === 'ren' || slag === 'renbetar') ljusren(s, L, x, y - 0.02, z, v, matt, slag === 'renbetar', lag ? 1.9 : 1)
       else if (slag === 'snogubbe') snogubbe(s, x, y - 0.03, z, v)
-      else if (slag === 'spark') spark(s, x, y + 0.02, z, v)
+      else if (slag === 'spark') spark(s, x, Math.max(...[-0.9, -0.4, 0.1, 0.5, 0.8].map((d) => snoyta(x + Math.sin(v) * d, z + Math.cos(v) * d))) + (lag ? 0.03 : 0.012), z, v) // medarna ligger på snön, inte i den
       else if (slag === 'bock') { if (b instanceof Grov) b.glesa = 7; if (lag) nisse(s, x, y - 0.015, z, v, matt, undefined, true); else halmbock(s, x, y - 0.01, z, v, matt) } // halmen är 8 000 trianglar
       else if (slag === 'ljustrad') ljustrad(s, L, x, y, z, matt, lag)
       else if (slag === 'snolykta') snolykta(s, x, y - 0.02, z, 1, enkelt)

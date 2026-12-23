@@ -1,8 +1,12 @@
 // Ritverktygen för husen av typ A. Allt byggs i husets egen ram med marken på 0 och flyttas ut i världen när rutorna slås ihop (se index.ts).
+import type { Mesh } from 'three/webgpu'
 import { Hus, Lager } from '../../grannar/enkelhus'
 import { dela, enhet, farg, kryss, linje, minus, mjuk, Nat, plus, prick, ton, utanfor, type V3, type V4 } from '../../hus/geo'
 import { ranna as finranna, stupror as finstupror } from '../../hus/lister'
 import { kupa, PANNA } from '../../hus/pannor'
+import { SOL } from '../../ljus/himmel'
+import { solriktning } from '../../plats'
+import type { Plats } from '../../grannar/plan'
 import type { Op, Tak2 } from './form'
 
 export const Y: V3 = [0, 1, 0], X: V3 = [1, 0, 0], NX: V3 = [-1, 0, 0], Z: V3 = [0, 0, 1], NZ: V3 = [0, 0, -1]
@@ -19,6 +23,24 @@ export function kontur(o: Pick<Op, 'b' | 'h' | 'form'>, ut = 0, n = 14): [number
   return [[-r, -ut], [r, -ut], [r, o.h + ut], [-r, o.h + ut]]
 }
 
+/** Riktningen mot dagens sol i världen, och i ett hus ram. */
+export const DAGSOL = solriktning(SOL.dag.azimut, SOL.dag.hojd).toArray() as V3
+export const solIRam = ({ ex, ez, s }: Plats): V3 => [(DAGSOL[0] * ex[0] + DAGSOL[2] * ex[1]) * s, DAGSOL[1], DAGSOL[0] * ez[0] + DAGSOL[2] * ez[1]]
+/** Normalen på en lockläkts sida, eu = utåt från läkten. Den lutar som en bruten kant, men i släpljus så lite att sidan aldrig blir svart: på håll är den smalare än en bildpunkt och blir lösa streck. */
+export function laktsida(eu: V3, n: V3, sol: V3): V3 {
+  const mot = prick(n, sol), bort = -prick(eu, sol)
+  return enhet(plus(n, eu, mot > 0 && bort > 0 ? Math.min(1.33, (0.55 * mot) / bort) : 1.33))
+}
+/** Så nära, i meter, måste kameran vara ett av gruppens hus för att lockläkten ska ritas som geometri. */
+export const LAKTAVSTAND = { lag: 38, mellan: 45, hog: 60 }
+/** Läkten, som ligger efter index `bas`, ritas inte i skuggkartorna: den är tunn som kartans punkter, och i släpljus blir skuggan lösa streck på väggen. */
+export function utanLaktskugga(mesh: Mesh, bas: number) {
+  const g = mesh.geometry
+  let antal = Infinity
+  mesh.onBeforeShadow = () => { antal = g.drawRange.count; g.setDrawRange(0, bas) }
+  mesh.onAfterShadow = () => g.setDrawRange(0, antal)
+}
+
 export interface Vaggval { takfot?: number; lakt?: boolean; sockel?: boolean; panel?: number; hal?: boolean; ao?: number }
 
 export class Bygge {
@@ -26,6 +48,8 @@ export class Bygge {
   /** Lockläkten för sig: den ligger sist i nätet och hoppas över på håll, där den bara flimrar och panelens textur räcker. */
   readonly lakt = new Nat()
   readonly hus: Hus
+  /** Mot dagens sol i husets ram. */
+  sol: V3 = [0, 0, 0]
   /** Takfall efter namn, för takfönster, huvar och solceller. */
   readonly fall: Record<string, Fall[]> = {}
   constructor(readonly op: Op[], readonly fin: boolean, readonly f: Kulorer, fro: number) {
@@ -84,10 +108,9 @@ export class Bygge {
       const f = ton(c, 0.97 + 0.1 * Math.abs(Math.sin(k * 7.3)))
       for (const [s, e] of bit) {
         const D = (y: number): V4 => { const q = d([0, y]); return [0, q[1], q[2], q[3]] }, r = (z: number, y: number, x: number) => rum(u + x, y, z), k = this.lakt
-        // Sidornas normaler lutar utåt som på en bruten kant, annars blixtrar de i släpljus
         k.yta([r(tj, s, -w), r(tj, s, w), r(tj, e, w), r(tj, e, -w)], n, eu, Y, f, (q) => D(q[1]))
-        k.yta([r(0, s, w), r(tj, s, w), r(tj, e, w), r(0, e, w)], enhet(plus(eu, n, 0.75)), n, Y, f, (q) => D(q[1]))
-        k.yta([r(0, s, -w), r(tj, s, -w), r(tj, e, -w), r(0, e, -w)], enhet(plus(neg(eu), n, 0.75)), n, Y, f, (q) => D(q[1]))
+        k.yta([r(0, s, w), r(tj, s, w), r(tj, e, w), r(0, e, w)], laktsida(eu, n, this.sol), n, Y, f, (q) => D(q[1]))
+        k.yta([r(0, s, -w), r(tj, s, -w), r(tj, e, -w), r(0, e, -w)], laktsida(neg(eu), n, this.sol), n, Y, f, (q) => D(q[1]))
       }
     }
   }

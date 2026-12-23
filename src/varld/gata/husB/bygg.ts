@@ -1,11 +1,11 @@
 // Ritar husen av typ B och C ur formen: väggar med hål, takfall som möts i ränndalar, takfötter, vindskivor, nockar, öppningar och snö.
-import { brus2, enhet, farg, kryss, mjuk, plus, prick, ton, type V3, type V4 } from '../../hus/geo'
+import { brus2, enhet, farg, kryss, mjuk, type Nat, plus, prick, ton, type V3, type V4 } from '../../hus/geo'
 import { kupa } from '../../hus/pannor'
 import { BETONG, lampa, sken, SVART, type Lager } from '../../grannar/enkelhus'
 import { slump } from '../../slump'
 import type { Op } from '../husA/form'
 import { dorr, fonster, port, type Dorrstil, type Rum } from '../husA/oppning'
-import { Bygge } from '../husA/verktyg'
+import { Bygge, DAGSOL, laktsida } from '../husA/verktyg'
 import type { P2 } from '../data'
 import { takkanter, type Kant } from './fasten'
 import { BALK, dela, fria, inom, iPolygon, paVagg, ruta, takY, TJ, utanfor, type Del, type Fack, type Husform, type Oppn, type Plan, type Ram, type Rekt, type Sida, type Vagg } from './form'
@@ -40,7 +40,7 @@ export class Rit {
   helfoder = false
   /** Glesare kupor och nockpannor, för hus en bit från gatan. */
   grov = false
-  constructor(private readonly till: Lager, readonly ram: Ram, readonly niva: number, readonly grad: Grad, readonly k: Kulor, fro: number) {
+  constructor(private readonly till: Lager & { lakt?: Nat }, readonly ram: Ram, readonly niva: number, readonly grad: Grad, readonly k: Kulor, fro: number) {
     this.rnd = slump(fro); this.hemma = 0.35 + this.rnd() * 0.55; this.lakt = this.kupor = grad ? 'alla' : 'fram'
     this.g = new Bygge([], grad > 1, { fasad: k.fasad, tak: k.tak, vind: k.vind, foder: k.foder, ranna: k.ranna, sockel: k.sockel, vit: k.bage, plat: k.kapa }, fro + 1)
     this.l = this.g.l
@@ -53,6 +53,10 @@ export class Rit {
       if (n === 'glas') for (let i = 2; i < q.d.length; i += 4) q.d[i] *= 0.02
       this.till[n].fogaTill(q)
     }
+    // Lockläkten för sig, så att den kan hoppas över på håll och i skuggorna
+    const q = this.g.lakt
+    for (let i = 1; i < q.p.length; i += 3) q.p[i] += this.niva
+    ;(this.till.lakt ?? this.till.vagg).fogaTill(q)
   }
 
   W = (p: V3): V3 => { const { o, ex, ez } = this.ram; return [o[0] + ex[0] * p[0] + ez[0] * p[2], p[1], o[1] + ex[1] * p[0] + ez[1] * p[2]] }
@@ -113,7 +117,7 @@ export class Rit {
   }
   /** Lockläkten som geometri, i fas med väggens textur: en var 0,15 m. Den går runt fodren och in bakom listerna. */
   private laktar(w: Vaggram, bitar: P2[][], hal: Oppn[], takfot = 99, sockel = SOCKEL) {
-    const nat = this.l.vagg, u0 = prick(w.P(0, 0), w.R), S = bitar.flat().map((p) => p[0]), a0 = Math.min(...S), a1 = Math.max(...S), c = this.k.fasad, A = neg(w.R)
+    const nat = this.g.lakt, u0 = prick(w.P(0, 0), w.R), S = bitar.flat().map((p) => p[0]), a0 = Math.min(...S), a1 = Math.max(...S), c = this.k.fasad
     const spann = (s: number) => {
       const ut: P2[] = []
       for (const b of bitar) { const y: number[] = []; b.forEach((p, i) => { const q = b[(i + 1) % b.length]; if (p[0] > s !== q[0] > s) y.push(p[1] + ((q[1] - p[1]) * (s - p[0])) / (q[0] - p[0])) }); if (y.length > 1) ut.push([Math.min(...y), Math.max(...y)]) }
@@ -133,8 +137,8 @@ export class Rit {
       for (const [y0, y1] of bit) if (y1 - y0 > 0.04) {
         const q = (x: number, y: number, z: number) => plus(w.P(s, y, z), w.R, x)
         nat.yta([q(-LB, y0, LT), q(LB, y0, LT), q(LB, y1, LT), q(-LB, y1, LT)], w.N, w.R, Y, fg, D)
-        nat.yta([q(LB, y0, 0), q(LB, y0, LT), q(LB, y1, LT), q(LB, y1, 0)], w.R, w.N, Y, fg, D)
-        nat.yta([q(-LB, y0, 0), q(-LB, y0, LT), q(-LB, y1, LT), q(-LB, y1, 0)], A, w.N, Y, fg, D)
+        nat.yta([q(LB, y0, 0), q(LB, y0, LT), q(LB, y1, LT), q(LB, y1, 0)], laktsida(w.R, w.N, DAGSOL), w.N, Y, fg, D)
+        nat.yta([q(-LB, y0, 0), q(-LB, y0, LT), q(-LB, y1, LT), q(-LB, y1, 0)], laktsida(neg(w.R), w.N, DAGSOL), w.N, Y, fg, D)
       }
     }
   }
@@ -364,7 +368,7 @@ export class Rit {
     if (o.slag === 'dorr') {
       const c = o.farg ? farg(o.farg, 0.92) : k.dorr, stil = o.slat ? 'slat' : o === f.entre || (f.hus.typ === 'C' && !forrad) ? this.dorrstil : 'slat', n0 = this.l.vagg.p.length / 3
       dorr(g, op, { ...rum, ljus: 0.5 }, { foder, karm: ton(bage, 0.98), farg: c, sockel: farg('#9a9890') }, stil, f.nisch?.del !== d.i && !iNisch(f, o))
-      if (stil === 'slat') this.spar(n0, ton(c, 0.55), w.N, o.slat ? 0 : 0.004)
+      if (stil === 'slat' && o.slat) this.utanSpar(n0, ton(c, 0.55), w.N)
       return
     }
     if (!this.grad && o.gissat && v.sida !== 'z1' && !o.form) return this.enkelt(w, op, rum, foder, bage)
@@ -388,10 +392,10 @@ export class Rit {
       for (let j = 1; j < rad; j++) { const m = y0 + ((h - t - y0) * j) / rad; q(a, e, m - 0.012, m + 0.012, zi + 0.012, bage) }
     }
   }
-  /** Spåren i släta dörrar ligger för nära dörrbladet och flimrar på håll: lyft ut dem, eller ta bort dem på slagdörrar av plåt. */
-  private spar(fran: number, c: V3, n: V3, ut: number) {
+  /** Slagdörrar av plåt är helt släta: spåren göms bakom dörrbladet. */
+  private utanSpar(fran: number, c: V3, n: V3) {
     const v = this.l.vagg
-    for (let i = fran; i < v.p.length / 3; i++) if (c.every((x, j) => Math.abs(x - v.c[i * 3 + j]) < 1e-6)) for (let j = 0; j < 3; j++) v.p[i * 3 + j] += n[j] * (ut || -0.02)
+    for (let i = fran; i < v.p.length / 3; i++) if (c.every((x, j) => Math.abs(x - v.c[i * 3 + j]) < 1e-6)) for (let j = 0; j < 3; j++) v.p[i * 3 + j] -= n[j] * 0.02
   }
   /** Öppet biluppställningsrum i huset, utan port. */
   private oppetrum(w: Vaggram, o: Oppn, P: V3) {

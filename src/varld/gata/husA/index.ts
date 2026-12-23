@@ -10,13 +10,12 @@ import type { Del, Sammanhang } from '../../typer'
 import { iVarlden, type HusA } from '../data'
 import { byggHus, type Huslager } from './bygg'
 import { formerna } from './form'
+import { LAKTAVSTAND, utanLaktskugga } from './verktyg'
 
 /** Grannar på rad ritas ihop. En ruta på 50 m med ett ensamt hus delar grupp med nästa, så att ritanropen räcker. */
 const GRUPPER = [[1, 7], [3, 24, 42], [8, 10, 70], [14, 16], [18, 20, 22], [26, 28, 30, 34], [38, 40], [50, 52], [54, 56, 58], [60, 62]]
 type Lagernamn = keyof Lager
 interface Byggt { h: HusA; l: Huslager }
-/** Så nära, i meter, måste kameran vara ett av gruppens hus för att lockläkten ska ritas som geometri. */
-const LAKTAVSTAND = { lag: 38, mellan: 45, hog: 60 }
 
 /** Gränserna där glaset (sl(k) i grannar/material.ts) väljer mellan två utseenden. */
 const VAL: Record<number, number> = { 4: 0.62, 5: 0.86, 9: 0.5, 14: 0.72, 16: 0.6, 18: 0.45, 19: 0.5 }, lugna = new Map<number, number>()
@@ -88,6 +87,7 @@ export async function skapaHusA(ctx: Sammanhang): Promise<Del> {
     mesh.matrixAutoUpdate = false
     geometrier.push(g)
     grupp.add(mesh)
+    if (lager === 'vagg') utanLaktskugga(mesh, g.userData.bas)
     if (lager === 'vagg') vaggar.push({ g, hus: hus.map(({ h }) => iVarlden(h.plats, 3, -4)) })
     if (lyser) lysnat.push(mesh); else if (lager === 'sno') snonat.push(mesh)
   }

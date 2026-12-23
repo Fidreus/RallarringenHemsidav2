@@ -73,7 +73,7 @@ export async function skapaGran(o: Gran, ut: { barr: Barr; ved: Bygge; fin: Bygg
   const tak = lag ? (stor ? 90 : 26) : kval === 'hog' ? (stor ? 420 : 85) : stor ? 240 : 70, steg = Math.max(1, g.kuddar.length / tak)
   for (let k = 0; k < g.kuddar.length; k += steg) ut.kuddar.push(g.kuddar[Math.floor(k)].premultiply(M))
   lampor.forEach((l, k) => { if (!lag || k % 3 === 0) ut.sken.kort(l.p, (stor ? 0.42 : 0.16) * (lag ? 1.4 : 1), stor ? 0.3 : 0.1, (stor ? 1.3 : 1.2) * mal, l.d) })
-  granbotten(ut.sken, kallor, o.x, o.z, o.radie, mark, stor ? 7.5 : 1.9 * Math.max(1, f), (stor ? 5 : 1.5) * bottenstyrka * mal, lag ? (stor ? [7, 18] : [4, 9]) : stor ? [13, 32] : [6, 14])
+  granbotten(ut.sken, kallor, o.x, o.z, o.radie, (a, c) => mark(a, c) + (lag ? 0.045 : kval === 'mellan' ? 0.025 : 0.01) * (stor ? 2 : 1), stor ? 7.5 : 1.9 * Math.max(1, f), (stor ? 5 : 1.5) * bottenstyrka * mal, lag ? (stor ? [9, 24] : [5, 12]) : stor ? [13, 32] : [6, 14])
   for (const [a, b] of [[ved, ut.ved], [tunn, ut.fin]] as const) if (a.trianglar) b.lagg(a.geometri(), M, { farg: 0x4a3a2d, grov: 0.95 })
   return topp
 }

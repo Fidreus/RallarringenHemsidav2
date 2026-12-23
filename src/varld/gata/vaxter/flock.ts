@@ -6,6 +6,8 @@ import { MJUK } from './material'
 import type { Kloss } from './moduler'
 
 const TAL = 16
+/** Så många extra trianglar det får kosta att spara ett ritanrop. */
+const IHOP = 2000
 export interface Avstand {
   /** Alla kort ritas inom så många meter. */
   nara: number
@@ -77,6 +79,11 @@ export class Flock {
         const f = Math.min(1, (Math.max(d, av.nara) / av.nara) ** -av.fall) * Math.min(1, (av.slut - d) / (av.slut * 0.12) + (s.utanfor ? 1 : 0.02)); let q = 0
         while (q + 1 < buff.length && av.nivaer[q + 1] >= f * (1 + MJUK)) q++
         this.skriv(buff[q], data, i, Math.max(0.004, f))
+      }
+      // Några få exemplar i en gles nivå flyttar upp till den tätare. Bilden är densamma, för de överflödiga korten är redan nedkrympta av f, men det blir ett eller två ritanrop mindre
+      for (let q = buff.length - 1; q > 0; q--) {
+        const a = buff[q], b = buff[q - 1]
+        if (a.n && b.n && a.n * (b.antal - a.antal) * 2 < IHOP) { (b.data.array as Float32Array).set((a.data.array as Float32Array).subarray(0, a.n * TAL), b.n * TAL); b.n += a.n; a.n = 0 }
       }
       for (const b of skugga ? [...buff, skugga] : buff) {
         for (const o of [b.kort, b.ved]) if (o) { (o.geometry as InstancedBufferGeometry).instanceCount = b.n; o.visible = b.n > 0 }

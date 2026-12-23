@@ -6,6 +6,7 @@
  *   slitage.ts   brunnar, sprickor och lappar, och spår i snön
  *   kant.ts      kantstenen
  *   sno.ts       snön
+ *   lyktsken.ts  gatlyktornas ljus, inbakat i materialen
  */
 import { Group, Mesh, type Material } from 'three/webgpu'
 import { HUS66, placera66 } from '../../plats'

@@ -77,6 +77,9 @@ const utifran = (h: Hal, p: Nod): Nod => T.max(T.max(T.float(h.x0).sub(p.x), p.x
 /** Asfaltens kant mot gräs är ojämn, mot sten och kantsten rak. Samma brus som i mark/ytor.ts vid skarven, lugnare längre bort. */
 const kantbrus = (p: Nod, sten: Nod, ute: Nod, id: Nod): Nod => { const b = brus(p, 0.8); return brus(p, 2.7).x.sub(0.5).mul(0.2).add(b.x.sub(0.5).mul(0.1)).add(b.w.sub(0.5).mul(0.08)).mul(T.smoothstep(1, 9, ute).mul(-0.45).add(1)).mul(T.smoothstep(-0.12, -0.4, sten)).add(T.smoothstep(-0.4, -0.12, sten).mul(0.06)).mul(T.step(id.z, 0.998)) }
 
+/** 1 på plattorna som ligger tvärs över gatan och i asfalten närmast dem: snön och hjulspåren går rakt över skarven. */
+const iGatan = (k: Kartnoder, I: Nod, A: Nod): Nod => T.step(2.5, k.bit(I.y, 1).w).mul(T.smoothstep(-0.6, -0.35, A.z)).toVar()
+
 const ASFALT = [0.254, 0.267, 0.27], ASFALTMORK = [0.075, 0.077, 0.076], JORD = [0.09, 0.068, 0.048]
 export function gatumaterial(k: Kartnoder, kval: Kvalitet) {
   const m = new MeshPhysicalNodeMaterial({ metalness: 0 }), p = P(), stort = brus(p, 9.3).toVar(), litet = brus(p, 1.35).toVar(), A = k.a(p).toVar(), B = k.b(p).toVar(), G = k.gata(p).toVar()
@@ -118,12 +121,12 @@ export function gatumaterial(k: Kartnoder, kval: Kvalitet) {
     spricka = T.max(spricka, T.smoothstep(d.mul(0.5).add(0.008), d.mul(0.1).add(0.002), avst).mul(T.smoothstep(0.55, 0.72, stort.z)).mul(T.smoothstep(0.02, 0.006, d)).mul(0.75)).toVar()
   }
   f = T.mix(f, T.vec3(0.03, 0.028, 0.026), spricka.mul(0.85))
-  // Fukt som dröjer kvar i svackor längs kanten
-  const fukt = T.smoothstep(0.66, 0.86, brus(p, 17).y.add(litet.x.sub(0.5).mul(0.12))).mul(T.smoothstep(-2.2, -0.8, kn)).mul(0.5).mul(gata).toVar()
+  // Fukt som dröjer kvar i svackor längs kanten. Den kommer gradvis: ytan runt nr 66 har ingen, och fläcken blev avhuggen i skarven
+  const fukt = T.smoothstep(0.66, 0.86, brus(p, 17).y.add(litet.x.sub(0.5).mul(0.12))).mul(T.smoothstep(-2.2, -0.8, kn)).mul(0.5).mul(gata).mul(T.smoothstep(0, 4, utanfor)).toVar()
   f = f.mul(fukt.mul(0.5).oneMinus())
   const styrka = T.smoothstep(0.02, 0.002, d).mul(0.75).add(0.3)
   const l = a.l.mul(styrka).add(litet.zw.sub(0.5).mul(0.05)).add(T.vec2(0, spricka.mul(0.5).mul(T.smoothstep(0.02, 0.004, d))))
-  const s = snolager(p, { V: kant, S: B.z.negate(), E: B.w.negate(), lage: G.x, spar: gata }, kval !== 'lag')
+  const s = snolager(p, { V: T.mix(kant, -1, iGatan(k, k.id(p), A)), S: B.z.negate(), E: B.w.negate(), lage: G.x, spar: gata }, kval !== 'lag')
   laggSno(m, s, p, f, T.float(0.93).sub(strak.mul(0.06)).sub(fukt.mul(0.34)).add(jord.mul(0.05)), l, { vat: 0.36, glans: 0.62 })
   return medLyktsken(m)
 }
@@ -165,7 +168,9 @@ export function stenmaterial(k: Kartnoder, kval: Kvalitet) {
   f = f.mul(T.smoothstep(0.16, 0, hard.add(grov.z.sub(0.5).mul(0.12))).mul(0.3).oneMinus())
   const l = T.mix(T.mix(riktP.mul(kantP).mul(0.8).add(T.vec2(tonP, T.fract(tonP.mul(17))).sub(0.5).mul(0.03)), T.vec2(ett.sub(0.5).mul(0.03), T.sign(T.fract(q.y.div(BR)).sub(0.5)).mul(T.smoothstep(0.008, 0, db)).mul(0.7)), arTra), stenl, arMark).mul(nar)
   const lv = T.vec2(l.x.mul(r1.x).sub(l.y.mul(r1.y)), l.x.mul(r1.y).add(l.y.mul(r1.x))).add(lut(tn, T.clamp(T.float(0.004).div(px), 0, 0.6)).mul(fog.oneMinus()).mul(arTra.mul(0.7).oneMinus()))
-  const s = snolager(p, { V: A.x.negate(), S: B.z.negate(), E: B.w.negate() }, kval !== 'lag')
+  // Plattorna tvärs över gatan ligger i körbanan och har samma snö och hjulspår som den
+  const G = k.gata(p).toVar(), tvars = iGatan(k, I, A)
+  const s = snolager(p, { V: T.mix(A.x.negate(), -1, tvars), S: B.z.negate(), E: B.w.negate(), lage: G.x, spar: G.y.mul(tvars) }, kval !== 'lag')
   laggSno(m, s, p, f, T.mix(T.mix(T.float(0.86), 0.78, arTra), 0.97, fog), lv, { vat: 0.55, glans: 0.5 })
   m.aoNode = T.mix(1, 0.45, fog.mul(nar).mul(s.x.oneMinus()))
   m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2

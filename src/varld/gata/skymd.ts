@@ -2,7 +2,7 @@
  * Provbiten (nr 64, 66 och 68 med allt runt om) är rikt byggd och kostar hundra ritanrop. Från en stor del av gatan syns den mellan husen, men från den
  * östra delen (nr 28-40) och vid nr 52 är den helt skymd, och det är där det finns mest annat att rita. Varje del har därför ett antal punkter, och syns
  * ingen av dem förbi husen läggs delens nät på skuggornas lager: skuggan finns kvar men nätet ritas inte. En del visas så fort en punkt syns och göms
- * först efter en stund, och en del räknas per bild. Småsaker, som en lampglob, ritas inte när de är mindre än ett par bildpunkter. Nät med userData.alltid rörs aldrig.
+ * först efter en stund, och en del räknas per bild. Småsaker, som en lampglob, ritas inte när de är mindre än tre fjärdedels grad (som mest 26 av 1,4 miljoner bildpunkter skiljer). Nät med userData.alltid rörs aldrig.
  */
 import { Vector3, type Camera, type InstancedMesh, type Mesh, type Object3D } from 'three/webgpu'
 import { MATT } from '../hus/matt'

@@ -6,7 +6,7 @@ import { ClampToEdgeWrapping, DataTexture, LinearFilter, RedFormat, UnsignedByte
 import { uNatt } from '../../miljo'
 import { T, type Nod } from '../../mark/brus'
 import { LYKTOR, type Lykta } from '../prylar/lista'
-import { tillRam } from './former'
+import { NARA66 as N, tillRam } from './former'
 
 /** Lampans färg delad med skymningens: så mycket ljusare blir varje kanal. */
 export const LYKTFARG = [1, 0.66, 0.36] as const
@@ -33,8 +33,11 @@ export function lyktsken(p: Nod): Nod {
   const k = lyktkarta(), v = T.texture(k.tex, p.sub(T.vec2(k.x0, k.z0)).div(T.vec2(k.b * STEG, k.h * STEG))).level(0).x
   return T.vec3(...LYKTFARG).mul(v.mul(v).mul(TOPP)).mul(uNatt)
 }
+/** Pölarnas andel av ljuset: hela innanför kanten på ytan runt nr 66, inget en halvmeter utanför. Utan övergången syns minsta höjdskillnad som ett streck. */
+export const polandel = (p: Nod): Nod => T.smoothstep(-0.45, -0.05, T.min(T.min(p.x.sub(N.x0), T.float(N.x1).sub(p.x)), T.min(p.y.sub(N.z0), T.float(N.z1).sub(p.y))))
 /** Gör det färdiga materialet ljusare under lyktorna, så att ytan behåller sin egen färg och form. */
 export function medLyktsken<M extends NodeMaterial>(m: M, p: Nod = T.positionGeometry.xz): M {
-  m.outputNode = T.vec4(T.output.rgb.mul(lyktsken(p).add(1)), T.output.a)
+  const x = lyktsken(p).toVar()
+  m.outputNode = T.vec4(T.output.rgb.mul(x.add(1).div(x.mul(polandel(p)).add(1))), T.output.a)
   return m
 }

@@ -29,7 +29,8 @@ const snoyta = (x: number, z: number) => markhojd(x, z) + 0.135 + 0.07 * (brusCp
 const SNOGUBBE = { x: 10.25, z: 3.45 }
 const SLADD: Yta = { farg: 0x101312, grov: 0.55 }
 
-export function skapaJul(ctx: Sammanhang): Del {
+export async function skapaJul(ctx: Sammanhang): Promise<Del> {
+  const paus = () => new Promise<void>((r) => setTimeout(r)) // sidan får rita mellan stegen
   const grupp = new Group(), g = placera66(new Group()), rnd = slump(2412), lag = ctx.kvalitet === 'lag', fin = { lag: 0.45, mellan: 0.75, hog: 1 }[ctx.kvalitet], glest = { lag: 1.68, mellan: 1.2, hog: 1 }[ctx.kvalitet]
   grupp.add(g)
   const saker = new Bygge(rnd, fin), granved = new Bygge(rnd, fin), sno = new Bygge(rnd), sken = new Skenytor(), nara: Lampa[] = [], fjarran: Lampa[] = [], bort: Lampa[] = []
@@ -47,11 +48,13 @@ export function skapaJul(ctx: Sammanhang): Del {
     // Toppstjärnan lyser på de översta grenarna
     const kallor = stor ? [...lampor, { p: gran.topp.clone().add(v3(0, 0.22, 0)), styrka: 9 }] : lampor
     granbotten(sken, kallor, val.x, val.z, val.radie, snoyta, stor ? 5.6 : 2.1, stor ? 4.6 : 1.5, lag ? [10, 28] : stor ? [18, 46] : [13, 32])
+    await paus()
     const volym = ljusvolym(kallor, { cell: stor ? 0.12 : 0.055, racker: stor ? 1.3 : 0.75, nara: stor ? 0.1 : 0.05, styrka: stor ? 0.022 : 0.0048 })
     const trad = [...kortMeshar(gran.kort, barrMaterial(volym), 2), kuddMesh(gran.kuddar, snoMaterial(volym, stor ? 0.03 : 0.018), stor || lag)]
     g.add(...trad)
     bortom.push(...(stor ? [trad[1]] : trad)) // av den stora granen bara de finaste kvistarna
     toppar.push(gran.topp); slang.push(volym.textur)
+    await paus()
   }
 
   // Slinga längs frontespisens vindskivor och högra takfoten. Lamporna hänger rakt ner.
@@ -99,6 +102,7 @@ export function skapaJul(ctx: Sammanhang): Del {
     })
   }
 
+  await paus()
   // Fönstren: stjärna i kontoret, elljusstakar i de andra.
   const op = (id: string) => OPPNINGAR.find((o) => o.id === id)!, kontor = op('kontor'), R = 0.27
   const lista = [
@@ -137,6 +141,7 @@ export function skapaJul(ctx: Sammanhang): Del {
     return { p, e: infall(lampa, p, upp, undefined, 0.05) * (1 - u * u) ** 2 * (1 - skugga * 0.85) }
   })
 
+  await paus()
   const ms = new MeshStandardNodeMaterial(), yta = attribute('yta', 'vec3'), fg = attribute('color', 'vec3')
   const paSno = step(1.5, yta.y)
   ms.positionNode = positionLocal.sub(vec3(0, paSno.mul(float(1).sub(uSno)).mul(SNO), 0))
