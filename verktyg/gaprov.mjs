@@ -46,12 +46,12 @@ const win = new Mal(), doc = Object.assign(new Mal(), { documentElement: { style
 Object.assign(globalThis, { window: win, document: doc, matchMedia: () => ingen })
 const { Titta } = await server.ssrLoadModule('/src/app/titta/titta.ts'), { Scene } = await server.ssrLoadModule('three/webgpu'), { hojd } = await server.ssrLoadModule('/src/varld/gata/hojd.ts')
 const B = 1600, H = 900
-async function ny(vy = 'hela', hus = null) {
+async function ny(vy = 'hela', hus = null, vanta = true) {
   const duk = Object.assign(new Mal(), { style: {}, ownerDocument: doc, clientWidth: B, clientHeight: H, upp: doc, setPointerCapture() {}, releasePointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: B, height: H }) })
   const kam = new PerspectiveCamera(45, B / H, 0.1, 600), lag = [], t = new Titta({ vy, hus, andrat: (l) => lag.push(l) })
   const prov = { kamera: kam, duk, lage, scen: new Scene(), varm: async () => {}, overtona: async (f) => f() }
   t.starta(prov); t.prov = prov
-  await new Promise((r) => setTimeout(r)) // väggarna finns redan i minnet
+  if (vanta) await new Promise((r) => setTimeout(r)) // väggarna finns redan i minnet
   const pek = (type, x, y, ms = 0) => duk.dispatchEvent({ type, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientX: x, clientY: y, pageX: x, pageY: y, timeStamp: ms, preventDefault() {} })
   let storst = 0
   return {
@@ -173,6 +173,21 @@ ok(sma < 6, `vid ${sma} hus går det inte att klicka sig bort från dörren`)
   if (process.env.VISA) console.log(livet)
   ok(stopp > 1 && stopp < 20 && dolda < prov * 0.12 && over / prov > 2.6 && over / prov < 4 && nara > 2 && langt < 10 && ryck < 9, livet)
   q.t.stoppa()
+}
+// Med ?folj= i adressen kommer väggarna en stund efter att man börjat följa: kameran får ändå inte landa inne i huset bakom den
+{
+  const { ur12, UTE12 } = await server.ssrLoadModule('/src/varld/liv/vagar.ts'), [x, z] = ur12(-0.25, 0.75), y = hojd(x, z) + 0.23
+  for (const vantan of [0.05, 0.4, 1.2]) {
+    const katt = { id: 'katt12', namn: 'Katten på 12', hojd: 0.36, plats: { x, y, z, yaw: UTE12 }, finns: () => true, gor: () => 'Katten på 12 ligger och vilar', intresse: () => 0.2 }, q = await ny('hela', null, false)
+    q.t.prov.liv = { foljbara: [katt], tomte: null }
+    q.t.folj('katt12'); q.kor(vantan); await new Promise((r) => setTimeout(r, 5))
+    let inomhus = 0
+    for (let i = 0; i < 30 * 12; i++) { q.t.uppdatera(1 / 30); const p = q.kam.position; if (p.y - hojd(p.x, p.z) < 2.4 && husytor.some((h) => inne(h, p.x, p.z))) inomhus++ }
+    const p = q.kam.position
+    if (process.env.VISA) console.log(`följer på trappan, väggarna efter ${vantan} s: ${inomhus} bilder inne i ett hus, landar ${Math.hypot(p.x - x, p.z - z).toFixed(1)} m bort`)
+    ok(!inomhus && g.fri(x, y, z, p.x, p.y, p.z) > 0.8, `kameran är inne i ett hus i ${inomhus} bilder när den börjar följa katten på trappan (väggarna efter ${vantan} s)`)
+    q.t.stoppa()
+  }
 }
 console.log(`${lage}: ${vaggar.length} väggar, ${stolpar.length} stolpar och ${husytor.length} slutna rum räknades på ${rakna.toFixed(0)} ms (allt ${laddtid.toFixed(0)} ms). ${start} promenader, ${steg} steg, ${tidSteg.toFixed(3)} ms per steg, i snitt ${(sum / start).toFixed(0)} m, kortast ${minst.toFixed(1)} m.`)
 const unika = [...new Set(fel)]

@@ -102,6 +102,8 @@ export class Gang {
     } catch { if (this.#lage === lage) { this.#lage = null; this.#vantaTill = performance.now() + 5000 } }
   }
 
+  /** Finns väggarna, så att fri() vet vad som står i vägen? */
+  get redo() { return !!this.#rutor }
   /** Går det att stå här? */
   ledig(x: number, z: number) {
     const p = this.#plats(x, z)

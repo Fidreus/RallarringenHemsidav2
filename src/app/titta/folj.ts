@@ -28,6 +28,9 @@ export class Foljare {
   #vrid = 0
   #letat = 0
   #orord = 9
+  /** Dit kameran ska från den som följs, om väggarna kom först när åkningen börjat. */
+  #om: Vector3 | null = null
+  #sag = false
 
   constructor(public vem: Foljbar, private k: PerspectiveCamera, private s: OrbitControls, private gang: Gang, private lage: Lage) {
     this.#avstand = AVSTAND[vem.id][0]
@@ -43,15 +46,18 @@ export class Foljare {
   start() {
     const [r, over] = AVSTAND[this.vem.id], m = this.#punkt(this.#mot), bak = this.vem.plats.yaw + Math.PI - 0.7
     this.#avstand = r
+    this.#sag = this.gang.redo
     const v = this.#basta(bak, r, over)
     this.#sf.set(r * Math.max(0.35, this.#frihet(v, r, over)), Math.PI / 2 - over, v)
     return { fran: this.#ovan(new Vector3().setFromSpherical(this.#sf).add(m)), mot: m.clone() }
   }
-  /** Medan kameran är på väg dit: samma plats runt den som rör sig. */
-  landning(fran: Vector3, mot: Vector3, _dt: number) {
+  /** Medan kameran är på väg dit: samma plats runt den som rör sig. Kom väggarna först nu väljs platsen om, annars kan den ligga inne i ett hus. */
+  landning(fran: Vector3, mot: Vector3, dt: number) {
+    if (!this.#sag && this.gang.redo) { const p = this.start(); this.#om = p.fran.sub(p.mot) }
     this.#punkt(this.#nu)
     fran.add(this.#tmp.subVectors(this.#nu, mot))
     mot.copy(this.#nu)
+    if (this.#om) fran.lerp(this.#tmp.copy(this.#nu).add(this.#om), 1 - Math.exp(-dt * 6))
     this.#ovan(fran)
     this.#mot.copy(this.#nu)
   }
