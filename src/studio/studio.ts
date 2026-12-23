@@ -1,11 +1,12 @@
 /**
  * Studio: visar en enskild modul i riktigt ljus. Används med verktyg/foto.mjs.
  * studio.html?modul=hus&lage=dag&kvalitet=hog&kam=ref-dronare&bilder=6&bild=1&tid=0
- * modul kan vara flera, åtskilda med komma. sno=0..1 och natt=0..1 åsidosätter läget.
- * kam = namn i data/kameror.json, eller x,y,z,målX,målY,målZ,fov i VÄRLDEN. Med ram=66 tolkas talen i husramen.
+ * modul kan vara flera, åtskilda med komma, även gata/husA. sno=0..1 och natt=0..1 åsidosätter läget.
+ * kam = namn i data/kameror.json, hus40 (från gatan) eller bak40 (från baksidan), eller x,y,z,målX,målY,målZ,fov i VÄRLDEN. Med ram=66 tolkas talen i husramen.
  */
 import { CircleGeometry, Mesh, MeshStandardNodeMaterial, PerspectiveCamera, Quaternion, Scene, Vector3, WebGPURenderer } from 'three/webgpu'
 import kameror from '../../data/kameror.json'
+import { HUSA, HUSB, hojd, iVarlden, type P2 } from '../varld/gata/data'
 import { skapaBild, skapaLjus } from '../varld/ljus'
 import { medSno, sattMiljo, uTid } from '../varld/miljo'
 import { tillVarld } from '../varld/plats'
@@ -13,8 +14,8 @@ import { alltLaddat } from '../varld/texturer'
 import type { Kvalitet, Lage, Sammanhang, StudioScen } from '../varld/typer'
 
 const q = new URLSearchParams(location.search)
-const foto: { klar: boolean; fel?: string; info?: unknown } = ((window as never as { __foto: object }).__foto = { klar: false }) as never
-const moduler = import.meta.glob<{ default: (ctx: Sammanhang) => StudioScen | Promise<StudioScen> }>('../varld/*/studio.ts')
+const foto: { klar: boolean; fel?: string; info?: unknown; ta?(o: { lage: string; kam: string; bilder?: number }): Promise<object> } = ((window as never as { __foto: object }).__foto = { klar: false }) as never
+const moduler = import.meta.glob<{ default: (ctx: Sammanhang) => StudioScen | Promise<StudioScen> }>(['../varld/*/studio.ts', '../varld/gata/*/studio.ts'])
 
 async function start() {
   const ctx: Sammanhang = { lage: (q.get('lage') as Lage) ?? 'dag', kvalitet: (q.get('kvalitet') as Kvalitet) ?? 'hog' }
@@ -43,39 +44,65 @@ async function start() {
     g.receiveShadow = true
     scen.add(g)
   }
-  const kam = q.get('kam'), ref = kam ? (kameror as Record<string, unknown>)[kam] as { pos: number[]; kvat: number[]; fov: number } | undefined : undefined
-  if (ref) {
-    kamera.position.fromArray(ref.pos)
-    kamera.quaternion.copy(new Quaternion().fromArray(ref.kvat))
-    kamera.fov = ref.fov
-  } else {
-    const k = kam ? kam.split(',').map(Number) : scener[0]?.kamera ?? [9, 3, 14, 4, 2, 0, 45]
-    const i66 = !kam || q.get('ram') === '66', p = i66 ? tillVarld(k[0], k[1], k[2]) : new Vector3(k[0], k[1], k[2])
-    kamera.position.copy(p)
-    kamera.lookAt(i66 ? tillVarld(k[3], k[4], k[5]) : new Vector3(k[3], k[4], k[5]))
-    kamera.fov = k[6] ?? 45
+  const stall = (kam: string | null) => {
+    const ref = kam ? (kameror as Record<string, unknown>)[kam] as { pos: number[]; kvat: number[]; fov: number } | undefined : undefined
+    if (ref) {
+      kamera.position.fromArray(ref.pos)
+      kamera.quaternion.copy(new Quaternion().fromArray(ref.kvat))
+      kamera.fov = ref.fov
+    } else if (/^(hus|bak)\d+$/.test(kam ?? '')) {
+      // Ett hus på gatan i ögonhöjd, eller dess baksida
+      const nr = Number(kam!.slice(3)), a = HUSA.find((h) => h.nr === nr), b = HUSB.find((h) => h.nr === nr), fram = kam!.startsWith('hus')
+      const [m, p] = a ? [iVarlden(a.plats, 3, -3), iVarlden(a.plats, fram ? 5.5 : 1, fram ? 17 : -29)] : (() => {
+        const k = b!.delar[0].poly, c: P2 = [0, 1].map((i) => k.reduce((s, q) => s + q[i], 0) / k.length) as P2, e = b!.entre?.p ?? k[0], l = Math.hypot(e[0] - c[0], e[1] - c[1]), r = fram ? 1 : -1
+        return [c, [c[0] + ((e[0] - c[0]) / l) * 21 * r, c[1] + ((e[1] - c[1]) / l) * 21 * r] as P2]
+      })()
+      kamera.position.set(p[0], hojd(p[0], p[1]) + (fram ? 1.7 : 3), p[1])
+      kamera.lookAt(m[0], (a ?? b)!.niva + 2.3, m[1])
+      kamera.fov = 50
+    } else {
+      const k = kam ? kam.split(',').map(Number) : scener[0]?.kamera ?? [9, 3, 14, 4, 2, 0, 45]
+      const i66 = !kam || q.get('ram') === '66', p = i66 ? tillVarld(k[0], k[1], k[2]) : new Vector3(k[0], k[1], k[2])
+      kamera.position.copy(p)
+      kamera.lookAt(i66 ? tillVarld(k[3], k[4], k[5]) : new Vector3(k[3], k[4], k[5]))
+      kamera.fov = k[6] ?? 45
+    }
+    kamera.updateProjectionMatrix()
   }
-  kamera.updateProjectionMatrix()
+  stall(q.get('kam'))
   // Åsidosätt snö och mörker, t.ex. sno=0&natt=1 för att jämföra med kvällsfotot.
   sattMiljo({ sno: q.has('sno') ? Number(q.get('sno')) : undefined, natt: q.has('natt') ? Number(q.get('natt')) : undefined })
   const kedja = q.get('bild') === '1' ? skapaBild(r, scen, kamera, ctx) : { rendera: () => r.render(scen, kamera) }
   await alltLaddat()
-  const antal = Number(q.get('bilder') ?? 3), fryst = q.has('tid') ? Number(q.get('tid')) : null
-  let n = 0, forra = performance.now(), t = fryst ?? 0
-  const t0 = forra
-  r.setAnimationLoop(() => {
-    const nu = performance.now(), dt = fryst === null ? Math.min(0.1, (nu - forra) / 1000) : 1 / 60
-    forra = nu
-    t += dt
-    uTid.value = t
-    ;[ljus, ...delar].forEach((d) => d.uppdatera?.(dt, t, kamera))
-    kedja.rendera()
-    if (++n === antal) {
+  const fryst = q.has('tid') ? Number(q.get('tid')) : null
+  let forra = performance.now(), t = fryst ?? 0
+  /** Ritar `antal` bilder och svarar med mätvärden. */
+  const rita = (antal: number) => new Promise<object>((klar) => {
+    let n = 0
+    const t0 = (forra = performance.now())
+    r.setAnimationLoop(() => {
+      const nu = performance.now(), dt = fryst === null ? Math.min(0.1, (nu - forra) / 1000) : 1 / 60
+      forra = nu
+      t += dt
+      uTid.value = t
+      ;[ljus, ...delar].forEach((d) => d.uppdatera?.(dt, t, kamera))
+      kedja.rendera()
+      if (++n !== antal) return
       const i = r.info
-      foto.info = { ms: Math.round((performance.now() - t0) / n), trianglar: i.render.triangles, anrop: i.render.drawCalls, geometrier: i.memory.geometries, texturer: i.memory.textures }
-      foto.klar = true
       if (q.has('foto')) r.setAnimationLoop(null)
-    }
+      klar({ ms: Math.round((performance.now() - t0) / n), trianglar: i.render.triangles, anrop: i.render.drawCalls, geometrier: i.memory.geometries, texturer: i.memory.textures })
+    })
   })
+  foto.info = await rita(Number(q.get('bilder') ?? 3))
+  // Fler bilder i samma sidladdning, för verktyg/serie.mjs med FOTO_SIDA=studio.html
+  foto.ta = async (o) => {
+    const lage = o.lage as Lage
+    sattMiljo({ sno: lage === 'jul' ? 1 : 0, natt: lage === 'jul' ? 1 : 0 })
+    ljus.sattLage?.(lage)
+    delar.forEach((d) => d.sattLage?.(lage))
+    stall(o.kam)
+    return rita(Math.max(2, o.bilder ?? 3))
+  }
+  foto.klar = true
 }
 start().catch((e) => { console.error(e); foto.fel = String(e?.stack ?? e); foto.klar = true })

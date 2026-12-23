@@ -1,6 +1,7 @@
 // Tar många bilder av den färdiga sidan i en enda sidladdning. Mycket snabbare än foto.mjs, som bygger alla shaders på nytt varje gång.
 // node verktyg/serie.mjs <mapp> "kvalitet=hog&tid=5" 960x540 <namn>:<lage>:<kam>[:<bilder>] ...
 // kam: en vy (gatan, entre, uppfarten, ovan, granen), ref-dronare, ref-kvall eller x,y,z,mot x,y,z,bildvinkel i husramen.
+// FOTO_SIDA=studio.html visar bara en del i taget: grund blir då t.ex. "modul=gata/husA&kvalitet=lag", och kam får även vara hus40, bak40, foto4 eller film-f067 (se studio.ts).
 // Varje bild sparas direkt som <mapp>/<namn>.png. Delar lås med foto.mjs: högst två webbläsare samtidigt.
 import { createRequire } from 'node:module'
 import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeSync } from 'node:fs'
@@ -32,7 +33,7 @@ try {
   s.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 600)) })
   s.on('pageerror', (e) => console.log('[pageerror]', String(e.stack ?? e).slice(0, 800)))
   const t = Date.now()
-  await s.goto(`${process.env.FOTO_ADRESS ?? 'http://localhost:5173/'}index.html?foto&ui=0&ram=66&bilder=1&lage=${lista[0].lage}&kam=${lista[0].kam}&${grund}`, { waitUntil: 'domcontentloaded' })
+  await s.goto(`${process.env.FOTO_ADRESS ?? 'http://localhost:5173/'}${process.env.FOTO_SIDA ?? 'index.html'}?foto&ui=0${process.env.FOTO_SIDA ? '' : '&ram=66'}&bilder=1&lage=${lista[0].lage}&kam=${lista[0].kam}&${grund}`, { waitUntil: 'domcontentloaded' })
   await s.waitForFunction('window.__foto?.klar || window.__foto?.fel', null, { timeout: grans })
   const fel = await s.evaluate('window.__foto.fel')
   if (fel) throw new Error(fel)

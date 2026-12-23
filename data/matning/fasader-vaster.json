@@ -1,0 +1,2759 @@
+{
+ "anm": [
+  "Väggnamn som i matt.ts: utbygg-syd är väggen X 0 och utbygg-nord väggen X 4,23, även på spegelvända hus där väderstrecken blir tvärtom.",
+  "Mitt för gavlar och sidoväggar är Z i husramen. Mark och växter är i världskoordinater efter flytten i flytt.json.",
+  "Mått är uttagna ur uträtade väggar i filmen (april 2017) och foto 3 och 4 med kameran passad mot takets hörn, fel normalt 0,1 m i filmen och 0,2 m i fotona.",
+  "Takets, baksidans och altanernas uppgifter finns i ut/nordvast.json, mitten.json och soder.json och är bara delvis upprepade här."
+ ],
+ "hus": [
+  {
+   "nr": 58,
+   "niva": -0.15,
+   "avvikelser": [
+    "Köksutbyggnaden går 2,55 m ut (typ 2,72) och är 4,27 bred, frontespisens takkant vid Z 2,92 (typ cirka 3,2)",
+    "Garagets framvägg indragen till Z -0,5, garagetakets ytterkant X -3,88",
+    "Fönstren i köksutbyggnaden och på norra gaveln har EN vågrät post i övre tredjedelen, ingen lodrät",
+    "Vinröda fönsterbleck och smygar mot gråbeige foder, det syns tydligast på hela huset",
+    "Södra gaveln (gavel-garage) har två fönster på övervåningen och ett runt fönster i gavelspetsen, typ A saknar dem",
+    "Garagets södra gavel har ett brett tvådelat fönster i stället för det lilla kvadratiska"
+   ],
+   "oppningar": [
+    {
+     "vagg": "utbygg-fram",
+     "slag": "fonster",
+     "mitt": 2.3,
+     "y": 0.85,
+     "b": 3.3,
+     "h": 1.45,
+     "luft": 3,
+     "sprojs": "ingen",
+     "foder": "gråbeige",
+     "karm": "vit",
+     "sakerhet": "hog",
+     "post": "en vågrät post per luft, cirka 2/3 upp",
+     "bleck": "#6B2534",
+     "smyg": "#6B2534"
+    },
+    {
+     "vagg": "utbygg-syd",
+     "slag": "fonster",
+     "mitt": 1.55,
+     "y": 0.75,
+     "b": 1.1,
+     "h": 1.3,
+     "luft": 1,
+     "sprojs": "ingen",
+     "foder": "gråbeige",
+     "karm": "vit",
+     "sakerhet": "medel",
+     "om": "syns i foto 4 bakom en bil, vågrät post som i de andra är antagen"
+    },
+    {
+     "vagg": "gavel-fri",
+     "slag": "fonster",
+     "mitt": -4.3,
+     "y": 3.4,
+     "b": 1.05,
+     "h": 1.37,
+     "luft": 1,
+     "sprojs": "ingen",
+     "foder": "gråbeige",
+     "karm": "vit",
+     "sakerhet": "hog",
+     "post": "vågrät post saknades i filmen på just det här fönstret"
+    },
+    {
+     "vagg": "gavel-fri",
+     "slag": "fonster",
+     "mitt": -6.11,
+     "y": 3.4,
+     "b": 1.05,
+     "h": 1.37,
+     "luft": 1,
+     "sprojs": "ingen",
+     "foder": "gråbeige",
+     "karm": "vit",
+     "sakerhet": "hog",
+     "post": "en vågrät post"
+    },
+    {
+     "vagg": "gavel-fri",
+     "slag": "fonster",
+     "mitt": -5.18,
+     "y": 0.67,
+     "b": 0.75,
+     "h": 1.37,
+     "luft": 1,
+     "sprojs": "ingen",
+     "foder": "gråbeige",
+     "karm": "vit",
+     "sakerhet": "hog",
+     "post": "en vågrät post"
+    },
+    {
+     "vagg": "gavel-garage",
+     "slag": "fonster",
+     "mitt": -6.35,
+     "y": 3.85,
+     "b": 0.9,
+     "h": 0.85,
+     "luft": 1,
+     "sprojs": "ingen",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "hog"
+    },
+    {
+     "vagg": "gavel-garage",
+     "slag": "fonster",
+     "mitt": -4.1,
+     "y": 3.85,
+     "b": 0.9,
+     "h": 0.85,
+     "luft": 1,
+     "sprojs": "ingen",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "hog"
+    },
+    {
+     "vagg": "gavel-garage",
+     "slag": "fonster",
+     "mitt": -5.35,
+     "y": 5.65,
+     "b": 0.7,
+     "h": 0.7,
+     "luft": 1,
+     "sprojs": "ingen",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "hog",
+     "form": "runt",
+     "om": "mittpunkt y 6,0, diameter 0,7, med foder 0,9"
+    },
+    {
+     "vagg": "garage-sida",
+     "slag": "fonster",
+     "mitt": -3.0,
+     "y": 1.2,
+     "b": 1.9,
+     "h": 1.0,
+     "luft": 2,
+     "sprojs": "ingen",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "medel"
+    },
+    {
+     "vagg": "garage-fram",
+     "slag": "port",
+     "mitt": -2.0,
+     "y": 0,
+     "b": 2.6,
+     "h": 2.1,
+     "sakerhet": "medel",
+     "farg": "#D5D6D6",
+     "om": "ljusgrå slät port, syns snett i foto 4"
+    },
+    {
+     "vagg": "fram",
+     "slag": "dorr",
+     "mitt": 4.885,
+     "y": 0.04,
+     "b": 0.99,
+     "h": 2.07,
+     "sakerhet": "lag",
+     "om": "skymd av frontespisen i alla bilder, typ A antaget"
+    },
+    {
+     "vagg": "fram",
+     "slag": "fonster",
+     "mitt": 7.9,
+     "y": 0.75,
+     "b": 1.2,
+     "h": 1.4,
+     "luft": 2,
+     "foder": "gråbeige",
+     "karm": "vit",
+     "sakerhet": "lag",
+     "om": "skymt, typ A antaget"
+    }
+   ],
+   "entre": {
+    "mitt": [
+     4.9,
+     1.3
+    ],
+    "skarmtak": "frontespisen",
+    "stolpar": [
+     [
+      6.4,
+      2.5,
+      "gräddvit med vit sockel"
+     ]
+    ],
+    "dorr": "syns inte i någon bild",
+    "trapp": "ingen, marknivå",
+    "om": "kvartscirkel av ljus smågatsten, radie cirka 1,3 m, framför dörren"
+   },
+   "farger": {
+    "fasad": "#DFDDD5",
+    "foder": "#ACA497",
+    "bleck": "#6B2534",
+    "vindskiva": "#F2F2EF",
+    "port": "#D5D6D6"
+   },
+   "panel": "stående, vågräta lister på båda gavlarna vid y 2,3 (norra) och 4,9",
+   "tak": {
+    "farg": "#D99F8C",
+    "skorsten": [
+     {
+      "X": 0.35,
+      "Z": -0.7,
+      "slag": "huv",
+      "farg": "röd",
+      "antal": 2
+     }
+    ],
+    "takfonster": [
+     {
+      "sida": "gata",
+      "X": 5.8,
+      "Z": -2.25,
+      "antal": 1
+     },
+     {
+      "sida": "bak",
+      "X": 4.9,
+      "Z": -8.15,
+      "antal": 2
+     }
+    ]
+   },
+   "framfor": {
+    "ytor": [
+     {
+      "poly": [
+       [
+        -59.9,
+        -43.0
+       ],
+       [
+        -59.7,
+        -46.8
+       ],
+       [
+        -57.2,
+        -47.0
+       ],
+       [
+        -57.5,
+        -51.4
+       ],
+       [
+        -60.0,
+        -51.6
+       ],
+       [
+        -60.4,
+        -56.8
+       ],
+       [
+        -58.8,
+        -57.6
+       ],
+       [
+        -57.9,
+        -56.0
+       ],
+       [
+        -57.8,
+        -55.2
+       ],
+       [
+        -57.5,
+        -54.4
+       ],
+       [
+        -57.1,
+        -53.95
+       ],
+       [
+        -56.5,
+        -53.7
+       ],
+       [
+        -55.5,
+        -53.85
+       ],
+       [
+        -54.95,
+        -54.2
+       ],
+       [
+        -54.9,
+        -55.3
+       ],
+       [
+        -54.0,
+        -55.5
+       ],
+       [
+        -53.7,
+        -52.5
+       ],
+       [
+        -53.2,
+        -47.0
+       ],
+       [
+        -52.7,
+        -42.6
+       ]
+      ],
+      "slag": "marksten",
+      "farg": "#9A989A",
+      "om": "hela framsidan, grå rektangulär marksten; rabatt 2 ligger ovanpå"
+     },
+     {
+      "poly": [
+       [
+        -61.0,
+        -56.9
+       ],
+       [
+        -60.4,
+        -56.8
+       ],
+       [
+        -59.0,
+        -57.6
+       ],
+       [
+        -61.0,
+        -57.7
+       ]
+      ],
+      "slag": "marksten",
+      "farg": "#9A989A",
+      "om": "gång runt norra gaveln"
+     },
+     {
+      "poly": [
+       [
+        -57.85,
+        -56.0
+       ],
+       [
+        -57.8,
+        -55.2
+       ],
+       [
+        -57.5,
+        -54.4
+       ],
+       [
+        -57.1,
+        -53.95
+       ],
+       [
+        -56.5,
+        -53.7
+       ],
+       [
+        -55.5,
+        -53.85
+       ],
+       [
+        -54.95,
+        -54.2
+       ],
+       [
+        -54.9,
+        -55.3
+       ],
+       [
+        -54.3,
+        -55.7
+       ],
+       [
+        -56.6,
+        -56.0
+       ]
+      ],
+      "slag": "rabatt",
+      "farg": "#4A3F35",
+      "om": "stenkantad, perenner och spirea"
+     },
+     {
+      "poly": [
+       [
+        -53.75,
+        -52.1
+       ],
+       [
+        -53.25,
+        -47.15
+       ],
+       [
+        -54.6,
+        -47.3
+       ],
+       [
+        -55.4,
+        -47.9
+       ],
+       [
+        -55.75,
+        -49.0
+       ],
+       [
+        -55.95,
+        -51.2
+       ],
+       [
+        -55.6,
+        -52.0
+       ]
+      ],
+      "slag": "rabatt",
+      "farg": "#3E3A33",
+      "om": "upphöjd rabatt mitt på framsidan med klippta låga tallar"
+     },
+     {
+      "poly": [
+       [
+        -61.0,
+        -58.1
+       ],
+       [
+        -58.8,
+        -57.6
+       ],
+       [
+        -57.0,
+        -56.0
+       ],
+       [
+        -54.1,
+        -55.7
+       ],
+       [
+        -54.45,
+        -60.0
+       ],
+       [
+        -54.6,
+        -61.2
+       ],
+       [
+        -61.0,
+        -59.9
+       ]
+      ],
+      "slag": "gräs"
+     }
+    ],
+    "murar": [
+     {
+      "linje": [
+       [
+        -54.7,
+        -62.0
+       ],
+       [
+        -54.6,
+        -61.0
+       ],
+       [
+        -53.95,
+        -54.95
+       ]
+      ],
+      "hojd": 0.2,
+      "slag": "betongsten",
+      "bredd": 0.3
+     },
+     {
+      "linje": [
+       [
+        -53.75,
+        -52.1
+       ],
+       [
+        -53.25,
+        -47.2
+       ]
+      ],
+      "hojd": 0.25,
+      "slag": "betongsten",
+      "bredd": 0.3
+     }
+    ],
+    "buskar": [
+     {
+      "x": -54.3,
+      "z": -51.0,
+      "radie": 0.9,
+      "hojd": 2.6,
+      "art": "tall",
+      "om": "0,8-1 m i filmen, 2,5-2,8 m i dag enligt foto 4 och skuggan i ortofotot"
+     },
+     {
+      "x": -54.9,
+      "z": -49.7,
+      "radie": 0.8,
+      "hojd": 2.4,
+      "art": "tall"
+     },
+     {
+      "x": -54.2,
+      "z": -48.6,
+      "radie": 0.7,
+      "hojd": 1.8,
+      "art": "tall"
+     },
+     {
+      "x": -55.1,
+      "z": -50.6,
+      "radie": 0.7,
+      "hojd": 2.0,
+      "art": "tall"
+     },
+     {
+      "x": -58.1,
+      "z": -58.0,
+      "radie": 1.1,
+      "hojd": 3.0,
+      "art": "okänd",
+      "om": "avlövad buske i filmen, tät och grön i ortofotot"
+     }
+    ],
+    "stenar": [
+     [
+      -57.3,
+      -56.5,
+      0.35
+     ]
+    ],
+    "brevlada": [
+     -54.0,
+     -55.0
+    ],
+    "annat": [
+     "Brevlådan är blå på stolpe vid gatukanten där rabatt och gräs möts",
+     "Ung lövbuske eller litet träd på gräset vid (-56,2; -59,5), i ortofotot 2025 ett mörkt träd med kronradie cirka 1,3 m vid (-55,5; -61)",
+     "Lyktstolpe vid (-52,85; -48,0) enligt filmen, i ut/nordvast.json vid (-53,6; -48,9), samma stolpe",
+     "Hög mörk häck (cirka 2,5-3 m) norr om gräset, se häcken i ut/nordvast.json",
+     "Ljus kantstensrad mellan uppfarterna 58 och 60: (-60,3; -41,5) till (-52,4; -42,1), sidan mot 60 ligger cirka 0,15 m högre"
+    ]
+   }
+  },
+  {
+   "nr": 60,
+   "niva": -0.2,
+   "avvikelser": [
+    "Garagets främre del är en öppen carport: en vit panelskärm X -3,88 till -2,35 framtill, grågrön stolpe vid X -2,2 och öppning X -2,1 till 0. Ingen port mot gatan",
+    "Långsidan mot nr 58: vit spjälpanel i grågrön ram Z -0,45 till -2,85, y 0,15-2,1, öppet ovanför till 2,5. Sluten vägg från Z -3,0 och bakåt",
+    "Halvmåneformat fönster i frontespisens gavel, typ A har slät gavel",
+    "Grågröna foder, knutbrädor och stolpar mot nästan vit fasad",
+    "Köksutbyggnaden 2,62 djup, frontespisens nock X 3,3 och takkant Z 3,1",
+    "Garagetak X -4,2, Z 0,25 till -10,05, nock Z -4,95, framvägg Z -0,3"
+   ],
+   "oppningar": [
+    {
+     "vagg": "utbygg-fram",
+     "slag": "fonster",
+     "mitt": 2.25,
+     "y": 0.6,
+     "b": 3.4,
+     "h": 1.5,
+     "luft": 3,
+     "sprojs": "kors",
+     "foder": "grågrön",
+     "karm": "vit",
+     "sakerhet": "hog",
+     "om": "korset har lodrät spröjs mitt i luften och vågrät i övre tredjedelen; ljust bleck"
+    },
+    {
+     "vagg": "utbygg-fram",
+     "slag": "fonster",
+     "mitt": 3.15,
+     "y": 3.4,
+     "b": 1.2,
+     "h": 0.6,
+     "luft": 1,
+     "sprojs": "ingen",
+     "foder": "grågrön",
+     "karm": "vit",
+     "sakerhet": "medel",
+     "form": "halvmåne med rak underkant",
+     "om": "finns säkert, måttet osäkert på cirka 0,2 m"
+    },
+    {
+     "vagg": "utbygg-syd",
+     "slag": "fonster",
+     "mitt": 1.68,
+     "y": 0.75,
+     "b": 1.06,
+     "h": 1.35,
+     "luft": 1,
+     "sprojs": "kors",
+     "foder": "grågrön",
+     "karm": "vit",
+     "sakerhet": "hog"
+    },
+    {
+     "vagg": "gavel-fri",
+     "slag": "fonster",
+     "mitt": -4.35,
+     "y": 3.35,
+     "b": 1.05,
+     "h": 1.37,
+     "luft": 1,
+     "sprojs": "kors",
+     "foder": "grågrön",
+     "karm": "vit",
+     "sakerhet": "hog",
+     "markis": "vit"
+    },
+    {
+     "vagg": "gavel-fri",
+     "slag": "fonster",
+     "mitt": -6.15,
+     "y": 3.35,
+     "b": 1.05,
+     "h": 1.37,
+     "luft": 1,
+     "sprojs": "kors",
+     "foder": "grågrön",
+     "karm": "vit",
+     "sakerhet": "hog",
+     "markis": "vit"
+    },
+    {
+     "vagg": "gavel-fri",
+     "slag": "fonster",
+     "mitt": -5.3,
+     "y": 0.7,
+     "b": 0.75,
+     "h": 1.37,
+     "luft": 1,
+     "foder": "grågrön",
+     "karm": "vit",
+     "sakerhet": "medel"
+    },
+    {
+     "vagg": "gavel-fri",
+     "slag": "fonster",
+     "mitt": -9.4,
+     "y": 1.0,
+     "b": 0.6,
+     "h": 0.65,
+     "luft": 1,
+     "karm": "vit",
+     "sakerhet": "lag"
+    },
+    {
+     "vagg": "fram",
+     "slag": "dorr",
+     "mitt": 4.85,
+     "y": 0.04,
+     "b": 1.0,
+     "h": 2.07,
+     "sakerhet": "medel",
+     "farg": "#E4E5E2"
+    },
+    {
+     "vagg": "fram",
+     "slag": "fonster",
+     "mitt": 5.45,
+     "y": 0.5,
+     "b": 0.35,
+     "h": 1.55,
+     "luft": 1,
+     "sprojs": "ingen",
+     "sakerhet": "lag",
+     "om": "mörkt sidoljus bredvid dörren"
+    },
+    {
+     "vagg": "fram",
+     "slag": "fonster",
+     "mitt": 7.9,
+     "y": 0.7,
+     "b": 1.2,
+     "h": 1.3,
+     "luft": 2,
+     "foder": "grågrön",
+     "karm": "vit",
+     "sakerhet": "hog"
+    },
+    {
+     "vagg": "garage-sida",
+     "slag": "fonster",
+     "mitt": -6.98,
+     "y": 1.05,
+     "b": 0.75,
+     "h": 0.85,
+     "luft": 1,
+     "sprojs": "ingen",
+     "foder": "grågrön",
+     "karm": "vit",
+     "sakerhet": "hog"
+    }
+   ],
+   "entre": {
+    "mitt": [
+     4.85,
+     1.3
+    ],
+    "skarmtak": "frontespisen",
+    "stolpar": [
+     [
+      6.2,
+      2.6,
+      "grågrön"
+     ],
+     [
+      -2.2,
+      -0.3,
+      "grågrön, carportens, på sockelsten"
+     ]
+    ],
+    "dorr": "vit eller mycket ljus",
+    "trapp": "ingen, marknivå"
+   },
+   "farger": {
+    "fasad": "#DADBD7",
+    "foder": "#747A74",
+    "vindskiva": "#F2F2EF",
+    "dorr": "#E4E5E2",
+    "stolpe": "#747A74"
+   },
+   "panel": "stående, vågräta lister på gavlarna vid y 4,85-4,9, på södra gaveln även 2,3, på garaget vid 2,4",
+   "tak": {
+    "farg": "#D99F8C",
+    "skorsten": [
+     {
+      "X": 1.2,
+      "Z": -0.7,
+      "slag": "huv",
+      "farg": "röd"
+     }
+    ],
+    "takfonster": [
+     {
+      "sida": "gata",
+      "X": 5.73,
+      "Z": -2.2,
+      "antal": 1
+     }
+    ]
+   },
+   "framfor": {
+    "ytor": [
+     {
+      "poly": [
+       [
+        -60.3,
+        -41.5
+       ],
+       [
+        -52.5,
+        -42.0
+       ],
+       [
+        -52.35,
+        -38.0
+       ],
+       [
+        -52.7,
+        -37.7
+       ],
+       [
+        -54.95,
+        -37.6
+       ],
+       [
+        -55.05,
+        -34.2
+       ],
+       [
+        -54.7,
+        -33.55
+       ],
+       [
+        -52.3,
+        -33.7
+       ],
+       [
+        -51.9,
+        -32.3
+       ],
+       [
+        -53.0,
+        -32.2
+       ],
+       [
+        -54.9,
+        -32.1
+       ],
+       [
+        -55.5,
+        -31.6
+       ],
+       [
+        -55.75,
+        -30.8
+       ],
+       [
+        -55.7,
+        -27.2
+       ],
+       [
+        -58.2,
+        -27.3
+       ],
+       [
+        -58.6,
+        -32.5
+       ],
+       [
+        -56.0,
+        -33.0
+       ],
+       [
+        -56.4,
+        -37.3
+       ],
+       [
+        -59.0,
+        -37.2
+       ]
+      ],
+      "slag": "marksten",
+      "farg": "#A3A09D"
+     },
+     {
+      "poly": [
+       [
+        -58.4,
+        -27.3
+       ],
+       [
+        -55.8,
+        -27.2
+       ],
+       [
+        -56.3,
+        -26.4
+       ],
+       [
+        -58.3,
+        -26.4
+       ],
+       [
+        -62.0,
+        -26.2
+       ],
+       [
+        -62.0,
+        -27.1
+       ]
+      ],
+      "slag": "marksten",
+      "farg": "#A3A09D",
+      "om": "gång runt södra gaveln"
+     },
+     {
+      "poly": [
+       [
+        -54.95,
+        -37.6
+       ],
+       [
+        -52.7,
+        -37.7
+       ],
+       [
+        -52.3,
+        -33.7
+       ],
+       [
+        -54.7,
+        -33.55
+       ],
+       [
+        -55.05,
+        -34.2
+       ]
+      ],
+      "slag": "grus",
+      "farg": "#8D8780",
+      "om": "singelbädd med blockstenskant mot gatan"
+     },
+     {
+      "poly": [
+       [
+        -53.0,
+        -32.2
+       ],
+       [
+        -54.9,
+        -32.1
+       ],
+       [
+        -55.5,
+        -31.6
+       ],
+       [
+        -55.75,
+        -30.8
+       ],
+       [
+        -55.7,
+        -28.6
+       ],
+       [
+        -54.4,
+        -29.2
+       ],
+       [
+        -53.2,
+        -30.4
+       ]
+      ],
+      "slag": "rabatt",
+      "farg": "#4A4036"
+     },
+     {
+      "poly": [
+       [
+        -55.7,
+        -28.5
+       ],
+       [
+        -54.4,
+        -29.2
+       ],
+       [
+        -53.2,
+        -30.2
+       ],
+       [
+        -52.9,
+        -28.0
+       ],
+       [
+        -52.5,
+        -23.8
+       ],
+       [
+        -58.2,
+        -23.4
+       ],
+       [
+        -58.2,
+        -26.4
+       ],
+       [
+        -56.3,
+        -26.5
+       ],
+       [
+        -55.8,
+        -27.2
+       ]
+      ],
+      "slag": "gräs"
+     }
+    ],
+    "murar": [
+     {
+      "linje": [
+       [
+        -52.7,
+        -37.7
+       ],
+       [
+        -52.3,
+        -33.7
+       ]
+      ],
+      "hojd": 0.12,
+      "slag": "betongsten",
+      "bredd": 0.25
+     }
+    ],
+    "hackar": [
+     {
+      "linje": [
+       [
+        -52.3,
+        -32.1
+       ],
+       [
+        -51.9,
+        -22.4
+       ]
+      ],
+      "hojd": 2.6,
+      "bredd": 1.7,
+      "art": "okänd",
+      "om": "avlövad i april 2017, tät och grön 2025, lövfällande"
+     },
+     {
+      "linje": [
+       [
+        -52.5,
+        -22.9
+       ],
+       [
+        -63.6,
+        -22.2
+       ]
+      ],
+      "hojd": 1.5,
+      "bredd": 1.6,
+      "art": "okänd",
+      "om": "lövfällande"
+     }
+    ],
+    "buskar": [
+     {
+      "x": -53.9,
+      "z": -35.4,
+      "radie": 0.9,
+      "hojd": 0.5,
+      "art": "okänd",
+      "om": "låg, i singelbädden"
+     }
+    ],
+    "stenar": [],
+    "brevlada": [
+     -52.75,
+     -37.6
+    ],
+    "annat": [
+     "Brevlådan är grön, på stolpe i singelbäddens norra hörn",
+     "Ungt uppbundet träd på gräset vid (-53,6; -26,1), cirka 2,5 m 2017",
+     "Vita stuprör i köksutbyggnadens ytterhörn och i garagets hörn"
+    ]
+   }
+  },
+  {
+   "nr": 62,
+   "niva": -0.1,
+   "avvikelser": [
+    "Garaget är bredare än typ A: vägg till X -5,65, takkant X -6,1, framvägg Z -0,5, nock Z -5,0",
+    "I garagets framvägg en separat vit dörr närmast huset och porten ytterst, med rött panelfält emellan",
+    "Köksutbyggnaden 2,6 djup, frontespisens nock X 3,03 och takkant Z 3,05",
+    "Breda vita foder, knutbrädor cirka 0,25 m, breda vindskivor och vita vågräta band på gavlarna",
+    "Hög svart plåtskorsten med rundad topp mitt på nocken"
+   ],
+   "oppningar": [
+    {
+     "vagg": "utbygg-fram",
+     "slag": "fonster",
+     "mitt": 2.2,
+     "y": 0.6,
+     "b": 3.5,
+     "h": 1.5,
+     "luft": 3,
+     "sprojs": "kors",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "hog",
+     "om": "2x2 rutor i varje luft"
+    },
+    {
+     "vagg": "utbygg-syd",
+     "slag": "fonster",
+     "mitt": 1.5,
+     "y": 0.6,
+     "b": 1.1,
+     "h": 1.4,
+     "luft": 1,
+     "sprojs": "kors",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "hog"
+    },
+    {
+     "vagg": "utbygg-nord",
+     "slag": "fonster",
+     "mitt": 1.5,
+     "y": 0.7,
+     "b": 1.1,
+     "h": 1.3,
+     "luft": 1,
+     "sprojs": "kors",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "medel",
+     "om": "underkanten syns i filmen, resten skyms av frontespisen"
+    },
+    {
+     "vagg": "gavel-fri",
+     "slag": "fonster",
+     "mitt": -4.3,
+     "y": 3.45,
+     "b": 1.05,
+     "h": 1.37,
+     "luft": 1,
+     "sprojs": "kors",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "hog"
+    },
+    {
+     "vagg": "gavel-fri",
+     "slag": "fonster",
+     "mitt": -6.11,
+     "y": 3.45,
+     "b": 1.05,
+     "h": 1.37,
+     "luft": 1,
+     "sprojs": "kors",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "hog"
+    },
+    {
+     "vagg": "gavel-fri",
+     "slag": "fonster",
+     "mitt": -5.18,
+     "y": 0.72,
+     "b": 0.75,
+     "h": 1.4,
+     "luft": 1,
+     "sprojs": "kors",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "hog"
+    },
+    {
+     "vagg": "garage-fram",
+     "slag": "dorr",
+     "mitt": -1.5,
+     "y": 0,
+     "b": 0.9,
+     "h": 2.05,
+     "foder": "vit",
+     "sakerhet": "hog",
+     "farg": "#EDEEEC",
+     "om": "vit gångdörr med liten ruta överst, läget osäkert på 0,2 m"
+    },
+    {
+     "vagg": "garage-fram",
+     "slag": "port",
+     "mitt": -4.2,
+     "y": 0,
+     "b": 2.2,
+     "h": 2.1,
+     "foder": "vit",
+     "sakerhet": "medel",
+     "farg": "#EDEEEC",
+     "om": "slät vit port med två mörka ventilgaller längst ner, läst i två bilder"
+    },
+    {
+     "vagg": "fram",
+     "slag": "dorr",
+     "mitt": 4.885,
+     "y": 0.04,
+     "b": 0.99,
+     "h": 2.07,
+     "foder": "vit",
+     "sakerhet": "lag",
+     "om": "skymd, ljus dörr anas i översiktsfotot"
+    },
+    {
+     "vagg": "fram",
+     "slag": "fonster",
+     "mitt": 7.9,
+     "y": 0.75,
+     "b": 1.2,
+     "h": 1.4,
+     "luft": 2,
+     "sprojs": "kors",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "lag",
+     "om": "skymt, typ A antaget"
+    }
+   ],
+   "entre": {
+    "mitt": [
+     4.9,
+     1.3
+    ],
+    "skarmtak": "frontespisen",
+    "stolpar": [
+     [
+      6.45,
+      2.55,
+      "vit"
+     ]
+    ],
+    "dorr": "syns inte säkert, troligen ljus",
+    "trapp": "ingen, marknivå"
+   },
+   "farger": {
+    "fasad": "#8E2323",
+    "foder": "#F0F0ED",
+    "vindskiva": "#F0F0ED",
+    "dorr": "#EDEEEC",
+    "port": "#EDEEEC"
+   },
+   "panel": "stående, vita vågräta band på gavlarna vid y 2,35 och 4,9",
+   "tak": {
+    "farg": "#E5B0A0",
+    "skorsten": [
+     {
+      "X": 3.4,
+      "Z": -5.6,
+      "slag": "plåtskorsten, fyrkantig med rundad topp",
+      "farg": "svart",
+      "over_nock": 1.0,
+      "om": "0,9-1,5 m över nocken i olika avläsningar"
+     },
+     {
+      "X": 0.55,
+      "Z": -0.45,
+      "slag": "huv",
+      "farg": "röd"
+     },
+     {
+      "X": 0.92,
+      "Z": -0.65,
+      "slag": "huv",
+      "farg": "röd"
+     }
+    ],
+    "takfonster": []
+   },
+   "framfor": {
+    "ytor": [
+     {
+      "poly": [
+       [
+        -56.8,
+        -8.9
+       ],
+       [
+        -57.0,
+        -3.0
+       ],
+       [
+        -49.5,
+        -2.8
+       ],
+       [
+        -49.55,
+        -4.0
+       ],
+       [
+        -50.0,
+        -9.0
+       ],
+       [
+        -53.0,
+        -9.0
+       ]
+      ],
+      "slag": "marksten",
+      "farg": "#8F8B8C",
+      "om": "uppfarten"
+     },
+     {
+      "poly": [
+       [
+        -54.3,
+        -13.4
+       ],
+       [
+        -54.0,
+        -8.9
+       ],
+       [
+        -53.0,
+        -9.0
+       ],
+       [
+        -53.0,
+        -13.4
+       ]
+      ],
+      "slag": "marksten",
+      "farg": "#8F8B8C",
+      "om": "gång 1,3 m bred längs köket"
+     },
+     {
+      "poly": [
+       [
+        -57.2,
+        -19.0
+       ],
+       [
+        -56.8,
+        -13.3
+       ],
+       [
+        -54.3,
+        -13.3
+       ],
+       [
+        -54.2,
+        -15.0
+       ],
+       [
+        -54.5,
+        -19.0
+       ]
+      ],
+      "slag": "marksten",
+      "farg": "#8F8B8C",
+      "om": "entrégård, blandade gråtoner"
+     },
+     {
+      "poly": [
+       [
+        -54.3,
+        -15.0
+       ],
+       [
+        -54.3,
+        -13.4
+       ],
+       [
+        -50.9,
+        -13.5
+       ],
+       [
+        -51.2,
+        -15.0
+       ]
+      ],
+      "slag": "marksten",
+      "farg": "#8F8B8C",
+      "om": "gång ut till gatan"
+     },
+     {
+      "poly": [
+       [
+        -54.5,
+        -19.0
+       ],
+       [
+        -54.2,
+        -15.0
+       ],
+       [
+        -51.3,
+        -15.0
+       ],
+       [
+        -51.6,
+        -21.0
+       ],
+       [
+        -53.3,
+        -21.0
+       ]
+      ],
+      "slag": "stenlagt",
+      "farg": "#8B8986",
+      "om": "kullersten med stenblock ytterst, 2025 låga gröna växter i x -52,7 till -51"
+     },
+     {
+      "poly": [
+       [
+        -53.3,
+        -21.0
+       ],
+       [
+        -53.3,
+        -15.0
+       ],
+       [
+        -52.6,
+        -15.0
+       ],
+       [
+        -52.6,
+        -21.0
+       ]
+      ],
+      "slag": "grus",
+      "farg": "#A39C92",
+      "om": "smal grusremsa genom stenbädden"
+     },
+     {
+      "poly": [
+       [
+        -53.0,
+        -13.4
+       ],
+       [
+        -50.9,
+        -13.5
+       ],
+       [
+        -50.2,
+        -9.0
+       ],
+       [
+        -53.0,
+        -9.0
+       ]
+      ],
+      "slag": "stenlagt",
+      "farg": "#8B8986",
+      "om": "kullersten med stora stenblock mot gatan"
+     },
+     {
+      "poly": [
+       [
+        -54.3,
+        -13.1
+       ],
+       [
+        -53.7,
+        -13.1
+       ],
+       [
+        -53.4,
+        -8.8
+       ],
+       [
+        -54.0,
+        -8.8
+       ]
+      ],
+      "slag": "stenlagt",
+      "farg": "#8B8986",
+      "om": "smal stenrad mot köksväggen"
+     },
+     {
+      "poly": [
+       [
+        -61.0,
+        -20.9
+       ],
+       [
+        -53.5,
+        -20.9
+       ],
+       [
+        -53.5,
+        -19.0
+       ],
+       [
+        -57.3,
+        -18.9
+       ],
+       [
+        -61.0,
+        -18.7
+       ]
+      ],
+      "slag": "stenlagt",
+      "farg": "#8B8986",
+      "om": "kullersten längs norra gaveln"
+     }
+    ],
+    "murar": [
+     {
+      "linje": [
+       [
+        -56.8,
+        -2.4
+       ],
+       [
+        -49.5,
+        -2.3
+       ]
+      ],
+      "hojd": 0.35,
+      "slag": "betongsten",
+      "bredd": 0.6,
+      "farg": "#B9AE93",
+      "om": "dubbel låg mur med planteringslåda emellan, i gränsen mot nr 64"
+     }
+    ],
+    "stenar": [
+     [
+      -51.5,
+      -22.0,
+      0.4
+     ],
+     [
+      -51.4,
+      -20.75,
+      0.35
+     ],
+     [
+      -51.27,
+      -19.9,
+      0.3
+     ],
+     [
+      -51.1,
+      -18.7,
+      0.3
+     ],
+     [
+      -51.13,
+      -17.75,
+      0.5
+     ],
+     [
+      -51.0,
+      -16.9,
+      0.45
+     ],
+     [
+      -51.0,
+      -16.25,
+      0.45
+     ],
+     [
+      -50.9,
+      -15.4,
+      0.45
+     ],
+     [
+      -50.6,
+      -12.8,
+      0.35
+     ],
+     [
+      -50.55,
+      -12.0,
+      0.4
+     ],
+     [
+      -50.4,
+      -11.5,
+      0.45
+     ],
+     [
+      -50.5,
+      -10.6,
+      0.55
+     ],
+     [
+      -50.4,
+      -9.7,
+      0.6
+     ],
+     [
+      -50.2,
+      -9.2,
+      0.35
+     ],
+     [
+      -51.1,
+      -9.2,
+      0.3
+     ]
+    ],
+    "buskar": [
+     {
+      "x": -51.8,
+      "z": -19.0,
+      "radie": 0.9,
+      "hojd": 0.8,
+      "art": "okänd",
+      "om": "sammanhängande lågt växtband z -21,5 till -17 bara i ortofotot 2025"
+     }
+    ],
+    "brevlada": [
+     -50.6,
+     -13.3
+    ],
+    "annat": [
+     "Raden av stora stenblock mot gatan är det som syns mest från gatan",
+     "Gråvitt gatuskåp vid (-50,6; -20,3)",
+     "Lyktstolpe vid (-50,7; -21,4)",
+     "Ingen häck eller staket mot gatan"
+    ]
+   }
+  },
+  {
+   "nr": 68,
+   "niva": 0.8,
+   "avvikelser": [
+    "Garaget är en öppen carport: öppen framåt och på norra sidan Z -0,6 till -4,8, vit stolpe i ytterhörnet (X -3,8, Z -0,6), panelgavel ovanför från y 2,45",
+    "Norra långsidan bakom carporten: vit träport eller panelvägg Z -4,8 till -6,65 (liggande brädor överst, stående under), sedan fasadvägg till Z -9,3",
+    "Köksutbyggnaden 2,5 djup, frontespisens nock X 3,35 och takkant Z 3,1",
+    "Garagetak X -4,1, Z 0,2 till -10,0, nock Z -4,9",
+    "Ingen spröjs i köksfönstret mot gatan men kors i sidofönstret",
+    "Södra gaveln (gavel-fri) syns inte i någon bild, inga öppningar är inlagda där",
+    "Svart fasad i dag enligt boende, röd med vita foder i film och foton. Dagens kulör på foder, plank och carportens port är okänd, vindskivorna är ljusa även i ortofotot",
+    "Vit plankskärm 2,0 m lång och 1,7 m hög från södra hushörnet rakt ut i fasadens linje, bakom den en liten vit bod med mörkt platt tak"
+   ],
+   "oppningar": [
+    {
+     "vagg": "utbygg-fram",
+     "slag": "fonster",
+     "mitt": 2.23,
+     "y": 0.8,
+     "b": 3.35,
+     "h": 1.4,
+     "luft": 3,
+     "sprojs": "ingen",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "hog",
+     "markis": "grårandig, infälld över fönstret 2021"
+    },
+    {
+     "vagg": "utbygg-syd",
+     "slag": "fonster",
+     "mitt": 1.48,
+     "y": 0.8,
+     "b": 1.1,
+     "h": 1.35,
+     "luft": 1,
+     "sprojs": "kors",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "hog"
+    },
+    {
+     "vagg": "fram",
+     "slag": "dorr",
+     "mitt": 4.95,
+     "y": 0.04,
+     "b": 1.05,
+     "h": 2.07,
+     "foder": "vit",
+     "sakerhet": "hog",
+     "farg": "#E3E6E6",
+     "om": "vit slät dörr, nedre halvan syns i foto 3 och 4"
+    },
+    {
+     "vagg": "fram",
+     "slag": "fonster",
+     "mitt": 7.95,
+     "y": 0.7,
+     "b": 1.25,
+     "h": 1.4,
+     "luft": 2,
+     "sprojs": "ingen",
+     "karm": "vit",
+     "sakerhet": "medel",
+     "om": "helt täckt av en grå utvändig rullgardin i foto 3 och 4, läget säkert men glaset syns inte"
+    },
+    {
+     "vagg": "garage-sida",
+     "slag": "port",
+     "mitt": -5.72,
+     "y": 0,
+     "b": 1.85,
+     "h": 2.4,
+     "sakerhet": "hog",
+     "farg": "#E9ECEE",
+     "om": "vit dubbelport eller panelskärm i carportens bakre del"
+    },
+    {
+     "vagg": "garage-sida",
+     "slag": "fonster",
+     "mitt": -7.25,
+     "y": 0.95,
+     "b": 0.75,
+     "h": 0.95,
+     "luft": 1,
+     "sprojs": "ingen",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "hog",
+     "om": "ljus täckt ruta"
+    }
+   ],
+   "entre": {
+    "mitt": [
+     4.95,
+     1.3
+    ],
+    "skarmtak": "frontespisen",
+    "stolpar": [
+     [
+      6.32,
+      2.5,
+      "vit"
+     ],
+     [
+      -3.8,
+      -0.6,
+      "vit, carportens, cirka 0,3 m bred"
+     ]
+    ],
+    "dorr": "vit",
+    "trapp": "ingen, marknivå"
+   },
+   "farger": {
+    "fasad": "#1F2022",
+    "fasad_i_fotona": "#7A2226",
+    "foder": "#EEF0F0",
+    "vindskiva": "#EEF0F0",
+    "dorr": "#E3E6E6",
+    "port": "#E9ECEE"
+   },
+   "panel": "stående, vit vågrät list på norra gaveln vid y 4,85",
+   "tak": {
+    "farg": "#D0998A",
+    "skorsten": [
+     {
+      "X": 0.84,
+      "Z": -0.52,
+      "slag": "huv",
+      "farg": "röd"
+     },
+     {
+      "X": 1.12,
+      "Z": -0.86,
+      "slag": "huv",
+      "farg": "röd"
+     }
+    ],
+    "takfonster": [
+     {
+      "sida": "gata",
+      "X": 5.63,
+      "Z": -1.9,
+      "antal": 1
+     }
+    ]
+   },
+   "framfor": {
+    "ytor": [
+     {
+      "poly": [
+       [
+        -56.0,
+        37.6
+       ],
+       [
+        -52.3,
+        39.5
+       ],
+       [
+        -49.5,
+        41.2
+       ],
+       [
+        -46.0,
+        43.0
+       ],
+       [
+        -48.0,
+        46.4
+       ],
+       [
+        -49.2,
+        46.0
+       ],
+       [
+        -50.2,
+        45.5
+       ],
+       [
+        -50.9,
+        46.2
+       ],
+       [
+        -51.5,
+        47.5
+       ],
+       [
+        -52.0,
+        48.9
+       ],
+       [
+        -49.95,
+        49.95
+       ],
+       [
+        -49.2,
+        50.4
+       ],
+       [
+        -50.0,
+        51.5
+       ],
+       [
+        -50.8,
+        51.5
+       ],
+       [
+        -54.3,
+        50.0
+       ],
+       [
+        -55.0,
+        49.6
+       ],
+       [
+        -56.4,
+        48.3
+       ],
+       [
+        -55.6,
+        47.0
+       ],
+       [
+        -53.4,
+        48.1
+       ],
+       [
+        -51.4,
+        44.5
+       ],
+       [
+        -53.6,
+        43.3
+       ],
+       [
+        -58.0,
+        40.9
+       ]
+      ],
+      "slag": "marksten",
+      "farg": "#8E8D90",
+      "om": "uppfart, carportgolv, remsan framför köket och gången till gatan"
+     },
+     {
+      "poly": [
+       [
+        -56.4,
+        48.3
+       ],
+       [
+        -55.0,
+        49.6
+       ],
+       [
+        -54.3,
+        50.0
+       ],
+       [
+        -55.8,
+        53.1
+       ],
+       [
+        -58.4,
+        52.1
+       ]
+      ],
+      "slag": "marksten",
+      "farg": "#77797E",
+      "om": "mörkare sten framför entré och kontor, lagd efter 2017, syns i foto 3"
+     },
+     {
+      "poly": [
+       [
+        -50.2,
+        45.5
+       ],
+       [
+        -50.9,
+        46.2
+       ],
+       [
+        -51.5,
+        47.5
+       ],
+       [
+        -52.0,
+        48.9
+       ],
+       [
+        -49.9,
+        49.9
+       ],
+       [
+        -49.0,
+        48.2
+       ],
+       [
+        -48.2,
+        46.5
+       ],
+       [
+        -49.2,
+        46.0
+       ]
+      ],
+      "slag": "rabatt",
+      "farg": "#5A5048",
+      "om": "singel med rundsten, låga kuddväxter och två mörka klotbuskar, smågatstenskant"
+     },
+     {
+      "poly": [
+       [
+        -54.3,
+        50.0
+       ],
+       [
+        -50.9,
+        51.5
+       ],
+       [
+        -51.2,
+        52.1
+       ],
+       [
+        -54.0,
+        50.9
+       ],
+       [
+        -55.2,
+        53.2
+       ],
+       [
+        -55.8,
+        53.1
+       ]
+      ],
+      "slag": "rabatt",
+      "farg": "#4E473D",
+      "om": "smal kantrabatt med stenar och gräs mellan gången och gräsmattan"
+     },
+     {
+      "poly": [
+       [
+        -54.0,
+        50.9
+       ],
+       [
+        -51.2,
+        52.1
+       ],
+       [
+        -55.3,
+        59.0
+       ],
+       [
+        -62.0,
+        55.6
+       ],
+       [
+        -59.5,
+        54.4
+       ],
+       [
+        -57.6,
+        53.2
+       ],
+       [
+        -55.4,
+        53.2
+       ]
+      ],
+      "slag": "gräs"
+     },
+     {
+      "poly": [
+       [
+        -48.1,
+        46.5
+       ],
+       [
+        -46.7,
+        47.5
+       ],
+       [
+        -48.4,
+        50.4
+       ],
+       [
+        -49.9,
+        49.9
+       ]
+      ],
+      "slag": "gräs",
+      "om": "remsa utanför staketet, låga växter"
+     },
+     {
+      "poly": [
+       [
+        -50.9,
+        51.6
+       ],
+       [
+        -49.3,
+        51.0
+       ],
+       [
+        -53.6,
+        58.6
+       ],
+       [
+        -55.3,
+        59.2
+       ]
+      ],
+      "slag": "gräs",
+      "om": "remsa utanför staketet, 2025 delvis grus eller parkering"
+     }
+    ],
+    "murar": [],
+    "staket": [
+     {
+      "linje": [
+       [
+        -48.15,
+        46.5
+       ],
+       [
+        -50.0,
+        49.9
+       ]
+      ],
+      "hojd": 0.8,
+      "slag": "spjälstaket",
+      "farg": "#8A7A62",
+      "stolpar": "mörka, 1,0 m, på ljusa plintar cirka var 1,7 m"
+     },
+     {
+      "linje": [
+       [
+        -50.9,
+        51.65
+       ],
+       [
+        -55.4,
+        59.3
+       ]
+      ],
+      "hojd": 0.8,
+      "slag": "spjälstaket",
+      "farg": "#8A7A62",
+      "stolpar": "mörka, 1,0 m, på ljusa plintar"
+     },
+     {
+      "linje": [
+       [
+        -58.4,
+        52.1
+       ],
+       [
+        -59.35,
+        53.9
+       ]
+      ],
+      "hojd": 1.7,
+      "slag": "tät stående plank",
+      "farg": "#E6EAEC",
+      "om": "med spaljerat träd framför, kulören i dag okänd"
+     }
+    ],
+    "hackar": [],
+    "buskar": [
+     {
+      "x": -51.5,
+      "z": 48.7,
+      "radie": 0.55,
+      "hojd": 0.5,
+      "art": "okänd",
+      "om": "mörk klotbuske"
+     },
+     {
+      "x": -50.9,
+      "z": 47.2,
+      "radie": 0.5,
+      "hojd": 0.4,
+      "art": "okänd",
+      "om": "mörk klotbuske eller kudde"
+     },
+     {
+      "x": -54.0,
+      "z": 50.5,
+      "radie": 0.5,
+      "hojd": 0.7,
+      "art": "okänd",
+      "om": "gräs eller perenn i hörnet vid stolpen"
+     },
+     {
+      "x": -49.6,
+      "z": 47.4,
+      "radie": 0.8,
+      "hojd": 2.0,
+      "art": "okänd",
+      "om": "gles avlövad buske eller litet träd innanför staketet, foto 3"
+     },
+     {
+      "x": -55.0,
+      "z": 57.0,
+      "radie": 1.0,
+      "hojd": 1.5,
+      "art": "okänd",
+      "om": "gles avlövad buske på gräset 2017"
+     }
+    ],
+    "stenar": [
+     [
+      -50.6,
+      46.0,
+      0.2
+     ],
+     [
+      -50.2,
+      48.1,
+      0.2
+     ],
+     [
+      -55.1,
+      52.8,
+      0.3
+     ],
+     [
+      -55.4,
+      53.2,
+      0.3
+     ]
+    ],
+    "brevlada": [
+     -51.05,
+     51.9
+    ],
+    "annat": [
+     "Kantstensrad innanför hela staketet",
+     "Litet träd utanför norra staketdelen vid cirka (-48,3; 49), stam böjd, ljust lövverk i april 2017",
+     "Vit bod med platt mörkt tak bakom planket: (-59,0; 53,1), (-60,0; 55,0), (-62,7; 53,5), (-61,7; 51,6), höjd cirka 2,2",
+     "Ring av ljusa trampstenar (0,35 m) runt spaljébädden: (-57,3; 53,2), (-57,7; 53,6), (-58,0; 53,9), (-58,4; 54,2), (-58,8; 54,5), (-59,3; 54,5)",
+     "Brevlådan är vit eller ljusgrå med lutande lock"
+    ]
+   }
+  },
+  {
+   "nr": 70,
+   "niva": 1.5,
+   "avvikelser": [
+    "Köksutbyggnaden 2,5 djup, frontespisens nock X 3,35 och takkant Z 3,07",
+    "Garagetak X -4,08, Z 0,18 till -10,05, nock Z -4,9, framvägg Z -0,4",
+    "Fönstren är helt utan spröjs, med gråbeige foder och ljust bleck",
+    "Smalt stående panelfält cirka 0,75 m brett mellan porten och huset",
+    "Ingen kupa bak",
+    "Södra gaveln (gavel-fri) syns inte i någon bild, inga öppningar är inlagda där"
+   ],
+   "oppningar": [
+    {
+     "vagg": "utbygg-fram",
+     "slag": "fonster",
+     "mitt": 2.27,
+     "y": 0.85,
+     "b": 3.3,
+     "h": 1.3,
+     "luft": 3,
+     "sprojs": "ingen",
+     "foder": "gråbeige",
+     "karm": "vit",
+     "sakerhet": "hog"
+    },
+    {
+     "vagg": "utbygg-syd",
+     "slag": "fonster",
+     "mitt": 1.5,
+     "y": 0.78,
+     "b": 1.12,
+     "h": 1.35,
+     "luft": 1,
+     "sprojs": "ingen",
+     "foder": "gråbeige",
+     "karm": "vit",
+     "sakerhet": "hog",
+     "bleck": "ljust, brett"
+    },
+    {
+     "vagg": "garage-fram",
+     "slag": "port",
+     "mitt": -2.33,
+     "y": 0.02,
+     "b": 2.2,
+     "h": 2.1,
+     "sakerhet": "hog",
+     "farg": "#E3E8EA",
+     "om": "vit slät port med liggande fält och handtag i mitten"
+    },
+    {
+     "vagg": "garage-sida",
+     "slag": "fonster",
+     "mitt": -7.3,
+     "y": 0.95,
+     "b": 0.7,
+     "h": 0.95,
+     "luft": 1,
+     "sprojs": "ingen",
+     "foder": "gråbeige",
+     "karm": "vit",
+     "sakerhet": "hog",
+     "om": "ljus täckt ruta"
+    },
+    {
+     "vagg": "fram",
+     "slag": "fonster",
+     "mitt": 7.9,
+     "y": 0.75,
+     "b": 1.2,
+     "h": 1.4,
+     "luft": 2,
+     "sprojs": "ingen",
+     "foder": "gråbeige",
+     "karm": "vit",
+     "sakerhet": "medel",
+     "om": "bara övre halvan syns i foto 4"
+    },
+    {
+     "vagg": "fram",
+     "slag": "dorr",
+     "mitt": 4.885,
+     "y": 0.04,
+     "b": 0.99,
+     "h": 2.07,
+     "sakerhet": "lag",
+     "om": "ligger i skugga, inget mörkt syns så dörren är troligen ljus"
+    }
+   ],
+   "entre": {
+    "mitt": [
+     4.9,
+     1.3
+    ],
+    "skarmtak": "frontespisen",
+    "stolpar": [
+     [
+      6.31,
+      2.5,
+      "vit"
+     ]
+    ],
+    "dorr": "syns inte säkert, troligen vit eller ljus",
+    "trapp": "ingen, marknivå"
+   },
+   "farger": {
+    "fasad": "#E6E5E0",
+    "foder": "#B6B3AD",
+    "vindskiva": "#F2F3F3",
+    "port": "#E3E8EA"
+   },
+   "panel": "stående, vågrät list på norra gaveln vid y 4,8 och runt garaget vid y 2,4",
+   "tak": {
+    "farg": "#C0938C",
+    "skorsten": [
+     {
+      "X": 1.1,
+      "Z": -1.2,
+      "slag": "huv",
+      "farg": "röd",
+      "antal": 2
+     }
+    ],
+    "takfonster": [
+     {
+      "sida": "gata",
+      "X": 5.8,
+      "Z": -2.2,
+      "antal": 1
+     },
+     {
+      "sida": "bak",
+      "X": 3.7,
+      "Z": -8.2,
+      "antal": 2
+     }
+    ]
+   },
+   "framfor": {
+    "ytor": [
+     {
+      "poly": [
+       [
+        -67.0,
+        54.6
+       ],
+       [
+        -62.0,
+        55.9
+       ],
+       [
+        -55.45,
+        59.6
+       ],
+       [
+        -58.2,
+        64.4
+       ],
+       [
+        -59.05,
+        65.9
+       ],
+       [
+        -60.9,
+        64.85
+       ],
+       [
+        -61.7,
+        64.65
+       ],
+       [
+        -62.5,
+        64.85
+       ],
+       [
+        -62.95,
+        65.4
+       ],
+       [
+        -63.95,
+        67.8
+       ],
+       [
+        -63.7,
+        68.6
+       ],
+       [
+        -61.2,
+        69.6
+       ],
+       [
+        -62.0,
+        71.1
+       ],
+       [
+        -65.2,
+        69.6
+       ],
+       [
+        -65.9,
+        70.2
+       ],
+       [
+        -67.7,
+        73.0
+       ],
+       [
+        -69.8,
+        71.6
+       ],
+       [
+        -67.0,
+        66.6
+       ],
+       [
+        -64.8,
+        67.8
+       ],
+       [
+        -62.75,
+        64.0
+       ],
+       [
+        -65.0,
+        62.8
+       ],
+       [
+        -63.3,
+        59.6
+       ],
+       [
+        -69.0,
+        56.5
+       ]
+      ],
+      "slag": "marksten",
+      "farg": "#8C8C92",
+      "om": "uppfart, gång runt planteringen och längs framsidan, blandat ljusa och mörka stenar närmast häcken"
+     },
+     {
+      "poly": [
+       [
+        -61.3,
+        69.45
+       ],
+       [
+        -59.45,
+        66.15
+       ],
+       [
+        -61.6,
+        64.95
+       ],
+       [
+        -62.35,
+        65.7
+       ],
+       [
+        -63.65,
+        68.05
+       ],
+       [
+        -63.5,
+        68.4
+       ],
+       [
+        -62.5,
+        68.9
+       ]
+      ],
+      "slag": "rabatt",
+      "farg": "#2F2A27",
+      "om": "mörk barkmull 2017, grön av gräs eller marktäckare i foto 4 och ortofotot"
+     },
+     {
+      "poly": [
+       [
+        -65.6,
+        69.8
+       ],
+       [
+        -62.4,
+        71.4
+       ],
+       [
+        -62.9,
+        72.5
+       ],
+       [
+        -64.5,
+        73.4
+       ],
+       [
+        -66.3,
+        74.3
+       ],
+       [
+        -67.7,
+        73.1
+       ]
+      ],
+      "slag": "rabatt",
+      "farg": "#9A948C",
+      "om": "stenträdgård av grå krossten med klippta klot, fyra till fem gröna och en gul pelarväxt"
+     },
+     {
+      "poly": [
+       [
+        -69.9,
+        71.9
+       ],
+       [
+        -67.7,
+        73.2
+       ],
+       [
+        -66.7,
+        74.2
+       ],
+       [
+        -67.5,
+        74.8
+       ],
+       [
+        -70.5,
+        75.6
+       ],
+       [
+        -74.0,
+        75.8
+       ],
+       [
+        -74.0,
+        72.2
+       ]
+      ],
+      "slag": "gräs"
+     }
+    ],
+    "murar": [
+     {
+      "linje": [
+       [
+        -59.15,
+        65.95
+       ],
+       [
+        -61.15,
+        69.55
+       ]
+      ],
+      "hojd": 0.12,
+      "slag": "natursten",
+      "bredd": 0.35,
+      "om": "kantsten mot gatan"
+     },
+     {
+      "linje": [
+       [
+        -59.15,
+        65.95
+       ],
+       [
+        -61.4,
+        64.7
+       ],
+       [
+        -62.3,
+        65.15
+       ],
+       [
+        -63.85,
+        68.05
+       ],
+       [
+        -63.7,
+        68.6
+       ],
+       [
+        -61.15,
+        69.55
+       ]
+      ],
+      "hojd": 0.08,
+      "slag": "natursten",
+      "bredd": 0.2,
+      "om": "smågatstenskant runt planteringen"
+     },
+     {
+      "linje": [
+       [
+        -62.1,
+        71.15
+       ],
+       [
+        -63.7,
+        70.35
+       ],
+       [
+        -65.2,
+        69.6
+       ]
+      ],
+      "hojd": 0.25,
+      "slag": "natursten",
+      "bredd": 0.35,
+      "om": "låg mur längs gångens södra sida"
+     },
+     {
+      "linje": [
+       [
+        -62.4,
+        71.5
+       ],
+       [
+        -62.9,
+        72.6
+       ],
+       [
+        -64.5,
+        73.5
+       ],
+       [
+        -66.4,
+        74.4
+       ]
+      ],
+      "hojd": 0.15,
+      "slag": "natursten",
+      "bredd": 0.35,
+      "om": "flata stenar mot gatan"
+     }
+    ],
+    "hackar": [
+     {
+      "linje": [
+       [
+        -66.8,
+        75.0
+       ],
+       [
+        -70.5,
+        76.9
+       ],
+       [
+        -98.4,
+        76.9
+       ]
+      ],
+      "hojd": 2.2,
+      "bredd": 1.5,
+      "art": "okänd",
+      "om": "tät vintergrön, gulgrön i april"
+     },
+     {
+      "linje": [
+       [
+        -65.0,
+        54.0
+       ],
+       [
+        -60.0,
+        56.4
+       ],
+       [
+        -55.2,
+        58.9
+       ]
+      ],
+      "hojd": 1.5,
+      "bredd": 1.4,
+      "art": "okänd",
+      "om": "lövfällande med ljust brunt vinterkvistverk, mot nr 68"
+     }
+    ],
+    "buskar": [
+     {
+      "x": -61.4,
+      "z": 67.45,
+      "radie": 0.65,
+      "hojd": 1.75,
+      "art": "tuja",
+      "form": "klippt klot på kort stam",
+      "om": "i vit stenring med radie 0,5, det mest synliga trädet framför huset"
+     },
+     {
+      "x": -60.25,
+      "z": 66.45,
+      "radie": 0.3,
+      "hojd": 0.5,
+      "art": "buxbom",
+      "form": "klot i stenring"
+     },
+     {
+      "x": -62.6,
+      "z": 66.95,
+      "radie": 0.3,
+      "hojd": 0.5,
+      "art": "buxbom",
+      "form": "klot i stenring"
+     },
+     {
+      "x": -65.4,
+      "z": 70.15,
+      "radie": 0.3,
+      "hojd": 0.5,
+      "art": "buxbom",
+      "form": "klot"
+     },
+     {
+      "x": -65.95,
+      "z": 70.8,
+      "radie": 0.22,
+      "hojd": 0.4,
+      "art": "buxbom",
+      "form": "klot"
+     },
+     {
+      "x": -66.25,
+      "z": 71.3,
+      "radie": 0.2,
+      "hojd": 0.35,
+      "art": "buxbom",
+      "form": "klot"
+     },
+     {
+      "x": -66.5,
+      "z": 71.75,
+      "radie": 0.2,
+      "hojd": 0.35,
+      "art": "buxbom",
+      "form": "klot"
+     },
+     {
+      "x": -66.75,
+      "z": 72.2,
+      "radie": 0.2,
+      "hojd": 0.35,
+      "art": "buxbom",
+      "form": "klot"
+     },
+     {
+      "x": -67.2,
+      "z": 72.7,
+      "radie": 0.3,
+      "hojd": 0.5,
+      "art": "buxbom",
+      "form": "klot"
+     },
+     {
+      "x": -64.55,
+      "z": 70.5,
+      "radie": 0.2,
+      "hojd": 0.35,
+      "art": "buxbom",
+      "form": "klot"
+     },
+     {
+      "x": -63.8,
+      "z": 70.9,
+      "radie": 0.2,
+      "hojd": 0.35,
+      "art": "buxbom",
+      "form": "klot"
+     },
+     {
+      "x": -63.05,
+      "z": 71.35,
+      "radie": 0.22,
+      "hojd": 0.4,
+      "art": "okänd",
+      "form": "klot, gulgrönt"
+     },
+     {
+      "x": -63.7,
+      "z": 72.2,
+      "radie": 0.45,
+      "hojd": 0.9,
+      "art": "okänd",
+      "form": "klot"
+     },
+     {
+      "x": -65.1,
+      "z": 71.4,
+      "radie": 0.3,
+      "hojd": 0.6,
+      "art": "okänd",
+      "form": "klot"
+     },
+     {
+      "x": -64.65,
+      "z": 73.3,
+      "radie": 0.3,
+      "hojd": 0.6,
+      "art": "okänd",
+      "form": "klot"
+     },
+     {
+      "x": -66.3,
+      "z": 73.5,
+      "radie": 0.3,
+      "hojd": 0.6,
+      "art": "okänd",
+      "form": "klot"
+     },
+     {
+      "x": -65.0,
+      "z": 72.05,
+      "radie": 0.2,
+      "hojd": 1.0,
+      "art": "okänd",
+      "form": "smal pelare, gul"
+     }
+    ],
+    "stenar": [],
+    "brevlada": [
+     -62.6,
+     71.6
+    ],
+    "annat": [
+     "Brevlådan är ett smalt svart skåp på mark, cirka 0,95 m högt, i murens hörn mot gatan",
+     "Två rostbruna runda lock i marken vid (-62,2; 65,3) och (-61,6; 65,2), radie 0,35",
+     "Vitt stuprör i köksutbyggnadens norra ytterhörn och i garagets hörn",
+     "Växternas storlek är från 2017, flera är borttagna eller större i ortofotot 2025"
+    ]
+   }
+  }
+ ]
+}

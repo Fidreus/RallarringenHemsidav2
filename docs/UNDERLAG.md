@@ -1,6 +1,6 @@
 # Underlag: Rallarringen i 3D
 
-Insamlat 2026-12-22, innan bygget börjar. Avlästa färger syns i [karta.svg](karta.svg). Data ligger i [`data/hus.json`](../data/hus.json) och [`data/karta.json`](../data/karta.json).
+Insamlat 2026-12-22, kompletterat 2026-12-23 med mått ur drönarfilmen. Avlästa färger syns i [karta.svg](karta.svg). Data ligger i [`data/hus.json`](../data/hus.json) och [`data/karta.json`](../data/karta.json).
 
 ## Platsen
 
@@ -28,7 +28,7 @@ Gemensamt i fotona:
 - Entrén ligger under frontespisens utkragade tak, som bärs av en stolpe i hörnet.
 - Gråmelerad betongmarksten på uppfarterna, låga blockstensmurar, klippta häckar, soptunnor, låga husnummerskyltar.
 
-Mått för typ A: huskroppen är cirka 10,5 × 12 m och garaget cirka 3,5 × 10,5 m (OpenStreetMap). Ur kvällsfotot av nr 66 uppskattas taklutningen till cirka 38°, takfoten till cirka 2,7 m och frontespisens nock till cirka 6,5 m. **De tre sista är uppskattningar** och ska ersättas med ritningar eller höjddata.
+Mått för typ A: huskroppen är cirka 10,5 × 12 m och garaget cirka 3,5 × 10,5 m (OpenStreetMap). Höjderna är uppmätta i foton och film, se `src/varld/hus/matt.ts`.
 
 Byggår: 2003 för nr 16 och 2004 för nr 14 enligt mäklarsidor. Sökträffar anger 2003 för nr 12 och 2004 för nr 8.
 
@@ -51,16 +51,20 @@ Filer att hämta hos Lantmäteriet (dl1.lantmateriet.se):
 - Mark: `hojd/data/grid/mhm/63_4/m630_48.tif` (227 MB)
 - Laser: `hojd/data/pointcloud/sls/26a023/y26a023-63075_4875_25.copc.laz` (91 MB)
 
-## Teknik (förslag)
+## Teknik
 
-- **Vite, TypeScript och Three.js, med React för knappar och menyer.** Världen är en egen modul utan React (`src/varld`) som alla lägen delar: promenadvy, bilspel, jul och framtida spel.
-- **WebGL 2 som standard, WebGPU som val (`?webgpu` i adressen).** Koden är gemensam. WebGPU går inte att köra i byggmiljön och är därför otestat tills någon provar i en vanlig webbläsare. Three.js 0.188 har inbyggt stöd för de effekter som ger realism: indirekt ljus (SSGI), kontaktskuggor (GTAO), reflektioner (SSR), kantutjämning (TRAA), glöd, ljusstrålar och kaskadskuggor.
-- **Rapier** för fysik och bilkörning.
-- **Hus genereras i kod** ur `hus.json` och `karta.json`. En färgändring är då en rad i en fil.
-- **Kvalitetsnivåer** för mobil, vanlig dator och speldator.
-- Saknas gratis och måste modelleras: björkar, häckar, bilar, tomtar, julgran med ljus, fotbollsmål, studsmattor, båt.
+- **Vite, TypeScript och Three.js, med React för knappar och menyer.** Världen är en egen modul utan React (`src/varld`) som alla lägen delar: promenadvy, gokart, jul och framtida spel.
+- **WebGL 2 som standard, WebGPU som val (`?webgpu` i adressen).** Koden är gemensam. WebGPU går inte att köra i byggmiljön och är därför otestat tills någon provar i en vanlig webbläsare.
+- **Tre kvalitetsnivåer** (`lag`, `mellan`, `hog`) som väljs automatiskt och sänks om bilden hackar.
+- **Husen byggs i kod** ur uppmätta data. En färgändring är en rad i en fil. Se [GATAN.md](GATAN.md), [HUSEN.md](HUSEN.md) och [BYGGDELAR.md](BYGGDELAR.md).
+- Provbiten med nr 66 och gatan utanför är provkörd på dator och mobil och flyter bra (december 2026).
 
-Kombinationen är inte provkörd än. Första steget i bygget är en teknisk provbit med ett hus.
+## Uppmätt ur drönarfilmen och fotona (december 2026)
+
+- **Markhöjder** (`data/matning/niva.json`): gatan är nästan plan i norr och stiger cirka 1,5 m från nr 66 till infarten. Nr 68 ligger cirka 0,8 m högre än nr 66 och nr 70 ytterligare cirka 0,7 m. Östra sidan (8-22) är uppskattad.
+- **Husen** (`data/matning/fasader-*.json`): 307 fönster, dörrar och portar, med läge, mått, spröjs och foder. De som är märkta `sakerhet: lag` är antagna, främst ytterdörrar som skyms.
+- **Tomterna** (`data/matning/tomter-*.json`): tak, ytor, häckar, staket, träd och buskar ur ortofoto, foton och film.
+- Filmen är från april 2017 och fotona från 2017-2021. Hus kan ha målats om eller byggts ut sedan dess.
 
 ## Julvyn
 
@@ -77,4 +81,4 @@ Sajten bör inte visa namn, registreringsskyltar eller igenkännbara personer, o
 3. Närbilder av fasadpanel, takpannor, marksten, lyktstolpe, brevlådor och gatuskylt.
 4. Gemensamma ytan från flera håll, och gatan med snö och julbelysning om sådana bilder finns.
 5. Rättningar av färgerna på kartan. Osäkra: 2, 4, 6, 8, 70.
-6. Häckar och staket på tomterna. De finns inte i OpenStreetMap och ritas av från ortofotot.
+6. Vad som ändrats sedan 2017-2021: omålade hus, nya uterum, plank och häckar.

@@ -23,4 +23,14 @@ Världen består av delar i `src/varld/<del>/`. Varje del är ren Three.js, bygg
 - `sno=0&natt=1` åsidosätter läget, till exempel för att jämföra med kvällsfotot (`kam=ref-kvall`).
 
 `node verktyg/foto.mjs ut.png "studio.html?…" 1000 562` tar en bild och skriver ut trianglar, ritanrop och fel.
+`node verktyg/serie.mjs <mapp> "kvalitet=lag&tid=1" 960x540 namn:dag:gatan namn2:jul:hus40` tar många bilder i en enda sidladdning, vilket är mycket snabbare. Med `FOTO_SIDA=studio.html` visas bara valda delar. Kameran kan vara `hus40` (nr 40 från gatan), `bak40`, ett namn i `data/kameror.json` eller åtta tal.
+`node verktyg/provkor.mjs` klickar sig igenom sidan.
 `python3 verktyg/jamfor.py ut.png docs/referens/66-dronare.jpg jamfor.png` lägger den bredvid fotot.
+
+## Adressval för den som bygger
+
+- `?prov` lägger världen i `window.__varld`.
+- `?foto` väntar in allt och svarar i `window.__foto`, för verktygen.
+- `?kvalitet=lag|mellan|hog`, `?webgpu`, `?lage=jul`.
+
+Hela gatan: [GATAN.md](GATAN.md). Gokartspelet: [SPEL.md](SPEL.md).

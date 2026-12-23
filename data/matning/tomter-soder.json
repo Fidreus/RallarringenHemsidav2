@@ -1,0 +1,4035 @@
+{
+ "hus": [
+  {
+   "nr": 2,
+   "typ": "C",
+   "sakerhet": "hög",
+   "fasad": "ljust gräddgul",
+   "hex": "#EAE3CE",
+   "vindskivor": "vit",
+   "tak": "#C58F84",
+   "platsfel": null,
+   "delar": [
+    {
+     "poly": [
+      [
+       -97.24,
+       105.94
+      ],
+      [
+       -71.05,
+       105.3
+      ],
+      [
+       -70.75,
+       117.49
+      ],
+      [
+       -96.94,
+       118.13
+      ]
+     ],
+     "nock": [
+      [
+       -97.09,
+       112.04
+      ],
+      [
+       -70.9,
+       111.4
+      ]
+     ],
+     "nockhojd": 5.1,
+     "takfot": 2.5,
+     "slag": "sadel",
+     "anvandning": "bostad"
+    },
+    {
+     "poly": [
+      [
+       -88.8,
+       113.73
+      ],
+      [
+       -80.25,
+       113.52
+      ],
+      [
+       -80.08,
+       120.62
+      ],
+      [
+       -88.62,
+       120.83
+      ]
+     ],
+     "nock": [
+      [
+       -84.55,
+       113.63
+      ],
+      [
+       -84.37,
+       120.73
+      ]
+     ],
+     "nockhojd": 4.3,
+     "takfot": 2.5,
+     "slag": "sadel",
+     "anvandning": "bostad"
+    }
+   ],
+   "entre": [
+    -84.4,
+    105.61
+   ],
+   "port": [
+    [
+     -78.1,
+     105.5
+    ],
+    [
+     -73.9,
+     105.4
+    ]
+   ],
+   "skorsten": [
+    {
+     "x": -91.49,
+     "z": 109.85,
+     "slag": "rör",
+     "farg": "svart"
+    }
+   ],
+   "solceller": [
+    {
+     "poly": [
+      [
+       -96.47,
+       112.82
+      ],
+      [
+       -86.27,
+       112.57
+      ],
+      [
+       -86.24,
+       114.07
+      ],
+      [
+       -87.59,
+       114.1
+      ],
+      [
+       -87.55,
+       115.65
+      ],
+      [
+       -88.6,
+       115.68
+      ],
+      [
+       -88.56,
+       117.28
+      ],
+      [
+       -96.36,
+       117.47
+      ]
+     ]
+    },
+    {
+     "poly": [
+      [
+       -78.08,
+       112.37
+      ],
+      [
+       -71.18,
+       112.2
+      ],
+      [
+       -71.07,
+       116.85
+      ],
+      [
+       -80.36,
+       117.08
+      ],
+      [
+       -80.4,
+       115.48
+      ],
+      [
+       -81.6,
+       115.51
+      ],
+      [
+       -81.64,
+       113.96
+      ],
+      [
+       -78.04,
+       113.87
+      ]
+     ]
+    }
+   ],
+   "anm": "Enplans länga. port = öppet carportfack (mörk öppning i översiktsfotot) i norra fasadens östra del, ingen port syns. Flera dörrar längs norra fasaden, lägena går inte att läsa säkert. Solcellerna ligger på södra takfallet i två trappade fält (poly i världskoordinater). Vinkelbyggnad åt söder mitt på längan. Solcellerna fanns inte i översiktsfotot."
+  },
+  {
+   "nr": 4,
+   "typ": "C",
+   "sakerhet": "medel",
+   "fasad": "benvit till ljusgrå",
+   "hex": "#DCDBD2",
+   "vindskivor": "vit",
+   "tak": "#C58F84",
+   "platsfel": null,
+   "delar": [
+    {
+     "poly": [
+      [
+       -90.96,
+       142.69
+      ],
+      [
+       -65.67,
+       141.85
+      ],
+      [
+       -65.22,
+       155.54
+      ],
+      [
+       -90.5,
+       156.38
+      ]
+     ],
+     "nock": [
+      [
+       -84.13,
+       149.32
+      ],
+      [
+       -72.04,
+       148.92
+      ]
+     ],
+     "nockhojd": 5.95,
+     "takfot": 2.5,
+     "slag": "sadel",
+     "anvandning": "bostad",
+     "valmad": true
+    },
+    {
+     "poly": [
+      [
+       -91.28,
+       142.0
+      ],
+      [
+       -83.08,
+       141.73
+      ],
+      [
+       -82.54,
+       158.02
+      ],
+      [
+       -90.74,
+       158.29
+      ]
+     ],
+     "nock": [
+      [
+       -87.18,
+       141.86
+      ],
+      [
+       -86.64,
+       158.16
+      ]
+     ],
+     "nockhojd": 4.6,
+     "takfot": 2.5,
+     "slag": "sadel",
+     "anvandning": "bostad"
+    },
+    {
+     "poly": [
+      [
+       -73.59,
+       141.41
+      ],
+      [
+       -65.39,
+       141.14
+      ],
+      [
+       -64.85,
+       157.43
+      ],
+      [
+       -73.05,
+       157.7
+      ]
+     ],
+     "nock": [
+      [
+       -69.49,
+       141.28
+      ],
+      [
+       -68.95,
+       157.57
+      ]
+     ],
+     "nockhojd": 4.6,
+     "takfot": 2.5,
+     "slag": "sadel",
+     "anvandning": "bostad"
+    }
+   ],
+   "entre": [
+    -78.34,
+    142.35
+   ],
+   "port": null,
+   "anm": "Ligger utanför ortofotot (det slutar vid z = 140). Avläst ur kartans kontur och översiktsfotot: två gavlar mot norr med indragen entrésida mellan. Konturen har samma mått som nr 6 och taket är därför delat på samma sätt. Mittdelens nock är kortare än polygonen: taket är valmat i ändarna. Går inte att se om det har fått solceller efter 2022."
+  },
+  {
+   "nr": 6,
+   "typ": "C",
+   "sakerhet": "hög",
+   "fasad": "benvit till ljusbeige",
+   "hex": "#DDD9CC",
+   "vindskivor": "vit",
+   "tak": "#C58F84",
+   "platsfel": null,
+   "delar": [
+    {
+     "poly": [
+      [
+       -46.43,
+       106.71
+      ],
+      [
+       -34.75,
+       113.67
+      ],
+      [
+       -47.81,
+       135.57
+      ],
+      [
+       -59.49,
+       128.61
+      ]
+     ],
+     "nock": [
+      [
+       -44.07,
+       115.92
+      ],
+      [
+       -50.31,
+       126.4
+      ]
+     ],
+     "nockhojd": 5.95,
+     "takfot": 2.5,
+     "slag": "sadel",
+     "anvandning": "bostad",
+     "valmad": true
+    },
+    {
+     "poly": [
+      [
+       -46.9,
+       106.31
+      ],
+      [
+       -32.98,
+       114.61
+      ],
+      [
+       -37.11,
+       121.52
+      ],
+      [
+       -51.02,
+       113.23
+      ]
+     ],
+     "nock": [
+      [
+       -48.97,
+       109.79
+      ],
+      [
+       -35.06,
+       118.09
+      ]
+     ],
+     "nockhojd": 4.6,
+     "takfot": 2.5,
+     "slag": "sadel",
+     "anvandning": "bostad"
+    },
+    {
+     "poly": [
+      [
+       -55.74,
+       121.53
+      ],
+      [
+       -41.91,
+       129.78
+      ],
+      [
+       -46.06,
+       136.74
+      ],
+      [
+       -59.89,
+       128.49
+      ]
+     ],
+     "nock": [
+      [
+       -57.81,
+       125.01
+      ],
+      [
+       -43.98,
+       133.26
+      ]
+     ],
+     "nockhojd": 4.6,
+     "takfot": 2.5,
+     "slag": "sadel",
+     "anvandning": "bostad"
+    }
+   ],
+   "entre": [
+    -52.82,
+    117.82
+   ],
+   "port": null,
+   "skorsten": [
+    {
+     "x": -49.81,
+     "z": 120.18,
+     "slag": "huv",
+     "farg": "svart"
+    },
+    {
+     "x": -41.72,
+     "z": 113.25,
+     "slag": "huv",
+     "farg": "svart"
+    }
+   ],
+   "solceller": [
+    {
+     "poly": [
+      [
+       -43.65,
+       116.29
+      ],
+      [
+       -40.98,
+       117.87
+      ],
+      [
+       -41.39,
+       118.56
+      ],
+      [
+       -39.85,
+       119.48
+      ],
+      [
+       -44.71,
+       127.64
+      ],
+      [
+       -46.26,
+       126.72
+      ],
+      [
+       -46.92,
+       127.84
+      ],
+      [
+       -49.59,
+       126.25
+      ]
+     ]
+    }
+   ],
+   "anm": "H-formad enplansbyggnad: mittdel med valmad nock och en sadeltaksflygel i var ände. Mittdelens nock är kortare än polygonen (valmat). Solceller på mittdelens sydöstra takfall (poly i världskoordinater). Entré mitt på västra långsidan med gång från gården."
+  },
+  {
+   "nr": 8,
+   "typ": "A",
+   "sakerhet": "medel",
+   "fasad": "ljusgrå, varm ton",
+   "hex": "#D8D4CF",
+   "vindskivor": "vit",
+   "tak": "#CB968C",
+   "platsfel": null,
+   "garage": {
+    "slag": "carport",
+    "X0": -4.0,
+    "Z0": -10.1,
+    "Z1": -0.4,
+    "tak": "sadel",
+    "forskjuten": -0.8
+   },
+   "kupaBak": {
+    "X0": 1.7,
+    "X1": 5.8
+   },
+   "utbyggnadBak": null,
+   "tillbyggt": [
+    {
+     "poly": [
+      [
+       -0.4,
+       -10.6
+      ],
+      [
+       5.95,
+       -10.6
+      ],
+      [
+       5.95,
+       -14.65
+      ],
+      [
+       -0.4,
+       -14.65
+      ]
+     ],
+     "slag": "uterum",
+     "tak": "skiva",
+     "hojd": 2.4
+    },
+    {
+     "poly": [
+      [
+       -2.6,
+       -10.2
+      ],
+      [
+       -0.7,
+       -10.2
+      ],
+      [
+       -0.7,
+       -12.0
+      ],
+      [
+       -2.6,
+       -12.0
+      ]
+     ],
+     "slag": "altantak",
+     "tak": "skiva",
+     "hojd": 2.3
+    }
+   ],
+   "takfonster": [],
+   "skorsten": [
+    {
+     "X": 0.5,
+     "Z": -1.1,
+     "slag": "huv",
+     "farg": "röd"
+    }
+   ],
+   "solceller": [],
+   "anm": "Garagedelens front syns inte i de nya fotona. I ortofotot syns vita stolpar eller smala väggbitar med mörkt emellan och ingen hel vit port: troligen carport (säkerhet låg). Bakväggen är stängd och grå. Uterummet bak har ljust genomsiktligt tak, vit stomme, låg bröstning och breda fönster. Fasaden är gråbeige.",
+   "fasadlasning": {
+    "synlig": [
+     "bak"
+    ],
+    "oppningar": [
+     {
+      "vagg": "kupa",
+      "slag": "fönster",
+      "beskrivning": "två lufter utan spröjs, vita foder",
+      "X": 3.6,
+      "y": 4.0,
+      "b": 2.1,
+      "h": 0.95
+     },
+     {
+      "vagg": "bak",
+      "slag": "fönster",
+      "beskrivning": "ett smalt fönster utan spröjs vid sidan av uterummet",
+      "X": 8.0,
+      "y": 0.95,
+      "b": 0.9,
+      "h": 1.1
+     }
+    ],
+    "detaljer": [
+     "kupans hörn har breda vita knutar"
+    ]
+   }
+  },
+  {
+   "nr": 10,
+   "typ": "A",
+   "sakerhet": "medel",
+   "fasad": "vit",
+   "hex": "#EFEFEB",
+   "vindskivor": "vit",
+   "tak": "#CD9990",
+   "platsfel": null,
+   "garage": {
+    "slag": "carport",
+    "X0": -4.15,
+    "Z0": -10.1,
+    "Z1": 0.0,
+    "tak": "sadel",
+    "forskjuten": -0.4
+   },
+   "kupaBak": {
+    "X0": 1.4,
+    "X1": 5.4
+   },
+   "utbyggnadBak": null,
+   "tillbyggt": [],
+   "takfonster": [],
+   "skorsten": [
+    {
+     "X": 0.5,
+     "Z": -1.1,
+     "slag": "huv",
+     "farg": "röd"
+    }
+   ],
+   "solceller": [],
+   "anm": "Vit enligt boende. Under garagetakets framkant syns i ortofotot ljus markbeläggning i stället för en vit port (nr 14 har en tydlig vit port): troligen öppen carport (säkerhet låg). Bakväggen är vit och sluten. Brett köksfönster i utbyggnaden som på nr 66. Uteplats under takutsprånget vid X 7,3-9,6.",
+   "fasadlasning": {
+    "synlig": [
+     "bak",
+     "gavel-vänster",
+     "fram"
+    ],
+    "oppningar": [
+     {
+      "vagg": "kupa",
+      "slag": "fönster",
+      "beskrivning": "ett enda brett fönster, mörkt, utan spröjs",
+      "X": 3.8,
+      "y": 4.2,
+      "b": 2.4,
+      "h": 0.85
+     },
+     {
+      "vagg": "bak",
+      "slag": "fönster",
+      "beskrivning": "stort fönster",
+      "X": 1.4,
+      "y": 0.8,
+      "b": 1.2,
+      "h": 1.3
+     },
+     {
+      "vagg": "bak",
+      "slag": "altandörr",
+      "beskrivning": "dubbla smala glasdörrar mellan två stora fönster",
+      "X": 2.9,
+      "y": 0.1,
+      "b": 1.2,
+      "h": 2.0
+     },
+     {
+      "vagg": "bak",
+      "slag": "fönster",
+      "beskrivning": "stort fönster",
+      "X": 4.4,
+      "y": 0.8,
+      "b": 1.2,
+      "h": 1.3
+     },
+     {
+      "vagg": "bak",
+      "slag": "fönster",
+      "beskrivning": "litet liggande fönster under mörk markis",
+      "X": 8.0,
+      "y": 1.3,
+      "b": 0.8,
+      "h": 0.45
+     },
+     {
+      "vagg": "gavel",
+      "slag": "fönster",
+      "beskrivning": "övervåning, det bakre av två lika",
+      "Z": -6.1,
+      "y": 4.0,
+      "b": 0.8,
+      "h": 1.0
+     },
+     {
+      "vagg": "gavel",
+      "slag": "fönster",
+      "beskrivning": "övervåning, det främre av två lika",
+      "Z": -4.2,
+      "y": 4.0,
+      "b": 0.8,
+      "h": 1.0
+     },
+     {
+      "vagg": "gavel",
+      "slag": "fönster",
+      "beskrivning": "smalt stående fönster i markplan",
+      "Z": -5.1,
+      "y": 1.1,
+      "b": 0.5,
+      "h": 1.0
+     },
+     {
+      "vagg": "fram",
+      "slag": "fönster",
+      "beskrivning": "ett fönster med grå markis, bredvid frontespisen",
+      "X": 8.0,
+      "y": 0.9,
+      "b": 1.1,
+      "h": 1.2
+     }
+    ],
+    "detaljer": [
+     "grå markis över fönstret till vänster om frontespisen",
+     "mörk markis eller list längs bakväggen vid X 5,8-9,7"
+    ]
+   }
+  },
+  {
+   "nr": 12,
+   "typ": "B",
+   "sakerhet": "hög",
+   "fasad": "vit",
+   "hex": "#F2F2EE",
+   "vindskivor": "vit",
+   "tak": "#C79488",
+   "platsfel": null,
+   "delar": [
+    {
+     "poly": [
+      [
+       -9.96,
+       48.38
+      ],
+      [
+       -15.38,
+       57.67
+      ],
+      [
+       -32.7,
+       47.57
+      ],
+      [
+       -27.29,
+       38.28
+      ]
+     ],
+     "nock": [
+      [
+       -12.67,
+       53.03
+      ],
+      [
+       -30.0,
+       42.93
+      ]
+     ],
+     "nockhojd": 5.15,
+     "takfot": 2.5,
+     "slag": "sadel",
+     "anvandning": "bostad"
+    },
+    {
+     "poly": [
+      [
+       -15.31,
+       41.67
+      ],
+      [
+       -18.61,
+       47.33
+      ],
+      [
+       -27.73,
+       42.01
+      ],
+      [
+       -24.43,
+       36.35
+      ]
+     ],
+     "nock": [
+      [
+       -19.89,
+       39.0
+      ],
+      [
+       -23.19,
+       44.66
+      ]
+     ],
+     "nockhojd": 4.25,
+     "takfot": 2.5,
+     "slag": "sadel",
+     "anvandning": "carport"
+    },
+    {
+     "poly": [
+      [
+       -21.67,
+       49.89
+      ],
+      [
+       -24.77,
+       55.2
+      ],
+      [
+       -30.6,
+       51.8
+      ],
+      [
+       -27.5,
+       46.49
+      ]
+     ],
+     "nock": [
+      [
+       -24.56,
+       48.2
+      ],
+      [
+       -27.66,
+       53.52
+      ]
+     ],
+     "nockhojd": 4.25,
+     "takfot": 2.5,
+     "slag": "sadel",
+     "anvandning": "bostad"
+    },
+    {
+     "poly": [
+      [
+       -26.81,
+       38.55
+      ],
+      [
+       -30.46,
+       44.82
+      ],
+      [
+       -31.89,
+       43.99
+      ],
+      [
+       -28.24,
+       37.72
+      ]
+     ],
+     "nock": [
+      [
+       -28.63,
+       41.68
+      ],
+      [
+       -30.06,
+       40.85
+      ]
+     ],
+     "nockhojd": 4.3,
+     "takfot": 2.5,
+     "slag": "sadel",
+     "anvandning": "entré"
+    },
+    {
+     "poly": [
+      [
+       -7.54,
+       49.79
+      ],
+      [
+       -10.82,
+       55.41
+      ],
+      [
+       -13.67,
+       53.75
+      ],
+      [
+       -10.39,
+       48.13
+      ]
+     ],
+     "nock": [
+      [
+       -9.18,
+       52.6
+      ],
+      [
+       -12.03,
+       50.94
+      ]
+     ],
+     "nockhojd": 4.1,
+     "takfot": 2.5,
+     "slag": "sadel",
+     "anvandning": "bostad"
+    }
+   ],
+   "entre": [
+    -29.94,
+    42.52
+   ],
+   "port": null,
+   "skorsten": [
+    {
+     "x": -23.93,
+     "z": 48.11,
+     "slag": "rör",
+     "farg": "svart"
+    },
+    {
+     "x": -26.22,
+     "z": 47.06,
+     "slag": "huv",
+     "farg": "röd"
+    }
+   ],
+   "solceller": [],
+   "anm": "Vit enligt boende. Kartans kontur stämmer inte: huvudkroppen är cirka 20 m lång från gatan och bakåt, konturen slutar efter 13 m. Använd delarna här. Två gavlar mot gatan: huvudgaveln och en lägre, framskjuten gavel till vänster sedd från gatan, med indragen entré under dess högra del. Flygeln mot nr 14 är en öppen carport med vita stolpar i framkanten (bekräftat i foto 1). Skorstenen är ett fyrkantigt svart plåtrör, cirka 1,5 m över taket, med liten sockel. Fasadmåtten nedan är i husets eget system: X längs gatufasaden (0 vid x = -30, z = 47, växande mot nr 10), Z ut mot gatan.",
+   "lokaltSystem": {
+    "o": [
+     -30,
+     47
+    ],
+    "ex": [
+     -0.504,
+     0.864
+    ],
+    "ez": [
+     -0.864,
+     -0.504
+    ]
+   },
+   "entre-utformning": "Indragen under den framskjutna gavelns högra del, vit stolpe i hörnet, mörkt smalt glasparti vid dörren, plattgång rakt ut till gatan.",
+   "fasadlasning": {
+    "synlig": [
+     "fram",
+     "gavel-vänster",
+     "bak"
+    ],
+    "oppningar": [
+     {
+      "vagg": "utbygg",
+      "slag": "fönster",
+      "beskrivning": "litet kvadratiskt fönster i den framskjutna gaveln, utan spröjs",
+      "X": -6.8,
+      "y": 1.0,
+      "b": 0.8,
+      "h": 0.85
+     },
+     {
+      "vagg": "fram",
+      "slag": "fönster",
+      "beskrivning": "nästan kvadratiskt fönster i huvudgaveln, till höger om entrén",
+      "X": -1.2,
+      "y": 1.0,
+      "b": 0.85,
+      "h": 0.9
+     },
+     {
+      "vagg": "fram",
+      "slag": "fönster",
+      "beskrivning": "stående fönster i södra flygelns front (Z -1,9)",
+      "X": 2.4,
+      "y": 1.1,
+      "b": 0.7,
+      "h": 1.0
+     },
+     {
+      "vagg": "fram",
+      "slag": "altandörr",
+      "beskrivning": "bred ljus skjutdörr eller fönster i södra flygelns front (Z -1,9)",
+      "X": 3.4,
+      "y": 0.2,
+      "b": 0.9,
+      "h": 2.0
+     },
+     {
+      "vagg": "bak",
+      "slag": "fönster",
+      "beskrivning": "smalt högt fönster vid hörnet på bakre utbyggnaden (Z -20,8)",
+      "X": -3.9,
+      "y": 0.3,
+      "b": 0.4,
+      "h": 1.9
+     },
+     {
+      "vagg": "bak",
+      "slag": "fönster",
+      "beskrivning": "smalt högt fönster vid andra hörnet på bakre utbyggnaden (Z -20,8)",
+      "X": -7.6,
+      "y": 0.3,
+      "b": 0.4,
+      "h": 1.9
+     },
+     {
+      "vagg": "bak",
+      "slag": "altandörr",
+      "beskrivning": "inglasad eller öppen uteplats under huvudtaket, mörk med rutnät, vit stolpe i hörnet",
+      "X": -1.0,
+      "y": 0.1,
+      "b": 2.8,
+      "h": 2.1
+     },
+     {
+      "vagg": "bak",
+      "slag": "fönster",
+      "beskrivning": "nästan kvadratiskt fönster i södra flygelns baksida (Z -8,1)",
+      "X": 2.2,
+      "y": 1.0,
+      "b": 0.9,
+      "h": 1.1
+     }
+    ],
+    "detaljer": [
+     "låg vit mur eller plank från huvudgavelns södra hörn mot häcken, framför gården vid södra flygeln",
+     "två låga breda fönster högt upp på långsidan mot nr 14",
+     "norra flygelns (carportens) bakvägg är sluten och vit"
+    ]
+   }
+  },
+  {
+   "nr": 14,
+   "typ": "A",
+   "sakerhet": "hög",
+   "fasad": "blekgul",
+   "hex": "#E4DDB9",
+   "vindskivor": "vit",
+   "tak": "#D89F91",
+   "platsfel": {
+    "dX": 0.0,
+    "dZ": -0.8,
+    "grader": 0.0
+   },
+   "garage": {
+    "slag": "garage",
+    "X0": -5.0,
+    "Z0": -10.2,
+    "Z1": -0.1,
+    "tak": "sadel",
+    "forskjuten": -0.5
+   },
+   "kupaBak": {
+    "X0": 1.65,
+    "X1": 6.65
+   },
+   "utbyggnadBak": null,
+   "tillbyggt": [
+    {
+     "poly": [
+      [
+       -0.5,
+       -10.6
+      ],
+      [
+       6.05,
+       -10.6
+      ],
+      [
+       6.05,
+       -14.15
+      ],
+      [
+       -0.5,
+       -14.15
+      ]
+     ],
+     "slag": "uterum",
+     "tak": "glas",
+     "hojd": 2.4
+    }
+   ],
+   "takfonster": [
+    {
+     "sida": "gata",
+     "X": 5.7,
+     "Z": -2.0,
+     "antal": 1
+    }
+   ],
+   "skorsten": [
+    {
+     "X": 0.4,
+     "Z": -1.1,
+     "slag": "huv",
+     "farg": "röd"
+    },
+    {
+     "X": 0.95,
+     "Z": -1.1,
+     "slag": "huv",
+     "farg": "röd"
+    }
+   ],
+   "solceller": [],
+   "anm": "platsfel gäller mot ortofotot: flytta huset 0,8 m bort från gatan (dZ -0,8 i husramen); måtten här gäller efter flytten. Foto 4 pekar åt samma håll, översiktsfotot visar inget tydligt fel. Garaget är cirka 0,9 m bredare än på nr 66 och har vit port. Köksutbyggnaden är en karnap, se fältet karnap.",
+   "karnap": {
+    "poly": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.9
+     ],
+     [
+      0.8,
+      2.9
+     ],
+     [
+      3.4,
+      2.9
+     ],
+     [
+      4.2,
+      1.9
+     ],
+     [
+      4.2,
+      0.0
+     ]
+    ],
+    "takfot": 2.3,
+    "taknock": 2.9,
+    "tak": "tegel",
+    "anm": "Tre sidor: bred front och två sneda sidor. Eget lågt valmat tegeltak med plan överkant under frontespisens vita gavel. Ersätter den raka köksutbyggnaden på nr 66."
+   },
+   "entre-utformning": "Indragen bredvid karnapen under frontespisen, vit stolpe i takets ytterhörn vid X 6,3. Själva dörren syns inte.",
+   "fasadlasning": {
+    "synlig": [
+     "fram",
+     "bak",
+     "gavel-vänster"
+    ],
+    "oppningar": [
+     {
+      "vagg": "utbygg",
+      "slag": "fönster",
+      "beskrivning": "karnapens front, två tvåluftsfönster med spröjs bredvid varandra, centrum för det ena",
+      "X": 1.5,
+      "y": 0.95,
+      "b": 0.95,
+      "h": 1.15
+     },
+     {
+      "vagg": "utbygg",
+      "slag": "fönster",
+      "beskrivning": "karnapens front, det andra tvåluftsfönstret med spröjs",
+      "X": 2.7,
+      "y": 0.95,
+      "b": 0.95,
+      "h": 1.15
+     },
+     {
+      "vagg": "utbygg",
+      "slag": "fönster",
+      "beskrivning": "smalt fönster med spröjs i karnapens sneda sida mot garaget (den andra sidan är troligen likadan)",
+      "X": 0.4,
+      "y": 0.95,
+      "b": 0.5,
+      "h": 1.15
+     },
+     {
+      "vagg": "fram",
+      "slag": "fönster",
+      "beskrivning": "tvåluftsfönster med spröjs till vänster om frontespisen, sett från gatan",
+      "X": 8.0,
+      "y": 0.95,
+      "b": 1.0,
+      "h": 1.15
+     },
+     {
+      "vagg": "garage",
+      "slag": "port",
+      "beskrivning": "bred vit port",
+      "X": -2.8,
+      "y": 0.0,
+      "b": 2.5,
+      "h": 2.1
+     },
+     {
+      "vagg": "garage",
+      "slag": "dörr",
+      "beskrivning": "vit dörr i garagets bakvägg",
+      "X": -3.3,
+      "y": 0.0,
+      "b": 0.9,
+      "h": 2.0
+     },
+     {
+      "vagg": "kupa",
+      "slag": "fönster",
+      "beskrivning": "tre lufter i rad med spröjs, vita foder",
+      "X": 4.3,
+      "y": 4.1,
+      "b": 3.1,
+      "h": 0.85
+     },
+     {
+      "vagg": "bak",
+      "slag": "fönster",
+      "beskrivning": "två lufter med spröjs bredvid uterummet",
+      "X": 8.0,
+      "y": 1.2,
+      "b": 2.1,
+      "h": 1.1
+     },
+     {
+      "vagg": "gavel",
+      "slag": "fönster",
+      "beskrivning": "övervåning, det bakre av två lika, spröjs 2 x 2",
+      "Z": -6.0,
+      "y": 3.9,
+      "b": 0.8,
+      "h": 1.0
+     },
+     {
+      "vagg": "gavel",
+      "slag": "fönster",
+      "beskrivning": "övervåning, det främre av två lika, spröjs 2 x 2",
+      "Z": -4.2,
+      "y": 3.9,
+      "b": 0.8,
+      "h": 1.0
+     },
+     {
+      "vagg": "gavel",
+      "slag": "fönster",
+      "beskrivning": "litet smalt fönster i markplan",
+      "Z": -5.1,
+      "y": 1.4,
+      "b": 0.4,
+      "h": 0.6
+     }
+    ],
+    "detaljer": [
+     "alla fönster har spröjs",
+     "frontespisens gavel är slät utan fönster",
+     "vit stolpe under frontespisens ytterhörn vid entrén",
+     "uterummets front är glas med låg blekgul bröstning på ena halvan"
+    ]
+   }
+  },
+  {
+   "nr": 70,
+   "typ": "A",
+   "sakerhet": "hög",
+   "fasad": "vit, svagt grå",
+   "hex": "#E6E5E0",
+   "vindskivor": "vit",
+   "tak": "#C0938C",
+   "platsfel": null,
+   "garage": {
+    "slag": "garage",
+    "X0": -4.0,
+    "Z0": -9.7,
+    "Z1": 0.4,
+    "tak": "sadel",
+    "forskjuten": 0.0
+   },
+   "kupaBak": null,
+   "utbyggnadBak": null,
+   "tillbyggt": [
+    {
+     "poly": [
+      [
+       -0.3,
+       -10.6
+      ],
+      [
+       6.2,
+       -10.6
+      ],
+      [
+       6.2,
+       -15.0
+      ],
+      [
+       -0.3,
+       -15.0
+      ]
+     ],
+     "slag": "altantak",
+     "tak": "skiva",
+     "hojd": 2.4
+    },
+    {
+     "poly": [
+      [
+       6.2,
+       -10.6
+      ],
+      [
+       9.4,
+       -10.6
+      ],
+      [
+       9.4,
+       -12.4
+      ],
+      [
+       6.2,
+       -12.4
+      ]
+     ],
+     "slag": "altantak",
+     "tak": "skiva",
+     "hojd": 2.4
+    }
+   ],
+   "takfonster": [
+    {
+     "sida": "bak",
+     "X": 3.7,
+     "Z": -8.2,
+     "antal": 2
+    },
+    {
+     "sida": "gata",
+     "X": 5.8,
+     "Z": -2.2,
+     "antal": 1
+    }
+   ],
+   "skorsten": [
+    {
+     "X": 1.1,
+     "Z": -1.2,
+     "slag": "huv",
+     "farg": "röd"
+    }
+   ],
+   "solceller": [],
+   "anm": "Ingen takkupa bak, i stället två takfönster bredvid varandra. Garage med bred vit port (bekräftat i foto 3 och 4) och ett smalt stående träpanelfält mellan porten och huset. Sidan mot nr 68 är en sluten vit vägg. Frontespisen sitter 0,3-0,5 m längre från garaget än på nr 66 (ortofotot och foto 4). Framför köksutbyggnaden en liten gräsyta med kantsten och en klotklippt buske.",
+   "entre-utformning": "Under frontespisens överhäng bredvid köksutbyggnaden, vit stolpe i takets ytterhörn vid X 6,2, plattlagt golv ut till gatan. Dörren ligger i skugga och syns inte tydligt.",
+   "fasadlasning": {
+    "synlig": [
+     "fram"
+    ],
+    "oppningar": [
+     {
+      "vagg": "utbygg",
+      "slag": "fönster",
+      "beskrivning": "brett köksfönster med tre lufter i rad, mörka glas, inga spröjsar syns",
+      "X": 2.15,
+      "y": 1.2,
+      "b": 3.1,
+      "h": 0.95
+     },
+     {
+      "vagg": "garage",
+      "slag": "port",
+      "beskrivning": "bred vit port med liggande fält och handtag mitt på",
+      "X": -2.3,
+      "y": 0.0,
+      "b": 2.5,
+      "h": 2.1
+     },
+     {
+      "vagg": "fram",
+      "slag": "fönster",
+      "beskrivning": "fönster vid sidan av frontespisen, delvis skymt av taket",
+      "X": 8.1,
+      "y": 1.2,
+      "b": 0.9,
+      "h": 1.0
+     }
+    ],
+    "detaljer": [
+     "frontespisens gavel är slät utan fönster",
+     "takfönstret mot gatan har mörkt glas",
+     "stuprör i hörnet mellan garage och köksutbyggnad"
+    ]
+   }
+  }
+ ],
+ "tomter": [
+  {
+   "nr": 2,
+   "ytor": [
+    {
+     "poly": [
+      [
+       -97,
+       118.5
+      ],
+      [
+       -94,
+       120.6
+      ],
+      [
+       -87.5,
+       121.3
+      ],
+      [
+       -82.7,
+       127.4
+      ],
+      [
+       -84,
+       132.6
+      ],
+      [
+       -82.5,
+       136.7
+      ],
+      [
+       -80,
+       139.8
+      ],
+      [
+       -98,
+       139.8
+      ]
+     ],
+     "slag": "gräs"
+    },
+    {
+     "poly": [
+      [
+       -97,
+       95.2
+      ],
+      [
+       -93.5,
+       95
+      ],
+      [
+       -82,
+       94.7
+      ],
+      [
+       -79.3,
+       90
+      ],
+      [
+       -78.4,
+       87
+      ],
+      [
+       -71.9,
+       87
+      ],
+      [
+       -71.7,
+       94.2
+      ],
+      [
+       -69.5,
+       95.3
+      ],
+      [
+       -65,
+       96
+      ],
+      [
+       -62.3,
+       98.8
+      ],
+      [
+       -65.3,
+       104
+      ],
+      [
+       -67.4,
+       104.4
+      ],
+      [
+       -70.9,
+       105.3
+      ],
+      [
+       -97.3,
+       105.9
+      ]
+     ],
+     "slag": "asfalt"
+    },
+    {
+     "poly": [
+      [
+       -70.9,
+       105.3
+      ],
+      [
+       -67.4,
+       104.4
+      ],
+      [
+       -64.6,
+       109.5
+      ],
+      [
+       -66.6,
+       115.5
+      ],
+      [
+       -69.7,
+       122.2
+      ],
+      [
+       -74,
+       127
+      ],
+      [
+       -72.1,
+       132.6
+      ],
+      [
+       -73.8,
+       137.1
+      ],
+      [
+       -76.4,
+       139.8
+      ],
+      [
+       -79.8,
+       139.8
+      ],
+      [
+       -82.6,
+       136.6
+      ],
+      [
+       -84,
+       132.6
+      ],
+      [
+       -82.6,
+       127.5
+      ],
+      [
+       -87.4,
+       121.5
+      ],
+      [
+       -80.1,
+       120.6
+      ],
+      [
+       -80.1,
+       118
+      ],
+      [
+       -71,
+       117.6
+      ]
+     ],
+     "slag": "asfalt"
+    },
+    {
+     "poly": [
+      [
+       -93.7,
+       90
+      ],
+      [
+       -79.3,
+       90
+      ],
+      [
+       -82,
+       94.7
+      ],
+      [
+       -93.5,
+       95
+      ]
+     ],
+     "slag": "grus"
+    },
+    {
+     "poly": [
+      [
+       -95,
+       118.4
+      ],
+      [
+       -89,
+       118.2
+      ],
+      [
+       -88.9,
+       120.2
+      ],
+      [
+       -94,
+       120.5
+      ]
+     ],
+     "slag": "platta"
+    },
+    {
+     "poly": [
+      [
+       -83.4,
+       123.1
+      ],
+      [
+       -75,
+       122.7
+      ],
+      [
+       -77.1,
+       126.3
+      ],
+      [
+       -78.8,
+       126.8
+      ],
+      [
+       -81.2,
+       126.3
+      ]
+     ],
+     "slag": "rabatt"
+    },
+    {
+     "poly": [
+      [
+       -80.1,
+       132.6
+      ],
+      [
+       -79.5,
+       131.2
+      ],
+      [
+       -78.2,
+       130.7
+      ],
+      [
+       -76.9,
+       131.2
+      ],
+      [
+       -76.3,
+       132.6
+      ],
+      [
+       -76.9,
+       134
+      ],
+      [
+       -78.2,
+       134.5
+      ],
+      [
+       -79.5,
+       134
+      ]
+     ],
+     "slag": "rabatt"
+    }
+   ],
+   "hackar": [],
+   "staket": [
+    {
+     "linje": [
+      [
+       -106.9,
+       101.2
+      ],
+      [
+       -106.9,
+       95
+      ],
+      [
+       -100.2,
+       88
+      ],
+      [
+       -99.6,
+       87.7
+      ]
+     ],
+     "hojd": 1.0,
+     "slag": "trä",
+     "farg": "#B9B4A6"
+    },
+    {
+     "linje": [
+      [
+       -95.6,
+       87.5
+      ],
+      [
+       -92.2,
+       87
+      ],
+      [
+       -78.3,
+       87
+      ]
+     ],
+     "hojd": 0.9,
+     "slag": "trä",
+     "farg": "#6E6257"
+    }
+   ],
+   "trad": [
+    {
+     "x": -102,
+     "z": 112,
+     "kronradie": 2.8,
+     "hojd": 7,
+     "slag": "lövträd"
+    },
+    {
+     "x": -102.5,
+     "z": 117.5,
+     "kronradie": 3,
+     "hojd": 7,
+     "slag": "lövträd"
+    },
+    {
+     "x": -101,
+     "z": 125,
+     "kronradie": 3,
+     "hojd": 7,
+     "slag": "lövträd"
+    },
+    {
+     "x": -101.5,
+     "z": 132,
+     "kronradie": 3,
+     "hojd": 7,
+     "slag": "lövträd"
+    },
+    {
+     "x": -101,
+     "z": 137.5,
+     "kronradie": 3,
+     "hojd": 7,
+     "slag": "lövträd"
+    }
+   ],
+   "buskar": [],
+   "bodar": [
+    {
+     "poly": [
+      [
+       -62.2,
+       98.6
+      ],
+      [
+       -52.5,
+       104.2
+      ],
+      [
+       -55.7,
+       109.5
+      ],
+      [
+       -65.3,
+       103.9
+      ]
+     ],
+     "nock": [
+      [
+       -63.7,
+       101.2
+      ],
+      [
+       -54.1,
+       106.9
+      ]
+     ],
+     "nockhojd": 3.9,
+     "tak": "tegel",
+     "hojd": 2.4,
+     "farg": "#D6D7CC"
+    },
+    {
+     "poly": [
+      [
+       -72.2,
+       126.4
+      ],
+      [
+       -66.8,
+       126.4
+      ],
+      [
+       -66.7,
+       133.0
+      ],
+      [
+       -71.7,
+       133.0
+      ]
+     ],
+     "nock": [
+      [
+       -69.4,
+       126.4
+      ],
+      [
+       -69.2,
+       133.0
+      ]
+     ],
+     "nockhojd": 3.2,
+     "tak": "platt",
+     "hojd": 2.3,
+     "farg": "#DCE0BE",
+     "takfarg": "#EEF1F2"
+    }
+   ]
+  },
+  {
+   "nr": 4,
+   "ytor": [],
+   "hackar": [],
+   "staket": [],
+   "trad": [],
+   "buskar": [],
+   "bodar": []
+  },
+  {
+   "nr": 6,
+   "ytor": [
+    {
+     "poly": [
+      [
+       -71.4,
+       87
+      ],
+      [
+       -62.3,
+       86.6
+      ],
+      [
+       -57.8,
+       88.9
+      ],
+      [
+       -40.3,
+       100.8
+      ],
+      [
+       -23.4,
+       112.2
+      ],
+      [
+       -22.7,
+       116.2
+      ],
+      [
+       -35.5,
+       139.8
+      ],
+      [
+       -75.9,
+       139.8
+      ],
+      [
+       -73.5,
+       137
+      ],
+      [
+       -71.9,
+       132.6
+      ],
+      [
+       -73.9,
+       127
+      ],
+      [
+       -69.7,
+       122.2
+      ],
+      [
+       -66.5,
+       115.5
+      ],
+      [
+       -64.6,
+       109.6
+      ],
+      [
+       -65.4,
+       104
+      ],
+      [
+       -62.2,
+       98.7
+      ],
+      [
+       -65,
+       95.8
+      ],
+      [
+       -71.2,
+       94
+      ]
+     ],
+     "slag": "gräs"
+    },
+    {
+     "poly": [
+      [
+       -65.3,
+       109.2
+      ],
+      [
+       -53.2,
+       115.9
+      ],
+      [
+       -54.4,
+       118.4
+      ],
+      [
+       -66.4,
+       112.0
+      ]
+     ],
+     "slag": "asfalt"
+    },
+    {
+     "poly": [
+      [
+       -51.7,
+       112.42
+      ],
+      [
+       -50.15,
+       113.34
+      ],
+      [
+       -51.95,
+       116.34
+      ],
+      [
+       -53.49,
+       115.42
+      ]
+     ],
+     "slag": "platta"
+    },
+    {
+     "poly": [
+      [
+       -54.98,
+       117.91
+      ],
+      [
+       -53.43,
+       118.84
+      ],
+      [
+       -55.48,
+       122.27
+      ],
+      [
+       -57.03,
+       121.35
+      ]
+     ],
+     "slag": "platta"
+    },
+    {
+     "poly": [
+      [
+       -38.76,
+       120.59
+      ],
+      [
+       -37.39,
+       121.41
+      ],
+      [
+       -40.46,
+       126.57
+      ],
+      [
+       -41.84,
+       125.75
+      ]
+     ],
+     "slag": "platta"
+    },
+    {
+     "poly": [
+      [
+       -44.9,
+       105.3
+      ],
+      [
+       -33.21,
+       112.26
+      ],
+      [
+       -34.24,
+       113.98
+      ],
+      [
+       -45.92,
+       107.01
+      ]
+     ],
+     "slag": "trä"
+    }
+   ],
+   "hackar": [],
+   "staket": [
+    {
+     "linje": [
+      [
+       -71.7,
+       94.2
+      ],
+      [
+       -71.7,
+       86.8
+      ],
+      [
+       -62.3,
+       86.4
+      ],
+      [
+       -57.7,
+       88.6
+      ],
+      [
+       -40.3,
+       100.6
+      ],
+      [
+       -23.4,
+       111.9
+      ],
+      [
+       -22.6,
+       116.1
+      ],
+      [
+       -34.5,
+       137.9
+      ]
+     ],
+     "hojd": 0.9,
+     "slag": "trä",
+     "farg": "#6E6257"
+    }
+   ],
+   "trad": [
+    {
+     "x": -62.8,
+     "z": 137.4,
+     "kronradie": 3.5,
+     "hojd": 17,
+     "slag": "tall"
+    },
+    {
+     "x": -59.0,
+     "z": 149.0,
+     "kronradie": 3.5,
+     "hojd": 11,
+     "slag": "lövträd"
+    },
+    {
+     "x": -27.5,
+     "z": 114.0,
+     "kronradie": 1.2,
+     "hojd": 3,
+     "slag": "lövträd"
+    }
+   ],
+   "buskar": [],
+   "bodar": []
+  },
+  {
+   "nr": 8,
+   "ytor": [
+    {
+     "poly": [
+      [
+       -54.1,
+       75.9
+      ],
+      [
+       -50.9,
+       76.9
+      ],
+      [
+       -51.7,
+       77.9
+      ],
+      [
+       -51.2,
+       78.3
+      ],
+      [
+       -52.9,
+       81.3
+      ],
+      [
+       -53.4,
+       82.4
+      ],
+      [
+       -55.2,
+       81.0
+      ],
+      [
+       -56.6,
+       80.5
+      ]
+     ],
+     "slag": "gräs"
+    },
+    {
+     "poly": [
+      [
+       -43.3,
+       69.97
+      ],
+      [
+       -45.26,
+       73.27
+      ],
+      [
+       -48.27,
+       72.09
+      ],
+      [
+       -50.9,
+       76.58
+      ],
+      [
+       -54.26,
+       74.61
+      ],
+      [
+       -49.6,
+       66.25
+      ]
+     ],
+     "slag": "marksten"
+    },
+    {
+     "poly": [
+      [
+       -57.3,
+       80.9
+      ],
+      [
+       -55.2,
+       81.0
+      ],
+      [
+       -53.4,
+       82.4
+      ],
+      [
+       -51.8,
+       82.6
+      ],
+      [
+       -42.6,
+       87.6
+      ],
+      [
+       -43.6,
+       89.2
+      ],
+      [
+       -49,
+       86.6
+      ],
+      [
+       -55.6,
+       83.7
+      ]
+     ],
+     "slag": "grus"
+    },
+    {
+     "poly": [
+      [
+       -51.2,
+       71.6
+      ],
+      [
+       -52.38,
+       74.55
+      ],
+      [
+       -54.02,
+       73.6
+      ],
+      [
+       -52.59,
+       70.95
+      ]
+     ],
+     "slag": "rabatt"
+    }
+   ],
+   "hackar": [
+    {
+     "linje": [
+      [
+       -54.55,
+       75.71
+      ],
+      [
+       -57.18,
+       80.2
+      ]
+     ],
+     "hojd": 1.2,
+     "bredd": 1.0,
+     "vintergron": false
+    },
+    {
+     "linje": [
+      [
+       -55.91,
+       84.74
+      ],
+      [
+       -50.21,
+       88.34
+      ]
+     ],
+     "hojd": 1.2,
+     "bredd": 1.3,
+     "vintergron": false
+    },
+    {
+     "linje": [
+      [
+       -50.28,
+       88.42
+      ],
+      [
+       -45.28,
+       91.71
+      ],
+      [
+       -40.28,
+       95.22
+      ],
+      [
+       -35.28,
+       98.42
+      ],
+      [
+       -30.29,
+       101.91
+      ],
+      [
+       -25.29,
+       105.41
+      ],
+      [
+       -21.59,
+       108.01
+      ]
+     ],
+     "hojd": 2.4,
+     "bredd": 2.6,
+     "vintergron": false
+    },
+    {
+     "linje": [
+      [
+       -33.4,
+       75.97
+      ],
+      [
+       -24.1,
+       81.37
+      ],
+      [
+       -15.9,
+       86.17
+      ],
+      [
+       -9.7,
+       89.58
+      ]
+     ],
+     "hojd": 1.8,
+     "bredd": 2.0,
+     "vintergron": false
+    },
+    {
+     "linje": [
+      [
+       -20.9,
+       107.7
+      ],
+      [
+       -15.35,
+       101.6
+      ],
+      [
+       -10.65,
+       94.9
+      ],
+      [
+       -6.6,
+       88.6
+      ]
+     ],
+     "hojd": 1.8,
+     "bredd": 2.3,
+     "vintergron": false
+    }
+   ],
+   "staket": [
+    {
+     "linje": [
+      [
+       -43.7,
+       90.6
+      ],
+      [
+       -42.1,
+       87.9
+      ]
+     ],
+     "hojd": 1.7,
+     "slag": "plank",
+     "farg": "#CBBBA0"
+    }
+   ],
+   "trad": [
+    {
+     "x": -16.2,
+     "z": 93.9,
+     "kronradie": 2.8,
+     "hojd": 4,
+     "slag": "lövträd"
+    },
+    {
+     "x": -25.0,
+     "z": 100.8,
+     "kronradie": 3.0,
+     "hojd": 5,
+     "slag": "lövträd"
+    },
+    {
+     "x": -20.0,
+     "z": 103.4,
+     "kronradie": 2.6,
+     "hojd": 5,
+     "slag": "lövträd"
+    },
+    {
+     "x": -11.5,
+     "z": 90.9,
+     "kronradie": 1.4,
+     "hojd": 3,
+     "slag": "lövträd"
+    },
+    {
+     "x": -17.2,
+     "z": 98.2,
+     "kronradie": 2.2,
+     "hojd": 4,
+     "slag": "lövträd"
+    }
+   ],
+   "buskar": [
+    {
+     "x": -52.9,
+     "z": 72.8,
+     "radie": 1.0,
+     "hojd": 1.0,
+     "farg": "grön"
+    },
+    {
+     "x": -52.45,
+     "z": 77.06,
+     "radie": 0.8,
+     "hojd": 1.1,
+     "farg": "silver"
+    },
+    {
+     "x": -52.9,
+     "z": 78.7,
+     "radie": 0.8,
+     "hojd": 0.9,
+     "farg": "grön"
+    },
+    {
+     "x": -53.6,
+     "z": 81.4,
+     "radie": 0.7,
+     "hojd": 0.8,
+     "farg": "grön"
+    }
+   ],
+   "bodar": []
+  },
+  {
+   "nr": 10,
+   "ytor": [
+    {
+     "poly": [
+      [
+       -42.7,
+       58.7
+      ],
+      [
+       -41.27,
+       59.42
+      ],
+      [
+       -39.23,
+       58.29
+      ],
+      [
+       -37.4,
+       55.77
+      ],
+      [
+       -33.71,
+       53.41
+      ],
+      [
+       -38.12,
+       50.84
+      ]
+     ],
+     "slag": "gräs"
+    },
+    {
+     "poly": [
+      [
+       -43.01,
+       70.14
+      ],
+      [
+       -40.82,
+       66.39
+      ],
+      [
+       -43.75,
+       64.46
+      ],
+      [
+       -47.37,
+       62.34
+      ],
+      [
+       -49.6,
+       66.25
+      ]
+     ],
+     "slag": "marksten"
+    },
+    {
+     "poly": [
+      [
+       -45.02,
+       58.5
+      ],
+      [
+       -44.52,
+       57.64
+      ],
+      [
+       -41.37,
+       59.59
+      ],
+      [
+       -40.4,
+       59.12
+      ],
+      [
+       -41.31,
+       60.67
+      ]
+     ],
+     "slag": "platta"
+    },
+    {
+     "poly": [
+      [
+       -31.86,
+       69.88
+      ],
+      [
+       -29.59,
+       66.0
+      ],
+      [
+       -26.74,
+       67.66
+      ],
+      [
+       -29.01,
+       71.55
+      ]
+     ],
+     "slag": "platta"
+    },
+    {
+     "poly": [
+      [
+       -44.04,
+       64.17
+      ],
+      [
+       -41.93,
+       60.54
+      ],
+      [
+       -45.03,
+       58.73
+      ],
+      [
+       -47.15,
+       62.35
+      ]
+     ],
+     "slag": "rabatt"
+    }
+   ],
+   "hackar": [
+    {
+     "linje": [
+      [
+       -43.7,
+       57.4
+      ],
+      [
+       -39.3,
+       50.4
+      ]
+     ],
+     "hojd": 1.1,
+     "bredd": 1.5,
+     "vintergron": false
+    },
+    {
+     "linje": [
+      [
+       -39.2,
+       50.2
+      ],
+      [
+       -35.8,
+       52
+      ],
+      [
+       -29.5,
+       55.4
+      ],
+      [
+       -23.6,
+       59.4
+      ],
+      [
+       -19.5,
+       62
+      ],
+      [
+       -12.8,
+       65.8
+      ],
+      [
+       -4.7,
+       70.4
+      ],
+      [
+       1.2,
+       73.4
+      ]
+     ],
+     "hojd": 1.8,
+     "bredd": 2.0,
+     "vintergron": false
+    },
+    {
+     "linje": [
+      [
+       -6.63,
+       87.35
+      ],
+      [
+       -1.73,
+       78.74
+      ],
+      [
+       1.88,
+       72.94
+      ]
+     ],
+     "hojd": 1.8,
+     "bredd": 2.6,
+     "vintergron": false
+    }
+   ],
+   "staket": [],
+   "trad": [
+    {
+     "x": -8.1,
+     "z": 78.9,
+     "kronradie": 2.7,
+     "hojd": 3.2,
+     "slag": "lövträd"
+    },
+    {
+     "x": -11.5,
+     "z": 70.5,
+     "kronradie": 2.6,
+     "hojd": 4.5,
+     "slag": "frukt"
+    }
+   ],
+   "buskar": [
+    {
+     "x": -43.7,
+     "z": 61.59,
+     "radie": 0.9,
+     "hojd": 0.9,
+     "farg": "silver"
+    }
+   ],
+   "bodar": [
+    {
+     "poly": [
+      [
+       -11.3,
+       81.2
+      ],
+      [
+       -8.2,
+       82.8
+      ],
+      [
+       -9.7,
+       85.6
+      ],
+      [
+       -12.9,
+       83.8
+      ]
+     ],
+     "tak": "svart",
+     "hojd": 2.4,
+     "farg": "#D8D8D4"
+    }
+   ]
+  },
+  {
+   "nr": 12,
+   "ytor": [
+    {
+     "poly": [
+      [
+       -31.6,
+       42.75
+      ],
+      [
+       -30.9,
+       44.4
+      ],
+      [
+       -32.1,
+       46.9
+      ],
+      [
+       -34.5,
+       51.0
+      ],
+      [
+       -38.9,
+       49.3
+      ],
+      [
+       -37.75,
+       47.15
+      ],
+      [
+       -34.36,
+       40.98
+      ]
+     ],
+     "slag": "gräs"
+    },
+    {
+     "poly": [
+      [
+       -24.14,
+       37.66
+      ],
+      [
+       -25.26,
+       39.46
+      ],
+      [
+       -31.48,
+       35.83
+      ],
+      [
+       -30.36,
+       34.02
+      ]
+     ],
+     "slag": "marksten"
+    },
+    {
+     "poly": [
+      [
+       -27.93,
+       37.9
+      ],
+      [
+       -31.3,
+       43.67
+      ],
+      [
+       -31.6,
+       43.5
+      ],
+      [
+       -31.68,
+       42.54
+      ],
+      [
+       -34.62,
+       40.83
+      ],
+      [
+       -33.66,
+       39.19
+      ],
+      [
+       -30.9,
+       40.8
+      ],
+      [
+       -28.88,
+       37.34
+      ]
+     ],
+     "slag": "platta"
+    },
+    {
+     "poly": [
+      [
+       -24.4,
+       55.0
+      ],
+      [
+       -12.7,
+       61.5
+      ],
+      [
+       -9.6,
+       56.1
+      ],
+      [
+       -21.3,
+       49.5
+      ]
+     ],
+     "slag": "trä"
+    },
+    {
+     "poly": [
+      [
+       -28.88,
+       37.34
+      ],
+      [
+       -30.85,
+       40.71
+      ],
+      [
+       -33.36,
+       39.25
+      ],
+      [
+       -31.39,
+       35.88
+      ]
+     ],
+     "slag": "rabatt"
+    }
+   ],
+   "hackar": [
+    {
+     "linje": [
+      [
+       -13.2,
+       42.2
+      ],
+      [
+       -6.5,
+       46.2
+      ],
+      [
+       -1.9,
+       49
+      ],
+      [
+       4,
+       52.3
+      ],
+      [
+       10.2,
+       55.8
+      ]
+     ],
+     "hojd": 1.8,
+     "bredd": 2.0,
+     "vintergron": false
+    },
+    {
+     "linje": [
+      [
+       2.79,
+       71.45
+      ],
+      [
+       7.69,
+       62.86
+      ],
+      [
+       10.99,
+       56.86
+      ]
+     ],
+     "hojd": 1.8,
+     "bredd": 2.4,
+     "vintergron": false
+    }
+   ],
+   "staket": [
+    {
+     "linje": [
+      [
+       -32.2,
+       46.95
+      ],
+      [
+       -34.6,
+       51.25
+      ]
+     ],
+     "hojd": 0.9,
+     "slag": "mur",
+     "farg": "#F0F0EC"
+    }
+   ],
+   "trad": [
+    {
+     "x": 5.7,
+     "z": 57.8,
+     "kronradie": 3.0,
+     "hojd": 5,
+     "slag": "lövträd"
+    },
+    {
+     "x": -6.8,
+     "z": 64.2,
+     "kronradie": 2.2,
+     "hojd": 4,
+     "slag": "lövträd"
+    }
+   ],
+   "buskar": [
+    {
+     "x": -31.02,
+     "z": 38.42,
+     "radie": 1.5,
+     "hojd": 1.4,
+     "farg": "grön"
+    },
+    {
+     "x": -26.8,
+     "z": 54.42,
+     "radie": 0.7,
+     "hojd": 1.2,
+     "farg": "grön"
+    },
+    {
+     "x": -29.24,
+     "z": 54.04,
+     "radie": 1.0,
+     "hojd": 1.4,
+     "farg": "gulgrön"
+    }
+   ],
+   "bodar": [
+    {
+     "poly": [
+      [
+       0.0,
+       61.8
+      ],
+      [
+       3.2,
+       63.5
+      ],
+      [
+       1.5,
+       67.3
+      ],
+      [
+       -1.5,
+       65.7
+      ]
+     ],
+     "tak": "svart",
+     "hojd": 2.4,
+     "farg": "#E4E4E0"
+    }
+   ]
+  },
+  {
+   "nr": 14,
+   "ytor": [
+    {
+     "poly": [
+      [
+       -24.14,
+       37.66
+      ],
+      [
+       -23.44,
+       36.45
+      ],
+      [
+       -29.65,
+       32.81
+      ],
+      [
+       -30.36,
+       34.02
+      ]
+     ],
+     "slag": "asfalt"
+    },
+    {
+     "poly": [
+      [
+       -23.21,
+       36.46
+      ],
+      [
+       -20.59,
+       31.98
+      ],
+      [
+       -22.66,
+       30.76
+      ],
+      [
+       -23.35,
+       29.78
+      ],
+      [
+       -24.28,
+       29.58
+      ],
+      [
+       -26.84,
+       28.2
+      ],
+      [
+       -29.51,
+       32.77
+      ]
+     ],
+     "slag": "marksten"
+    },
+    {
+     "poly": [
+      [
+       -24.6,
+       24.18
+      ],
+      [
+       -23.69,
+       22.63
+      ],
+      [
+       -20.93,
+       24.24
+      ],
+      [
+       -19.18,
+       25.61
+      ],
+      [
+       -20.07,
+       26.94
+      ],
+      [
+       -21.89,
+       25.88
+      ]
+     ],
+     "slag": "platta"
+    },
+    {
+     "poly": [
+      [
+       -8.72,
+       31.5
+      ],
+      [
+       -6.8,
+       28.22
+      ],
+      [
+       -3.7,
+       30.04
+      ],
+      [
+       -5.62,
+       33.32
+      ]
+     ],
+     "slag": "trä"
+    },
+    {
+     "poly": [
+      [
+       -26.92,
+       28.15
+      ],
+      [
+       -24.6,
+       24.18
+      ],
+      [
+       -20.68,
+       26.59
+      ],
+      [
+       -21.48,
+       27.17
+      ],
+      [
+       -23.96,
+       29.42
+      ]
+     ],
+     "slag": "rabatt"
+    },
+    {
+     "poly": [
+      [
+       -23.69,
+       22.63
+      ],
+      [
+       -20.25,
+       16.9
+      ],
+      [
+       -19.0,
+       17.6
+      ],
+      [
+       -19.4,
+       20.5
+      ],
+      [
+       -18.9,
+       23.0
+      ],
+      [
+       -19.2,
+       25.25
+      ]
+     ],
+     "slag": "rabatt"
+    }
+   ],
+   "hackar": [
+    {
+     "linje": [
+      [
+       -22.5,
+       22.3
+      ],
+      [
+       -20.9,
+       20
+      ],
+      [
+       -19.9,
+       16.9
+      ]
+     ],
+     "hojd": 1.5,
+     "bredd": 2.0,
+     "vintergron": false
+    },
+    {
+     "linje": [
+      [
+       -19.9,
+       17.3
+      ],
+      [
+       -14.7,
+       18.9
+      ],
+      [
+       -10.4,
+       21.2
+      ],
+      [
+       -5.7,
+       23.6
+      ],
+      [
+       -2.4,
+       24.9
+      ],
+      [
+       2.2,
+       27.4
+      ],
+      [
+       9.5,
+       31.2
+      ],
+      [
+       15.6,
+       36.0
+      ]
+     ],
+     "hojd": 1.1,
+     "bredd": 1.3,
+     "vintergron": false
+    },
+    {
+     "linje": [
+      [
+       11.9,
+       56.2
+      ],
+      [
+       16.3,
+       48.6
+      ],
+      [
+       18.5,
+       45.2
+      ]
+     ],
+     "hojd": 1.8,
+     "bredd": 2.0,
+     "vintergron": false
+    }
+   ],
+   "staket": [
+    {
+     "linje": [
+      [
+       -6.41,
+       28.34
+      ],
+      [
+       -3.73,
+       29.91
+      ]
+     ],
+     "hojd": 1.1,
+     "slag": "plank",
+     "farg": "#EDEDE8"
+    }
+   ],
+   "trad": [
+    {
+     "x": -24.3,
+     "z": 26.6,
+     "kronradie": 1.0,
+     "hojd": 2.5,
+     "slag": "tuja"
+    },
+    {
+     "x": -2.9,
+     "z": 43.1,
+     "kronradie": 2.1,
+     "hojd": 3.5,
+     "slag": "frukt"
+    },
+    {
+     "x": 0.3,
+     "z": 48.3,
+     "kronradie": 2.0,
+     "hojd": 4,
+     "slag": "lövträd"
+    },
+    {
+     "x": 5.1,
+     "z": 50.0,
+     "kronradie": 2.2,
+     "hojd": 4.5,
+     "slag": "lövträd"
+    },
+    {
+     "x": 10.2,
+     "z": 48.6,
+     "kronradie": 2.9,
+     "hojd": 6,
+     "slag": "lövträd"
+    },
+    {
+     "x": 12.1,
+     "z": 43.2,
+     "kronradie": 2.3,
+     "hojd": 6,
+     "slag": "lövträd"
+    },
+    {
+     "x": 6.6,
+     "z": 33.1,
+     "kronradie": 2.2,
+     "hojd": 4.5,
+     "slag": "lövträd"
+    },
+    {
+     "x": 11.8,
+     "z": 37.2,
+     "kronradie": 3.0,
+     "hojd": 5.5,
+     "slag": "lövträd"
+    },
+    {
+     "x": 17.4,
+     "z": 42.8,
+     "kronradie": 2.4,
+     "hojd": 4.5,
+     "slag": "lövträd"
+    }
+   ],
+   "buskar": [
+    {
+     "x": -25.0,
+     "z": 25.9,
+     "radie": 0.8,
+     "hojd": 0.9,
+     "farg": "grön"
+    },
+    {
+     "x": -23.6,
+     "z": 25.8,
+     "radie": 0.7,
+     "hojd": 0.8,
+     "farg": "grön"
+    },
+    {
+     "x": -20.0,
+     "z": 23.5,
+     "radie": 1.1,
+     "hojd": 2.0,
+     "farg": "grön"
+    }
+   ],
+   "bodar": []
+  },
+  {
+   "nr": 70,
+   "ytor": [
+    {
+     "poly": [
+      [
+       -62.45,
+       64.24
+      ],
+      [
+       -64.46,
+       67.93
+      ],
+      [
+       -61.83,
+       69.37
+      ],
+      [
+       -59.17,
+       66.38
+      ]
+     ],
+     "slag": "gräs"
+    },
+    {
+     "poly": [
+      [
+       -64.99,
+       62.85
+      ],
+      [
+       -62.55,
+       64.15
+      ],
+      [
+       -59.1,
+       66.4
+      ],
+      [
+       -57.28,
+       63.76
+      ],
+      [
+       -55.36,
+       60.25
+      ],
+      [
+       -60.1,
+       57.35
+      ],
+      [
+       -64.2,
+       55.3
+      ],
+      [
+       -67.7,
+       54.9
+      ],
+      [
+       -70.3,
+       55.6
+      ],
+      [
+       -63.16,
+       59.5
+      ]
+     ],
+     "slag": "marksten"
+    },
+    {
+     "poly": [
+      [
+       -63.29,
+       68.91
+      ],
+      [
+       -64.1,
+       70.4
+      ],
+      [
+       -62.13,
+       71.37
+      ],
+      [
+       -61.49,
+       70.0
+      ]
+     ],
+     "slag": "platta"
+    },
+    {
+     "poly": [
+      [
+       -66.82,
+       70.17
+      ],
+      [
+       -68.5,
+       73.01
+      ],
+      [
+       -66.8,
+       74.28
+      ],
+      [
+       -65.2,
+       72.2
+      ]
+     ],
+     "slag": "platta"
+    },
+    {
+     "poly": [
+      [
+       -82.72,
+       64.44
+      ],
+      [
+       -83.2,
+       65.31
+      ],
+      [
+       -68.64,
+       73.28
+      ],
+      [
+       -68.16,
+       72.4
+      ]
+     ],
+     "slag": "platta"
+    },
+    {
+     "poly": [
+      [
+       -77.98,
+       55.75
+      ],
+      [
+       -82.72,
+       64.44
+      ],
+      [
+       -82.2,
+       64.72
+      ],
+      [
+       -77.45,
+       56.04
+      ]
+     ],
+     "slag": "platta"
+    },
+    {
+     "poly": [
+      [
+       -77.31,
+       55.78
+      ],
+      [
+       -82.15,
+       64.64
+      ],
+      [
+       -78.29,
+       66.75
+      ],
+      [
+       -73.44,
+       57.89
+      ]
+     ],
+     "slag": "trä"
+    },
+    {
+     "poly": [
+      [
+       -64.1,
+       70.4
+      ],
+      [
+       -66.99,
+       74.64
+      ],
+      [
+       -65.2,
+       74.7
+      ],
+      [
+       -62.1,
+       71.5
+      ]
+     ],
+     "slag": "rabatt"
+    }
+   ],
+   "hackar": [
+    {
+     "linje": [
+      [
+       -99.1,
+       76.9
+      ],
+      [
+       -70.5,
+       76.9
+      ],
+      [
+       -66.8,
+       75.3
+      ]
+     ],
+     "hojd": 2.2,
+     "bredd": 1.5,
+     "vintergron": true
+    },
+    {
+     "linje": [
+      [
+       -99.1,
+       71.8
+      ],
+      [
+       -99.1,
+       76.9
+      ]
+     ],
+     "hojd": 2.4,
+     "bredd": 1.4,
+     "vintergron": true
+    },
+    {
+     "linje": [
+      [
+       -99,
+       56
+      ],
+      [
+       -88,
+       55.9
+      ],
+      [
+       -78,
+       54.6
+      ],
+      [
+       -72,
+       53.6
+      ],
+      [
+       -65.0,
+       54.1
+      ],
+      [
+       -59.8,
+       56.6
+      ],
+      [
+       -54.7,
+       59.0
+      ]
+     ],
+     "hojd": 1.6,
+     "bredd": 1.5,
+     "vintergron": false
+    }
+   ],
+   "staket": [],
+   "trad": [
+    {
+     "x": -98.4,
+     "z": 70.5,
+     "kronradie": 0.6,
+     "hojd": 2.0,
+     "slag": "tuja"
+    },
+    {
+     "x": -94.8,
+     "z": 61.2,
+     "kronradie": 1.2,
+     "hojd": 2.5,
+     "slag": "lövträd"
+    },
+    {
+     "x": -64.2,
+     "z": 71.4,
+     "kronradie": 0.5,
+     "hojd": 2.2,
+     "slag": "tuja"
+    }
+   ],
+   "buskar": [
+    {
+     "x": -88.6,
+     "z": 72.3,
+     "radie": 0.9,
+     "hojd": 1.2,
+     "farg": "grön"
+    },
+    {
+     "x": -82.7,
+     "z": 73.0,
+     "radie": 0.7,
+     "hojd": 1.0,
+     "farg": "grön"
+    },
+    {
+     "x": -64.8,
+     "z": 72.5,
+     "radie": 0.5,
+     "hojd": 1.0,
+     "farg": "grön"
+    },
+    {
+     "x": -64.3,
+     "z": 73.3,
+     "radie": 0.4,
+     "hojd": 0.9,
+     "farg": "grön"
+    },
+    {
+     "x": -66,
+     "z": 73.8,
+     "radie": 0.5,
+     "hojd": 1.1,
+     "farg": "grön"
+    },
+    {
+     "x": -61.0,
+     "z": 69.1,
+     "radie": 0.5,
+     "hojd": 0.7,
+     "farg": "grön"
+    },
+    {
+     "x": -63.9,
+     "z": 67.5,
+     "radie": 0.45,
+     "hojd": 0.9,
+     "farg": "grön"
+    }
+   ],
+   "bodar": [
+    {
+     "poly": [
+      [
+       -97.6,
+       57.2
+      ],
+      [
+       -94.7,
+       57.2
+      ],
+      [
+       -94.7,
+       59.8
+      ],
+      [
+       -97.6,
+       59.8
+      ]
+     ],
+     "tak": "svart",
+     "hojd": 2.3,
+     "farg": "#E0E0DC"
+    }
+   ]
+  }
+ ],
+ "gemensamt": {
+  "lyktstolpar": [
+   [
+    -92.0,
+    86.9
+   ],
+   [
+    -62.3,
+    86.3
+   ],
+   [
+    -46.8,
+    61.6
+   ],
+   [
+    -33.4,
+    38.6
+   ],
+   [
+    -39.8,
+    100.6
+   ],
+   [
+    -22.3,
+    115.8
+   ],
+   [
+    -84.1,
+    127.1
+   ],
+   [
+    -72.0,
+    136.1
+   ],
+   [
+    -61.6,
+    115.8
+   ]
+  ],
+  "trad": [],
+  "hackar": [],
+  "ytor": [
+   {
+    "poly": [
+     [
+      -113.5,
+      74.9
+     ],
+     [
+      -109.5,
+      77.6
+     ],
+     [
+      -99.5,
+      77.8
+     ],
+     [
+      -93,
+      77.9
+     ],
+     [
+      -90.6,
+      79.2
+     ],
+     [
+      -87,
+      79.3
+     ],
+     [
+      -84.8,
+      77.9
+     ],
+     [
+      -72,
+      77.6
+     ],
+     [
+      -68,
+      76.5
+     ],
+     [
+      -64.5,
+      74.4
+     ],
+     [
+      -62,
+      71.6
+     ],
+     [
+      -59.2,
+      67.5
+     ],
+     [
+      -53.3,
+      69.8
+     ],
+     [
+      -56.2,
+      75.5
+     ],
+     [
+      -58,
+      80
+     ],
+     [
+      -57.3,
+      82
+     ],
+     [
+      -56.4,
+      84.6
+     ],
+     [
+      -62.4,
+      86.3
+     ],
+     [
+      -71.9,
+      86.6
+     ],
+     [
+      -78.2,
+      86.8
+     ],
+     [
+      -85.2,
+      86.6
+     ],
+     [
+      -86.3,
+      85.4
+     ],
+     [
+      -90.2,
+      85.4
+     ],
+     [
+      -92.2,
+      86.7
+     ],
+     [
+      -100,
+      87.6
+     ],
+     [
+      -106.5,
+      88
+     ],
+     [
+      -109.8,
+      89.6
+     ],
+     [
+      -112.2,
+      92
+     ],
+     [
+      -113.6,
+      95.5
+     ]
+    ],
+    "slag": "asfalt"
+   },
+   {
+    "poly": [
+     [
+      -89.3,
+      79.3
+     ],
+     [
+      -87.9,
+      79.3
+     ],
+     [
+      -87.8,
+      85.4
+     ],
+     [
+      -89.1,
+      85.4
+     ]
+    ],
+    "slag": "platta"
+   },
+   {
+    "poly": [
+     [
+      -93,
+      77.9
+     ],
+     [
+      -90.6,
+      79.2
+     ],
+     [
+      -87,
+      79.3
+     ],
+     [
+      -84.8,
+      77.9
+     ]
+    ],
+    "slag": "marksten"
+   },
+   {
+    "poly": [
+     [
+      -92.2,
+      86.7
+     ],
+     [
+      -90.2,
+      85.4
+     ],
+     [
+      -86.3,
+      85.4
+     ],
+     [
+      -85.2,
+      86.6
+     ],
+     [
+      -88,
+      87
+     ]
+    ],
+    "slag": "marksten"
+   },
+   {
+    "poly": [
+     [
+      -56.4,
+      84.6
+     ],
+     [
+      -56.6,
+      85.2
+     ],
+     [
+      -51.3,
+      89.4
+     ],
+     [
+      -49.5,
+      90.7
+     ],
+     [
+      -41.2,
+      96.2
+     ],
+     [
+      -33,
+      102.1
+     ],
+     [
+      -30,
+      103.9
+     ],
+     [
+      -24,
+      108.3
+     ],
+     [
+      -20.7,
+      109.6
+     ],
+     [
+      -17.2,
+      107.7
+     ],
+     [
+      -15.6,
+      109.5
+     ],
+     [
+      -19.5,
+      116
+     ],
+     [
+      -22.4,
+      116
+     ],
+     [
+      -23.2,
+      111.8
+     ],
+     [
+      -33,
+      105.3
+     ],
+     [
+      -41.2,
+      99.7
+     ],
+     [
+      -49.5,
+      94.2
+     ],
+     [
+      -57.7,
+      88.5
+     ],
+     [
+      -62.2,
+      86.4
+     ]
+    ],
+    "slag": "asfalt"
+   },
+   {
+    "poly": [
+     [
+      -106.6,
+      95
+     ],
+     [
+      -100,
+      88
+     ],
+     [
+      -78.6,
+      87.3
+     ],
+     [
+      -79.2,
+      89.9
+     ],
+     [
+      -93.7,
+      90
+     ],
+     [
+      -93.5,
+      95
+     ],
+     [
+      -97,
+      95.2
+     ],
+     [
+      -97.3,
+      108
+     ],
+     [
+      -100,
+      107
+     ],
+     [
+      -99.5,
+      104
+     ],
+     [
+      -106.6,
+      101
+     ]
+    ],
+    "slag": "gräs"
+   }
+  ],
+  "lagningar": [
+   [
+    [
+     -86.4,
+     85.5
+    ],
+    [
+     -78.2,
+     86.1
+    ],
+    [
+     -78.2,
+     86.9
+    ],
+    [
+     -85.2,
+     86.7
+    ]
+   ]
+  ],
+  "ovrigt": [
+   "Lyktstolpar: de sex första är gatu- och gångvägsbelysning, cirka 6 m höga. (-92; 86,9), (-62,3; 86,3), (-46,8; 61,6), (-39,8; 100,6) och (-22,3; 115,8) är lästa ur skuggan i ortofotot. (-33,4; 38,6) framför nr 12 är inmätt i foto 1, 3 och 4 och översiktsfotot, står i kanten mot gatan mellan rabatten och plattgången, osäker på 0,7 m: ljus rak stolpe med ett enkelt litet armaturhuvud. De tre sista är låga gårdslyktor på nr 2-6, cirka 3 m.",
+   "Flaggstång, vit, cirka 11 m, mitt i den runda planteringen på gården (-78,6; 132,6).",
+   "Skylttavla, vit, cirka 3,7 m lång och 1 m hög, längs infartens södra kant från (-99,5; 87,9) till (-95,8; 87,9).",
+   "Övergångsställe med ljus plattsättning tvärs infarten vid x = -88,6. Gatan är avsmalnad där: bågformade klackar med kantsten på båda sidor.",
+   "Väjningslinje (hajtänder) vid x = -114,3 från z 76 till 83 mot Kungsgårdsvägen.",
+   "Brunnslock i gatan, runda och mörka: (-80,4; 83,7), (-79,2; 84,8), (-84; 84,7), (-73,6; 85,5), (-63,1; 83), (-62,9; 84,4). På gården: (-75,2; 100,9), (-76,8; 100,5).",
+   "Asfalten har mörkare längsgående skarvar i infarten, tydligast vid z 82-83 från x -107 till -64, och en 1-1,5 m bred rödbrunare remsa längs Rallarringens kanter mot tomterna. Inga skarpt avgränsade lagningar utöver den som är angiven (säkerhet låg).",
+   "Två ljusgrå elskåp intill varandra vid gatukanten framför nr 12, runt (-36; 42,7): ett lågt och brett (cirka 1,3 m brett, 1,1 m högt) och ett smalt och något högre närmast gångstigen.",
+   "Trafikskyltar på stolpe vid infarten, avlästa ur foto 4 (osäkra på 1-2 m): (-112,9; 76,2) vid korsningen samt (-90,6; 78,3) och (-91,3; 86,2) vid avsmalningens båda klackar. Bara de runda orangebruna baksidorna syns, vad som står på dem går inte att läsa.",
+   "Två unga, uppbundna träd i spetsen av gräsytan mitt emot nr 14, vid (-39; 22,5) och (-32,6; 23,5), cirka 3 m höga. De hör till ett annat område och står bara här.",
+   "Staketet längs gångvägen är lågt med liggande räcke och stolpar, av trä med två liggande bräder och stolpar, obehandlat gråljust (foto 4). Det går från gården runt gräsytan och vidare längs cykelvägen.",
+   "Den fristående längan (-59; 104) har öppen västra ände i översiktsfotot (cykelställ eller miljörum). Boden med vitt plåttak står på gården mellan nr 2, 4 och 6. Båda är lagda under nr 2. Bodens tak är av vit slät plåt med låg nock (se nock och nockhojd), \"platt\" är bara närmaste ord i formatet.",
+   "Häcken mellan nr 68 och 70 ligger under nr 70 och häcken mellan nr 14 och 16 under nr 14. Häck 8/10 ligger under nr 8, häck 10/12 under nr 10 och häck 12/14 under nr 12. Häcken mot gång- och cykelvägen är delad på nr 8, 10, 12 och 14. Häcken mellan 14 och 16 är låg och gles, mest enstaka buskar öster om x = 2.",
+   "Häckarna vid nr 8-14 var bruna utan löv i översiktsfotot från april, alltså lövhäckar. Häcken längs infarten vid nr 70 var mörkgrön, alltså vintergrön.",
+   "Ortofotots tak ligger förskjutna från marken med cirka (0,42; 0,14) m i x och z per meter höjd i det här området.",
+   "Marken stiger åt söder. Takens läge i foto 4 (från sydost) och översiktsfotot (från norr) ger ungefär samma höjd över nr 14: nr 12 +0,7 m, nr 10 +1,1 m, nr 8 +1,0 m, nr 70 +1,2 m, nr 2 +2 m. Osäkert på 0,4 m. Kontrollera mot höjdmodellen.",
+   "Tallen (-62,8; 137,4) och lövträdet (-59; 149) mellan nr 4 och nr 6 är placerade ur översiktsfotot och ortofotot, osäkra på 1,5 m. De ligger under nr 6."
+  ]
+ }
+}
