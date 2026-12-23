@@ -62,7 +62,7 @@ Utan server gäller listan "på den här enheten" och sparas i webbläsaren. Med
 
 | fält | |
 |---|---|
-| `id` | text, 1–40 tecken. Samma id en gång till ger ingen ny rad och ändrar inte den gamla, men svaret är som vanligt: spelet skickar igen när svaret kom bort |
+| `id` | 1–40 tecken: a till z, siffror, bindestreck och understreck, och först en bokstav eller siffra. Inget annat, för id klistras in i kommandon när en rad ska bort. Samma id en gång till ger ingen ny rad och ändrar inte den gamla, men svaret är som vanligt: spelet skickar igen när svaret kom bort |
 | `namn` | 0–14 tecken utan styrtecken, osynliga tecken och mellanslag i kanterna. Tomt = hemlig förare |
 | `forare` | `rav`, `alg`, `igelkott`, `skata`, `ekorre`, `gravling` |
 | `tid` | sekunder med högst tre decimaler |
@@ -70,7 +70,11 @@ Utan server gäller listan "på den här enheten" och sparas i webbläsaren. Med
 | `svarighet` | `lugn`, `lagom`, `vild`, eller `null` för den som körde ensam |
 | `hjalpratt` | sant eller falskt |
 
-Servern kan inte lita på det som skickas. Den måste själv kontrollera listans namn, alla fält ovan, att tiden är rimlig (varv minst 13,8 s, lopp minst 41,4 s, bullar minst 21,8 s, allt högst en timme; siffrorna skrivs ut av `node verktyg/toppprov.mjs` och ändras om banan gör det), att `nar` inte ligger i framtiden, och att det inte kommer fler än ungefär tio rader i minuten från samma håll. Den som bygger den behöver också kunna ta bort en rad, för namnen syns för hela gatan, och ska inte spara något mer om den som körde än raden själv.
+Servern kan inte lita på det som skickas. Den måste själv kontrollera listans namn, alla fält ovan, att tiden är rimlig, och att det inte kommer fler än ungefär tio rader i minuten från samma håll. Den som bygger den behöver också kunna ta bort en rad, för namnen syns för hela gatan, och ska inte spara något mer om den som körde än raden själv.
+
+- Tiden: spelet tar in varv från 13,8 s, lopp från 41,4 s och bullar från 21,7 s, och ingenting över en timme. Siffrorna skrivs ut av `node verktyg/toppprov.mjs` och ändras om banan gör det. Serverns egna gränser (`MINST` i `server/regler.mjs`) ligger strax under, så att en tid som spelet har visat aldrig nekas. `serverprov.mjs` säger till om de inte passar längre.
+- Ligger `nar` i framtiden går klockan fel i telefonen. Då sätter servern sin egen tid och tar in raden.
+- En rad som är borttagen kommer inte in igen. Den som skickar den får ett vanligt svar.
 
 Servern finns i `server/` och provas med `node verktyg/serverprov.mjs`. Hur den körs hemma på en Unraid står i [DRIFT.md](DRIFT.md).
 

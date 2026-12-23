@@ -65,7 +65,7 @@ async function topplista(fraga, svar, lista, hall) {
   const kvar = sparr(hall)
   if (kvar) throw nej(429, 'för många på kort tid', { 'Retry-After': String(kvar) })
   const text = await lasKropp(fraga)
-  svar.removeHeader('Connection')
+  if (svar.shouldKeepAlive) svar.removeHeader('Connection') // allt är läst, så anslutningen går att använda igen
   let v
   try { v = JSON.parse(text) } catch { throw nej(400, 'inte json') }
   const { rad, fel } = granska(lista, v)

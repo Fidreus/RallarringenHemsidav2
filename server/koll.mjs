@@ -47,7 +47,10 @@ const stoppad = ({ kod, h }) => (h['cf-mitigated'] ? 'Cloudflare vill att besök
 
 let start
 await steg('Startsidan svarar', async () => {
-  const s = await hamta('/'), html = s.kropp.toString()
+  let s = await hamta('/')
+  // Traefik släpper in sidan någon sekund efter att containern har startat. Fram till dess kommer ett av de här svaren
+  for (let i = 0; i < 4 && [404, 502, 503, 504].includes(s.kod); i++) { await new Promise((r) => setTimeout(r, 2500)); s = await hamta('/') }
+  const html = s.kropp.toString()
   if (kolla(s.kod === 200 && /<title>Rallarringen<\/title>/.test(html), 'Startsidan svarar', `${s.kod}. ${stoppad(s) || (s.h.location ? `Skickas vidare till ${s.h.location}. Det ligger en gammal regel kvar i Cloudflare eller Traefik` : 'det är inte rätt sida')}`)) start = { ...s, html }
 })
 if (!start) { console.log('\nStartsidan svarar inte som den ska, så resten är inte kollat.'); process.exit(1) }

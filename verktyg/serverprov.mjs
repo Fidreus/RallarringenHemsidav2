@@ -264,6 +264,8 @@ const PROV = {
     for (let i = 0; i < 3; i++) await new Promise((r) => { const f = request({ host: '127.0.0.1', port: s.port, path: '/api/topplista?lista=jul-varv', method: 'POST', agent, ...franNy() }, (v) => { portar.push(`${f.socket.localPort} ${v.statusCode}`); v.resume().on('end', r) }); f.end(JSON.stringify(rad(30 + i))) })
     agent.destroy()
     ok(new Set(portar).size === 1 && portar[0].endsWith(' 200'), 'tre hela rader går på samma anslutning')
+    const text = JSON.stringify(rad(40)), sista = await ratt(s, `POST /api/topplista?lista=jul-varv HTTP/1.1\r\nHost: x\r\nCF-Connecting-IP: 203.0.113.52\r\nConnection: close\r\nContent-Length: ${text.length}\r\n\r\n${text}`)
+    ok(sista.kod === 200 && /^connection: close\r$/im.test(sista.svar), 'och den som ber om att få lägga på får det bekräftat')
     const plats = skapaPlatser(2), a = plats('2001:db8:1:1'), b = plats('2001:db8:1:2')
     ok(a && b && !plats('2001:db8:1:3') && plats('1.2.3.4') && (a(), plats('2001:db8:1:1')) && !plats('2001:db8:1:1'), 'ett nät får bara ha så många anrop på gång samtidigt')
     await s.stoppa()
@@ -335,8 +337,9 @@ const PROV = {
     ok(k.status === 0 && !/^FEL/m.test(k.stdout) && (k.stdout.match(/^OK /gm) ?? []).length >= 12, `koll.mjs säger att allt är OK${k.status ? `\n${k.stdout}` : ''}`)
     ok((await Promise.all(LISTOR.map((l) => hamta(s, l)))).every((r) => !r.length), 'och skickar inte in någon tid')
     // Ett låtsas-Cloudflare framför, först rätt inställt och sedan fel
-    let hur = 'bra'
+    let hur = 'bra', borta = 0
     const moln = webbserver((fraga, svar) => {
+      if (borta && borta--) return svar.writeHead(404).end('404 page not found')
       fraga.pipe(request({ host: '127.0.0.1', port: s.port, path: fraga.url, method: fraga.method, headers: { ...fraga.headers, 'accept-encoding': 'identity' } }, async (r) => {
         const tung = /glb$/.test(fraga.url), h = { ...r.headers, 'cf-ray': 'prov-ARN', 'cf-cache-status': hur === 'bra' && tung ? 'HIT' : 'DYNAMIC' }
         let data = Buffer.concat(await r.toArray())
@@ -353,6 +356,10 @@ const PROV = {
     hur = 'fel'
     const daligt = await genom()
     ok(daligt.kod === 1 && ['Startsidan är precis', 'Modellen sparas en stund', 'Modellen sparas hos Cloudflare', 'Det går att skicka'].every((v) => daligt.fel.some((f) => f.includes(v))), 'genom ett fel inställt: inskjutet skript, för lång cache, ingen cache hos Cloudflare och stoppade tider syns alla')
+    // Direkt efter en start: Traefik svarar 404 en stund till
+    hur = 'bra'; borta = 2
+    const strax = await genom()
+    ok(strax.fel.length === 1 && /OK {4}Startsidan svarar/.test(strax.t), 'svarar Traefik 404 precis efter en start väntar provet och försöker igen')
     moln.closeAllConnections(); moln.close()
     // Hela adressen med https, med och utan www, så som genom Traefik innan DNS pekar hit
     const nyckel = join(mapp, 'nyckel.pem'), cert = join(mapp, 'cert.pem')
@@ -372,6 +379,29 @@ const PROV = {
     } else console.log('  --   openssl finns inte här, så provet med och utan www hoppas över')
     await s.stoppa()
     ok(spawnSync(process.execPath, [join(rot, 'server/koll.mjs'), `http://127.0.0.1:${s.port}`], { env: { ...process.env, DIST: dist } }).status === 1, 'och FEL när servern är nere')
+  },
+
+  /** docs/DRIFT.md följs av någon som kör kommandona precis som de står. Det som går att kontrollera utan Docker kollas här. */
+  async korboken() {
+    const las = (f) => readFileSync(join(rot, f), 'utf8'), text = las('docs/DRIFT.md'), compose = las('docker-compose.yml')
+    const block = [...text.matchAll(/^```(\w*)\n([\s\S]*?)\n```$/gm)], kommandon = block.filter((m) => !m[1] && /^(docker|curl|git|tar|for|mv|cp|ls|cat|grep|install|mkdir|chown|test|df|diff|echo|ip) /.test(m[2])).map((m) => m[2]), yaml = block.filter((m) => m[1] === 'yaml').map((m) => m[2]).join('\n')
+    const daliga = kommandon.filter((k) => k.includes('\n') || spawnSync('sh', ['-n', '-c', k]).status !== 0)
+    ok(kommandon.length > 60 && !daliga.length, daliga.join('; ') || `${kommandon.length} kommandon går att tolka, ett i varje ruta`)
+    ok(kommandon.filter((k) => / up -d/.test(k)).every((k) => k.endsWith('--wait')), 'varje start väntar tills containern är redo')
+    ok([...text.matchAll(/docker compose exec [^`\n]*/g)].filter(([k]) => / sida /.test(k)).every(([k]) => /^docker compose exec -T sida .*<\/dev\/null *$/.test(k)), 'och inget kommando i containern läser upp de som kommer efter')
+    const bort = kommandon.filter((k) => / bort /.test(k)).map((k) => k.split(' bort ')[1].replace(' </dev/null', '').split(' '))
+    ok(bort.length === 2 && bort.every((b) => idDuger(b.at(-1))) && !/bort --namn/.test(text), 'rader tas bort med id, aldrig med namnet')
+    const nat = (t) => [...t.matchAll(/[0-9a-f]+[.:][0-9a-f.:]*\/\d+/g)].map((m) => m[0]).filter((n) => !/^(192\.168|127\.)/.test(n)).sort().join()
+    ok(nat(yaml).split(',').length === 22 && nat(yaml) === nat(/SLAPP_IN:-[^}]*/.exec(compose)[0]), 'adresslistan är densamma i docker-compose.yml och i filen till Traefik')
+    ok(/rule: "Host\(`rallarringen\.se`\) \|\| Host\(`www\.rallarringen\.se`\)"/.test(yaml) && /Host\(`www\.\$\{DOMAN/.test(compose) && !/redirect/i.test(yaml + compose), 'både med och utan www visar sidan, och ingen skickar vidare')
+    // Traefiks inställningar är fulla av hemligheter. Kommandona i steg 3 får bara visa det som är känt
+    const salla = (sok, ord, in_) => spawnSync('sh', ['-c', kommandon.find((k) => k.includes(sok)).replace(/^docker .*? traefik \| /, '').replace(/ \/mnt\S+$/, '')], { input: in_, encoding: 'utf8' }).stdout.replace(/^\d+:/gm, '').split('\n').map((r) => r.trim()).filter(Boolean).join('|') === ord.join('|')
+    ok(salla('.Config.Cmd', ['--entrypoints.websecure.address=:443', '--providers.docker', '--certificatesresolvers.le.acme.dnschallenge.provider=cloudflare', '--certificatesresolvers.t.acme.tlschallenge=true'], `--entrypoints.websecure.address=:443
+--providers.docker\n--providers.redis.password=HEMLIGT\n--providers.http.headers.authorization=HEMLIGT\n--providers.docker.endpoint=tcp://a:HEMLIGT@b:1
+--certificatesresolvers.le.acme.dnschallenge.provider=cloudflare\n--certificatesresolvers.t.acme.tlschallenge=true\n--certificatesresolvers.t.acme.eab.hmacencoded=HEMLIGT\n--certificatesresolvers.t.acme.email=HEMLIGT\n`), 'startargumenten: inga hemligheter slinker med')
+    ok(salla('traefik.yml', ['entryPoints:', 'websecure: #', 'address: ":443', 'http:', 'headers:', 'dnsChallenge:', 'provider: cloudflare', 'tlsChallenge: {', 'users:'], `entryPoints:\n  websecure: # HEMLIGT\n    address: ":443" # HEMLIGT
+  http:\n    headers:\n      authorization: HEMLIGT\n      dnsChallenge:\n        provider: cloudflare\n      tlsChallenge: {}\n      email: HEMLIGT\n    address: "redis://a:HEMLIGT@b:1"\nusers:\n  - "admin:HEMLIGT"\n  - admin:HEMLIGT\nnyckel: |\n  HEMLIGT\n`), 'filen: inte där heller')
+    ok(salla('.Config.Env', ['TRAEFIK_CERTIFICATESRESOLVERS_CF_ACME_DNSCHALLENGE_PROVIDER=cloudflare', 'TRAEFIK_PROVIDERS_DOCKER'], `CF_DNS_API_TOKEN=HEMLIGT\nTRAEFIK_CERTIFICATESRESOLVERS_CF_ACME_DNSCHALLENGE_PROVIDER=cloudflare\nTRAEFIK_CERTIFICATESRESOLVERS_CF_ACME_EAB_HMACENCODED=HEMLIGT\nTRAEFIK_PROVIDERS_REDIS_PASSWORD=HEMLIGT\nTRAEFIK_PROVIDERS_DOCKER=HEMLIGT\n`), 'och inte i miljövariablerna')
   },
 
   /** Spelets egen klient mot den riktiga servern. */
