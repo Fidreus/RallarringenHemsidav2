@@ -69,9 +69,15 @@ function kollaLivet() {
   // Tomten går alltid att ropa på i jul, även när han inte syns
   const liv = (varld.liv?.foljbara ?? []).filter((f) => f.finns() || (f.id === 'tomte' && las().lage === 'jul' && varld!.liv!.tomte)).map(({ id, namn }) => ({ id, namn })), nu = las().liv
   if (liv.length !== nu.length || liv.some((f, i) => f.id !== nu[i].id)) satt({ liv })
+  if (livsstart && Date.now() > livsstart && liv.length) {
+    livsstart = 0
+    if (las().vy === 'hela' && las().laget === 'tur' && !useSpel.getState().oppet) valjVy('livet')
+  }
   if (visad && las().vy === 'livet') { const handelse = mening(visad); if (handelse !== las().handelse) satt({ handelse }) }
 }
 let klocka = 0
+/** När den första titten över gatan är slut och kameran letar upp det som händer. 0 = inte alls. Den som vill ha lugnt på skärmen slipper. */
+let livsstart = 0
 
 export function folj(id: FoljId) {
   satt({ vy: null, hus: null })
@@ -119,6 +125,7 @@ export async function starta(el: HTMLElement) {
     // Användaren kan ha bytt läge medan allt laddades.
     if (las().lage !== s.lage) void valjLage(las().lage)
     if (las().vy !== s.vy || las().hus !== s.hus) titta.gaTill(las().vy, las().hus)
+    if (adress.livsstart && nr === 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) livsstart = Date.now() + 8000
     clearInterval(klocka)
     klocka = window.setInterval(kollaLivet, 700)
     kollaLivet()
@@ -163,6 +170,7 @@ export async function valjLage(lage: Lage) {
 }
 
 export function valjVy(vy: VyId) {
+  livsstart = 0
   satt({ vy, hus: null, besked: hittaVy(vy, las().lage).namn })
   spara()
   titta?.gaTill(vy)

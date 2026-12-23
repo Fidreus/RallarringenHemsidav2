@@ -1,5 +1,5 @@
 // Provar gränssnittet i nio skärmstorlekar med en enfärgad bild i stället för 3D-världen. Klart på en halv minut.
-// node verktyg/ytprov.mjs [mapp för bilder] [rutor|blink]     Standard: .foto/yta och allt. Delarna kan köras samtidigt i var sin mapp.
+// node verktyg/ytprov.mjs [mapp för bilder] [rutor|start|blink]     Standard: .foto/yta och allt. Delarna kan köras samtidigt i var sin mapp.
 // Letar efter rutor som krockar, text som kapas, saker utanför skärmen och knappar som är för små för ett finger,
 // och kontrollerar att tangentbord, pilar och skärmläsartext gör det de säger.
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -44,8 +44,9 @@ const SLAG = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2:
 const las = await pw.chromium.launch(), fel = []
 let prov = 0
 const ok = (villkor, text) => { prov++; if (!villkor) { fel.push(text); console.log('FEL', text) } }
-async function oppna({ vag = '', ...o }) {
+async function oppna({ vag = '', dag, ...o }) {
   const s = await (await las.newContext({ locale: 'sv-SE', ...o })).newPage()
+  if (dag) await s.clock.setSystemTime(new Date(dag))
   s.setDefaultTimeout(8000)
   s.on('pageerror', (e) => ok(false, `kod: ${e.message}`))
   await s.route('**/*', (r) => {
@@ -124,6 +125,21 @@ if (gor('rutor')) {
   ok(l > 0.5 && l < 1.5, `ett kort tryck på pilen går ${l.toFixed(2)} m`)
   await s.context().close()
 }
+// Under julen går kameran över till "Livet på gatan" av sig själv, men inte för den som valt något annat
+if (gor('start')) await Promise.all([
+  ['jul', '', '2026-12-24T15:00', 'Livet på gatan', null], ['efter Knut', '', '2027-01-20T15:00', 'Hela gatan', null], ['sommar', '', '2027-07-01T15:00', 'Hela gatan', null],
+  ['jul, vald vy', '?vy=hela', '2026-12-24T15:00', 'Hela gatan', null], ['jul, dag vald', '?lage=dag', '2026-12-24T15:00', 'Hela gatan', null],
+  ['jul, rört bilden', '', '2026-12-24T15:00', undefined, (s) => s.mouse.click(640, 200)], ['jul, klickat Hela gatan', '', '2026-12-24T15:00', 'Hela gatan', (s) => s.getByRole('button', { name: 'Hela gatan' }).click()]
+].map(async ([n, vag, dag, vantat, gor]) => {
+  const s = await oppna({ vag, dag, viewport: { width: 1280, height: 720 } }), vy = () => s.evaluate(() => document.querySelector('.vyer [aria-pressed=true]')?.textContent)
+  ok(n.startsWith('jul, rört') || (await vy()) === 'Hela gatan', `${n}: börjar inte över hela gatan utan med ${await vy()}`)
+  await gor?.(s)
+  await s.waitForTimeout(10500)
+  ok((await vy()) === vantat, `start ${n}: ${await vy()} i stället för ${vantat}`)
+  if (vantat === 'Livet på gatan') ok(!new URL(s.url()).search && (await s.locator('.handelse').textContent()).length > 4, `start ${n}: adressen blev ${s.url()}`)
+  if (n === 'jul, klickat Hela gatan') ok(new URL(s.url()).search === '?vy=hela', `start ${n}: adressen blev ${s.url()}`)
+  await s.context().close()
+}))
 // "Kör gokart" blinkar till ibland, tills man har öppnat spelet
 if (gor('blink')) for (const [n, vag, o] of [['blink-dag', '?lage=dag', { viewport: { width: 1280, height: 720 } }], ['blink-jul', '?lage=jul', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) {
   const s = await oppna({ vag, deviceScaleFactor: 2, ...o }), kor = s.locator('.gor .kor')

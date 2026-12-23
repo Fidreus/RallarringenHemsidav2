@@ -20,6 +20,8 @@ const ord = location.hash.slice(1).toLowerCase().split('-'), nr = tal('hus') ?? 
 const sasong: Lage = document.documentElement.dataset.sasong === 'jul' ? 'jul' : 'dag'
 const lage = ettAv<Lage>('lage', ['dag', 'jul'], ord.includes('jul') ? 'jul' : ord.includes('dag') ? 'dag' : sasong)
 const vy = ettAv<VyId>('vy', VYER.map((v) => v.id), 'hela')
+/** Vyn man möts av. Under julen är det "Livet på gatan", efter en kort titt över hela gatan (livsstart, se styr.ts). */
+const standardvy = (l: Lage): VyId => (l === 'jul' && sasong === 'jul' ? 'livet' : 'hela')
 export const adress = {
   lage,
   /** Husnumret som kameran står framför. */
@@ -29,6 +31,8 @@ export const adress = {
   vy: hittaVy(vy, lage).id,
   /** Någon på gatan som kameran följer (varld/liv). */
   folj: FOLJ.find((f) => f === q.get('folj') || ord.includes(f)) ?? null,
+  /** Ingen har bett om något särskilt, så kameran går över till "Livet på gatan" av sig själv. */
+  livsstart: standardvy(lage) === 'livet' && !['vy', 'hus', 'folj', 'spel', 'kam', 'foto'].some((n) => q.has(n)) && !ord.some((o) => o && !['jul', 'dag'].includes(o)),
   kvalitet: ettAv<Kvalitetsval>('kvalitet', ['auto', 'lag', 'mellan', 'hog'], 'auto'),
   webgpu: q.has('webgpu'),
   /** För verktyg/foto.mjs. */
@@ -49,7 +53,7 @@ export function skrivAdress(v: { lage: Lage; vy: VyId | null; hus: number | null
   const n = new URLSearchParams(location.search)
   const satt = (namn: string, varde: string | null, standard: string) => (varde === null || varde === standard ? n.delete(namn) : n.set(namn, varde))
   satt('lage', v.lage, sasong)
-  satt('vy', v.vy, 'hela')
+  satt('vy', v.vy, standardvy(v.lage))
   satt('spel', v.spel ? 'gokart' : null, '')
   satt('folj', v.folj, '')
   satt('hus', v.hus ? String(v.hus) : null, '')
