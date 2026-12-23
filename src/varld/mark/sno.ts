@@ -1,9 +1,9 @@
 // Snön runt nr 66: en tjocklekskarta räknas ut en gång och används både av snötäcket (geometri) och av marken under.
-import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardNodeMaterial, RGFormat } from 'three/webgpu'
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, RGFormat } from 'three/webgpu'
 import { MATT } from '../hus/matt'
 import { SNOFARG, uSno } from '../miljo'
 import { slump } from '../slump'
-import { BILAR, HACK, KLOTBUSKE, STENBUMLINGAR } from '../tomt'
+import { BILAR, HACK, HUS68, KLOTBUSKE, STENBUMLINGAR } from '../tomt'
 import type { Kvalitet } from '../typer'
 import { textur } from '../texturer'
 import { T, brus, brusCpu, lut, upp, type Nod } from './brus'
@@ -11,7 +11,7 @@ import { HUSKROPPAR, NARA, STEN68, klamp, mjuk, sdHus, sdMur, sdPoly, sdRekt, sd
 import { markhojd } from './hojd'
 
 // Kartan är tätare mitt på: styckvis linjär väg från meter till uv.
-const KX = [NARA.x0, -9, 17, NARA.x1], UX = [0, 0.11, 0.89, 1], KZ = [NARA.z0, -1.5, 14, NARA.z1], UZ = [0, 0.13, 0.9, 1]
+const KX = [NARA.x0, -13, 19, NARA.x1], UX = [0, 0.07, 0.9, 1], KZ = [NARA.z0, -1.5, 20, NARA.z1], UZ = [0, 0.08, 0.98, 1]
 const vik = (v: number, k: number[], u: number[]) => { const i = v < k[1] ? 0 : v < k[2] ? 1 : 2; return u[i] + ((v - k[i]) / (k[i + 1] - k[i])) * (u[i + 1] - u[i]) }
 const vikNod = (v: Nod, k: number[], u: number[]): Nod => {
   const del = (i: number) => v.clamp(k[i], k[i + 1]).sub(k[i]).mul((u[i + 1] - u[i]) / (k[i + 1] - k[i]))
@@ -32,12 +32,14 @@ export const sdSkottat = (x: number, z: number) => Math.min(
 )
 const tak66 = (x: number, z: number) => Math.min(
   sdRekt(x, z, { x0: -MATT.gavelUtsprang, x1: MATT.bredd + MATT.gavelUtsprang, z0: -11.2, z1: MATT.takfotUtsprang }),
-  sdRekt(x, z, { x0: -0.77, x1: 7.09, z0: 0, z1: 3.21 }), sdRekt(x, z, { x0: -4.1, x1: 0, z0: -10.6, z1: 0.4 }))
+  sdRekt(x, z, { x0: -0.77, x1: 7.09, z0: 0, z1: 3.21 }), sdRekt(x, z, { x0: -4.1, x1: 0, z0: -10.6, z1: 0.4 }),
+  x < -3 ? sdPoly(x, z, HUS68.carport as unknown as Pt[]) : 9)
 
 const BILRUTA = [BILAR.model3, BILAR.modelY].map((c) => ({ x0: c.x - 0.95, x1: c.x + 0.95, z0: c.z - 2.35, z1: c.z + 2.35 }))
 /** Spår i sidled från gatans mitt. De två mittersta är mest körda. */
 const SPAR: [number, number, number][] = [[-1.95, 0.6, 0.17], [-0.62, 0.95, 0.24], [0.72, 1, 0.25], [2.15, 0.55, 0.17]]
-const spar = (l: number) => { let s = 0; for (const [c, v, b] of SPAR) { const d = (l - c) / b; s = Math.max(s, v * Math.exp(-d * d * d * d * 0.7)) } return s }
+/** `a` = läge längs gatan. Spåren är olika breda och vandrar lite i sidled. */
+const spar = (l: number, a: number) => { let s = 0; for (const [c, v, b] of SPAR) { const d = (l - c - 0.16 * (brusCpu(1, a, c * 7, 13) - 0.5)) / (b * (0.62 + 0.8 * brusCpu(0, a, c * 5 + 2, 12))); s = Math.max(s, v * Math.exp(-d * d * d * d * 0.7)) } return s }
 const DX = 107.2 / 131.0, DZ = 76.2 / 131.0
 
 /** Snötjocklek i meter och smutsighet 0..1 när uSno = 1. V, S, E = förberäknade avstånd (väg, skottat, tak). */
@@ -51,16 +53,16 @@ function tjocklek(x: number, z: number, V: number, S: number, E: number, H: numb
   if (kvar < 1) t = t * kvar + (1 - kvar) * Math.max(0, 0.013 * (b1 - 0.36) + 0.009 * (brusCpu(2, x * 2.2, z * 0.6, 5) - 0.5) + 0.004 * (b3 - 0.4))
   smuts = (1 - kvar) * 0.3
   const v0 = (s - 0.27) / 0.24
-  if (v0 < 3) t += (0.12 + 0.13 * (b2 - 0.4)) * Math.exp(-v0 * v0) * mjuk(-0.1, 0.3, V) * mjuk(-0.05, 0.05, s)
+  if (v0 < 3) t += (0.12 + 0.15 * (b2 - 0.4)) * Math.exp(-v0 * v0) * mjuk(-0.1, 0.3, V) * mjuk(-0.05, 0.05, s)
   // Gatan
   const kv = 1 - mjuk(-0.35, 0.02, V + 0.12 * (b2 - 0.5))
   if (kv > 0) {
     const sicksack = 0.5 * (brusCpu(0, x + z * 0.6, 3.3, 34) - 0.5)
-    const huvud = x > -9 ? spar(z - 10.25 + sicksack) : 0
+    const huvud = x > -9 ? spar(z - 10.25 + sicksack, x) : 0
     const snett = Math.abs((x + 15) * DZ - (z - 10.25) * DX)
-    const gren = z > 11 - 0 && snett < 3.4 ? spar((z - 10.25) * DX - (x + 15) * DZ + sicksack) : x < -9 ? spar((z - 10.25) * 0.83 - (x + 15) * 0.56 + sicksack) : 0
-    const kor = Math.max(huvud * mjuk(14, 13, z), gren), brott = brusCpu(1, x + 40, z * 1.7, 11) * 0.6 + b2 * 0.4
-    const rand = kor * mjuk(0.3, 0.62, brott + (kor - 0.75) * 0.35)
+    const gren = z > 11 - 0 && snett < 3.4 ? spar((z - 10.25) * DX - (x + 15) * DZ + sicksack, x + z) : x < -9 ? spar((z - 10.25) * 0.83 - (x + 15) * 0.56 + sicksack, x + z) : 0
+    const kor = Math.max(huvud * mjuk(14, 13, z), gren), brott = brusCpu(1, x + 40, z * 1.7, 11) * 0.4 + brusCpu(2, x * 0.7, z, 6.7) * 0.6
+    const rand = kor * mjuk(0.27, 0.6, brott + (kor - 0.75) * 0.3)
     // Packad snö med lös modd uppkastad bredvid spåren, bar asfalt i det mest körda
     const pack = 0.012 + 0.022 * b1 * b1 + 0.02 * Math.max(0, b2 - 0.42) + 0.004 * b3, modd = 0.014 * klamp(kor * 3) * (1 - kor) * b2
     const g = (pack + modd) * (1 - kor * 0.55) * (1 - rand) - 0.0012 * rand + 0.004 * b3 * b2 * rand
@@ -70,7 +72,7 @@ function tjocklek(x: number, z: number, V: number, S: number, E: number, H: numb
   // Plogvall, bruten vid infarter
   const vidMur = z > 5 && z < 8.5 && x > 0 && x < 13.6 ? 1 : 0, p = (V + (vidMur ? 0.3 : 0.1) + 0.25 * (b1 - 0.5)) / (vidMur ? 0.2 : 0.27)
   if (p > -2.6 && p < 2.6) {
-    const h = Math.exp(-p * p) * (0.1 + 0.2 * klamp(b2 * 1.5 - 0.25) + 0.03 * b3) * (vidMur ? 0.62 : 1) * mjuk(0.15, 0.75, S)
+    const h = Math.exp(-p * p) * (0.11 + 0.2 * klamp(b2 * 1.5 - 0.25) + 0.012 * b3) * (vidMur ? 0.62 : 1) * mjuk(0.15, 0.75, S)
     t += h
     if (h > 0.02) smuts = Math.max(smuts * 0.6, 0.12 + 0.3 * (b3 * 0.5 + b2 * 0.5) * klamp(-p + 0.9))
   }
@@ -122,14 +124,23 @@ function fotspar() {
 
 export interface Snokarta { tex: DataTexture; w: number; h: number; t: Float32Array; prov(x: number, z: number): number }
 
-export function skapaSnokarta(kval: Kvalitet): Snokarta {
-  const w = kval === 'hog' ? 1792 : kval === 'mellan' ? 1536 : 1024, h = w / 2
+/** Släpper fram webbläsaren när räkningen har hållit på för länge i ett svep. */
+function andningspaus(ms = 10) {
+  let t = performance.now()
+  return async () => { if (performance.now() - t > ms) { await new Promise((r) => setTimeout(r)); t = performance.now() } }
+}
+
+export async function skapaSnokarta(kval: Kvalitet): Promise<Snokarta> {
+  const w = kval === 'hog' ? 1792 : kval === 'mellan' ? 1344 : 896, h = (w * 4) / 7, paus = andningspaus()
   // Avståndsfält på 0,25 m
   const s = 0.25, fw = Math.round((NARA.x1 - NARA.x0) / s) + 2, fh = Math.round((NARA.z1 - NARA.z0) / s) + 2
   const F = [0, 1, 2, 3].map(() => new Float32Array(fw * fh))
-  for (let j = 0; j < fh; j++) for (let i = 0; i < fw; i++) {
-    const x = NARA.x0 + i * s, z = NARA.z0 + j * s, k = j * fw + i
-    F[0][k] = Math.min(6, sdVag(x, z)); F[1][k] = Math.min(6, sdSkottat(x, z)); F[2][k] = Math.min(6, tak66(x, z)); F[3][k] = Math.min(2, sdHus(x, z))
+  for (let j = 0; j < fh; j++) {
+    await paus()
+    for (let i = 0; i < fw; i++) {
+      const x = NARA.x0 + i * s, z = NARA.z0 + j * s, k = j * fw + i
+      F[0][k] = Math.min(6, sdVag(x, z)); F[1][k] = Math.min(6, sdSkottat(x, z)); F[2][k] = Math.min(6, tak66(x, z)); F[3][k] = Math.min(2, sdHus(x, z))
+    }
   }
   const X = new Float64Array(w), Z = new Float64Array(h)
   const back = (u: number, k: number[], uu: number[]) => { const i = u < uu[1] ? 0 : u < uu[2] ? 1 : 2; return k[i] + ((u - uu[i]) / (uu[i + 1] - uu[i])) * (k[i + 1] - k[i]) }
@@ -138,6 +149,7 @@ export function skapaSnokarta(kval: Kvalitet): Snokarta {
   const t = new Float32Array(w * h), d = new Float32Array(w * h)
   const falt = (a: Float32Array, k: number, u: number, v: number) => (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + fw] * (1 - u) + a[k + fw + 1] * u) * v
   for (let j = 0; j < h; j++) {
+    await paus()
     const z = Z[j], v = (z - NARA.z0) / s, vj = Math.floor(v), vt = v - vj
     for (let i = 0; i < w; i++) {
       const x = X[i], u = (x - NARA.x0) / s, ui = Math.floor(u), ut = u - ui, k = vj * fw + ui
@@ -149,6 +161,7 @@ export function skapaSnokarta(kval: Kvalitet): Snokarta {
   const ix = (x: number) => Math.round(vik(x, KX, UX) * w), iz = (z: number) => Math.round(vik(z, KZ, UZ) * h)
   for (const f of fotspar()) {
     const R = f.slag === 'sko' ? 0.24 : 0.09, c = Math.cos(f.a), sn = Math.sin(f.a)
+    await paus()
     if (f.x < NARA.x0 + 1 || f.x > NARA.x1 - 1 || f.z < NARA.z0 + 1 || f.z > NARA.z1 - 1) continue
     for (let j = iz(f.z - R); j <= iz(f.z + R); j++) for (let i = ix(f.x - R); i <= ix(f.x + R); i++) {
       if (i < 0 || j < 0 || i >= w || j >= h) continue
@@ -166,7 +179,7 @@ export function skapaSnokarta(kval: Kvalitet): Snokarta {
     }
   }
   const data = new Uint16Array(w * h * 2)
-  for (let i = 0; i < w * h; i++) { data[i * 2] = DataUtils.toHalfFloat(t[i]); data[i * 2 + 1] = DataUtils.toHalfFloat(d[i]) }
+  for (let j = 0; j < h; j++) { await paus(); for (let i = j * w; i < (j + 1) * w; i++) { data[i * 2] = DataUtils.toHalfFloat(t[i]); data[i * 2 + 1] = DataUtils.toHalfFloat(d[i]) } }
   const tex = new DataTexture(data, w, h, RGFormat, HalfFloatType)
   tex.wrapS = tex.wrapT = ClampToEdgeWrapping
   tex.magFilter = LinearFilter
@@ -194,6 +207,8 @@ export function snoPaMark(mat: MeshStandardNodeMaterial, k: Snokarta, p: Nod, lu
   mat.colorNode = T.mix(f.mul(T.mix(1, vat, blot)), snofarg(s.y, b), m)
   mat.roughnessNode = T.mix(T.mix(mat.roughnessNode as Nod, vatGlans, blot.mul(0.8)), 0.82, m)
   mat.normalNode = upp(lutning.mul(m.mul(0.75).oneMinus()))
+  // Våt mark i flack vinkel skulle annars spegla det varma stråket vid horisonten och se ut som rost
+  if (mat instanceof MeshPhysicalNodeMaterial) mat.specularIntensityNode = T.mix(1, 0.22, blot.mul(m.oneMinus()))
   return m
 }
 
@@ -227,32 +242,71 @@ export function snomaterial(k?: Snokarta) {
   return mat
 }
 
-/** Snötäcket som geometri, tätast vid huset. Höjden skalas med uSno. */
-export function snotacke(k: Snokarta, kval: Kvalitet) {
-  const nx = kval === 'hog' ? 270 : kval === 'mellan' ? 210 : 130, nz = nx / 2
-  const back = (u: number, kk: number[], uu: number[]) => { const i = u < uu[1] ? 0 : u < uu[2] ? 1 : 2; return kk[i] + ((u - uu[i]) / (uu[i + 1] - uu[i])) * (kk[i + 1] - kk[i]) }
-  const pos: number[] = [], tj: number[] = [], id = new Int32Array((nx + 1) * (nz + 1)).fill(-1), T0: number[] = [], XZ: number[][] = []
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = back(i / nx, KX, UX), z = back(j / nz, KZ, UZ); T0.push(k.prov(x, z)); XZ.push([x, z]) }
-  const idx: number[] = []
-  const nod = (n: number) => { if (id[n] < 0) { id[n] = tj.length; const [x, z] = XZ[n]; pos.push(x, markhojd(x, z), z); tj.push(T0[n] * mjuk(0, 2.5, Math.min(x - NARA.x0, NARA.x1 - x, z - NARA.z0, NARA.z1 - z))) } return id[n] }
+const BITX = 21, BITZ = 18 // meter: täcket läggs i sex bitar, så att de utanför bilden hoppas över
+/** Snötäcket som geometri. Varje kvadratmeter delas så fint som snön där kräver. Höjden skalas med uSno. */
+export function snotacke(k: Snokarta, kval: Kvalitet): Mesh[] {
+  const nx = NARA.x1 - NARA.x0, nz = NARA.z1 - NARA.z0, [fel, finast, storsta] = kval === 'hog' ? [0.022, 3, 0.04] : kval === 'mellan' ? [0.04, 3, 1] : [0.05, 2, 1]
+  // Medelvärde över några centimeter: resten av formen ligger i normalen. Snön tunnas ut mot det detaljerade områdets kant
+  const M = 0.04, medel = (x: number, z: number) => (k.prov(x, z) * 2 + k.prov(x - M, z - M) + k.prov(x + M, z - M) + k.prov(x - M, z + M) + k.prov(x + M, z + M)) / 6
+  const T0 = (x: number, z: number) => medel(x, z) * mjuk(0, 2.5, Math.min(x - NARA.x0, NARA.x1 - x, z - NARA.z0, NARA.z1 - z))
+  const niva = new Int8Array(nx * nz).fill(-1)
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const a = j * (nx + 1) + i, q = [a, a + 1, a + nx + 1, a + nx + 2]
-    if (Math.max(...q.map((n) => T0[n])) < 0.004) continue
-    const [A, B, C, D] = q.map(nod)
-    if ((i + j) & 1) idx.push(A, C, B, B, C, D)
-    else idx.push(A, C, D, A, D, B)
+    const x = NARA.x0 + i, z = NARA.z0 + j, m = 12, H: number[] = []
+    for (let b = 0; b <= m; b++) for (let a = 0; a <= m; a++) H.push(T0(x + a / m, z + b / m))
+    if (Math.max(...H) < 0.004) continue
+    // Största avvikelsen från en rät yta mellan punkterna, för varje delning
+    const tal = Math.hypot(Math.max(0, -14 - x, x - 20), 0) > 0 ? 2.4 : 1
+    // Vallarna framför huset ses på nära håll och får ett steg finare nät där de är som knöligast
+    const nara = kval === 'hog' && x > -8 && x < 14 && z > 5 && z < 15
+    let L = 0
+    for (; L < finast + +nara; L++) {
+      const d = 2 ** L; let varst = 0
+      for (let b = 0; b <= m && varst < storsta * 2; b++) for (let a = 0; a <= m; a++) {
+        const u = (a / m) * d, v = (b / m) * d, ui = Math.min(d - 1, Math.floor(u)), vi = Math.min(d - 1, Math.floor(v)), s = u - ui, t = v - vi, P = (q: number, w: number) => T0(x + q / d, z + w / d)
+        varst = Math.max(varst, Math.abs(H[b * (m + 1) + a] - ((P(ui, vi) * (1 - s) + P(ui + 1, vi) * s) * (1 - t) + (P(ui, vi + 1) * (1 - s) + P(ui + 1, vi + 1) * s) * t)))
+      }
+      if (varst < (L === finast ? storsta : fel * tal)) break
+    }
+    niva[j * nx + i] = L
   }
-  const g = new BufferGeometry()
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
-  g.setAttribute('normal', new BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
-  g.setAttribute('tjocklek', new BufferAttribute(new Float32Array(tj), 1))
-  g.setIndex(idx)
-  const mat = snomaterial(k)
+  // En granne får vara högst två steg grövre
+  for (let varv = 0; varv < 3; varv++) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const n = j * nx + i; if (niva[n] >= 0) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (i + a >= 0 && i + a < nx && j + b >= 0 && j + b < nz) niva[n] = Math.max(niva[n], niva[(j + b) * nx + i + a] - 2) }
+  /** Höjden längs en rutkant följer den grövre av rutorna, så att det inte blir glipor. */
+  const kantad = (i: number, j: number, a: number, b: number, d: number): number => {
+    const x = NARA.x0 + i, z = NARA.z0 + j, granne = (p: number, q: number) => (p < 0 || q < 0 || p >= nx || q >= nz || niva[q * nx + p] < 0 ? 99 : 2 ** niva[q * nx + p])
+    const langs = (g: number, u: number, f: (v: number) => number) => { const v = u * g, n = Math.min(g - 1, Math.floor(v)); return f(n / g) * (1 - v + n) + f((n + 1) / g) * (v - n) }
+    if ((a === 0 || a === d) && b > 0 && b < d) { const g = granne(i + (a ? 1 : -1), j); if (g < d) return langs(g, b / d, (v) => T0(x + (a ? 1 : 0), z + v)) }
+    if ((b === 0 || b === d) && a > 0 && a < d) { const g = granne(i, j + (b ? 1 : -1)); if (g < d) return langs(g, a / d, (v) => T0(x + v, z + (b ? 1 : 0))) }
+    return T0(x + a / d, z + b / d)
+  }
+  const mat = snomaterial(k), bitar: Mesh[] = []
   mat.positionNode = T.positionGeometry.add(T.vec3(0, T.attribute('tjocklek', 'float').mul(uSno).sub(0.003), 0))
-  const m = new Mesh(g, mat)
-  m.receiveShadow = true
-  m.castShadow = false
-  m.frustumCulled = false
-  return m
+  for (let J = 0; J < nz; J += BITZ) for (let I = 0; I < nx; I += BITX) {
+    const pos: number[] = [], tj: number[] = [], idx: number[] = []
+    for (let j = J; j < Math.min(nz, J + BITZ); j++) for (let i = I; i < Math.min(nx, I + BITX); i++) {
+      const L = niva[j * nx + i], d = 2 ** L, bas = tj.length
+      if (L < 0) continue
+      const H: number[] = []
+      for (let b = 0; b <= d; b++) for (let a = 0; a <= d; a++) { const x = NARA.x0 + i + a / d, z = NARA.z0 + j + b / d, h = kantad(i, j, a, b, d); H.push(h); pos.push(x, markhojd(x, z), z); tj.push(h < 0.003 ? -0.03 : h) }
+      for (let b = 0; b < d; b++) for (let a = 0; a < d; a++) {
+        const q = b * (d + 1) + a, r = q + d + 1
+        if (Math.max(H[q], H[q + 1], H[r], H[r + 1]) < 0.004) continue
+        // Rutan delas längs den diagonal som ligger närmast snöns yta
+        if (Math.abs(H[q] - H[r + 1]) > Math.abs(H[q + 1] - H[r])) idx.push(bas + q, bas + r, bas + q + 1, bas + q + 1, bas + r, bas + r + 1)
+        else idx.push(bas + q, bas + r, bas + r + 1, bas + q, bas + r + 1, bas + q + 1)
+      }
+    }
+    if (!idx.length) continue
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
+    g.setAttribute('tjocklek', new BufferAttribute(new Float32Array(tj), 1))
+    g.setIndex(idx)
+    g.computeBoundingSphere(); g.boundingSphere!.radius += 0.4
+    const m = new Mesh(g, mat)
+    m.receiveShadow = true
+    bitar.push(m)
+  }
+  return bitar
 }
 export { HUSKROPPAR, sdSten }

@@ -144,7 +144,7 @@ export class Hus {
       const q = topp, a = q[Math.min(U.length - 1, i + 1)][j], c = q[Math.max(0, i - 1)][j], d = q[i][Math.min(nj - 1, j + 1)], g = q[i][Math.max(0, j - 1)]
       let nn = enhet(kryss([a[0] - c[0], a[1] - c[1], a[2] - c[2]], [d[0] - g[0], d[1] - g[1], d[2] - g[2]])); if (prick(nn, n) < 0) nn = neg(nn)
       const p = this.W(plus(bas_(u, r), n, -0.03)), ly = this.D(plus(lyft(u, r, i), n, 0.03)), nv = this.D(nn)
-      nat.horn(p, nv, u, r, [1, 1, 1], [ly[0], ly[1], ly[2], 0])
+      nat.horn(p, nv, u, r, [1, 1, 1], [ly[0], ly[1], ly[2], r < 0.02 ? 0.3 : 0.55 * brus2(p[0] / 1.9, p[2] / 1.9, 11)])
     }))
     const x = this.D(e), y = this.D(v), hoger = prick(kryss(x, y), fram) > 0
     for (let i = 0; i < U.length - 1; i++) for (let j = 0; j < nj - 1; j++) { const p = b + i * nj + j, q = p + nj; hoger ? nat.i.push(p, q, q + 1, p, q + 1, p + 1) : nat.i.push(p, q + 1, q, p, p + 1, q + 1) }
@@ -238,10 +238,10 @@ export function sken(l: Lager, p: V3, n: V3, a: number, b: number, c: V3, jul: n
 }
 
 /** Vita hus har ofta foder i en annan ton. */
-const foderfarg = (fasad: V3, r: number): V3 => (Math.min(...fasad) > 0.88 ? farg(['#e9e8e3', '#aeb0ad', '#7f878b', '#c3bfb3'][Math.floor(r * 4)]) : VIT)
+const foderfarg = (fasad: V3, r: number): V3 => (Math.min(...fasad) > 0.8 ? farg(['#e9e8e3', '#aeb0ad', '#7f878b', '#c3bfb3'][Math.floor(r * 4)]) : VIT)
 
 const DORRAR = ['#e6e4de', '#d8d4c8', '#6c2620', '#2c3f4c', '#7d8a80', '#4a3226', '#8b8f93']
-const taket = (r: () => number, fro: number): V3 => { const c = farg(['#a06356', '#9b6455', '#a56a5b', '#955c50'][fro % 4], 0.92 + r() * 0.16); return c }
+const taket = (r: () => number, fro: number): V3 => { const c = farg(['#95594c', '#8f5649', '#99604f', '#864f43'][fro % 4], 0.88 + r() * 0.24); return c }
 
 const vm = new Vector3()
 /** Öppningens mitt i underkanten och väggens normal i husramen. */
@@ -252,12 +252,23 @@ export function oppningsplats(o: Oppning): { p: V3; n: V3 } {
 
 const { bredd: B, djup: DJ, takfot: H, takfotUtsprang: UT, gavelUtsprang: Q, skarmtakHojd: S } = M, UB = M.utbygg, FR = M.frontespis, G = M.garage
 
-/** Fasadfärg: starka kulörer dämpas lite, målat trä är aldrig så mättat i dagsljus som på färgkartan. */
-const fasadfarg = (hex: string): V3 => { const c = farg(hex), g = Math.sqrt(0.21 * c[0] ** 2 + 0.72 * c[1] ** 2 + 0.07 * c[2] ** 2), m = Math.max(...c) - Math.min(...c), k = m > 0.3 ? 0.2 : 0.04; return c.map((x) => (x * (1 - k) + g * k) * (m > 0.3 ? 0.94 : 1)) as V3 }
+/** Fasadfärg: starka kulörer dämpas lite, målat trä är aldrig så mättat i dagsljus som på färgkartan. Vita hus får var sin nyans av vitt som har hunnit åldras. */
+const fasadfarg = (hex: string, fro: number): V3 => {
+  const c = farg(hex), g = Math.sqrt(0.21 * c[0] ** 2 + 0.72 * c[1] ** 2 + 0.07 * c[2] ** 2), m = Math.max(...c) - Math.min(...c), k = m > 0.3 ? 0.2 : 0.04, r = slump(fro * 13 + 5), gul = (r() - 0.35) * 0.05
+  const ljus = (Math.min(...c) > 0.88 ? 0.91 : 1) * (m > 0.3 ? 0.94 : 1) * (0.97 + r() * 0.05)
+  return c.map((x, i) => (x * (1 - k) + g * k) * ljus * (1 + gul * [0.5, 0.2, -1][i])) as V3
+}
+
+/** Det som skiljer grannarna mitt emot från nr 66, avläst i fotona (docs/HUSEN.md). */
+const SARDRAG: Record<number, { garage?: 'carport'; dorr?: string; foder?: string; spar?: boolean }> = {
+  8: { garage: 'carport', foder: '#dcdbd5' },
+  10: { garage: 'carport', dorr: '#1d1e20', foder: '#e4e3de', spar: true },
+  14: { foder: '#e6e4da', spar: true }
+}
 
 /** Hus typ A i förenklad form, med samma mått och öppningar som nr 66. `bart` = takfärg för ett hus utan slumpade tillägg. */
 export function husA(l: Lager, h: HusA, fin: boolean, bart?: string) {
-  const r = slump(h.nr * 131 + 7), fasad = fasadfarg(h.hex), f: Farger = { fasad, tak: bart ? farg(bart) : taket(r, h.nr), vind: VIT, foder: VIT, ranna: bart || r() < 0.7 ? VIT : farg('#5b3a34') }
+  const r = slump(h.nr * 131 + 7), egen = SARDRAG[h.nr] ?? {}, fasad = fasadfarg(h.hex, h.nr), f: Farger = { fasad, tak: bart ? farg(bart) : taket(r, h.nr), vind: VIT, foder: VIT, ranna: bart || r() < 0.7 ? VIT : farg('#5b3a34') }
   const hus = new Hus(l, h.plats, fin, f, h.nr * 77 + 3), tan = Math.tan(M.lutning * RAD), cos = Math.cos(M.lutning * RAD), X: V3 = [1, 0, 0], NX: V3 = [-1, 0, 0], Z: V3 = [0, 0, 1], NZ: V3 = [0, 0, -1]
   const topp = (z: number) => H + tan * Math.min(UT - z, DJ + UT + z) - 0.15 / cos, FZ = UB.djup + FR.utsprang, s = S + 0.06, GT = Math.tan(G.lutning * RAD), gk = -10, gt = (z: number) => G.takfot + GT * Math.min(0.4 - z, z - gk) - 0.15
   // Väggar
@@ -269,6 +280,11 @@ export function husA(l: Lager, h: HusA, fin: boolean, bart?: string) {
   for (const [x, n] of [[0, NX], [B, X]] as [number, V3][]) hus.vagg([[x, 0, 0], [x, 0, -DJ], [x, topp(-DJ), -DJ], [x, topp(-DJ / 2), -DJ / 2], [x, topp(0), 0]], n, fasad)
   const gz = UB.djup + 0.02, gl = -UT + 0.09, gh = FR.bredd + UT - 0.09, fy = (x: number) => H + tan * Math.min(x + UT, FR.bredd + UT - x) - 0.15 / cos
   hus.vagg([[gl, S, gz], [gh, S, gz], [gh, Math.max(S, fy(gh)), gz], [FR.bredd / 2, fy(FR.bredd / 2), gz], [gl, Math.max(S, fy(gl)), gz]], Z, fasad)
+  // Vågräta lister över gavlarna, i höjd med takfoten och uppe i spetsen
+  if (fin && !bart) for (const [x, n] of [[0, -1], [B, 1]]) for (const [y, m] of [[2.42, 0.02], [5.05, DJ / 2 - (M.nock - 5.3) / tan]]) {
+    if (n < 0 && y < 3) continue
+    hus.block([n > 0 ? x : x - 0.034, n > 0 ? x + 0.034 : x, y, y + 0.12, -DJ + m, -m], f.foder, 0.95, 0.6, n > 0 ? 'x' : 'X')
+  }
   hus.knut(0, UB.djup, -1, 1, S); hus.knut(UB.bredd, UB.djup, 1, 1, S); hus.knut(B, 0, 1, 1, S); hus.knut(B, -DJ, 1, -1, S); hus.knut(0, -DJ, -1, -1, S)
   // Skärmtak och stolpe vid entrén
   const d: V4 = [0, 0.3, 0.6, 0.6], P = (p: V3[]) => p.map(hus.W)
@@ -286,7 +302,7 @@ export function husA(l: Lager, h: HusA, fin: boolean, bart?: string) {
     l.vagg.yta(P([A, apex, plus(apex, [0, 0, 0.28]), plus(A, [0, 0, 0.28])].map((q) => plus(q, up))), hus.D([-sx * Math.sin(M.lutning * RAD), cos, 0]), hus.D(Z), hus.D(X), ton(plat, 0.9), [0, 0.4, 0.8, 0.5])
   }
   // Garage eller carport
-  const g0 = -G.bredd, stangt = h.garage === 'garage'
+  const g0 = -G.bredd, stangt = (egen.garage ?? h.garage) === 'garage'
   hus.sadeltak({ r: { x0: g0 - 0.3, x1: 0, z0: gk, z1: 0.4 }, langs: 'x', fot: G.takfot, lutning: G.lutning, gavel: [true, false], rannor: [[g0 - 0.25, 0], [g0 - 0.25, -Q - 0.05]] })
   const sida: V3[] = [[g0, 0, gk + 0.4], [g0, 0, 0], [g0, gt(0), 0], [g0, gt(G.nockZ), G.nockZ], [g0, gt(gk + 0.4), gk + 0.4]]
   hus.vagg([[g0, 0, gk + 0.4], [0, 0, gk + 0.4], [0, 2.46, gk + 0.4], [g0, 2.46, gk + 0.4]], NZ, fasad)
@@ -300,7 +316,7 @@ export function husA(l: Lager, h: HusA, fin: boolean, bart?: string) {
     for (const z of bart ? [0] : [0, -2.6]) hus.block([g0 - 0.06, g0 + 0.06, 0, 2.4, z - 0.06, z + 0.06], VIT)
   }
   // Fönster och dörr på samma platser som hos nr 66
-  const par = r() < 0.5 ? 2 : 1, dc = farg(DORRAR[Math.floor(r() * DORRAR.length)]), foder = bart ? VIT : foderfarg(fasad, r()), sprojs: [number, number] | undefined = r() < 0.4 ? [1, 2] : undefined, adv = r()
+  const par = r() < 0.5 ? 2 : 1, dc0 = farg(DORRAR[Math.floor(r() * DORRAR.length)]), dc = egen.dorr ? farg(egen.dorr) : dc0, foder0 = foderfarg(fasad, r()), foder = bart ? VIT : egen.foder ? farg(egen.foder) : foder0, delad = r() < 0.4, sprojs: [number, number] | undefined = egen.spar ?? delad ? [1, 2] : undefined, adv = r()
   for (const o of OPPNINGAR) {
     if ((o.vagg === 'garage-syd' && !stangt) || o.slag === 'garageport') continue
     const { p, n } = oppningsplats(o)
@@ -359,7 +375,7 @@ const inne = (p: P2, r: Rekt, m = 0) => p[0] > r.x0 - m && p[0] < r.x1 + m && p[
 export function husR(l: Lager, h: HusR, fin: boolean) {
   const r = slump(h.id % 100003), dov = ['#8e2f25', '#c9a552', '#e2ddcf', '#8a8f8d', '#b9a88a', '#7d2c26', '#d9c48c', '#5d6a6c']
   const hex = h.hex ?? (h.slag === 'radhus' ? '#26272b' : h.slag === 'bod' || h.slag === 'garage' ? ['#8e2f25', '#cfcabd', '#3a3d40', '#b5ac9b'][Math.floor(r() * 4)] : dov[Math.floor(r() * dov.length)])
-  const fasad = fasadfarg(hex), f: Farger = { fasad, tak: h.slag === 'villa' && r() < 0.25 ? farg('#4c4746') : taket(r, h.id), vind: VIT, foder: foderfarg(fasad, r()), ranna: r() < 0.6 ? VIT : farg('#4a3a36') }, hus = new Hus(l, h.plats, fin, f, h.id % 90001)
+  const fasad = fasadfarg(hex, h.nr ?? h.id), f: Farger = { fasad, tak: h.slag === 'villa' && r() < 0.25 ? farg('#4c4746') : taket(r, h.id), vind: VIT, foder: foderfarg(fasad, r()), ranna: r() < 0.6 ? VIT : farg('#4a3a36') }, hus = new Hus(l, h.plats, fin, f, h.id % 90001)
   const smatt = h.slag === 'bod' || h.slag === 'garage', U = smatt ? 0.3 : 0.55, alla = h.delar.map((d) => ({ x0: d.x0 + U, x1: d.x1 - U, z0: d.z0 + U, z1: d.z1 - U }))
   if (h.slag === 'radhus') { radhus(hus, h, r); return }
   const dorrvagg = h.entre, spr: [number, number] | undefined = r() < 0.35 ? [1, 2] : undefined

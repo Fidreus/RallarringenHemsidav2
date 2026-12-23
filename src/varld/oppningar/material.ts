@@ -59,7 +59,7 @@ const F0 = 0.096 // två glas ger tillsammans omkring 17 % reflex rakt framifrå
 function speglande(panorama?: Node<'vec4'>) {
   const m = new MeshPhysicalNodeMaterial({ color: 0x000000, roughness: 0.025, metalness: 0, ior: (1 + Math.sqrt(F0)) / (1 - Math.sqrt(F0)) })
   if (!panorama) return m
-  const f = dot(normalView, positionViewDirection).abs().oneMinus().pow(5).mul(1 - F0).add(F0)
+  const f = dot(normalView, positionViewDirection).abs().oneMinus().max(0).pow(5).mul(1 - F0).add(F0)
   m.specularColorNode = vec3(panorama.a.oneMinus())
   m.emissiveNode = panorama.rgb.mul(panorama.rgb).mul(panorama.a).mul(f)
   return m
@@ -82,7 +82,7 @@ export function glasMaterial(panorama: Node<'vec4'>) {
   m.blendEquation = AddEquation
   m.blendSrc = OneFactor
   m.blendDst = OneMinusSrcAlphaFactor
-  const f = dot(normalView, positionViewDirection).abs().oneMinus().pow(5)
+  const f = dot(normalView, positionViewDirection).abs().oneMinus().max(0).pow(5)
   m.opacityNode = mix(float(0.12), float(0.95), f)
   m.name = 'fonsterglas'
   return m

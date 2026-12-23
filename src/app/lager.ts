@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Lage } from '../varld/typer'
+import type { Kvalitet, Lage } from '../varld/typer'
 import { adress, type Kvalitetsval } from './adress'
 import type { VyId } from './titta/vyer'
 
@@ -12,11 +12,17 @@ export interface Lager {
   /** null = användaren har själv flyttat kameran. */
   vy: VyId | null
   kvalitet: Kvalitetsval
-  /** Ett lägesbyte eller en ombyggnad pågår. */
+  /** Nivån som visas just nu, när valet är automatiskt. */
+  niva: Kvalitet | null
+  /** Ett lägesbyte pågår. */
   byter: boolean
+  /** Världen byggs om till en annan kvalitet. `andel` visar hur långt det kommit. */
+  bygger: boolean
+  /** Läses upp av skärmläsare. */
+  besked: string
 }
 export const useLager = create<Lager>(() => ({
-  fas: 'laddar', andel: 0, vad: 'Startar', lage: adress.lage, vy: adress.vy, kvalitet: adress.kvalitet, byter: false
+  fas: 'laddar', andel: 0, vad: 'Startar', lage: adress.lage, vy: adress.vy, kvalitet: adress.kvalitet, niva: null, byter: false, bygger: false, besked: ''
 }))
 export const satt = useLager.setState
 export const las = useLager.getState

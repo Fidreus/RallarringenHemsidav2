@@ -7,7 +7,7 @@ import { SNOFARG, uSno } from '../miljo'
 import { slump } from '../slump'
 import { textur } from '../texturer'
 import type { Kvalitet } from '../typer'
-import { alfagrans, bladMaterial, Genomlyst, Kortsats, mipniva, PLAN, uVinter, type Cell, type N, type V3 } from './kort'
+import { bladMaterial, Genomlyst, Kortsats, mipniva, PLAN, sattAlfa, uVinter, type Cell, type N, type V3 } from './kort'
 import META from './trad.json'
 import KORT from './skogkort.json'
 import SKOG from './skog.json'
@@ -44,11 +44,24 @@ function vedmaterial(bjork: boolean) {
   return m
 }
 
+/** Ett nytt försök om nätet hackar till. En felsida räknas inte som svar. */
+async function hamta(url: string, forsok = 2): Promise<ArrayBuffer> {
+  try {
+    const svar = await fetch(url)
+    if (!svar.ok) throw new Error(`${svar.status} ${url}`)
+    return await svar.arrayBuffer()
+  } catch (e) {
+    if (forsok <= 1) throw e
+    await new Promise((r) => setTimeout(r, 600))
+    return hamta(url, forsok - 1)
+  }
+}
+
 export async function skapaTrad(kvalitet: Kvalitet) {
-  const grupp = new Group(), buf = await (await fetch(`${import.meta.env.BASE_URL}tillgangar/vaxter/trad.bin`)).arrayBuffer(), lag = kvalitet === 'lag', trad = lag ? NARA.slice(0, 6) : NARA
+  const grupp = new Group(), buf = await hamta(`${import.meta.env.BASE_URL}tillgangar/vaxter/trad.bin`), lag = kvalitet === 'lag', trad = lag ? NARA.slice(0, 6) : NARA
   const o = new Object3D(), q = new Quaternion(), q0 = new Quaternion(), p = new Vector3(), a = new Vector3(), b = new Vector3(), c = new Vector3(), r = slump(3030)
   const matris = (t: Trad) => { o.position.set(t.x, 0, t.z); o.rotation.set(0, t.v, 0); o.scale.setScalar(t.s); o.updateMatrix(); return new Matrix4().copy(o.matrix) }
-  const kort = new Kortsats(PLAN, bladMaterial({ ro: 0.8, genom: 0.6, sno: [0.1, 0.62], vinterton: [0.95, 0.95, 0.95] }))
+  const kort = new Kortsats(PLAN, bladMaterial({ ro: 0.8, genom: 0.6, sno: [0.1, 0.62], vinterton: [0.95, 0.95, 0.95], nara: 18, finblad: true, kvalitet }))
   const ved = { b: vedmaterial(true), r: vedmaterial(false) }
   for (const sort of ['bjork1', 'bjork2', 'rund'] as Sort[]) {
     const hit = trad.filter((t) => t.sort === sort), m = META[sort]
@@ -62,9 +75,12 @@ export async function skapaTrad(kvalitet: Kvalitet) {
     const im = new InstancedMesh(g, sort === 'rund' ? ved.r : ved.b, hit.length)
     hit.forEach((t, i) => im.setMatrixAt(i, matris(t)))
     im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); grupp.add(im)
-    // De finaste kvistarna syns inte i skuggan
-    im.onBeforeShadow = () => g.setDrawRange(0, m.index[0] + m.index[1])
-    im.onAfterShadow = () => g.setDrawRange(0, Infinity)
+    // De finaste kvistarna syns inte i skuggan, och inte på håll
+    const grovt = m.index[0] + m.index[1], hojd = new Vector3()
+    let nu = Infinity
+    im.userData.glesa = (oga: Vector3) => { nu = hit.some((t) => hojd.set(t.x, Math.min(oga.y, m.skala * t.s), t.z).distanceTo(oga) < 20) ? Infinity : grovt; g.setDrawRange(0, nu) }
+    im.onBeforeShadow = () => g.setDrawRange(0, grovt)
+    im.onAfterShadow = () => g.setDrawRange(0, nu)
     const kp = new Int16Array(buf, m.kp, m.kort * 4), kq = new Int16Array(buf, m.kq, m.kort * 4), kn = new Int8Array(buf, m.kn, m.kort * 4)
     for (const t of hit) {
       const M = matris(t), stor = lag ? 1.45 : 1; q0.setFromRotationMatrix(new Matrix4().extractRotation(M))
@@ -78,13 +94,12 @@ export async function skapaTrad(kvalitet: Kvalitet) {
       }
     }
   }
-  grupp.add(kort.bygg(true, 0.5))
-  grupp.add(skapaSkog(kvalitet))
+  grupp.add(kort.bygg(true, 24))
   return grupp
 }
 
 /** Träd längre bort: ett kort per träd som alltid vänder sig mot kameran, med egen normalkarta. */
-function skapaSkog(kvalitet: Kvalitet) {
+export function skapaSkog(kvalitet: Kvalitet) {
   type K = keyof typeof KORT
   const r = slump(77), g = new InstancedBufferGeometry(), b = new PlaneGeometry(1, 1).translate(0, 0.5, 0), lista = (SKOG as (number | string)[][]).filter((_, i) => kvalitet !== 'lag' || i % 2 === 0), n = lista.length
   const P = new Float32Array(n * 4), C = new Float32Array(n * 4), V = new Float32Array(n * 4), F = new Float32Array(n * 4)
@@ -98,7 +113,7 @@ function skapaSkog(kvalitet: Kvalitet) {
   g.setIndex(b.index); g.setAttribute('position', b.getAttribute('position')); g.setAttribute('uv', b.getAttribute('uv'))
   g.setAttribute('sP', new InstancedBufferAttribute(P, 4)); g.setAttribute('sC', new InstancedBufferAttribute(C, 4)); g.setAttribute('sV', new InstancedBufferAttribute(V, 4)); g.setAttribute('sF', new InstancedBufferAttribute(F, 4))
   g.instanceCount = n; g.boundingSphere = new Sphere(new Vector3(-50, 0, 30), 600)
-  const m = new MeshStandardNodeMaterial({ side: DoubleSide, alphaTest: 0.5, roughness: 0.9 }), A = (t: string): N => attribute(t, 'vec4'), sP = A('sP'), sF = A('sF'), pg = positionGeometry as N
+  const m = new MeshStandardNodeMaterial({ side: DoubleSide, roughness: 0.9 }), A = (t: string): N => attribute(t, 'vec4'), sP = A('sP'), sF = A('sF'), pg = positionGeometry as N
   const mot = cameraPosition.sub(sP.xyz).mul(vec3(1, 0, 1)) as N, zd = normalize(mot) as N, xd = normalize(cross(vec3(0, 1, 0), zd) as N) as N
   m.positionNode = sP.xyz.add(xd.mul(pg.x.mul(sP.w).mul(0.5).mul(sF.w))).add(vec3(0, pg.y.mul(sP.w), 0))
   const cell = mix(A('sC'), A('sV'), uVinter), k = varying(cell.xy.add((uv() as N).mul(cell.zw))) as N
@@ -109,8 +124,7 @@ function skapaSkog(kvalitet: Kvalitet) {
   const s = smoothstep(mix(0.4, 0.2, barr), mix(0.9, 0.62, barr), nW.y.add(f.g.sub(0.05).mul(1.6)).add(mx_noise_float(positionWorld.mul(1.3) as N).mul(0.3))).mul(uSno as N).mul(mix(0.3, 0.9, barr))
   const lov = f.rgb.mul(varying(sF.xyz) as N)
   const mip = mipniva(k, vec2(2048, 1024))
-  m.colorNode = vec4(mix(lov, color(SNOFARG), s), f.a.mul(mip.mul(kal.oneMinus()).mul(0.2).add(1)))
-  m.alphaTestNode = alfagrans(mip.add(1), kal, 0.32, 0.62)
+  sattAlfa(m, mix(lov, color(SNOFARG), s), f.a.mul(mip.mul(kal.oneMinus()).mul(0.2).add(1)), mip.add(1), kal, kvalitet)
   m.setupLightingModel = () => new Genomlyst(lov.mul(0.35 / Math.PI).mul(s.oneMinus()))
   const o = new Mesh(g, m); o.frustumCulled = false
   return o

@@ -1,7 +1,7 @@
 // Markens former i husramen: vägar, stenlagt, planteringar och hus som avståndsfunktioner (meter, negativt = innanför).
 import karta from '../../../data/karta.json'
 import { HUS66 } from '../plats'
-import { GATA, GRAS, HUS64, HUS68, KLOTBUSKE, MURAR, PLANTERING_68, RABATT, TRIANGEL, type Rekt } from '../tomt'
+import { GATA, GRAS, HACK, HUS64, HUS68, KLOTBUSKE, MURAR, RABATT, TRIANGEL, UPPFART_KANT, type Rekt } from '../tomt'
 
 export type Pt = readonly [number, number]
 export const klamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
@@ -117,7 +117,9 @@ export function sdHus(x: number, z: number): number {
 }
 
 // --- Stenlagt på tomterna 64, 66 och 68 ---
-export const STEN66: Pt[] = [[-6.2, 7], [5.85, 7], [5.85, 3.3], [5.98, 2.95], [6.35, 2.7], [10.1, 2.7], [10.45, 2.6], [10.7, 2.35], [10.8, 2], [10.8, 0], [4.23, 0], [4.23, 2.72], [0, 2.72], [0, 0], [-3.82, 0], [-5.1, -0.62], [-6.2, -0.62]]
+/** Uteplatsens rundade hörn: en ren kvartsbåge med radien 0,4 m. */
+const HORN: Pt[] = Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * (Math.PI / 2); return [10.25 + 0.55 * Math.sin(a), 2.15 + 0.55 * Math.cos(a)] as Pt })
+export const STEN66: Pt[] = [[5.85, 7], [5.85, 3.3], [5.98, 2.95], [6.35, 2.7], ...HORN, [10.8, 0], [4.23, 0], [4.23, 2.72], [0, 2.72], [0, 0], [-3.82, 0], [-5.1, -0.62], ...UPPFART_KANT]
 /** Grusrabatten: rundad mot huset, rak mot muren. */
 export const sdRabatt = (x: number, z: number) => Math.max(sdRekt(x, z, { ...RABATT, z1: 8 }, 0.75), z - RABATT.z1)
 export const STEN68: Pt[] = [[-6.25, -4.9], [-8.46, -1.16], [-9.05, -0.35], [-9.0, 0.35], [-8.45, 1.1], [-8.34, 1.7], [-8.55, 2.35], [-9.0, 3.05], [-9.55, 3.89], [-10.08, 4.7], [-10.9, 6.3], [-11.4, 8.6], [-16, 8], [-27, -1.5], [-22.3, -3.2], [-19.91, -2.14], [-14.97, 1.09], [-13.15, -1.08], [-7.66, -9.55], [-7.3, -7.2]]
@@ -171,11 +173,12 @@ export const sdSten = (x: number, z: number) => Math.min(sdStenNara(x, z), sdInf
 // --- Grus och jord ---
 export const GARAGEGANG: Rekt = { x0: -5.15, x1: -3.8, z0: -13, z1: 0.1 } // mörkt grus utmed garaget
 export const JORDBADD: Rekt = { x0: -6.3, x1: -5.15, z0: -9, z1: -0.62 } //    jord bakom den låga plankväggen
+/** Planteringen mellan uppfarten och infarten vid 68. */
+export const BADD68: Pt[] = [[-6.3, -4.9], ...UPPFART_KANT, [-11.1, 7.1], [-10.9, 6.3], [-10.08, 4.7], [-9.55, 3.89], [-9, 3.05], [-8.55, 2.35], [-8.34, 1.7], [-8.45, 1.1], [-9, 0.35], [-9.05, -0.35], [-8.46, -1.16]]
 export const sdJord = (x: number, z: number) => {
-  let d = Math.min(sdRekt(x, z, PLANTERING_68), sdRekt(x, z, JORDBADD))
-  d = Math.min(d, sdPoly(x, z, [[-6.3, -4.9], [-6.3, 7], [-10.7, 7.1], [-10.9, 6.3], [-9.5, 3.89], [-8.4, 1.7], [-9, 0], [-8.4, -1.16]]))
+  let d = Math.min(sdPoly(x, z, BADD68), sdRekt(x, z, JORDBADD))
   for (const b of BADD64) d = Math.min(d, sdRekt(x, z, b))
-  return d
+  return Math.min(d, sdRekt(x, z, HACK))
 }
 export const sdGrus = (x: number, z: number) => Math.min(sdRabatt(x, z), sdRekt(x, z, GARAGEGANG), sdRekt(x, z, { x0: 0, x1: 4.23, z0: 2.6, z1: 3.15 }), sdRekt(x, z, { x0: -11, x1: -5.2, z0: -14, z1: -4.6 }))
 export const MUR64: Rekt[] = [{ x0: 16.4, x1: 20.9, z0: 6.3, z1: 6.6 }, { x0: 20.65, x1: 20.95, z0: 5.0, z1: 6.3 }, { x0: 16.4, x1: 16.7, z0: 5.0, z1: 6.3 }, { x0: 22.5, x1: 26.6, z0: 6.15, z1: 6.45 }, { x0: 22.4, x1: 22.7, z0: 4.75, z1: 6.15 }]

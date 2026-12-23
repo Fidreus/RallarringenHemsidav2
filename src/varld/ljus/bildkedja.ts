@@ -1,6 +1,12 @@
-/** Efterbehandling. hog: AO i omgivningsljuset, TRAA med lite skärpa, glöd, vinjett, korn. mellan: MSAA, glöd, vinjett. lag: inga pass. */
-import { Lighting, RenderPipeline, UnsignedByteType, type Camera, type Node, type Scene, VelocityNode, type WebGPURenderer } from 'three/webgpu'
-import { builtinAOContext, context, float, Fn, hash, max, min, mix, modelViewMatrix, mrt, normalView, packNormalToRGB, pass, positionLocal, renderOutput, sample, screenCoordinate, screenSize, screenUV, smoothstep, uniform, unpackRGBToNormal, vec2, vec4 } from 'three/tsl'
+/**
+ * Efterbehandling. Världen ritas en enda gång per bild på alla nivåer.
+ * hog: skymning (AO) i omgivningsljuset, TRAA med lite skärpa, glöd, vinjett, korn. mellan: MSAA, skymning, glöd, vinjett. lag: inga pass.
+ *
+ * Skymningen i 'hog' räknas ur djupet efter att bilden ritats och används i nästa bild, flyttad dit samma punkt syntes då.
+ * På så vis behövs inget eget pass för djup och normaler, som skulle rita alla trianglar en gång till.
+ */
+import { BlendMode, NormalBlending, RenderPipeline, Vector2, Vector3, VelocityNode, type Camera, type Node, type PerspectiveCamera, type Scene, type Texture, type WebGPURenderer } from 'three/webgpu'
+import { builtinAOContext, context, float, Fn, hash, max, min, mix, modelViewMatrix, mrt, pass, positionLocal, renderGroup, renderOutput, screenCoordinate, screenSize, screenUV, smoothstep, texture, uniform, vec2, vec4 } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import type { Bildkedja, Lage, Sammanhang } from '../typer'
@@ -11,51 +17,53 @@ type V4 = Node<'vec4'>
 
 /**
  * Rörelse per bildpunkt för TRAA. Till skillnad från threes egen räknas vindens och andra förskjutningar i positionNode som stilla
- * (de rör sig millimeter per bild), och himlen flyttar sig inte med kameran.
+ * (de rör sig millimeter per bild), och himlen flyttar sig inte med kameran. Genomskinliga saker skriver ingenting: det som ligger
+ * bakom behåller sin rörelse. Ett material som rör sig själv eller far förbi sätter egen `velocity` i sin mrtNode, se jul/luft.ts.
  */
 class Rorelse extends VelocityNode {
+  constructor() {
+    super()
+    ;(this as unknown as { nodeType: string }).nodeType = 'vec4'
+  }
   setup(b?: unknown) {
-    const w = (b as { material: { name: string } }).material.name === 'Background.material' ? 0 : 1, p = vec4(positionLocal, w)
+    const m = (b as { material: { name: string; transparent: boolean } }).material, p = vec4(positionLocal, m.name === 'Background.material' ? 0 : 1)
     const v = this as unknown as Record<'currentProjectionMatrix' | 'previousProjectionMatrix' | 'previousCameraViewMatrix' | 'previousModelWorldMatrix', Node<'mat4'>>
     const nu = v.currentProjectionMatrix.mul(modelViewMatrix.mul(p)), da = v.previousProjectionMatrix.mul(v.previousCameraViewMatrix.mul(v.previousModelWorldMatrix.mul(p)))
-    return nu.xy.div(nu.w).sub(da.xy.div(da.w)) as never
+    return (m.transparent ? vec4(0) : vec4(nu.xy.div(nu.w).sub(da.xy.div(da.w)), 0, 1)) as never
   }
 }
 
+/** Så långt får kameran flytta och vrida sig på en bild innan det räknas som ett hopp. */
+const HOPP = 1, HOPPVINKEL = Math.cos((10 * Math.PI) / 180)
+
 export interface LjusBild extends Bildkedja {
-  /** Bygger shaders för alla pass i förväg. Finns inte i 'lag', där räcker renderer.compileAsync. */
-  kompilera?(framsteg?: (e: { loaded: number; total: number }) => void): Promise<void>
+  /** Nästa bild börjar om utan historik. Kamerahopp och ny storlek märks av sig själva. */
+  borjaOm(): void
 }
 
 export function skapaBild(r: WebGPURenderer, scen: Scene, kamera: Camera, ctx: Sammanhang): LjusBild {
-  if (ctx.kvalitet === 'lag') return { rendera: () => r.render(scen, kamera), sattLage() {}, kasta() {} }
+  if (ctx.kvalitet === 'lag') return { rendera: () => r.render(scen, kamera), kompilera: () => r.compileAsync(scen, kamera), borjaOm() {}, sattLage() {}, kasta() {} }
   const hog = ctx.kvalitet === 'hog', kasta: (() => void)[] = []
   const uTroskel = uniform(1), uGlod = uniform(0.1), uBild = uniform(0), uAo = uniform(1)
   let bild: V4, ljusbild: V4
-  const passen: ReturnType<typeof pass>[] = []
+  const farg = pass(scen, kamera, { samples: hog ? 0 : 4 }) // TRAA tål inte flera prov per punkt
+  farg.name = 'Färg'
+  let slat: Utjamning | null = null, bilder = 0 // bilder sedan historiken kastades
+  const uSkymd = uniform(0).setGroup(renderGroup)
 
   if (hog) {
-    // Djup, normaler och rörelse först, utan ljus: billigt.
-    const for_ = pass(scen, kamera, { samples: 0 }) // TRAA tål inte flera prov per punkt, även om renderaren har det
-    for_.name = 'Förpass'
-    for_.transparent = false
-    const fart = new Rorelse(), utanLjus = new Lighting()
-    utanLjus.enabled = false
-    for_.lighting = utanLjus
-    for_.setMRT(mrt({ output: packNormalToRGB(normalView), velocity: fart }))
-    for_.getTexture('output').type = UnsignedByteType
-    const normaler = for_.getTextureNode('output'), djup = for_.getTextureNode('depth'), rorelse = for_.getTextureNode('velocity')
-    const skymd = ao(djup, sample((uv: Node<'vec2'>) => unpackRGBToNormal(normaler.sample(uv))) as never, kamera)
+    const fart = new Rorelse()
+    farg.setMRT(mrt({ velocity: fart }).setBlendMode('velocity', new BlendMode(NormalBlending)))
+    const djup = farg.getTextureNode('depth'), skymd = ao(djup, null as never, kamera)
     skymd.resolutionScale = 0.5
     skymd.radius.value = 1.1
     skymd.thickness.value = 0.7
     skymd.samples.value = 12
     skymd.useTemporalFiltering = true
-    const farg = pass(scen, kamera, { samples: 0 })
-    farg.name = 'Färg'
-    passen.push(for_, farg)
-    farg.contextNode = builtinAOContext(skymd.getTextureNode().sample(screenUV).r)
-    const slat = new Utjamning(farg.getTextureNode('output') as never, djup as never, rorelse as never, kamera)
+    // Texturen läses direkt, inte genom skymningens nod: då väntar färgpasset inte på den, och får förra bildens.
+    const forra = texture((skymd as unknown as { _aoRenderTarget: { texture: Texture } })._aoRenderTarget.texture)
+    farg.contextNode = builtinAOContext(mix(float(1), forra.sample(screenUV.sub(fart.xy.mul(vec2(0.5, -0.5)))).r, uSkymd))
+    slat = new Utjamning(farg.getTextureNode('output') as never, djup as never, farg.getTextureNode('velocity') as never, kamera, skymd.getTextureNode() as never)
     ljusbild = farg.getTextureNode('output') as unknown as V4
     // TRAA mjukar upp fina linjer (springor i panelen, fogar). Lite skärpa tillbaka, begränsad så att kanter inte får ljusa ränder.
     const klar = slat.textur(), SKARPA = 0.7
@@ -67,11 +75,8 @@ export function skapaBild(r: WebGPURenderer, scen: Scene, kamera: Camera, ctx: S
       const ut = max(c.add(c.sub(snitt).mul(SKARPA).clamp(spann.negate(), spann)), 0).toVar()
       return vec4(ut.div(max(ut.r, max(ut.g, ut.b)).oneMinus().max(0.01)), 1)
     })() as never, { velocity: fart }) as unknown as V4
-    kasta.push(() => { for_.dispose(); farg.dispose(); skymd.dispose(); slat.dispose() })
+    kasta.push(() => { farg.dispose(); skymd.dispose(); slat?.dispose() })
   } else {
-    const farg = pass(scen, kamera, { samples: 4 })
-    farg.name = 'Färg'
-    passen.push(farg)
     ljusbild = farg.getTextureNode('output') as unknown as V4
     // Enkel AO ur djupet. Den mörkar även solljus, därför svag på dagen.
     const skymd = ao(farg.getTextureNode('depth'), null as never, kamera)
@@ -116,24 +121,35 @@ export function skapaBild(r: WebGPURenderer, scen: Scene, kamera: Camera, ctx: S
     uGlod.value = lage === 'dag' ? 0.05 : 0.4
   }
   satt(ctx.lage)
+
+  // Märker när kameran hoppat, bildvinkeln bytts tvärt eller bilden fått ny storlek.
+  const forr = { plats: new Vector3(1e9, 0, 0), blick: new Vector3(), zoom: 0, storlek: new Vector2() }, plats = new Vector3(), blick = new Vector3(), storlek = new Vector2()
+  const hopp = () => {
+    kamera.updateMatrixWorld()
+    plats.setFromMatrixPosition(kamera.matrixWorld)
+    blick.set(0, 0, -1).transformDirection(kamera.matrixWorld)
+    r.getDrawingBufferSize(storlek)
+    const zoom = (kamera as PerspectiveCamera).projectionMatrix.elements[5]
+    const ut = plats.distanceTo(forr.plats) > HOPP || blick.dot(forr.blick) < HOPPVINKEL || Math.abs(zoom / forr.zoom - 1) > 0.06 || !storlek.equals(forr.storlek)
+    forr.plats.copy(plats); forr.blick.copy(blick); forr.storlek.copy(storlek); forr.zoom = zoom
+    return ut
+  }
   return {
     rendera() {
       uBild.value = (uBild.value + 1) % 512
-      if (hog) uSkuggbrus.value = uBild.value % 32
+      if (slat) {
+        uSkuggbrus.value = uBild.value % 32
+        if (hopp()) bilder = 0
+        // Första bilden saknar skymning, så den får inte heller bli historik.
+        slat.uKasta.value = bilder ? 0 : 1
+        uSkymd.value = bilder ? 1 : 0
+        bilder++
+      }
       kedja.render()
     },
-    sattLage: satt,
-    async kompilera(framsteg) {
-      for (let i = 0; i < passen.length; i++) {
-        const p = passen[i], fore = { l: r.lighting, t: r.transparent }
-        if (p.lighting) r.lighting = p.lighting
-        r.transparent = p.transparent
-        const klart = p.compileAsync(r) // listan över vad som ska byggas görs direkt, resten löper i bakgrunden
-        r.lighting = fore.l; r.transparent = fore.t
-        await klart
-        framsteg?.({ loaded: i + 1, total: passen.length })
-      }
-    },
+    borjaOm() { bilder = 0 },
+    sattLage(lage) { satt(lage); bilder = 0 },
+    kompilera: () => farg.compileAsync(r),
     kasta() { uSkuggbrus.value = 0; kasta.forEach((f) => f()); kedja.dispose() }
   }
 }

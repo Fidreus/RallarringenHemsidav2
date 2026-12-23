@@ -15,18 +15,18 @@ export interface Vy extends Lagebild {
 export const VYER: Vy[] = [
   {
     id: 'gatan', namn: 'Från gatan',
-    fran: [6.8, 1.65, 17.4], mot: [3, 2.35, 1.5], fov: 43,
-    hog: { fran: [6.1, 1.8, 16.9], mot: [3.9, 2.7, 1.5], fov: 62 }
+    fran: [6.2, 1.75, 17.6], mot: [3, 2.6, 1.5], fov: 43,
+    hog: { fran: [-5.5, 5.2, 17.5], mot: [1.6, 2.2, 2], fov: 56 }
   },
   {
     id: 'entre', namn: 'Entrén',
-    fran: [7.3, 1.62, 8.3], mot: [5.3, 1.4, 0.6], fov: 42,
-    hog: { fran: [7, 1.6, 9.2], mot: [5.2, 1.65, 0.6], fov: 58 }
+    fran: [4.4, 1.62, 8.6], mot: [5.6, 1.4, 0.6], fov: 42,
+    hog: { fran: [4.2, 1.55, 8.4], mot: [6, 1.55, 0.6], fov: 56 }
   },
   {
     id: 'uppfarten', namn: 'Uppfarten',
     fran: [-5.6, 1.7, 13.2], mot: [-1.7, 1.6, 1.6], fov: 41,
-    hog: { fran: [-4.4, 1.8, 14.6], mot: [-1.4, 1.9, 1.6], fov: 58 }
+    hog: { fran: [-2.4, 2.2, 15.6], mot: [-2, 1.7, 1.6], fov: 58 }
   },
   {
     // Samma ställe som drönarfotot är taget från.

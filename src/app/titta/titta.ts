@@ -63,10 +63,11 @@ export class Titta implements Upplevelse {
     const mal = pose(hittaVy(this.#vy, v.lage), k.aspect)
     this.#satt(mal)
     if (this.val.inledning && !this.#lugn.matches) {
-      // Börja längre bort och lite högre, och landa långsamt i vyn.
+      // Börja lite längre bort och åt sidan, på väg in mot mitten av gatan, och landa långsamt i vyn.
       const a = this.#kopia(mal)
       this.#sf.setFromVector3(a.fran.sub(a.mot))
-      this.#sf.set(this.#sf.radius * 1.55, this.#sf.phi - 0.3, this.#sf.theta - 0.42)
+      const at = MathUtils.euclideanModulo(this.#sf.theta - HUS66.rotY + Math.PI, 2 * Math.PI) - Math.PI < 0 ? 1 : -1
+      this.#sf.set(this.#sf.radius * 1.3, this.#sf.phi - 0.1, this.#sf.theta + 0.42 * at)
       a.fran.setFromSpherical(this.#sf).add(a.mot)
       this.#satt(a)
       this.#flykt = { a, b: mal, t: 0, sek: 11, kurva: mjukLandning }

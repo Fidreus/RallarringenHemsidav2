@@ -2,7 +2,7 @@
 import { BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SpotLight, Vector3 } from 'three/webgpu'
 import { medSno, uNatt, uSno } from '../miljo'
 import { slump } from '../slump'
-import { BRUNNAR, ELSKAP, GATLYKTA, MURAR, SOPKARL, VENTIL } from '../tomt'
+import { BRUNNAR, ELSKAP, GATLYKTA, MURAR, SOPKARL, TRADGARDSLAMPA, UPPFART_KANT, VENTIL } from '../tomt'
 import type { Kvalitet } from '../typer'
 import { Bygge, matris, svarv, type V3, type Yta } from './bygge'
 import { T, brus, markTextur, type Nod } from './brus'
@@ -12,8 +12,7 @@ const VAV: Yta = { farg: [0.058, 0.055, 0.052], ra: 0.85, slag: 3 }
 const SVART: Yta = { farg: [0.018, 0.018, 0.02], ra: 0.42 }
 const JARN: Yta = { farg: [0.085, 0.052, 0.042], ra: 0.68, metall: 0.35, slag: 4 }
 
-/** Trädgårdslampans fot, uppmätt i fotot. */
-export const TRADGARDSLAMPA = { x: 11.03, z: 4.05, h: 1.1 }
+export { TRADGARDSLAMPA }
 export const LADDSTOLPE = { x: -4.9, z: -0.42, h: 1.22 }
 export const UTEBORD = { x: 8.02, z: 0.72, h: 0.72, r: 0.3 }
 export const STOLAR = [{ x: 7.2, z: 0.98, rot: 0.42 }, { x: 8.98, z: 0.95, rot: -0.2 }]
@@ -100,24 +99,33 @@ function pall(b: Bygge, m: Matrix4, r: () => number) {
 }
 
 export function prylar(kval: Kvalitet) {
-  const b = new Bygge(), glas = new Bygge(), r = slump(9)
+  const enkel = kval === 'hog' ? [0, 1] : kval === 'mellan' ? [0.012, 0.8] : [1, 0.5]
+  const b = new Bygge(enkel[0], enkel[1]), glas = new Bygge(enkel[0], enkel[1]), r = slump(9)
   for (const k of BRUNNAR) lock(b, k.x, k.z, k.r)
   lock(b, VENTIL.x, VENTIL.z, VENTIL.r, 0.007)
   lock(b, -13.3, 2.2, 0.32) // brunnen på infarten vid 68
   SOPKARL.forEach((k, i) => karl(b, k.x, k.z, Math.PI / 2 - 0.12 + i * 0.2))
 
-  // Elskåpet: mörkblå låda med ljusare, lutande lock
-  const bla: Yta = { farg: [0.012, 0.03, 0.062], ra: 0.45 }, e = ELSKAP
+  // Lådan i rabatten: nästan svart med blå ton, grått lutande lock
+  const bla: Yta = { farg: [0.0145, 0.0195, 0.027], ra: 0.5 }, e = ELSKAP
   b.bas = matris([e.x - 0.22, 0, e.z + 0.02], [0, 0.12, 0])
   b.lada(0.27, e.h - 0.06, 0.2, bla, [0, (e.h - 0.06) / 2 + 0.02, 0], undefined, 0.008, 2)
-  b.lada(0.3, 0.035, 0.235, { farg: [0.04, 0.12, 0.2], ra: 0.4 }, [0, e.h - 0.015, 0.0], [0.07, 0, 0], 0.01, 2)
+  b.lada(0.3, 0.035, 0.235, { farg: [0.2, 0.21, 0.215], ra: 0.5 }, [0, e.h - 0.015, 0.0], [0.07, 0, 0], 0.01, 2)
   b.lada(0.23, 0.33, 0.006, bla, [0, 0.25, 0.102], undefined, 0.002); b.lada(0.018, 0.045, 0.012, SVART, [0.085, 0.27, 0.106], undefined, 0.003)
   b.lada(0.31, 0.06, 0.24, { farg: [0.2, 0.2, 0.2], ra: 0.9, slag: 2 }, [0, 0.02, 0], undefined, 0.006)
   b.bas = new Matrix4()
 
   // Träkant mot planteringen, och den låga ljusa kanten bakom bilen
   const tra = (v: number): Yta => ({ farg: [0.15 * v, 0.093 * v, 0.066 * v], ra: 0.92, slag: 1 })
-  for (let z = -0.62, i = 0; z < 7; i++) { const l = Math.min(2.4, 6.98 - z); for (const h of [0, 1]) b.lada(0.055, 0.118, l - 0.006, tra(0.75 + r() * 0.5), [-6.28 + (r() - 0.5) * 0.012, 0.05 + h * 0.12, z + l / 2], [0, (r() - 0.5) * 0.006, (r() - 0.5) * 0.03], 0.006); b.lada(0.05, 0.3, 0.05, tra(0.7), [-6.335, 0.09, z + 0.3], undefined, 0.004); z += 2.4 }
+  for (let i = 1; i < UPPFART_KANT.length; i++) {
+    const [ax, az] = UPPFART_KANT[i - 1], bx = UPPFART_KANT[i][0], bz = Math.min(6.55, UPPFART_KANT[i][1]), l = Math.hypot(bx - ax, bz - az), v = Math.atan2(bx - ax, bz - az), n = Math.max(1, Math.round(l / 2.4)), q = l / n
+    // Hörnens gavlar möts, så att ingen springa syns när kanten svänger
+    for (let k = 0; k < n; k++) {
+      const m = (k + 0.5) / n, x = ax + (bx - ax) * m - Math.cos(v) * 0.03, z = az + (bz - az) * m + Math.sin(v) * 0.03
+      for (const h of [0, 1]) b.lada(0.055, 0.118, q + 0.004, tra(0.75 + r() * 0.5), [x + (r() - 0.5) * 0.01, 0.05 + h * 0.12, z], [0, v + (r() - 0.5) * 0.006, (r() - 0.5) * 0.03], 0.006)
+      b.lada(0.05, 0.3, 0.05, tra(0.7), [x - Math.cos(v) * 0.055 - (Math.sin(v) * q) / 3, 0.09, z + Math.sin(v) * 0.055 - (Math.cos(v) * q) / 3], [0, v, 0], 0.004)
+    }
+  }
   for (const h of [0, 1]) b.lada(1.42, 0.19, 0.045, { farg: [0.36, 0.35, 0.33], ra: 0.9, slag: 1 }, [-5.55, 0.1 + h * 0.195, -0.66 + h * 0.004], [0, -0.03, 0], 0.005)
   for (let z = -0.7; z > -9; z -= 2.4) b.lada(0.045, 0.15, 2.39, tra(1 + r() * 0.4), [-5.16, 0.06, z - 1.2], [0, 0, 0.02], 0.005)
 
@@ -188,13 +196,12 @@ export function prylar(kval: Kvalitet) {
   const ljus = new SpotLight(0xffd3a0, 0, 26, 1.15, 0.85, 2)
   ljus.position.set(L.x, hy + 0.05, L.z + 1.05)
   ljus.target.position.set(L.x - 1.2, 0, L.z + 3.2)
-  void kval
   return { delar: [o, lampglas, ljus, ljus.target], ljus }
 }
 
 /** Nedfallna björklöv på gatan och i vinklar, som i kvällsfotot. Sjunker undan när snön kommer. */
 export function lov(kval: Kvalitet) {
-  const n = kval === 'hog' ? 420 : kval === 'mellan' ? 240 : 90, r = slump(1212), g = new BufferGeometry()
+  const n = kval === 'hog' ? 620 : kval === 'mellan' ? 320 : 110, r = slump(1212), g = new BufferGeometry()
   // Litet skålat blad: sex hörn
   g.setAttribute('position', new BufferAttribute(new Float32Array([-1, 0.25, 0, -0.3, 0.02, 0.5, 0.45, 0.05, 0.42, 1, 0.3, 0, 0.45, 0.12, -0.42, -0.3, 0.1, -0.5]), 3))
   g.setIndex([0, 1, 5, 1, 2, 5, 2, 4, 5, 2, 3, 4])
@@ -210,7 +217,7 @@ export function lov(kval: Kvalitet) {
     else if (v < 0.42) { x = 4.2 + r() * 1.7; z = 4 + r() * 3.1 }
     else if (v < 0.55) { x = -6 + r() * 6; z = 0.2 + r() * 6.8 }
     else if (v < 0.62) { x = 4.4 + r() * 6; z = 0.1 + r() * 0.35 }
-    else { x = -14 + r() * 38; z = 6.95 + 6.5 * r() * (0.35 + 0.65 * r()) }
+    else { x = -14 + r() * 38; z = r() < 0.5 ? 7 + 6.4 * r() ** 2.2 : 13.45 - 6.4 * r() ** 2.4 } // blåst ihop mot gatans båda kanter
     const s = 0.012 + r() * 0.016
     q.setFromAxisAngle(upp, r() * 6.3).multiply(new Quaternion().setFromAxisAngle(new Vector3(r() - 0.5, 0, r() - 0.5).normalize(), (r() - 0.5) * 0.7))
     o.setMatrixAt(i, M.compose(new Vector3(x, 0.012, z), q, new Vector3(s, s, s)))

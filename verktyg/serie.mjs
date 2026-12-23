@@ -1,7 +1,9 @@
 // Tar många bilder av den färdiga sidan i en enda sidladdning. Mycket snabbare än foto.mjs, som bygger alla shaders på nytt varje gång.
 // node verktyg/serie.mjs <mapp> "kvalitet=hog&tid=5" 960x540 <namn>:<lage>:<kam>[:<bilder>] ...
-// kam: en vy (gatan, entre, uppfarten, ovan, granen), ref-dronare, ref-kvall eller x,y,z,mot x,y,z,bildvinkel i husramen.
+// kam: en vy (gatan, entre, uppfarten, ovan, granen), ref-dronare, ref-kvall eller x,y,z,mot x,y,z,bildvinkel i husramen. a>b åker från den ena till den andra.
 // FOTO_SIDA=studio.html visar bara en del i taget: grund blir då t.ex. "modul=gata/husA&kvalitet=lag", och kam får även vara hus40, bak40, foto4 eller film-f067 (se studio.ts).
+// FOTO_ADRESS väljer en annan server än port 5173, FOTO_TID längsta väntan i sekunder. FOTO_DELAR=1 skriver ut trianglar och ritanrop per del.
+// Skriver ut det som går över budgeten i src/app/budget.ts.
 // Varje bild sparas direkt som <mapp>/<namn>.png. Delar lås med foto.mjs: högst två webbläsare samtidigt.
 import { createRequire } from 'node:module'
 import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeSync } from 'node:fs'
@@ -42,6 +44,8 @@ try {
     const t1 = Date.now(), i = await s.evaluate((o) => window.__foto.ta(o), o)
     await s.screenshot({ path: `${mapp}/${o.namn}.png` })
     console.log(JSON.stringify({ bild: `${mapp}/${o.namn}.png`, sek: (Date.now() - t1) / 1000, ms: i.ms, trianglar: i.trianglar, anrop: i.anrop, fel: i.fel }))
+    if (process.env.FOTO_DELAR) console.log(`  per del (trianglar/ritanrop): ${i.delar}\n  senaste skuggkartan: ${i.skugga || 'ingen'}`)
+    if (i.over?.length) console.log(`  ÖVER BUDGET: ${i.over.join(', ')}`)
   }
 } catch (e) { console.log('FEL', String(e.message).slice(0, 500)); kod = 1 } finally { await lasare.close(); slapp() }
 process.exit(kod)

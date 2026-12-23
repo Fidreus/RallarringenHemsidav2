@@ -1,8 +1,9 @@
 // Grannhusens material. Panel, taktegel och rum räknas fram i små texturer och i skuggningen, så att husen klarar sig med få trianglar.
 import { AdditiveBlending, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, UnsignedByteType, type Node, type Texture } from 'three/webgpu'
 import * as T from 'three/tsl'
+import { pudrat } from '../hus/material'
 import { kupa, PANNA } from '../hus/pannor'
-import { medSno, uNatt } from '../miljo'
+import { medSno, SNOFARG, uNatt } from '../miljo'
 import { speglingsnod } from '../oppningar/material'
 import { slump } from '../slump'
 
@@ -60,6 +61,8 @@ function tegelbild(px: number) {
 
 /** 1 under lo, 0 över hi. */
 const avtar = (hi: number | Nod, lo: number | Nod, x: Nod): Nod => (T.smoothstep(lo, hi, x) as Nod).oneMinus()
+/** Kvadrat. pow av negativa tal är odefinierat och blir NaN på en del grafikkort. */
+const kv = (x: Nod): Nod => x.mul(x)
 const farg = () => T.attribute('farg', 'vec4') as Nod, data = () => T.attribute('data', 'vec4') as Nod
 const brus = (p: Nod): Nod => T.mx_noise_float(p)
 
@@ -69,13 +72,15 @@ export interface GrannMaterial { vagg: MeshStandardNodeMaterial; tak: MeshStanda
 function vagg(tx: Texture, fin: boolean) {
   const m = new MeshStandardNodeMaterial(), d = data(), p = T.positionWorld as Nod, N = T.normalGeometry as Nod, f = farg(), t = T.texture(tx, (T.uv() as Nod).div(T.vec2(PANEL.b, PANEL.h))) as Nod
   const pa = T.step(0.25, d.x) as Nod, langs = T.select(d.x.greaterThan(0.75), T.normalize(T.cross(T.vec3(0, 1, 0), N).add(T.vec3(1e-5, 0, 0))), T.vec3(0, 1, 0)) as Nod
-  const flack = fin ? brus(p.mul(0.5)).mul(0.05).add(brus(T.vec3(p.x.mul(3), p.y.mul(0.7), p.z.mul(3))).mul(0.035)) : T.float(0)
-  const smuts = avtar(0.55, 0.05, d.y.mul(8).add(fin ? brus(p.mul(3)).mul(0.16) : 0)).mul(0.28) as Nod
-  const c = f.rgb.mul(f.rgb).mul(T.mix(1, t.g.sub(0.5).mul(0.3).add(1).mul(t.a.sub(0.5).mul(0.12).add(1)), pa)).mul(flack.add(1)) as Nod
-  m.colorNode = T.mix(c, c.mul(T.vec3(0.6, 0.58, 0.5)), smuts) as Nod
+  // Väderbiten färg: stora fläckar, rinnstråk nedåt och jordstänk längst ner
+  const stort = brus(p.mul(0.45)), strak = fin ? brus(T.vec3(p.x.mul(5.5), p.y.mul(0.32), p.z.mul(5.5))) : T.float(0)
+  const smuts = avtar(0.6, 0.05, d.y.mul(8).add(fin ? brus(p.mul(3)).mul(0.2) : 0)).mul(0.34) as Nod
+  const c = f.rgb.mul(f.rgb).mul(T.mix(1, t.g.sub(0.5).mul(0.42).add(1).mul(t.a.sub(0.5).mul(0.16).add(1)).mul(t.b.mul(0.42).add(0.58)), pa)).mul(stort.mul(0.07).add(strak.mul(0.07)).add(1)) as Nod
+  const grott = T.smoothstep(0.05, 0.75, strak.mul(0.7).add(stort.mul(0.5)).add(d.z.oneMinus().mul(0.35))).mul(pa).mul(0.13) as Nod
+  m.colorNode = T.mix(c, c.mul(T.vec3(0.56, 0.55, 0.45)), smuts.add(grott)) as Nod
   m.roughnessNode = d.w.add(smuts.mul(0.3)) as Nod
   m.aoNode = d.z.mul(T.mix(1, t.b, pa)) as Nod
-  m.normalNode = T.transformNormalToView(T.normalize(N.add(langs.mul(t.r.mul(2).sub(1).mul(pa).mul(1.1))))) as Nod
+  m.normalNode = T.transformNormalToView(T.normalize(N.add(langs.mul(t.r.mul(2).sub(1).mul(pa).mul(1.5))))) as Nod
   return medSno(m, { lutning: [0.5, 0.85], brus: 0.5, styrka: 0.95 })
 }
 
@@ -90,12 +95,14 @@ function tak(tx: Texture, fin: boolean) {
   const c = f.rgb.mul(f.rgb).mul(ton) as Nod
   // Påväxt: gråbrunt i stråk, mest upptill
   const lav = T.smoothstep(0.25, 0.9, stort.mul(0.6).add(litet.mul(0.45)).add(strak.mul(0.3)).add(d.y)).mul(0.55) as Nod
-  m.colorNode = T.mix(c, T.vec3(0.24, 0.19, 0.155), lav).mul(T.mix(1, t.b.mul(0.55).add(0.45), pa)) as Nod
-  m.roughnessNode = d.w as Nod
+  m.colorNode = T.mix(c, T.vec3(0.24, 0.19, 0.155), lav).mul(T.mix(T.vec3(1), T.mix(T.vec3(0.34, 0.2, 0.17), T.vec3(1), t.b), pa)) as Nod
   m.aoNode = d.z.mul(T.mix(1, t.b, pa)) as Nod
   const n = t.rg.mul(2).sub(1).mul(pa) as Nod
   m.normalNode = T.transformNormalToView(T.normalize(N.add(U.mul(n.x)).add(V.mul(n.y)))) as Nod
-  return medSno(m, { lutning: [0.62, 1.02], brus: 0.35, styrka: 0.8 })
+  const vit = pudrat(T.normalWorldGeometry.y as Nod, litet) as Nod
+  m.colorNode = T.mix(m.colorNode as Nod, T.color(SNOFARG), vit) as Nod
+  m.roughnessNode = T.mix(d.w, 0.85, vit) as Nod
+  return m
 }
 
 /**
@@ -121,11 +128,11 @@ function glas(spegel: Nod, fin: boolean) {
   const mx = T.mix(x0, x1, sl(6).mul(0.5).add(0.25)) as Nod, hylla = T.step(T.abs(hx.sub(mx)), sl(7).mul(0.4).add(0.35)).mul(T.step(hy, sl(8).mul(1.2).add(0.1))).mul(pabak) as Nod
   yta = T.mix(yta, T.mix(T.vec3(0.05, 0.035, 0.03), T.vec3(0.5, 0.47, 0.42), T.step(0.5, sl(9))).mul(T.step(0.12, T.fract(hy.mul(2.9))).mul(0.5).add(0.5)), hylla)
   const lx = T.mix(x0, x1, 0.5) as Nod, ly = tak_.sub(0.55) as Nod, lz = djup.mul(0.42) as Nod
-  const r2 = hx.sub(lx).pow(2).add(hy.sub(ly).pow(2)).add(t.sub(lz).pow(2)) as Nod
+  const r2 = kv(hx.sub(lx)).add(kv(hy.sub(ly))).add(kv(t.sub(lz))) as Nod
   let ljus = T.float(1.15).div(r2.add(0.55)).add(0.2) as Nod
   // Lampan: strålens närmaste avstånd till den
   const lt = T.clamp(lx.sub(p.x).mul(sx).add(ly.sub(p.y).mul(sy)).add(lz).div(sx.mul(sx).add(sy.mul(sy)).add(1)), 0, t) as Nod
-  const ld = p.x.add(sx.mul(lt)).sub(lx).pow(2).add(p.y.add(sy.mul(lt)).sub(ly).pow(2)).add(lt.sub(lz).pow(2)).sqrt() as Nod
+  const ld = kv(p.x.add(sx.mul(lt)).sub(lx)).add(kv(p.y.add(sy.mul(lt)).sub(ly))).add(kv(lt.sub(lz))).sqrt() as Nod
   const lampa = avtar(0.15, 0.11, ld).mul(2.6).add(T.exp(ld.mul(-5)).mul(0.35)) as Nod
   // Bord och soffa halvvägs in
   const mz = djup.mul(0.55) as Nod, bx = p.x.add(sx.mul(mz)) as Nod, by = p.y.add(sy.mul(mz)) as Nod
@@ -149,7 +156,7 @@ function glas(spegel: Nod, fin: boolean) {
   }
   // Ljusstake: sju ljus i vinkel. Punkterna breds ut på avstånd men behåller sin ljusmängd.
   const j = g(0.12), punkt = T.max(T.fwidth(j).length(), 0.004) as Nod, dx = j.x.sub(w.mul(0.5)) as Nod, nr = T.clamp(T.floor(dx.div(0.07).add(0.5)), -3, 3) as Nod
-  const lagaY = T.float(0.31).sub(T.abs(nr).mul(0.046)) as Nod, ax = dx.sub(nr.mul(0.07)) as Nod, sig = T.max(0.011, punkt.mul(0.8)) as Nod, a2 = ax.mul(ax).add(j.y.sub(lagaY).pow(2)) as Nod
+  const lagaY = T.float(0.31).sub(T.abs(nr).mul(0.046)) as Nod, ax = dx.sub(nr.mul(0.07)) as Nod, sig = T.max(0.011, punkt.mul(0.8)) as Nod, a2 = kv(ax).add(kv(j.y.sub(lagaY))) as Nod
   const laga = T.exp(a2.div(sig.mul(sig)).negate()).mul(T.float(0.011 * 0.011 * 26).div(sig.mul(sig)).min(9)).add(T.exp(a2.negate().mul(260)).mul(0.5)) as Nod
   const mjuk = T.max(punkt, 0.003) as Nod, stav = avtar(mjuk, 0, T.abs(ax).sub(0.007)).mul(avtar(mjuk, 0, j.y.sub(lagaY))).mul(T.step(lagaY.sub(0.07), j.y)) as Nod
   const arm = avtar(mjuk, 0, T.abs(j.y.sub(T.float(0.235).sub(T.abs(dx).mul(0.66)))).sub(0.01)).mul(T.step(T.abs(dx), 0.23)) as Nod, fot = T.step(T.abs(dx), T.select(j.y.lessThan(0.03), 0.1, 0.012)).mul(T.step(j.y, 0.23)) as Nod
@@ -165,7 +172,7 @@ function glas(spegel: Nod, fin: boolean) {
   inne = T.mix(inne, T.vec3(0.02, 0.022, 0.026).mul(uNatt.oneMinus()), T.step(3.5, slag))
   // Varje ruta lutar lite olika, så att spegelbilden bryts mellan bågarna
   m.normalNode = T.transformNormalToView(T.normalize(N.add(hog.mul(f.b.sub(0.5).mul(0.011))).add(uppat.mul(T.fract(f.b.mul(17)).sub(0.5).mul(0.009))))) as Nod
-  const fr = (T.dot(T.normalView, T.positionViewDirection) as Nod).abs().oneMinus().pow(5).mul(1 - F0).add(F0) as Nod
+  const fr = (T.dot(T.normalView, T.positionViewDirection) as Nod).abs().oneMinus().max(0).pow(5).mul(1 - F0).add(F0) as Nod
   m.specularColorNode = T.vec3(spegel.a.oneMinus()) as Nod
   m.emissiveNode = inne.mul(fr.oneMinus()).add(spegel.rgb.mul(spegel.rgb).mul(spegel.a).mul(fr)) as Nod
   return m
@@ -174,7 +181,7 @@ function glas(spegel: Nod, fin: boolean) {
 /** Små ljuspunkter som alltid är vända mot kameran och aldrig blir mindre än en bildpunkt. data = hörn, radie, 1 = bara jul. */
 function lampa() {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), d = data(), p = T.positionGeometry as Nod
-  const avst = T.length(p.sub(T.cameraPosition)) as Nod, r = T.max(d.z, avst.mul(0.0011)) as Nod, C = T.cameraWorldMatrix as Nod, dampa = T.varying(d.z.div(r).pow(2)) as Nod
+  const avst = T.length(p.sub(T.cameraPosition)) as Nod, r = T.max(d.z, avst.mul(0.0011)) as Nod, C = T.cameraWorldMatrix as Nod, dampa = T.varying(kv(d.z.div(r))) as Nod
   m.positionNode = p.add(C.mul(T.vec4(d.x.mul(r).mul(4), d.y.mul(r).mul(4), r.mul(1.5), 0)).xyz) as Nod
   const q = T.varying(d.xy) as Nod, a = q.dot(q).mul(16) as Nod, f = farg()
   m.colorNode = f.rgb.mul(f.rgb).mul(T.exp(a.mul(-1.3)).mul(13).add(T.exp(a.mul(-0.33)).mul(0.5))).mul(avtar(16, 9, a)).mul(dampa).mul(uNatt).mul(T.mix(1, uJul, T.varying(d.w))) as Nod

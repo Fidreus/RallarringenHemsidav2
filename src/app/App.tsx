@@ -7,9 +7,9 @@ import { Ritning } from './Ritning'
 import { forsokIgen, starta, stoppa, valjKvalitet, valjLage, valjVy } from './styr'
 import { vyerFor } from './titta/vyer'
 
-const NIVAER: [Kvalitetsval, string][] = [['auto', 'Automatisk'], ['lag', 'Låg'], ['mellan', 'Mellan'], ['hog', 'Hög']]
+const NIVAER: [Kvalitetsval, string][] = [['lag', 'Låg'], ['mellan', 'Mellan'], ['hog', 'Hög']]
 const FEL: Partial<Record<Fas, { text: string; knapp?: string }>> = {
-  saknas: { text: 'Webbläsaren kan inte visa 3D-bilden. Den behöver WebGL 2. Prova en nyare webbläsare, eller slå på hårdvaruacceleration i inställningarna.' },
+  saknas: { text: 'Den här webbläsaren kan inte visa bilden. Uppdatera den, eller prova Chrome, Edge, Firefox eller Safari.', knapp: 'Försök igen' },
   forlorad: { text: 'Datorns grafik stannade och bilden försvann. Det går oftast bra att starta den igen.', knapp: 'Visa bilden igen' },
   fel: { text: 'Bilden gick inte att visa. Kontrollera att du har internet och försök igen.', knapp: 'Försök igen' }
 }
@@ -37,7 +37,7 @@ function useHelskarm() {
 
 export function App() {
   const bild = useRef<HTMLDivElement>(null)
-  const { fas, andel, vad, lage, vy, kvalitet, byter } = useLager()
+  const { fas, andel, vad, lage, vy, kvalitet, niva, byter, bygger, besked } = useLager()
   const [om, sattOm] = useState(false)
   const skarm = useHelskarm()
 
@@ -54,27 +54,29 @@ export function App() {
   }, [lage])
 
   const fel = FEL[fas]
-  const vyer = vyerFor(lage)
+  const vyer = vyerFor(lage), procent = Math.round(andel * 100)
   return (
     <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || undefined}>
       <main className="bild">
         <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={`Rallarringen 66 ${lage === 'jul' ? 'i juletid' : 'på dagen'}. Vrid med piltangenterna, zooma med plus och minus.`} />
         <div className="vantan" data-klar={fas === 'klar' || undefined} aria-hidden={fas === 'klar'}>
           <div className="vantan-inne">
-            <Ritning andel={fel ? 1 : andel} />
+            <Ritning andel={fel ? 1 : 0.13 + 0.87 * andel} />
             {fel ? (
               <div className="fel" role="alert">
                 <p>{fel.text}</p>
                 {fel.knapp && <button type="button" className="knapp" onClick={forsokIgen}>{fel.knapp}</button>}
               </div>
             ) : (
-              <p className="forlopp" role="progressbar" aria-label="Laddar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(andel * 100)} aria-valuetext={`${vad}, ${Math.round(andel * 100)} procent`}>
-                <span>{vad}</span><span>{Math.round(andel * 100)} %</span>
+              <p className="forlopp" role="progressbar" aria-label="Laddar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={procent} aria-valuetext={`${vad}, ${procent} procent`}>
+                <span>{vad}</span><span>{procent} %</span>
               </p>
             )}
           </div>
         </div>
-        <div className="byter" data-pa={(byter && fas === 'klar') || undefined} />
+        {bygger && fas === 'klar' && <p className="bygger" aria-hidden="true"><span>Anpassar bilden till din dator</span><span>{procent} %</span></p>}
+        <div className="byter" data-pa={((byter || bygger) && fas === 'klar') || undefined} />
+        <p className="dold" role="status">{besked}</p>
       </main>
 
       <header className="rad">
@@ -96,6 +98,7 @@ export function App() {
           <label className="kvalitet">
             <span>Bildkvalitet</span>
             <select value={kvalitet} disabled={fas !== 'klar'} onChange={(e) => void valjKvalitet(e.target.value as Kvalitetsval)}>
+              <option value="auto">Automatisk{niva && kvalitet === 'auto' ? ` (${NIVAER.find(([v]) => v === niva)![1].toLowerCase()})` : ''}</option>
               {NIVAER.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
             </select>
           </label>

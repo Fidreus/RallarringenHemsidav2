@@ -6,13 +6,15 @@ export type Rekt = { x0: number; x1: number; z0: number; z1: number }
 
 export const GATA = { z0: 7.0, z1: 13.5, mitt: 10.2 } //     asfalt, ingen kantsten. På andra sidan börjar gräset i den gröna triangeln.
 export const UPPFART: Rekt = { x0: -6.2, x1: -0.1, z0: 0, z1: 7.0 } //     marksten i grå blandning (tre storlekar, halvförband)
+/** Uppfartens kant mot planteringen vid nr 68, från huset till gatan. Uppfarten vidgas utåt, och slipersen följer kanten. */
+export const UPPFART_KANT = [[-6.2, -0.62], [-6.3, -0.2], [-7.0, 2.45], [-7.6, 4.8], [-7.6, 7.0]] as const
 export const FRAMFOR: Rekt = { x0: -0.1, x1: 5.8, z0: 2.72, z1: 7.0 } //   samma marksten: gång till entrén
 export const UTEPLATS: Rekt = { x0: 4.23, x1: 10.8, z0: 0, z1: 2.7 } //    samma marksten, rundat hörn vid (10.8, 2.7)
 export const GRUS_VAGG: Rekt = { x0: 0, x1: 4.23, z0: 2.72, z1: 3.15 } //  smal grusremsa med ljusa stenar mot utbyggnaden
-export const RABATT: Rekt = { x0: -0.1, x1: 4.1, z0: 4.3, z1: 6.5 } //     grus, kantad av små stående marksten i båge mot huset
+export const RABATT: Rekt = { x0: -0.15, x1: 3.85, z0: 4.3, z1: 6.5 } //     grus, kantad av små stående marksten i båge mot huset
 export const MURAR: Rekt[] = [
-  { x0: 0.2, x1: 4.15, z0: 6.5, z1: 6.85 }, //                             framför rabatten. Höjd 0,3 (två skift + täcksten), grå betongblock
-  { x0: 5.85, x1: 13.4, z0: 6.45, z1: 6.75 } //                            framför gräsmattan. Första 0,45 m är en stolpe, 0,4 hög och 0,6 djup
+  { x0: -0.15, x1: 3.85, z0: 6.66, z1: 6.88 }, //                          framför rabatten. Höjd 0,3 (två skift + täcksten), grå betongblock
+  { x0: 5.85, x1: 13.4, z0: 6.5, z1: 6.72 } //                             framför gräsmattan. Första 0,44 m är en stolpe, 0,4 hög
 ]
 export const MURHOJD = 0.3
 export const GRAS: Rekt[] = [
@@ -20,13 +22,14 @@ export const GRAS: Rekt[] = [
   { x0: 10.8, x1: 13.3, z0: -11, z1: 2.7 }
 ]
 export const HACK: Rekt & { h: number } = { x0: 13.3, x1: 14.7, z0: -30, z1: 6.3, h: 1.7 } // klippt häck mot nr 64
-export const KLOTBUSKE = { x: 1.2, z: 5.75, r: 1.2, h: 1.46 }
+export const KLOTBUSKE = { x: 0.77, z: 5.75, r: 1.2, h: 1.46 }
 export const STENBUMLINGAR = [{ x: 9.2, z: 5.25, r: 0.5, h: 0.42 }, { x: 11.55, z: 5.15, r: 0.38, h: 0.36 }]
 export const BRUNNAR = [{ x: 0.93, z: 4.11, r: 0.22 }, { x: 1.59, z: 4.23, r: 0.22 }]
 export const VENTIL = { x: -0.15, z: 7.5, r: 0.09 } //      litet lock i asfalten
 export const ELSKAP = { x: 3.7, z: 6.2, h: 0.5 } //         litet mörkblått skåp/låda i rabatten
-export const SOPKARL = [{ x: -6.75, z: 4.9 }, { x: -6.85, z: 5.6 }] // två svarta kärl
-export const PLANTERING_68: Rekt = { x0: -9, x1: -6.3, z0: -2, z1: 7 } // buskar mot nr 68, kantade av träsliper vid x = -6,3
+export const SOPKARL = [{ x: -7.25, z: 5.75 }, { x: -7.4, z: 6.5 }] // två svarta kärl på stenen
+export const PLANTERING_68: Rekt = { x0: -9.5, x1: -7.0, z0: -2, z1: 7 } // buskar mot nr 68, ungefärlig ruta. Kanten mot uppfarten är UPPFART_KANT
+export const TRADGARDSLAMPA = { x: 11.03, z: 4.05, h: 1.1 } // foten, uppmätt i fotot
 export const GATLYKTA = { x: 17.2, z: 6.9, h: 6 } //        ljusgrå stolpe
 /** Bilplatser: mittpunkt, nosen mot gatan (+Z). */
 export const BILAR = {

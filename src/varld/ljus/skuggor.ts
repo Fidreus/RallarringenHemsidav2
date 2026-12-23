@@ -1,9 +1,14 @@
 /**
- * Solens skuggor i två nivåer: en skarp ruta som följer kameran och en stor som ligger nästan still och sällan ritas om.
+ * Solens skuggor i två nivåer: en skarp ruta som följer kameran och en stor som ligger nästan still. En karta ritas bara om när rutan
+ * flyttas, när något ändrats (ritaOm) och, för den nära, var tredje bild för vindens skull. Aldrig båda i samma bild.
+ * I skymningen finns ingen sol som skuggar: då ritas inget och materialen läser inget.
  * 'hog' mäter avståndet till det som skuggar, så att skuggan är skarp intill och mjuknar längre bort (som på riktigt).
  */
 import { BasicShadowMap, DirectionalLight, Matrix4, Object3D, PCFShadowMap, ShadowNode, Vector2, Vector3, type Camera, type DepthTexture, type Node, type UniformNode, type WebGPURenderer } from 'three/webgpu'
 import { float, Fn, If, int, interleavedGradientNoise, lightShadowMatrix, Loop, max, mix, normalWorldGeometry, positionWorld, property, renderGroup, screenCoordinate, smoothstep, step, texture, uniform, vec2, vec4, vogelDiskSample } from 'three/tsl'
+import { MATT } from '../hus/matt'
+import { rorelse, SKUGGLAGER } from '../miljo'
+import { tillHus66, tillVarld } from '../plats'
 import type { Kvalitet } from '../typer'
 
 type F = Node<'float'>
@@ -16,10 +21,28 @@ const delad = <T>(v: T) => uniform(v as never).setGroup(renderGroup)
 export const uSkuggbrus = delad(0) as unknown as UniformNode<'float', number>
 
 const PLAN = {
-  hog: { nara: { sidor: [26, 40, 60], karta: 2048, varje: 1 }, fjarr: { sida: 160, karta: 4096 } },
-  mellan: { nara: { sidor: [30, 46, 66], karta: 2048, varje: 2 }, fjarr: { sida: 140, karta: 2048 } },
+  hog: { nara: { sidor: [26, 40, 60], karta: 2048 }, fjarr: { sida: 160, karta: 4096 } },
+  mellan: { nara: { sidor: [30, 46, 66], karta: 2048 }, fjarr: { sida: 140, karta: 2048 } },
   lag: { nara: null, fjarr: { sida: 76, karta: 2048 } }
 } as const
+const VIND = 3 // den nära kartan ritas om minst var tredje bild, så att lövens skuggor rör sig
+const STEG = 1 // meter som den nära rutan flyttas i taget
+
+/** Husen som skymmer det bakom: rutan behöver inte nå längre än dit man ser. Lådor i husramen: x0, x1, z0, z1. */
+const U = MATT.utbygg.djup, L68 = [-22, -7.5, -15, 0], KROPPAR = [[-MATT.garage.bredd, MATT.bredd, -MATT.djup, 0], [0, MATT.utbygg.bredd, 0, U], [28 - MATT.bredd, 28 + MATT.garage.bredd, -MATT.djup, 0], [28 - MATT.utbygg.bredd, 28, 0, U], L68]
+/** Meter till närmaste husvägg längs blicken r. */
+function tillVagg(p: Vector3, r: Vector3) {
+  let narmast = Infinity
+  for (const [x0, x1, z0, z1] of KROPPAR) {
+    const ax = (x0 - p.x) / r.x, bx = (x1 - p.x) / r.x, az = (z0 - p.z) / r.z, bz = (z1 - p.z) / r.z
+    const in_ = Math.max(Math.min(ax, bx), Math.min(az, bz)), ut = Math.min(Math.max(ax, bx), Math.max(az, bz))
+    if (in_ > 0 && in_ < ut) narmast = Math.min(narmast, in_)
+  }
+  return narmast
+}
+
+/** Kartornas rader ligger längs husets fasad, så att takfotens och listernas skuggor inte blir sågtandade. */
+const UPP = tillVarld(1, 0, 0).sub(tillVarld(0, 0, 0)).normalize()
 
 const nR = property('float', 'skuggLutX'), nU = property('float', 'skuggLutY') // hur djupet ändras i sidled på den mottagande ytan
 
@@ -38,7 +61,8 @@ class Niva {
   readonly nod: ShadowNode
   private mitt = new Vector3(1e9, 0, 0)
   private sida = 0
-  constructor(readonly karta: number, uSolvidd: F, mjuk: boolean, stor: boolean) {
+  /** steg = hur många meter rutan flyttas i taget. */
+  constructor(readonly karta: number, private steg: number, uSolvidd: F, mjuk: boolean, stor: boolean) {
     const l = this.ljus, s = new DirectionalLight().shadow
     l.target = new Object3D()
     l.castShadow = true
@@ -46,6 +70,8 @@ class Niva {
     s.mapSize.set(karta, karta)
     s.camera.near = 0.5
     s.camera.far = DJUP
+    s.camera.up.copy(UPP)
+    s.camera.layers.enable(SKUGGLAGER)
     s.autoUpdate = false
     const skugga = l as unknown as DirectionalLight
     if (mjuk) {
@@ -57,14 +83,22 @@ class Niva {
     }
   }
 
-  /** Flyttar rutan. Ger true om den måste ritas om. */
-  placera(mitt: Vector3, sida: number, sol: Vector3, ljusVarld: Matrix4, varldLjus: Matrix4) {
-    const punkt = sida / this.karta, p = mitt.clone().applyMatrix4(varldLjus)
-    p.x = Math.round(p.x / punkt) * punkt
-    p.y = Math.round(p.y / punkt) * punkt
-    p.applyMatrix4(ljusVarld)
-    if (sida === this.sida && p.distanceToSquared(this.mitt) < 1e-6) return false
-    this.mitt.copy(p)
+  /** Rutans plats när den ska täcka `mitt`: jämna steg, som alltid är hela kartpunkter, så att skuggkanter inte kryper. */
+  private lage(mitt: Vector3, sida: number, ljusVarld: Matrix4, varldLjus: Matrix4) {
+    const punkt = sida / this.karta, steg = Math.max(1, Math.round(this.steg / punkt)) * punkt, p = mitt.clone().applyMatrix4(varldLjus)
+    return p.set(Math.round(p.x / steg) * steg, Math.round(p.y / steg) * steg, Math.round(p.z / 4) * 4).applyMatrix4(ljusVarld)
+  }
+  /** Ligger rutan fel för den här mittpunkten? */
+  fel(mitt: Vector3, sida: number, ljusVarld: Matrix4, varldLjus: Matrix4) {
+    return sida !== this.sida || this.lage(mitt, sida, ljusVarld, varldLjus).distanceToSquared(this.mitt) > 1e-4
+  }
+  glom() { this.mitt.set(1e9, 0, 0) }
+
+  /** Flyttar rutan och ritar om kartan i nästa bild. */
+  rita(mitt: Vector3, sida: number, sol: Vector3, ljusVarld: Matrix4, varldLjus: Matrix4) {
+    this.ljus.shadow.needsUpdate = true
+    if (!this.fel(mitt, sida, ljusVarld, varldLjus)) return
+    const p = this.mitt.copy(this.lage(mitt, sida, ljusVarld, varldLjus))
     this.sida = this.uSida.value = sida
     const { ljus } = this, k = ljus.shadow.camera, h = sida / 2, punktM = sida / this.karta
     Object.assign(k, { left: -h, right: h, top: h, bottom: -h })
@@ -76,7 +110,6 @@ class Niva {
     ljus.target.position.copy(p)
     ljus.updateMatrixWorld()
     ljus.target.updateMatrixWorld()
-    return true
   }
   kasta() { this.nod.dispose() }
 }
@@ -119,7 +152,7 @@ const mjukSkugga = (uSida: Node<'float'>, karta: number, uSolvidd: F, stor: bool
   const ut = float(1).toVar()
   If(antal.greaterThan(0), () => {
     const avst = summa.div(antal).mul(DJUP)
-    const rad = avst.mul(uSolvidd).div(uSida).clamp(punkt * 1.1, sok.mul(1.6)).toVar()
+    const rad = avst.mul(uSolvidd).div(uSida).clamp(punkt * 2.2, sok.mul(1.6)).toVar()
     ut.assign(0)
     Loop({ start: int(0), end: int(PROV), type: 'int', condition: '<' }, ({ i }: { i: Node<'int'> }) => {
       const [z, egen] = las(vogelDiskSample(i, int(PROV), vrid.add(1.7)).mul(rad) as never)
@@ -131,11 +164,11 @@ const mjukSkugga = (uSida: Node<'float'>, karta: number, uSolvidd: F, stor: bool
 })
 
 export interface Skuggor {
-  /** Ny ljusriktning. solvidd = tangens för ljuskällans halva vinkel. */
-  riktning(sol: Vector3, solvidd: number): void
+  /** Ny ljusriktning. solvidd = tangens för ljuskällans halva vinkel. pa = false: ljuset är för svagt för att skugga. */
+  riktning(sol: Vector3, solvidd: number, pa: boolean): void
   uppdatera(kamera: Camera): void
-  /** Ritar om den stora kartan, till exempel när något nytt lagts till. */
-  ritaOm(): void
+  /** Ritar om kartorna, till exempel när något nytt lagts till. genast = båda i nästa bild, även i skymningen. */
+  ritaOm(genast?: boolean): void
   kasta(): void
 }
 
@@ -145,57 +178,77 @@ export function skapaSkuggor(sol: DirectionalLight, r: WebGPURenderer, kvalitet:
   r.shadowMap.type = mjuk ? BasicShadowMap : PCFShadowMap
   const uSolvidd = delad(0.005) as unknown as UniformNode<'float', number>
   const [uR, uU, uD] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)].map((v) => delad(v) as unknown as UniformNode<'vec3', Vector3>)
-  const fjarr = new Niva(plan.fjarr.karta, uSolvidd as never, mjuk, true)
-  const nara = plan.nara ? new Niva(plan.nara.karta, uSolvidd as never, mjuk, false) : null
+  const fjarr = new Niva(plan.fjarr.karta, 20, uSolvidd as never, mjuk, true)
+  const nara = plan.nara ? new Niva(plan.nara.karta, STEG, uSolvidd as never, mjuk, false) : null
+  const uPa = delad(1) as unknown as UniformNode<'float', number>
 
   sol.castShadow = true
   sol.shadow.shadowNode = Fn(() => {
-    const n = normalWorldGeometry.toVar(), nd = max(n.dot(uD), 0.08).toVar()
-    nR.assign(n.dot(uR).div(nd)); nU.assign(n.dot(uU).div(nd))
-    if (!nara) return fjarr.nod
-    const k = (lightShadowMatrix(nara.ljus as never) as unknown as Node<'mat4'>).mul(vec4(positionWorld, 1)).xy.sub(0.5).abs().toVar()
-    const kant = smoothstep(0.49, 0.43, max(k.x, k.y)).toVar(), ut = float(1).toVar()
-    If(kant.lessThan(1), () => { ut.assign(fjarr.nod as never) })
-    If(kant.greaterThan(0), () => { ut.assign(mix(ut, nara.nod as never, kant)) })
+    const ut = float(1).toVar()
+    If(uPa.greaterThan(0.5), () => {
+      const n = normalWorldGeometry.toVar(), nd = max(n.dot(uD), 0.08).toVar()
+      nR.assign(n.dot(uR).div(nd)); nU.assign(n.dot(uU).div(nd))
+      if (!nara) { ut.assign(fjarr.nod as never); return }
+      const k = (lightShadowMatrix(nara.ljus as never) as unknown as Node<'mat4'>).mul(vec4(positionWorld, 1)).xy.sub(0.5).abs().toVar()
+      const kant = smoothstep(0.49, 0.43, max(k.x, k.y)).toVar()
+      If(kant.lessThan(1), () => { ut.assign(fjarr.nod as never) })
+      If(kant.greaterThan(0), () => { ut.assign(mix(ut, nara.nod as never, kant)) })
+    })
     return ut
   })() as never
 
-  const ljusVarld = new Matrix4(), varldLjus = new Matrix4(), solR = new Vector3(0, 1, 0), upp = new Vector3(0, 1, 0), noll = new Vector3()
-  let bild = 0, omrit = 0, sidval = 0
-  const fram = new Vector3(), plats = new Vector3(), mitt = new Vector3(), _v2 = new Vector2()
+  const ljusVarld = new Matrix4(), varldLjus = new Matrix4(), solR = new Vector3(0, 1, 0), noll = new Vector3()
+  const fram = new Vector3(), plats = new Vector3(), mitt = new Vector3(), _v2 = new Vector2(), GRANSER = [11, 24]
+  let bild = 0, sidval = 0, omNara = true, omFjarr = true, genast = true, tvinga = false, vantat = 0
+
+  /** Mittpunkt och storlek för den nära rutan: så liten som möjligt runt det kameran tittar på. */
+  const valjNara = (sidor: readonly number[]) => {
+    _v2.set(fram.x, fram.z)
+    const platt = _v2.length() || 1e-3, tillMark = fram.y < -0.02 ? (plats.y - 0.5) / -fram.y : 1e3
+    const p66 = tillHus66(plats), r66 = tillHus66(plats.clone().add(fram)).sub(p66), vagg = plats.y < 9 ? tillVagg(p66, r66) : Infinity
+    const avst = Math.min(Math.max(Math.min(tillMark, vagg), 5), 48), val = avst < GRANSER[0] ? 0 : avst < GRANSER[1] ? 1 : 2
+    // Lite tröghet, så att storleken inte hoppar fram och tillbaka på gränsen.
+    if (val > sidval ? avst > GRANSER[val - 1] * 1.08 : avst < (GRANSER[val] ?? 1e9) * 0.92) sidval = val
+    const sida = sidor[sidval], langs = Math.min(tillMark * platt, vagg * platt, sida * 0.4)
+    mitt.set(plats.x + (fram.x / platt) * langs, 0, plats.z + (fram.z / platt) * langs)
+    return sida
+  }
   return {
-    riktning(s, vidd) {
+    riktning(s, vidd, pa) {
       solR.copy(s).normalize()
-      ljusVarld.lookAt(solR, noll, upp)
+      ljusVarld.lookAt(solR, noll, UPP)
       varldLjus.copy(ljusVarld).invert()
       ljusVarld.extractBasis(uR.value, uU.value, uD.value)
       uSolvidd.value = vidd
-      omrit = 1
+      uPa.value = pa ? 1 : 0
+      fjarr.glom(); nara?.glom()
+      omNara = omFjarr = genast = true
     },
-    ritaOm() { omrit = 1 },
+    ritaOm(nu = false) { omNara = omFjarr = true; if (nu) genast = tvinga = true },
     uppdatera(kamera) {
+      bild++
+      if (!uPa.value && !tvinga) return
       kamera.updateMatrixWorld()
       plats.setFromMatrixPosition(kamera.matrixWorld)
       fram.set(0, 0, -1).transformDirection(kamera.matrixWorld)
-      // Den stora rutan flyttas i steg om 20 m, så att den nästan aldrig behöver ritas om.
-      mitt.set(Math.round(plats.x / 20) * 20, 0, Math.round(plats.z / 20) * 20)
-      const flyttad = fjarr.placera(mitt, plan.fjarr.sida, solR, ljusVarld, varldLjus)
-      // De första bilderna kan sakna texturer. Sedan räcker det att titta till den ibland.
-      if (flyttad || omrit || bild === 4 || bild === 40 || bild % 600 === 599) { fjarr.ljus.shadow.needsUpdate = true }
-      if (nara && plan.nara) {
-        _v2.set(fram.x, fram.z)
-        const platt = _v2.length() || 1e-3, tillMark = fram.y < -0.02 ? (plats.y - 0.5) / -fram.y : 1e3
-        const avst = Math.min(Math.max(tillMark, 5), 48), S = plan.nara.sidor, granser = [15, 28]
-        const val = avst < granser[0] ? 0 : avst < granser[1] ? 1 : 2
-        // Lite tröghet, så att storleken inte hoppar fram och tillbaka på gränsen.
-        if (val > sidval ? avst > granser[val - 1] * 1.08 : avst < (granser[val] ?? 1e9) * 0.92) sidval = val
-        const sida = S[sidval], langs = Math.min(tillMark * platt, sida * 0.4)
-        mitt.set(plats.x + (fram.x / platt) * langs, 0, plats.z + (fram.z / platt) * langs)
-        const ny = nara.placera(mitt, sida, solR, ljusVarld, varldLjus)
-        if (ny || omrit || bild % plan.nara.varje === 0) nara.ljus.shadow.needsUpdate = true
+      const sida = plan.nara ? valjNara(plan.nara.sidor) : 0, stor = plats.clone().setY(0)
+      const naraFel = !!nara && (omNara || nara.fel(mitt, sida, ljusVarld, varldLjus)), fjarrFel = omFjarr || fjarr.fel(stor, plan.fjarr.sida, ljusVarld, varldLjus)
+      if (genast) {
+        nara?.rita(mitt, sida, solR, ljusVarld, varldLjus)
+        fjarr.rita(stor, plan.fjarr.sida, solR, ljusVarld, varldLjus)
+        genast = tvinga = omNara = omFjarr = false
+        return
       }
-      omrit = 0
-      bild++
+      // Bara en karta per bild. Den stora får vänta, men inte hur länge som helst.
+      if (fjarrFel && (!naraFel || vantat >= 3)) {
+        fjarr.rita(stor, plan.fjarr.sida, solR, ljusVarld, varldLjus)
+        omFjarr = false
+        vantat = 0
+      } else if (nara && (naraFel || rorelse.skuggor || bild % VIND === 0)) {
+        nara.rita(mitt, sida, solR, ljusVarld, varldLjus)
+        omNara = false
+        if (fjarrFel) vantat++
+      }
     },
     kasta() { fjarr.kasta(); nara?.kasta() }
   }

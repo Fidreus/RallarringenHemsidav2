@@ -2,7 +2,8 @@
  * Sätter ihop hela världen: renderare, scen, ljus, delar och bildkedja. Känner inte till gränssnittet.
  * Det som händer i världen (titta runt, senare bilspel) är en `Upplevelse` som styr kameran.
  */
-import { DefaultLoadingManager, PerspectiveCamera, Scene, WebGPURenderer, type Material, type Object3D } from 'three/webgpu'
+import { PerspectiveCamera, Scene, WebGPURenderer, type Light, type Material, type Mesh, type Object3D } from 'three/webgpu'
+import { DynamicLighting } from 'three/addons/lighting/DynamicLighting.js'
 import { skapaBilar } from './bilar'
 import { skapaGrannar } from './grannar'
 import { skapaHus66 } from './hus'
@@ -11,7 +12,7 @@ import { skapaBild, skapaLjus } from './ljus'
 import { skapaMark } from './mark'
 import { sattMiljo, uNatt, uSno, uTid } from './miljo'
 import { skapaOppningar } from './oppningar'
-import { alltLaddat } from './texturer'
+import { alltLaddat, foljFiler, halvaTexturer, talamod } from './texturer'
 import type { Del, Kvalitet, Lage, Sammanhang } from './typer'
 import { skapaVaxter } from './vaxter'
 
@@ -31,7 +32,7 @@ export interface VarldVal {
   behallare: HTMLElement
   lage: Lage
   kvalitet: Kvalitet
-  /** Låter världen sänka pixeltäthet och kvalitet om bilden går trögt. */
+  /** Låter världen sänka bildens täthet och kvalitet om den går trögt. */
   automatik?: boolean
   /** Fast pixeltäthet, för fotoverktyget. */
   tathet?: number
@@ -41,6 +42,8 @@ export interface VarldVal {
   forlopp?(andel: number, vad: string): void
   /** Grafikkretsen släppte taget. Världen står stilla tills den byggs om. */
   forlorad?(orsak: string): void
+  /** En ombyggnad gick fel. Världen står stilla tills den byggs om från början. */
+  misslyckad?(fel: unknown): void
   /** Anropas när ombyggnaden till en ny nivå börjar (klar = false) och när den är färdig. */
   kvalitetAndrad?(k: Kvalitet, klar: boolean): void
 }
@@ -55,12 +58,15 @@ const DELAR: { id: string; vad: string; skapa(ctx: Sammanhang): Del | Promise<De
   { id: 'jul', vad: 'Tar fram julsakerna', skapa: skapaJul }
 ]
 
-/** Högsta pixeltäthet per nivå. */
+/** Högsta täthet per nivå, och så många bildpunkter som mest: annars blir en stor skärm mycket tyngre än en liten. */
 const TATHET: Record<Kvalitet, number> = { lag: 1, mellan: 1.5, hog: 2 }
+const PUNKTER: Record<Kvalitet, number> = { lag: 1.4e6, mellan: 3e6, hog: 5e6 }
 /** Kantutjämning när scenen ritas direkt. Bildkedjan på de högre nivåerna sköter sin egen. */
 const KANTPROV: Record<Kvalitet, number> = { lag: 4, mellan: 0, hog: 0 }
 const SEG = 26 //        ms per bild: över detta sänks något
 const VALDIGT_SEG = 90
+const LUGN = 16 //       så många mätningar i rad (en och en halv sekund styck) ska flyta innan tätheten provas uppåt igen
+const VILA = 13 //       sekunder efter start innan resten av materialen byggs: då har den första åkningen landat
 
 /** Släpper fram webbläsaren. Klockan behövs när fliken ligger i bakgrunden, då kommer inga bildrutor. */
 const andrum = () => new Promise<void>((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r) }) })
@@ -102,11 +108,17 @@ export class Varld {
   #forra = 0
   #snitt = 0 // ms per bild, utjämnat
   #tid = 0
-  #tathet = 1
+  #andel = 1 // av högsta tätheten
   #matning: { bort: number; tider: number[] } | null = null
-  #forsta: { mitt: number; tathet: number } | null = null // läget innan något sänktes
+  #forsta: { mitt: number; andel: number } | null = null // läget innan något sänktes
   #godkand = false
   #sega = 0
+  #lugna = 0
+  #prov: { andel: number; kvar: number } | null = null // en höjning som inte är godkänd än, och vart den går tillbaka
+  #hojningar = 2
+  #bygge = 0
+  #resten: Promise<void> | null = null // det gömda lägets material
+  #sen = 0
 
   private constructor(val: VarldVal) {
     this.#val = val
@@ -129,6 +141,9 @@ export class Varld {
     this.#val.forlopp?.(0.01, 'Startar grafiken')
     await r.init()
     this.#redo = true
+    if (this.#kastad) return
+    // Lamporna blir data i stället för kod: kortare shaders, och en lampa till bygger inte om alla material.
+    r.lighting = new DynamicLighting({ maxPointLights: 8, maxSpotLights: 8 })
     const standard = r.onDeviceLost
     r.onDeviceLost = (info) => {
       standard.call(r, info)
@@ -141,10 +156,10 @@ export class Varld {
     for (const c of [this.duk, this.#slojan]) c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'
     Object.assign(this.#slojan.style, { pointerEvents: 'none', visibility: 'hidden' })
     behallare.append(this.duk, this.#slojan)
-    this.#tathet = this.#hogstaTathet()
     this.#anpassa()
     this.#val.stallKamera?.(this.kamera)
     await this.#bygg()
+    if (this.#kastad) return
     if (this.#borta) throw new Error('Grafiken försvann medan världen byggdes.')
     this.#storlek.observe(behallare)
     document.addEventListener('visibilitychange', this.#synlighet)
@@ -153,12 +168,14 @@ export class Varld {
   // Bygga och riva --------------------------------------------------------------------------------
 
   async #bygg() {
-    const { forlopp } = this.#val, ctx: Sammanhang = { lage: this.lage, kvalitet: this.kvalitet }
+    const { forlopp } = this.#val, ctx: Sammanhang = { lage: this.lage, kvalitet: this.kvalitet }, nr = ++this.#bygge
+    const galler = () => !this.#kastad && nr === this.#bygge
     // Andelar av väntan: delarna 35 %, filerna 35 %, shaders 30 %.
     const del = { bygg: 0, filer: 0, shaders: 0 }
     let vad = 'Hämtar ljuset', hogst = 0
     const visa = () => { hogst = Math.max(hogst, 0.03 + 0.32 * del.bygg + 0.35 * del.filer * (0.3 + 0.7 * del.bygg) + 0.3 * del.shaders); forlopp?.(Math.min(1, hogst), vad) }
-    DefaultLoadingManager.onProgress = (_, klara, alla) => { del.filer = klara / alla; visa() }
+    halvaTexturer(this.kvalitet === 'lag')
+    foljFiler((andel) => { del.filer = andel; visa() })
     visa()
     const ljus = (this.#ljus = skapaLjus(ctx, this.scen, this.#r))
     this.scen.add(ljus.grupp)
@@ -169,28 +186,34 @@ export class Varld {
       vad = d.vad
       visa()
       await andrum()
-      if (this.#kastad) return
+      if (!galler()) return
       const t = performance.now()
       pagar.push((async () => d.skapa(ctx))().then((nytt) => {
-        if (this.#kastad) return nytt.kasta()
+        if (!galler()) return nytt.kasta()
         this.tider[d.id] = Math.round(performance.now() - t)
+        nytt.grupp.name ||= d.id
+        if (ctx.lage !== this.lage) nytt.sattLage?.(this.lage)
         this.scen.add(nytt.grupp)
         this.#delar.push({ id: d.id, del: nytt })
+        if (d.id === 'hus') ljus.skuggaLampor(nytt.grupp)
+        ljus.ritaOmSkuggor()
       }).catch((e) => this.#notera(d.id, e)).then(() => { del.bygg = ++klara / DELAR.length; visa() }))
     }
-    await Promise.all(pagar)
+    // En del vars filer aldrig kommer fram får inte stoppa de andra. Den ställs på plats om den dyker upp senare.
+    await talamod(Promise.all(pagar))
+    if (!galler()) return
     vad = 'Hämtar material'
     visa()
     this.#kedja = skapaBild(this.#r, this.scen, this.kamera, ctx)
     let t = performance.now()
     await alltLaddat()
+    foljFiler(null)
+    if (!galler()) return
     this.tider.filer = Math.round(performance.now() - t)
-    DefaultLoadingManager.onProgress = () => {}
     del.filer = 1
-    vad = 'Tänder ljuset'
-    visa()
     t = performance.now()
-    await this.#varmUpp((a) => { del.shaders = a; visa() })
+    await this.#varmUpp((a) => { del.shaders = a; vad = a < 0.35 ? 'Tänder ljuset' : a < 0.7 ? 'Målar fasaden' : 'Putsar bilarna'; visa() })
+    if (!galler()) return
     this.tider.shaders = Math.round(performance.now() - t)
     vad = 'Klart'
     del.shaders = 1
@@ -198,6 +221,9 @@ export class Varld {
   }
 
   #riv() {
+    this.#bygge++
+    clearTimeout(this.#sen)
+    this.#resten = null
     this.#kedja?.kasta()
     this.#kedja = null
     for (const { id, del } of this.#delar) {
@@ -213,39 +239,42 @@ export class Varld {
     console.error(`Delen "${del}" fungerar inte:`, fel)
   }
 
+  /** Allt med material, sorterat efter material: det som syns nu, eller det som är gömt (det andra lägets saker). */
+  #foremal(gomda: boolean) {
+    const ut = new Map<Material, Object3D[]>()
+    const ga = (o: Object3D, syns: boolean) => {
+      const m = (o as Mesh).material as Material | Material[] | undefined, mat = Array.isArray(m) ? m[0] : m
+      syns &&= o.visible
+      if (mat && syns !== gomda) ut.set(mat, [...(ut.get(mat) ?? []), o])
+      for (const b of o.children) ga(b, syns)
+    }
+    ga(this.scen, true)
+    return [...ut.values()]
+  }
+
   /**
-   * Ritar allt en gång i en pytteliten bild, några material i taget, så att alla shaders är byggda innan någon tittar.
-   * Går genom den riktiga bildkedjan eftersom shaders annars byggs för fel rityta. Lampor rörs inte: antalet ljus ingår i varje shader.
+   * Ritar allt som syns en gång i en pytteliten bild, några material i taget, så att alla shaders är byggda innan någon tittar.
+   * Går genom den riktiga bildkedjan eftersom shaders annars byggs för fel rityta. Lampor rörs inte.
    */
   async #varmUpp(forlopp: (andel: number) => void) {
-    const foremal = new Map<Material, Object3D[]>(), dolda: Object3D[] = [], spar = new Map<Object3D, { mask: number; gallra: boolean }>()
-    this.scen.traverse((o) => {
-      const m = (o as Object3D & { material?: Material | Material[] }).material
-      if (!o.visible && !(o as { isLight?: boolean }).isLight) dolda.push(o)
-      if (!m) return
-      const mat = Array.isArray(m) ? m[0] : m
-      foremal.set(mat, [...(foremal.get(mat) ?? []), o])
-      spar.set(o, { mask: o.layers.mask, gallra: o.frustumCulled })
-    })
-    const antalMaterial = foremal.size, r = this.#r
-    if (!antalMaterial || !this.#kedja) return
-    dolda.forEach((o) => { o.visible = true })
-    spar.forEach((_, o) => { o.frustumCulled = false })
+    const grupper = this.#foremal(false), alla = grupper.flat(), spar = alla.map((o) => ({ mask: o.layers.mask, gallra: o.frustumCulled }))
+    const antalMaterial = grupper.length, r = this.#r, kedja = this.#kedja, skuggor = this.lage === 'dag'
+    if (!antalMaterial || !kedja) return
+    alla.forEach((o) => { o.frustumCulled = false })
     r.setPixelRatio(1)
     r.setSize(96, 54, false)
     try {
       // Först sida vid sida i grafikdrivrutinen, där det går. Sedan ett varv på riktigt, som tar resten: skuggor, texturer, geometri.
-      const kedja = this.#kedja, fore = r.info.memory.programs, vantade = antalMaterial * (this.kvalitet === 'hog' ? 4 : 2), forst = 0.75
+      const fore = r.info.memory.programs, vantade = antalMaterial * 1.6, forst = 0.75
       const klocka = setInterval(() => forlopp(forst * Math.min(0.97, (r.info.memory.programs - fore) / vantade)), 150)
-      try { await (kedja.kompilera ? kedja.kompilera() : r.compileAsync(this.scen, this.kamera)) } finally { clearInterval(klocka) }
-      spar.forEach((_, o) => { o.layers.mask = 0 })
-      const grupper = [...foremal.values()]
+      try { await kedja.kompilera() } finally { clearInterval(klocka) }
+      alla.forEach((o) => { o.layers.mask = 0 })
       let n = 0, antal = 1
       while (n < antalMaterial && !this.#kastad) {
-        const nu = grupper.slice(n, n + antal).flat(), t = performance.now()
-        const satt = (pa: boolean) => nu.forEach((o) => { o.layers.mask = pa ? spar.get(o)!.mask : 0 })
+        const t = performance.now(), nu = new Set(grupper.slice(n, n + antal).flat())
+        const satt = (pa: boolean) => alla.forEach((o, i) => { if (nu.has(o)) o.layers.mask = pa ? spar[i].mask : 0 })
         satt(true)
-        this.#ljus?.ritaOmSkuggor() // skuggorna har egna shaders
+        this.#ljus?.ritaOmSkuggor(skuggor) // skuggorna har egna shaders
         this.#ljus?.uppdatera?.(0, 0, this.kamera)
         kedja.rendera()
         satt(false)
@@ -255,11 +284,46 @@ export class Varld {
         await andrum()
       }
     } catch (e) { this.#notera('shaders', e) } finally {
-      spar.forEach(({ mask, gallra }, o) => { o.layers.mask = mask; o.frustumCulled = gallra })
-      dolda.forEach((o) => { o.visible = false })
-      this.#ljus?.ritaOmSkuggor()
+      alla.forEach((o, i) => { o.layers.mask = spar[i].mask; o.frustumCulled = spar[i].gallra })
+      this.#ljus?.ritaOmSkuggor(skuggor)
       this.#anpassa()
     }
+  }
+
+  /** Bygger det gömda lägets material medan bilden går, så att sidan visas så fort det valda läget är klart. Görs en gång per bygge. */
+  #varmResten() {
+    clearTimeout(this.#sen)
+    return (this.#resten ??= this.#iBakgrunden().catch((e) => this.#notera('shaders', e)))
+  }
+
+  async #iBakgrunden() {
+    const nr = this.#bygge, kedja = this.#kedja, grupper = this.#foremal(true), matning = this.#matning
+    if (!kedja) return
+    this.#matning = null // det här hackar lite, och ska inte räknas
+    const gomda = new Set(grupper.flat())
+    // Listan över vad som ska byggas görs direkt i anropet. Allt kan därför återställas innan nästa bild ritas.
+    const spar: [Object3D, boolean, number, boolean][] = []
+    this.scen.traverse((o) => { spar.push([o, o.visible, o.layers.mask, o.frustumCulled]) })
+    for (const [o] of spar) {
+      if (!(o as unknown as Light).isLight) o.visible = true
+      if ((o as Mesh).material) { o.frustumCulled = false; if (!gomda.has(o)) o.layers.mask = 0 }
+    }
+    let klart: Promise<void>
+    try { klart = kedja.kompilera() } finally { for (const [o, syns, mask, gallra] of spar) { o.visible = syns; o.layers.mask = mask; o.frustumCulled = gallra } }
+    await klart
+    // I skymningen ritas inga skuggkartor, så deras shaders är inte byggda än.
+    const kastare = this.lage === 'jul' ? this.#foremal(false).map((g) => g.filter((o) => o.castShadow)).filter((g) => g.length) : []
+    for (let i = 0; i < kastare.length && nr === this.#bygge && !this.#borta; i += 4) {
+      const nu = new Set(kastare.slice(i, i + 4).flat()), vila = kastare.flat().filter((o) => !nu.has(o))
+      vila.forEach((o) => { o.castShadow = false })
+      try {
+        this.#ljus?.ritaOmSkuggor(true)
+        this.#ljus?.uppdatera?.(0, 0, this.kamera)
+        kedja.rendera()
+      } finally { vila.forEach((o) => { o.castShadow = true }) }
+      await andrum()
+    }
+    if (matning && nr === this.#bygge) this.#mat(6)
   }
 
   // Bildslingan -----------------------------------------------------------------------------------
@@ -271,10 +335,12 @@ export class Varld {
     this.#snitt = 0
     this.#mat(12)
     if (!document.hidden) this.#r.setAnimationLoop(this.#bild)
+    if (!this.#resten) this.#sen = window.setTimeout(() => void this.#varmResten(), VILA * 1000)
   }
 
   stopp() {
     this.#gar = false
+    clearTimeout(this.#sen)
     if (this.#redo) void this.#r.setAnimationLoop(null)
   }
 
@@ -324,6 +390,17 @@ export class Varld {
     return { trianglar: i.render.triangles, anrop: i.render.drawCalls, geometrier: i.memory.geometries, texturer: i.memory.textures, kvalitet: this.kvalitet, tathet: this.#tathet, fel: this.fel.map((f) => f.del), tider: this.tider }
   }
 
+  /** Följer varje ritanrop: vilken del det hör till, hur många trianglar, och om det är till en skuggkarta. För fotoverktyget. */
+  foljRitning(cb: (del: string, trianglar: number, skugga: boolean) => void) {
+    const i = this.#r.info as unknown as { update(o: Object3D, antal: number, exemplar: number): void }, vanlig = i.update.bind(i)
+    i.update = (o, antal, exemplar) => {
+      vanlig(o, antal, exemplar)
+      let topp = o
+      while (topp.parent && topp.parent !== this.scen) topp = topp.parent
+      cb(this.#delar.find((d) => d.del.grupp === topp)?.id ?? 'pass', (antal / 3) * exemplar, /^Shadow/.test(this.#r.getRenderTarget()?.depthTexture?.name ?? ''))
+    }
+  }
+
   sattUpplevelse(u: Upplevelse | null) {
     this.#upplevelse?.stoppa()
     this.#upplevelse = u
@@ -336,6 +413,8 @@ export class Varld {
   sattLage(lage: Lage) {
     return this.#iTur(async () => {
       if (this.lage === lage) return
+      await this.#varmResten() // bilden går under tiden
+      if (this.#kastad) return
       await this.#tona(async () => {
         const fran: [number, number] = [uNatt.value, uSno.value]
         this.lage = lage
@@ -352,30 +431,39 @@ export class Varld {
   sattKvalitet(k: Kvalitet, automatik = false) {
     this.#val.automatik = automatik
     return this.#iTur(async () => {
-      if (this.kvalitet !== k) await this.#bytKvalitet(k)
-      this.#tathet = this.#hogstaTathet()
-      this.#forsta = null
+      if (this.kvalitet !== k && !(await this.#bytKvalitet(k))) return
+      this.#andel = 1
+      this.#forsta = this.#prov = null
       this.#godkand = false
+      this.#hojningar = 2
       this.#anpassa()
       this.#mat(12)
     })
   }
 
+  /** Ger false om det inte gick. Då har `misslyckad` eller `forlorad` anropats. */
   async #bytKvalitet(k: Kvalitet) {
-    const gick = this.#gar, forlopp = this.#val.forlopp
+    const gick = this.#gar
     this.#val.kvalitetAndrad?.(k, false)
-    await this.#tona(async () => {
+    try {
+      await this.#tona(async () => {
+        this.stopp()
+        this.#riv()
+        this.kvalitet = k
+        ;(this.#r as unknown as { _samples: number })._samples = KANTPROV[k] // går annars bara att välja när renderaren skapas
+        this.#miljo = null
+        await this.#bygg()
+        if (gick && !this.#borta) this.start()
+      }, 0.5)
+      return !this.#kastad && !this.#borta
+    } catch (e) {
+      console.error(e)
       this.stopp()
-      this.#riv()
-      this.kvalitet = k
-      ;(this.#r as unknown as { _samples: number })._samples = KANTPROV[k] // går annars bara att välja när renderaren skapas
-      this.#miljo = null
-      this.#val.forlopp = undefined
-      await this.#bygg()
-      this.#val.forlopp = forlopp
-      if (gick) this.start()
-    }, 0.5)
-    this.#val.kvalitetAndrad?.(k, true)
+      if (!this.#kastad && !this.#borta) this.#val.misslyckad?.(e)
+      return false
+    } finally {
+      this.#val.kvalitetAndrad?.(k, true)
+    }
   }
 
   #iTur(gor: () => Promise<void>) {
@@ -391,24 +479,38 @@ export class Varld {
     const s = this.#slojan, d = this.duk
     s.width = d.width
     s.height = d.height
-    this.#kedja?.rendera() // måste ske i samma svep som kopieringen, annars är duken redan tömd
-    s.getContext('2d')!.drawImage(d, 0, 0)
-    Object.assign(s.style, { transition: 'none', opacity: '1', visibility: 'visible' })
-    await andring()
-    await andrum()
-    this.#kedja?.rendera()
-    await andrum()
-    Object.assign(s.style, { transition: `opacity ${sekunder}s ease-in-out`, opacity: '0' })
-    await vanta(sekunder)
-    s.style.visibility = 'hidden'
-    s.width = s.height = 1
-    this.#mat(6)
+    try {
+      this.#kedja?.rendera() // måste ske i samma svep som kopieringen, annars är duken redan tömd
+      s.getContext('2d')!.drawImage(d, 0, 0)
+      Object.assign(s.style, { transition: 'none', opacity: '1', visibility: 'visible' })
+      await andring()
+      if (this.#kastad) return
+      await andrum()
+      this.#kedja?.rendera()
+      await andrum()
+      Object.assign(s.style, { transition: `opacity ${sekunder}s ease-in-out`, opacity: '0' })
+      await vanta(sekunder)
+    } finally {
+      s.style.visibility = 'hidden'
+      s.width = s.height = 1
+      this.#mat(6)
+    }
   }
 
   // Storlek och automatik -------------------------------------------------------------------------
 
-  #hogstaTathet = () => this.#val.tathet ?? Math.min(devicePixelRatio || 1, TATHET[this.kvalitet])
-  #lagstaTathet = () => Math.min(0.8, this.#hogstaTathet())
+  /** Bildpunkter per punkt på skärmen. */
+  get #tathet() {
+    if (this.#val.tathet) return this.#val.tathet
+    const { hogst, lagst } = this.#granser()
+    return Math.max(lagst, hogst * this.#andel)
+  }
+
+  #granser() {
+    const { clientWidth: b, clientHeight: h } = this.#val.behallare
+    const hogst = Math.min(devicePixelRatio || 1, TATHET[this.kvalitet], Math.sqrt(PUNKTER[this.kvalitet] / Math.max(1, b * h)))
+    return { hogst, lagst: Math.min(0.8, hogst) }
+  }
 
   #anpassa() {
     const { clientWidth: b, clientHeight: h } = this.#val.behallare
@@ -425,7 +527,16 @@ export class Varld {
 
   #mat(bort: number) { this.#matning = this.#val.automatik ? { bort, tider: [] } : null }
 
-  /** Mäter bildtiden ungefär en och en halv sekund i taget. Sänker pixeltätheten först och kvaliteten sedan. Höjer aldrig. */
+  #sattAndel(andel: number) {
+    this.#andel = andel
+    this.#anpassa()
+    this.#mat(4)
+  }
+
+  /**
+   * Mäter bildtiden ungefär en och en halv sekund i taget. Sänker bildens täthet först och kvaliteten sedan. Har det flutit länge provas
+   * tätheten uppåt igen, som mest två gånger. Kvaliteten höjs aldrig av sig själv: då byggs hela världen om.
+   */
   #bedom(ms: number) {
     const m = this.#matning
     if (!m || (m.bort > 0 && m.bort--)) return
@@ -434,30 +545,50 @@ export class Varld {
     if (m.tider.length < 90 && summa < 1500) return
     const mitt = [...m.tider].sort((a, b) => a - b)[m.tider.length >> 1]
     this.#mat(0)
-    if (mitt < SEG) { this.#godkand = true; this.#sega = 0; return }
+    if (this.#prov) {
+      // Blev det trögt av höjningen går den tillbaka direkt, och sedan provas inget mer.
+      if (mitt >= SEG * 0.8) {
+        const { andel } = this.#prov
+        this.#prov = null
+        this.#hojningar = 0
+        return this.#sattAndel(andel)
+      }
+      if (!--this.#prov.kvar) this.#prov = null
+      return
+    }
+    if (mitt < SEG) {
+      this.#godkand = true
+      this.#sega = 0
+      this.#lugna = mitt < SEG * 0.72 ? this.#lugna + 1 : 0
+      if (this.#andel < 1 && this.#hojningar > 0 && this.#lugna >= LUGN) {
+        this.#lugna = 0
+        this.#hojningar--
+        this.#prov = { andel: this.#andel, kvar: 3 }
+        this.#sattAndel(Math.min(1, this.#andel * 1.3))
+      }
+      return
+    }
+    this.#lugna = 0
     // När bilden väl flutit på räcker inte en enstaka hackig stund.
     if (this.#godkand && ++this.#sega < 3) return
     this.#sega = 0
     // Hjälpte det inte att sänka är det skärmen som går i 30 bilder per sekund, till exempel i en telefon som sparar ström.
     if (this.#forsta && mitt < 36 && mitt > this.#forsta.mitt * 0.92) {
-      this.#tathet = this.#forsta.tathet
+      this.#andel = this.#forsta.andel
       this.#matning = null
       return this.#anpassa()
     }
-    this.#forsta ??= { mitt, tathet: this.#tathet }
-    const lagst = this.#lagstaTathet()
+    this.#forsta ??= { mitt, andel: this.#andel }
+    const { hogst, lagst } = this.#granser()
     if (this.#tathet > lagst + 0.01) {
-      this.#tathet = Math.max(lagst, this.#tathet * Math.max(0.5, Math.min(0.85, Math.sqrt(16 / mitt))))
-      this.#anpassa()
-      this.#mat(4)
+      this.#sattAndel(Math.max(lagst / hogst, this.#andel * Math.max(0.5, Math.min(0.85, Math.sqrt(16 / mitt)))))
     } else if (this.kvalitet !== 'lag') {
       this.#matning = null
       const k: Kvalitet = this.kvalitet === 'hog' && mitt < VALDIGT_SEG ? 'mellan' : 'lag'
       void this.#iTur(async () => {
-        if (!this.#val.automatik) return
-        await this.#bytKvalitet(k)
-        this.#forsta = null
-        this.#tathet = Math.max(this.#lagstaTathet(), Math.min(1, this.#hogstaTathet()))
+        if (!this.#val.automatik || !(await this.#bytKvalitet(k))) return
+        this.#forsta = this.#prov = null
+        this.#andel = Math.min(1, 1 / this.#granser().hogst)
         this.#anpassa()
         this.#mat(12)
       })

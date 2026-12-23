@@ -1,7 +1,7 @@
 // All mark och allt fast på den, utom växter: gata, marksten, murar, grus, sten, lykta, möbler och snön ovanpå.
-import { Group, Mesh, type BufferGeometry, type Material } from 'three/webgpu'
+import { Group, Mesh, Vector3, type BufferGeometry, type Material } from 'three/webgpu'
 import { uNatt, uSno } from '../miljo'
-import { placera66 } from '../plats'
+import { placera66, tillHus66 } from '../plats'
 import type { Del, Sammanhang } from '../typer'
 import { skapaSnokarta, snotacke } from './sno'
 import { marksten } from './sten'
@@ -14,20 +14,24 @@ export { gronska } from './gronska'
 export { markhojd } from './hojd'
 export { LADDSTOLPE, STEG, STOLAR, TRADGARDSLAMPA, UTEBORD } from './prylar'
 
-export function skapaMark(ctx: Sammanhang): Del {
+export async function skapaMark(ctx: Sammanhang): Promise<Del> {
   const grupp = placera66(new Group()), k = ctx.kvalitet
-  const sno = skapaSnokarta(k), tacke = snotacke(sno, k)
-  grupp.add(omrade(k), asfalt(sno, k), ...gras(sno, k), grus(sno), marksten(sno), tacke)
+  const sno = await skapaSnokarta(k), tacke = snotacke(sno, k), smasten = losgrus(k), sten = marksten(sno), blad = lov(k)
+  grupp.add(omrade(k), asfalt(sno, k), ...gras(sno, k), grus(sno), sten.o, ...tacke)
   const saker = prylar(k), kapor = snokapor(k)
-  grupp.add(murar(k), stenar(k), losgrus(k), lov(k), ...saker.delar, kapor)
+  grupp.add(murar(k), stenar(k), smasten.o, blad, ...saker.delar, kapor)
   // Snön ritas alltid en gång (så att materialet är klart) men tom när det är barmark
-  const full = tacke.geometry.index!.count
-  const fullKapa = kapor.geometry.index!.count
-  const folj = () => {
-    const pa = uSno.value > 0.001
-    tacke.geometry.setDrawRange(0, pa ? full : 3)
+  const fullKapa = kapor.geometry.index!.count, antalBlad = blad.count, oga = new Vector3()
+  const folj: Del['uppdatera'] = (_dt, _tid, kamera) => {
+    const pa = uSno.value > 0.001, full = uSno.value > 0.97
+    for (const t of tacke) t.geometry.setDrawRange(0, pa ? Infinity : 3)
     kapor.geometry.setDrawRange(0, pa ? fullKapa : 3)
     saker.ljus.intensity = 75 * uNatt.value
+    // Det som ligger under full snö hoppas över: löv, stenar på oskottade ytor och allt grus utom det vid husväggen. På håll räcker en del av stenarna.
+    const { x, y, z } = tillHus66(kamera.getWorldPosition(oga)), d = Math.hypot(x - 2, y, z - 4.5)
+    blad.count = full ? 1 : antalBlad
+    sten.o.geometry.setDrawRange(0, full ? sten.synliga : Infinity)
+    smasten.o.count = full ? smasten.hus : d > 22 ? Math.round(smasten.n * 0.6) : smasten.n
   }
   return {
     grupp,

@@ -1,5 +1,5 @@
 // Lampor, husnummer, slangvinda, ventilhuvar, rökrör, stolpe.
-import { bas, farg, plus, type Nat, type V3, type V4 } from './geo'
+import { bas, enhet, farg, kryss, minus, plus, type Nat, type V3, type V4 } from './geo'
 import { rundad } from './lister'
 
 const Y: V3 = [0, 1, 0]
@@ -32,14 +32,14 @@ export function husnummer(plat: Nat, text: string, x: number, y: number, z: numb
   })
 }
 
-/** Vägglampa vid entrén: plåtkåpa ovanpå ett opalglas, lyser neråt och åt sidorna. */
+/** Vägglampa vid entrén: plåtkåpa ovanpå ett opalglas. Svaret är ljuskällans plats, en bit ut från väggen så att den inte bränns ut bakom lampan. */
 export function entrelampa(plat: Nat, glas: Nat, x: number, y: number, z: number): V3 {
   const c = farg('#d9d8d3'), d: V4 = [0.35, 0.1, 1, 1]
   plat.lada([x, y, z], X, Y, Z, [-0.045, 0.045, -0.06, 0.09, 0, 0.018], c, d, { fas: 0.003 })
   plat.ror(rundad([[x, y + 0.05, z + 0.01], [x, y + 0.05, z + 0.05], [x, y + 0.085, z + 0.1]], 0.03), 0.009, 7, c, d)
   plat.svarv([x, y, z + 0.1], [[0.0, 0.078], [0.088, 0.078], [0.09, 0.084], [0.07, 0.1], [0.03, 0.112], [0.0, 0.114]], 20, c, d)
   glas.svarv([x, y, z + 0.1], [[0.0, -0.085], [0.03, -0.082], [0.05, -0.06], [0.055, -0.02], [0.055, 0.04], [0.045, 0.078]], 18, [1, 1, 1], [1, 0, 0, 0])
-  return [x, y - 0.12, z + 0.55]
+  return [x, y - 0.12, z + 1.5]
 }
 
 /** Stallampa vid garaget: svanhals och skärm i grå plåt. */
@@ -52,6 +52,22 @@ export function garagelampa(plat: Nat, glas: Nat, x: number, y: number, z: numbe
   plat.svarv([x, y, zz], [...inner.reverse()].map(([r, h]) => [r, h]) as [number, number][], 22, farg('#e4e2dc'), [0.5, 0, 0.8, 0])
   glas.svarv([x, y, zz], [[0, -0.012], [0.022, -0.008], [0.036, 0.012], [0.036, 0.03], [0.02, 0.06], [0.014, 0.09]], 14, [1, 1, 1], [0.9, 0, 0, 0])
   return [x, y - 0.06, zz + 0.02]
+}
+
+/** Vit kruka med vita blommor på uteplatsens bord. */
+export function blomkruka(plat: Nat, o: V3, rnd: () => number) {
+  const d: V4 = [0.45, 0, 1, 0], blad: V4 = [0.6, 0, 0.75, 0]
+  plat.svarv(o, [[0, 0.004], [0.047, 0], [0.066, 0.095], [0.07, 0.097], [0.07, 0.108], [0.061, 0.108], [0.058, 0.09], [0, 0.088]], 18, farg('#dad8d1'), d)
+  const T = plus(o, Y, 0.09)
+  for (let k = 0; k < 34; k++) {
+    const a = k * 2.4 + rnd() * 0.5, lut = 0.35 + rnd() * 1.05, L = 0.075 + rnd() * 0.05, u: V3 = [Math.cos(a) * Math.sin(lut), Math.cos(lut), Math.sin(a) * Math.sin(lut)], s = enhet(kryss(u, Y)), P = (t: number, b: number) => plus(plus(plus(T, u, L * t), s, b), Y, -0.05 * t * t * lut)
+    const q = [P(0.15, 0), P(0.6, -0.021), P(1, 0), P(0.6, 0.021)], n = enhet(kryss(minus(q[1], q[0]), minus(q[2], q[0]))), f = farg(['#4d6b2c', '#5f7f36', '#3d5a2a'][k % 3], 0.8 + rnd() * 0.5), m: V3 = [-n[0], -n[1], -n[2]]
+    plat.yta(q, n, s, u, f, blad); plat.yta(q, m, s, u, f, blad)
+  }
+  for (let k = 0; k < 11; k++) {
+    const a = k * 2.4 + rnd(), r = 0.02 + 0.055 * Math.sqrt(k / 11), p: V3 = [T[0] + Math.cos(a) * r, T[1] + 0.125 - r * 0.55 + rnd() * 0.015, T[2] + Math.sin(a) * r], b = 0.017 + rnd() * 0.008
+    plat.svarv(p, [[0, -b * 0.7], [b * 0.8, -b * 0.35], [b, b * 0.1], [b * 0.6, b * 0.6], [0, b * 0.75]], 7, farg('#f1efe6', 0.9 + rnd() * 0.1), [0.7, 0, 0.95, 0])
+  }
 }
 
 /** Grön slangvinda på fot, som i drönarfotot. */

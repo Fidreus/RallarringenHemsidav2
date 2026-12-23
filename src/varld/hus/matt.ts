@@ -14,7 +14,7 @@ export const MATT = {
   nock: 7.18, //             vid Z = -djup/2, nocken går längs X
   utbygg: { bredd: 4.23, djup: 2.72 }, //   X 0..4.23, Z 0..2.72 (köksutbyggnaden)
   frontespis: { bredd: 6.32, utsprang: 0.49, nock: 5.6, nockMoterTak: -3.18 }, // taket täcker X 0..6.32, nock vid X = 3.16, längs Z
-  stolpe: { x: 6.32, z: 2.62, sida: 0.14 }, // svart entréstolpe på betongplint
+  stolpe: { x: 6.22, z: 2.62, sida: 0.14 }, // svart entréstolpe på betongplint
   skarmtakHojd: 2.42, //     innertak under frontespisens utskjutande del (vit pärlspont)
   garage: { bredd: 3.82, langd: 10.4, takfot: 2.52, lutning: 22.9, nock: 4.71, nockZ: -4.8 }, // X -3.82..0, Z -10.4..0, nock längs X
   sockel: 0.16
@@ -69,9 +69,11 @@ export const TAKFONSTER = [
 /** Röda ventilationshuvar på främre takfallet. */
 export const HUVAR = [{ x: 0.62, z: -0.82 }, { x: 0.36, z: -0.5 }]
 export const HUSNUMMER = { x: 6.23, y: 1.58 } //  siffrorna 66 på framväggen
-export const ENTRELAMPA = { x: 6.0, y: 1.72 } //  vägglampa till höger om sidoljuset
+export const ENTRELAMPA = { x: 6.15, y: 1.76 } //  vägglampa till höger om sidoljuset
 export const LADDBOX = { x: -0.62, y: 1.05 } //   grön laddbox mellan port och utbyggnad
-export const GARAGELAMPA = { x: -0.7, y: 2.05 }
+/** Krukan på uteplatsens bord. */
+export const BLOMKRUKA = { x: 8.0, y: 0.72, z: 0.7 }
+export const GARAGELAMPA = { x: -0.85, y: 2.2 }
 
 const tan = Math.tan((MATT.lutning * Math.PI) / 180)
 /** Höjd på främre huvudtakets översida vid ett givet Z (Z <= utsprånget). */

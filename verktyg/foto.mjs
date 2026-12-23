@@ -1,6 +1,6 @@
 // Fotograferar studion eller appen i headless Chromium (WebGL 2, mjukvara).
 // node verktyg/foto.mjs ut.png "studio.html?modul=hus&kam=ref-dronare&lage=dag" [bredd] [höjd]
-// Kräver att dev-servern kör på port 5173. Max två webbläsare samtidigt (lås i .foto/).
+// Kräver att dev-servern kör på port 5173, eller på adressen i FOTO_ADRESS. Max två webbläsare samtidigt (lås i .foto/).
 import { createRequire } from 'node:module'
 import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeSync } from 'node:fs'
 const require = createRequire(import.meta.url)
@@ -30,7 +30,7 @@ try {
   s.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 600)) })
   s.on('pageerror', (e) => console.log('[pageerror]', String(e.stack ?? e).slice(0, 800)))
   const t = Date.now()
-  await s.goto(`http://localhost:5173/${vag}${vag.includes('?') ? '&' : '?'}foto`, { waitUntil: 'domcontentloaded' })
+  await s.goto(`${process.env.FOTO_ADRESS ?? 'http://localhost:5173/'}${vag}${vag.includes('?') ? '&' : '?'}foto`, { waitUntil: 'domcontentloaded' })
   await s.waitForFunction('window.__foto?.klar', null, { timeout: Number(process.env.FOTO_TID ?? 110) * 1000 })
   const f = await s.evaluate('window.__foto')
   if (f.fel) { console.log('FEL', f.fel); kod = 1 }

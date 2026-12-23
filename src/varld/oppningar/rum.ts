@@ -7,38 +7,42 @@ import { fonstermatt } from './karm'
 
 export type RumNamn = 'kok' | 'hall' | 'kontor' | 'sov' | 'vardagsrum'
 interface Lampa { p: Vector3; farg: Color; styrka: number; r: number; ner?: number }
-interface RumsDef { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; vagg: Color; golv: Color; fyllnad: number; inred(s: Samling, r: () => number, fin: boolean, lampor: Lampa[]): void }
+interface RumsDef { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; vagg: Color; golv: Color; fyllnad: number; inred(s: Samling, r: () => number, lampor: Lampa[]): void }
 type P3 = [number, number, number]
 
 const rgb = (r: number, g: number, b: number) => new Color(r, g, b)
 const VARM = rgb(1, 0.68, 0.36), VIT = rgb(0.76, 0.74, 0.7), BJORK = rgb(0.56, 0.345, 0.15), EK = rgb(0.4, 0.25, 0.13), GOLV = rgb(0.17, 0.115, 0.075), SVART = rgb(0.012, 0.012, 0.013), LJUSTRA = rgb(0.76, 0.66, 0.5), GLANS = rgb(0.0035, 0.0035, 0.004)
 const W = MATT.bredd, B = MATT.utbygg.bredd, U = MATT.utbygg.djup, V = 0.262 // strax innanför väggens insida
 
+/** Hur noga inredningen byggs: 3, 2 och 1 = hög, mellan och låg kvalitet, 0 = rum som bara ses från andra sidan gatan. */
+export type Grad = 0 | 1 | 2 | 3
+let grad: Grad = 3
+const delat = (n: number, minst = 3) => Math.max(minst, Math.round(n * [0.35, 0.36, 0.75, 1][grad]))
 const flytt = (x: number, y: number, z: number, ry = 0) => new Matrix4().makeTranslation(x, y, z).multiply(new Matrix4().makeRotationY(ry))
-const cyl = (s: Samling, x: number, y0: number, z: number, h: number, r0: number, r1 = r0, seg = 12) => s.geom(new CylinderGeometry(r1, r0, h, seg), flytt(x, y0 + h / 2, z))
-const klot = (s: Samling, x: number, y: number, z: number, r: number, seg = 12) => s.geom(new SphereGeometry(r, seg, Math.ceil(seg * 0.7)), flytt(x, y, z))
+const cyl = (s: Samling, x: number, y0: number, z: number, h: number, r0: number, r1 = r0, seg = 12) => s.geom(new CylinderGeometry(r1, r0, h, delat(seg, 5)), flytt(x, y0 + h / 2, z))
+const klot = (s: Samling, x: number, y: number, z: number, r: number, seg = 12) => s.geom(new SphereGeometry(r, delat(seg, 5), Math.ceil(delat(seg, 5) * 0.7)), flytt(x, y, z))
 function stav(s: Samling, a: Vector3, b: Vector3, r: number, seg = 5) {
   const d = b.clone().sub(a), l = d.length()
-  s.geom(new CylinderGeometry(r, r, l, seg, 1, true), new Matrix4().compose(a.clone().addScaledVector(d, 0.5), new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.normalize()), new Vector3(1, 1, 1)))
+  s.geom(new CylinderGeometry(r, r, l, delat(seg), 1, true), new Matrix4().compose(a.clone().addScaledVector(d, 0.5), new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.normalize()), new Vector3(1, 1, 1)))
 }
 
 /** Pinnstol, ryggen mot +z före vridning. */
-function pinnstol(s: Samling, x: number, y: number, z: number, ry: number, farg: Color, fin: boolean) {
+function pinnstol(s: Samling, x: number, y: number, z: number, ry: number, farg: Color) {
   const m = flytt(x, y, z, ry), p = (a: number, b: number, c: number) => new Vector3(a, b, c).applyMatrix4(m)
   s.med({ farg, grov: 0.45 })
-  s.geom(new CylinderGeometry(0.21, 0.19, 0.035, 18), flytt(x, y + 0.44, z))
+  s.geom(new CylinderGeometry(0.21, 0.19, 0.035, delat(18)), flytt(x, y + 0.44, z))
   for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) stav(s, p(a * 0.13, 0.43, b * 0.13), p(a * 0.2, 0, b * 0.2), 0.013, 6)
-  const N = fin ? 7 : 5
+  const N = [3, 3, 7, 7][grad]
   for (let k = 0; k < N; k++) {
     const t = (k / (N - 1)) * 2 - 1, hojd = 0.86 - 0.1 * t * t
     stav(s, p(t * 0.15, 0.45, 0.16 - 0.05 * t * t), p(t * 0.19, hojd, 0.245 - 0.07 * t * t), 0.0065)
   }
-  s.geom(new TubeGeometry(new CatmullRomCurve3([-1, -0.92, -0.6, 0, 0.6, 0.92, 1].map((t) => p(t * 0.205, Math.abs(t) > 0.99 ? 0.46 : 0.87 - 0.11 * t * t - (Math.abs(t) > 0.9 ? 0.05 : 0), 0.25 - 0.08 * t * t))), 14, 0.012, 5))
+  s.geom(new TubeGeometry(new CatmullRomCurve3([-1, -0.92, -0.6, 0, 0.6, 0.92, 1].map((t) => p(t * 0.205, Math.abs(t) > 0.99 ? 0.46 : 0.87 - 0.11 * t * t - (Math.abs(t) > 0.9 ? 0.05 : 0), 0.25 - 0.08 * t * t))), delat(14), 0.012, delat(5)))
 }
 
 /** Ormbunke: bågböjda blad med småblad. Bladen är tvåsidiga genom dubbla trianglar. */
-function ormbunke(s: Samling, x: number, y: number, z: number, spridning: number, r: () => number, fin: boolean) {
-  const blad = fin ? 26 : 12, led = fin ? 11 : 6
+function ormbunke(s: Samling, x: number, y: number, z: number, spridning: number, r: () => number, fin = grad === 3) {
+  const blad = fin ? 22 : grad > 1 ? 14 : 8, led = fin ? 8 : grad > 1 ? 4 : 2
   for (let k = 0; k < blad; k++) {
     const a = (k / blad) * Math.PI * 2 + r() * 0.8, l = spridning * (0.65 + r() * 0.55), upp = 0.05 + r() * 0.13, g = 0.65 + r() * 0.7, tung = r()
     s.med({ farg: rgb(0.055 * g + 0.02 * r(), 0.125 * g, 0.03 * g), grov: 0.55, extra: -1 })
@@ -49,7 +53,8 @@ function ormbunke(s: Samling, x: number, y: number, z: number, spridning: number
       const mitt: P3 = [(f[0] + q[0]) / 2, (f[1] + q[1]) / 2, (f[2] + q[2]) / 2]
       for (const e of [1, -1]) {
         const spets: P3 = [q[0] + nx * e, q[1] - 0.012 - r() * 0.012, q[2] + nz * e], c: P3 = [mitt[0] + nx * e * 0.35, mitt[1] + 0.004, mitt[2] + nz * e * 0.35]
-        if (e > 0) s.tri(f, c, spets).tri(f, spets, c).tri(f, spets, q).tri(f, q, spets)
+        if (!fin) s.tri(f, spets, q).tri(f, q, spets)
+        else if (e > 0) s.tri(f, c, spets).tri(f, spets, c).tri(f, spets, q).tri(f, q, spets)
         else s.tri(f, spets, c).tri(f, c, spets).tri(f, q, spets).tri(f, spets, q)
       }
       f = q
@@ -58,17 +63,17 @@ function ormbunke(s: Samling, x: number, y: number, z: number, spridning: number
 }
 
 /** Krukväxt med hög fyrkantig kruka, som i köksfönstret. */
-function hogKruka(s: Samling, x: number, y: number, z: number, r: () => number, fin: boolean) {
+function hogKruka(s: Samling, x: number, y: number, z: number, r: () => number) {
   const a = 0.05, b = 0.058, h = 0.315, vr = (r() - 0.5) * 0.25, m = flytt(x, y, z, vr)
   s.ram(m).med({ farg: rgb(0.62, 0.62, 0.58), grov: 0.55 })
   const h0: P3[] = [[-a, 0, a], [a, 0, a], [a, 0, -a], [-a, 0, -a]], h1: P3[] = [[-b, h, b], [b, h, b], [b, h, -b], [-b, h, -b]]
   for (let k = 0; k < 4; k++) s.ruta(h0[k], h0[(k + 1) % 4], h1[(k + 1) % 4], h1[k], 1, 4)
   s.med({ farg: rgb(0.02, 0.014, 0.01) }).ruta([-b, h - 0.015, b], [b, h - 0.015, b], [b, h - 0.015, -b], [-b, h - 0.015, -b])
   s.ram()
-  ormbunke(s, x, y + h - 0.01, z, 0.2, r, fin)
+  ormbunke(s, x, y + h - 0.01, z, 0.2, r)
 }
 
-const svarv = (s: Samling, x: number, y: number, z: number, p: [number, number][], seg = 20) => s.geom(new LatheGeometry(p.map(([a, b]) => new Vector2(a, b)), seg), flytt(x, y, z))
+const svarv = (s: Samling, x: number, y: number, z: number, p: [number, number][], seg = 20) => s.geom(new LatheGeometry(p.map(([a, b]) => new Vector2(a, b)), delat(seg, 7)), flytt(x, y, z))
 
 /** Skåpdörrar längs en rad: x0..x1 längs väggen i egen ram, framsida +z. */
 function luckor(s: Samling, x0: number, x1: number, y0: number, y1: number, z: number, n: number, farg: Color, knopp = false) {
@@ -95,10 +100,20 @@ function gardin(s: Samling, x0: number, x1: number, y0: number, y1: number, z: n
   const f = r() * 6
   s.med({ farg, grov: 0.9, extra: -1 })
   const yta = (u: number, v: number): [number, number, number] => [x0 + u * (x1 - x0), y0 + v * (y1 - y0), z + (0.018 + 0.012 * (1 - v)) * Math.sin(u * veck * 6.283 + f + Math.sin(v * 2) * 0.5) + 0.01 * Math.sin(u * veck * 2.6 + f)]
-  s.falt(veck * 6, 5, yta).falt(veck * 6, 5, (u, v) => yta(1 - u, v))
+  const n = veck * [2, 2, 4, 6][grad]
+  s.falt(n, 2, yta).falt(n, 2, (u, v) => yta(1 - u, v))
 }
 
-function kok(s: Samling, r: () => number, fin: boolean, lampor: Lampa[]) {
+function stringhylla(s: Samling) {
+  s.med({ farg: rgb(0.015, 0.014, 0.013), grov: 0.5 })
+  for (const x of [-0.6, -1.06]) { for (const d of [0.01, 0.29]) stav(s, new Vector3(x, 1.28, d), new Vector3(x, d > 0.1 ? 1.74 : 1.98, d), 0.004, 4); stav(s, new Vector3(x, 1.98, 0.01), new Vector3(x, 1.74, 0.29), 0.003, 4); for (const h of [1.32, 1.46, 1.6, 1.72]) stav(s, new Vector3(x, h, 0.01), new Vector3(x, h, 0.29), 0.0025, 4) }
+  for (const h of [1.38, 1.56, 1.74]) s.med({ farg: rgb(0.02, 0.018, 0.016), grov: 0.45 }).lada(-1.06, h, 0.01, -0.6, h + 0.016, 0.29)
+  s.med({ farg: SVART, grov: 0.3 }).lada(-0.92, 1.576, 0.12, -0.76, 1.74, 0.13)
+  s.med({ farg: rgb(0.5, 0.46, 0.4), grov: 0.5 }).ruta([-0.9, 1.6, 0.132], [-0.78, 1.6, 0.132], [-0.78, 1.72, 0.132], [-0.9, 1.72, 0.132])
+  for (const [a, h, q, f] of [[-0.7, 1.576, 0.05, 0xdedad0], [-0.98, 1.396, 0.055, 0x8a4a2a], [-0.8, 1.396, 0.07, 0xe8e4da], [-0.68, 1.396, 0.04, 0x40552f], [-0.95, 1.756, 0.06, 0x9c8460], [-0.75, 1.756, 0.045, 0xd8d2c4]] as const) { s.med({ farg: f, grov: 0.45 }); svarv(s, a, h, 0.16, [[0, 0], [q * 0.6, 0], [q, q * 0.9], [q * 0.92, q * 1.5], [q * 0.8, q * 1.5]], 14) }
+}
+
+function kok(s: Samling, r: () => number, lampor: Lampa[]) {
   const y = 0.12, zb = -2.4
   // Rad längs södra väggen, sedd från gatan genom vänstra luften
   const sida = new Matrix4().makeTranslation(V, 0, 0).multiply(new Matrix4().makeRotationY(Math.PI / 2)) // egen ram: x = -Z, z = X - 0,25
@@ -109,28 +124,23 @@ function kok(s: Samling, r: () => number, fin: boolean, lampor: Lampa[]) {
   s.med({ farg: rgb(0.7, 0.69, 0.66), grov: 0.4 }).lada(0.05, y, 0, 2.4, 0.98, 0.58, { nat: 0.2, block: true, utan: 'z-' })
   luckor(s, 0.05, 2.4, y + 0.1, 0.97, 0.58, 5, rgb(0.68, 0.66, 0.62), true)
   s.med({ farg: rgb(0.3, 0.28, 0.25), grov: 0.3 }).lada(0.03, 0.98, 0, 2.4, 1.02, 0.62, { nat: 0.2, fas: 0.004 })
-  for (let k = 0; k < 12; k++) for (let j = 0; j < 3; j++) {
+  if (grad) for (let k = 0; k < 12; k++) for (let j = 0; j < 3; j++) {
     const g = 0.92 + r() * 0.14
     s.med({ farg: rgb(0.5 * g, 0.6 * g, 0.47 * g), grov: 0.15 }).ruta([0.05 + k * 0.196, 1.02 + j * 0.133, 0.006], [0.05 + k * 0.196 + 0.193, 1.02 + j * 0.133, 0.006], [0.05 + k * 0.196 + 0.193, 1.15 + j * 0.133, 0.006], [0.05 + k * 0.196, 1.15 + j * 0.133, 0.006])
   }
   // Häll, kastruller, burkar, bänkbelysning
   s.med({ farg: SVART, grov: 0.1 }).lada(1.0, 1.02, 0.06, 1.6, 1.027, 0.55)
   s.med({ farg: rgb(0.02, 0.02, 0.022), grov: 0.35 })
-  svarv(s, 1.18, 1.027, 0.3, [[0, 0], [0.11, 0], [0.12, 0.09], [0.115, 0.09]])
+  if (grad) svarv(s, 1.18, 1.027, 0.3, [[0, 0], [0.11, 0], [0.12, 0.09], [0.115, 0.09]])
   s.med({ farg: rgb(0.55, 0.55, 0.56), grov: 0.25, metall: 1 })
   svarv(s, 1.46, 1.027, 0.24, [[0, 0], [0.085, 0], [0.088, 0.13], [0.06, 0.15], [0, 0.155]])
-  for (const [a, b, h, f] of [[0.18, 0.2, 0.2, 0xd9d4c8], [0.3, 0.16, 0.15, 0x7d3b22], [0.42, 0.22, 0.24, 0xbfc4c0], [0.62, 0.15, 0.28, 0x3a4a3a], [0.76, 0.2, 0.12, 0xcab98f], [1.9, 0.18, 0.3, 0xe6e2d8], [2.1, 0.2, 0.18, 0x5a4634]] as const) { s.med({ farg: f, grov: 0.4 }); cyl(s, a, 1.02, b, h, 0.045 + (h % 0.03)) }
+  if (grad) for (const [a, b, h, f] of [[0.18, 0.2, 0.2, 0xd9d4c8], [0.3, 0.16, 0.15, 0x7d3b22], [0.42, 0.22, 0.24, 0xbfc4c0], [0.62, 0.15, 0.28, 0x3a4a3a], [0.76, 0.2, 0.12, 0xcab98f], [1.9, 0.18, 0.3, 0xe6e2d8], [2.1, 0.2, 0.18, 0x5a4634]] as const) { s.med({ farg: f, grov: 0.4 }); cyl(s, a, 1.02, b, h, 0.045 + (h % 0.03)) }
   s.med({ farg: rgb(1, 0.93, 0.7), extra: 7 }).lada(0.1, 1.408, 0.2, 2.35, 1.42, 0.24)
   // Mikrovågsugn på hylla
   s.med({ farg: rgb(0.74, 0.73, 0.7), grov: 0.35 }).lada(-0.44, 1.44, 0, 0.02, 1.73, 0.32, { fas: 0.006, block: true, nat: 0.15 })
   s.med({ farg: rgb(0.06, 0.07, 0.05), grov: 0.12 }).lada(-0.36, 1.5, 0.32, -0.13, 1.68, 0.323)
   // Stringhylla i svart tråd
-  s.med({ farg: rgb(0.015, 0.014, 0.013), grov: 0.5 })
-  for (const x of [-0.6, -1.06]) { for (const d of [0.01, 0.29]) stav(s, new Vector3(x, 1.28, d), new Vector3(x, d > 0.1 ? 1.74 : 1.98, d), 0.004, 4); stav(s, new Vector3(x, 1.98, 0.01), new Vector3(x, 1.74, 0.29), 0.003, 4); for (const h of [1.32, 1.46, 1.6, 1.72]) stav(s, new Vector3(x, h, 0.01), new Vector3(x, h, 0.29), 0.0025, 4) }
-  for (const h of [1.38, 1.56, 1.74]) s.med({ farg: rgb(0.02, 0.018, 0.016), grov: 0.45 }).lada(-1.06, h, 0.01, -0.6, h + 0.016, 0.29)
-  s.med({ farg: SVART, grov: 0.3 }).lada(-0.92, 1.576, 0.12, -0.76, 1.74, 0.13)
-  s.med({ farg: rgb(0.5, 0.46, 0.4), grov: 0.5 }).ruta([-0.9, 1.6, 0.132], [-0.78, 1.6, 0.132], [-0.78, 1.72, 0.132], [-0.9, 1.72, 0.132])
-  for (const [a, h, q, f] of [[-0.7, 1.576, 0.05, 0xdedad0], [-0.98, 1.396, 0.055, 0x8a4a2a], [-0.8, 1.396, 0.07, 0xe8e4da], [-0.68, 1.396, 0.04, 0x40552f], [-0.95, 1.756, 0.06, 0x9c8460], [-0.75, 1.756, 0.045, 0xd8d2c4]] as const) { s.med({ farg: f, grov: 0.45 }); svarv(s, a, h, 0.16, [[0, 0], [q * 0.6, 0], [q, q * 0.9], [q * 0.92, q * 1.5], [q * 0.8, q * 1.5]], 14) }
+  if (grad > 1) stringhylla(s)
   s.ram()
 
   // Bakväggen: dörr, dubbla svarta skåp och björkluckor ovanför
@@ -141,8 +151,8 @@ function kok(s: Samling, r: () => number, fin: boolean, lampor: Lampa[]) {
   s.med({ farg: GLANS, grov: 0.09 }).lada(1.95, y, zb, 3.15, 1.86, -1.77, { block: true })
   for (const x of [1.952, 2.552]) s.lada(x, y + 0.06, -1.77, x + 0.596, 1.855, -1.75, { fas: 0.004, utan: 'z-' })
   // Lampornas suddiga speglingar i de blanka luckorna
-  for (const [x, h, b, q, e] of [[2.44, 1.53, 0.05, 0.12, 1.2], [2.6, 1.5, 0.05, 0.12, 1.5], [2.73, 1.42, 0.065, 0.09, 1.5], [2.89, 1.43, 0.06, 0.09, 1.2], [2.68, 1.3, 0.05, 0.07, 0.6], [2.2, 1.53, 0.025, 0.1, 0.5], [2.93, 1.62, 0.025, 0.1, 0.5], [2.22, 1.2, 0.05, 0.12, 0.25], [2.5, 1.1, 0.06, 0.12, 0.16]]) {
-    const n = 14, z = -1.7485, varm = rgb(1, 0.84, 0.62), halv = varm.clone().multiplyScalar(0.3), p = (a: number, k: number): P3 => [x + Math.cos(a) * b * k, h + Math.sin(a) * q * k, z]
+  if (grad) for (const [x, h, b, q, e] of [[2.44, 1.53, 0.05, 0.12, 1.2], [2.6, 1.5, 0.05, 0.12, 1.5], [2.73, 1.42, 0.065, 0.09, 1.5], [2.89, 1.43, 0.06, 0.09, 1.2], [2.68, 1.3, 0.05, 0.07, 0.6], [2.2, 1.53, 0.025, 0.1, 0.5], [2.93, 1.62, 0.025, 0.1, 0.5], [2.22, 1.2, 0.05, 0.12, 0.25], [2.5, 1.1, 0.06, 0.12, 0.16]]) {
+    const n = delat(14), z = -1.7485, varm = rgb(1, 0.84, 0.62), halv = varm.clone().multiplyScalar(0.3), p = (a: number, k: number): P3 => [x + Math.cos(a) * b * k, h + Math.sin(a) * q * k, z]
     s.med({ farg: varm, grov: 0.09, extra: e })
     for (let k = 0; k < n; k++) {
       const a = (k / n) * 6.2832, c = ((k + 1) / n) * 6.2832
@@ -155,7 +165,7 @@ function kok(s: Samling, r: () => number, fin: boolean, lampor: Lampa[]) {
   // Matbord med pinnstolar
   s.med({ farg: EK, grov: 0.4, adring: 1 }).lada(1.15, 0.825, 0.42, 3.1, 0.86, 1.34, { nat: 0.16, block: true, langs: 'x' })
   for (const [x, z] of [[1.25, 0.5], [3.0, 0.5], [1.25, 1.26], [3.0, 1.26]]) s.lada(x - 0.035, y, z - 0.035, x + 0.035, 0.825, z + 0.035, { langs: 'y' })
-  for (const [x, z, v] of [[1.55, 1.58, 0.1], [2.2, 1.6, -0.12], [2.8, 1.57, 0.06], [1.6, 0.12, 3.2], [2.55, 0.14, 3.05], [3.38, 0.9, 1.65], [0.92, 0.95, -1.5]]) pinnstol(s, x, y, z, v, LJUSTRA, fin)
+  for (const [x, z, v] of [[1.55, 1.58, 0.1], [2.2, 1.6, -0.12], [2.8, 1.57, 0.06], [1.6, 0.12, 3.2], [2.55, 0.14, 3.05], [3.38, 0.9, 1.65], [0.92, 0.95, -1.5]]) pinnstol(s, x, y, z, v, LJUSTRA)
   s.med({ farg: rgb(0.8, 0.78, 0.72), grov: 0.5, extra: 0.35 })
   cyl(s, 2.76, 0.86, 0.92, 0.24, 0.022, 0.02); cyl(s, 2.84, 0.86, 0.9, 0.24, 0.022, 0.02)
   s.med({ farg: rgb(0.16, 0.08, 0.05), grov: 0.6 })
@@ -177,7 +187,7 @@ function kok(s: Samling, r: () => number, fin: boolean, lampor: Lampa[]) {
   }
   // I fönstret mot gatan
   const zk = U - 0.29, bank = 0.844
-  for (const x of [0.93, 1.17, 1.98, 2.22]) hogKruka(s, x, bank, zk + (r() - 0.5) * 0.02, r, fin)
+  for (const x of [0.93, 1.17, 1.98, 2.22]) hogKruka(s, x, bank, zk + (r() - 0.5) * 0.02, r)
   // Bordslampa med vit svampskärm
   s.med({ farg: rgb(0.8, 0.79, 0.76), grov: 0.35 })
   svarv(s, 3.42, bank, zk, [[0, 0], [0.075, 0], [0.078, 0.008], [0.03, 0.02], [0.013, 0.04]])
@@ -191,9 +201,9 @@ function kok(s: Samling, r: () => number, fin: boolean, lampor: Lampa[]) {
   s.med({ farg: rgb(0.7, 0.7, 0.66), grov: 0.4 })
   svarv(s, B - 0.33, 0.8, 1.17, [[0, 0], [0.05, 0], [0.07, 0.07], [0.05, 0.15], [0.03, 0.17]])
   svarv(s, 0.33, 0.81, 2.09, [[0, 0], [0.06, 0], [0.08, 0.1], [0.075, 0.14]])
-  ormbunke(s, 0.34, 0.94, 2.09, 0.14, r, fin)
+  ormbunke(s, 0.34, 0.94, 2.09, 0.14, r, false)
   svarv(s, 0.33, 0.81, 1.28, [[0, 0], [0.05, 0], [0.06, 0.09], [0.055, 0.11]])
-  ormbunke(s, 0.34, 0.91, 1.28, 0.12, r, fin)
+  ormbunke(s, 0.34, 0.91, 1.28, 0.12, r, false)
 
   lampor.push(
     { p: new Vector3(lx, 1.6, lz), farg: VARM, styrka: 3.9, r: 0.22 },
@@ -204,14 +214,14 @@ function kok(s: Samling, r: () => number, fin: boolean, lampor: Lampa[]) {
   )
 }
 
-function hall(s: Samling, r: () => number, fin: boolean, lampor: Lampa[]) {
+function hall(s: Samling, _r: () => number, lampor: Lampa[]) {
   const y = 0.06
   spegeldorr(s, 4.55, 5.35, y, 2.1, -2.9)
   // Kapphylla med ytterkläder på högra väggen
   s.med({ farg: LJUSTRA, grov: 0.5, adring: 1 }).lada(5.86, 1.75, -2.2, 6.2, 1.78, -0.9, { block: true })
   for (const [z, f] of [[-1.05, 0x23272e], [-1.25, 0x54412f], [-1.45, 0x2f3d33], [-1.7, 0x15161a], [-1.92, 0x6b665c]] as const) {
     s.med({ farg: f, grov: 0.9 })
-    s.falt(10, 6, (u, v) => { const a = u * Math.PI, b = 0.08 + 0.05 * (1 - v); return [6.18 - Math.sin(a) * b * (1.6 + 0.2 * Math.sin(u * 20)), 0.75 + v * 0.95, z - 0.12 + (1 - Math.cos(a)) * 0.12] })
+    s.falt(delat(10, 5), delat(6, 2), (u, v) => { const a = u * Math.PI, b = 0.08 + 0.05 * (1 - v); return [6.18 - Math.sin(a) * b * (1.6 + 0.2 * Math.sin(u * 20)), 0.75 + v * 0.95, z - 0.12 + (1 - Math.cos(a)) * 0.12] })
   }
   s.med({ farg: rgb(0.05, 0.045, 0.04), grov: 0.9 }).lada(4.5, y, -1.6, 5.7, y + 0.012, -0.35)
   // Prydnader i snöre i sidoljuset, som på fotot
@@ -231,7 +241,7 @@ function hall(s: Samling, r: () => number, fin: boolean, lampor: Lampa[]) {
   lampor.push({ p: new Vector3(5.0, 2.22, -1.7), farg: VARM, styrka: 1.6, r: 0.2 })
 }
 
-function kontor(s: Samling, r: () => number, fin: boolean, lampor: Lampa[]) {
+function kontor(s: Samling, r: () => number, lampor: Lampa[]) {
   const bank = 0.784, zk = -0.31
   // Skrivbord, skärm sedd bakifrån, bokhylla
   s.med({ farg: rgb(0.2, 0.11, 0.055), grov: 0.45, adring: 1 }).lada(7.3, 0.82, -1.75, 9.3, 0.85, -0.95, { nat: 0.2, block: true, langs: 'x' })
@@ -242,9 +252,9 @@ function kontor(s: Samling, r: () => number, fin: boolean, lampor: Lampa[]) {
     const y = 0.16 + k * 0.33
     s.med({ farg: rgb(0.1, 0.055, 0.03), grov: 0.55, adring: 1 }).lada(b, y, -3.28, b + 0.91, y + 0.022, -2.98, { block: true })
     for (let x = b + 0.05; x < b + 0.82 && k < 6;) {
-      const t = 0.02 + r() * 0.03, h = 0.17 + r() * 0.11, g = r()
+      const t = (0.02 + r() * 0.03) * (grad > 1 ? 1 : 1.8), h = 0.17 + r() * 0.11, g = r()
       if (r() < 0.14) { x += 0.09; continue }
-      s.med({ farg: new Color().setHSL(g < 0.6 ? 0.03 + g * 0.12 : g < 0.85 ? 0.58 : 0.33, 0.08 + r() * 0.26, 0.05 + r() * r() * 0.26), grov: 0.7 }).lada(x, y + 0.022, -3.22, x + t, y + 0.022 + h, -3.02 - r() * 0.02, { utan: 'z-y-' })
+      s.med({ farg: new Color().setHSL(g < 0.6 ? 0.03 + g * 0.12 : g < 0.85 ? 0.58 : 0.33, 0.08 + r() * 0.26, 0.05 + r() * r() * 0.26), grov: 0.7 }).lada(x, y + 0.022, -3.22, x + t, y + 0.022 + h, -3.02 - r() * 0.02, { utan: grad > 1 ? 'z-y-' : 'z-y-x-x+' })
       x += t + 0.002
     }
   }
@@ -255,21 +265,21 @@ function kontor(s: Samling, r: () => number, fin: boolean, lampor: Lampa[]) {
   // Fönsterbänken: flätade krukor, kaktus, ljus
   for (const x of [7.68, 8.13]) {
     s.med({ farg: rgb(0.62, 0.48, 0.27), grov: 0.85, extra: 0.42 })
-    const n = fin ? 12 : 5, p: [number, number][] = [[0, 0]]
+    const n = [2, 3, 6, 10][grad], p: [number, number][] = [[0, 0]]
     for (let k = 0; k <= n * 2; k++) p.push([0.057 + 0.019 * (k / (n * 2)) + (k % 2 ? 0.0028 : 0), (0.3 * k) / (n * 2)])
     p.push([0.066, 0.3], [0.062, 0.265], [0, 0.265])
-    svarv(s, x, bank, zk, p, 26)
+    svarv(s, x, bank, zk, p, 22)
   }
   const kaktus = (x: number, h: number, b: number, z: number) => {
     s.med({ farg: rgb(0.2, 0.25, 0.085), grov: 0.6 })
     const R = 8, m = flytt(x, bank + 0.25, z)
     s.ram(m)
-    s.falt(fin ? 48 : 24, 8, (u, v) => { const a = u * 6.2832, k = b * (1 + 0.16 * Math.cos(a * R)) * Math.sqrt(Math.max(0.0004, 1 - Math.max(0, (v * h - (h - b)) / b) ** 2)); return [Math.cos(-a) * k, v * h, Math.sin(-a) * k] })
+    s.falt([10, 14, 32, 40][grad], delat(6, 4), (u, v) => { const a = u * 6.2832, k = b * (1 + 0.16 * Math.cos(a * R)) * Math.sqrt(Math.max(0.0004, 1 - Math.max(0, (v * h - (h - b)) / b) ** 2)); return [Math.cos(-a) * k, v * h, Math.sin(-a) * k] })
     s.ram()
   }
   kaktus(7.655, 0.36, 0.027, zk); kaktus(7.705, 0.22, 0.021, zk + 0.012); kaktus(7.735, 0.12, 0.022, zk - 0.01)
   s.med({ farg: rgb(0.78, 0.76, 0.7), grov: 0.5 }); cyl(s, 7.93, bank, zk + 0.02, 0.17, 0.018)
-  s.geom(new TorusGeometry(0.055, 0.013, 8, 18, Math.PI), flytt(8.36, bank + 0.09, zk)); s.lada(8.33, bank, zk - 0.03, 8.39, bank + 0.09, zk + 0.03)
+  s.geom(new TorusGeometry(0.055, 0.013, delat(8, 4), delat(18, 6), Math.PI), flytt(8.36, bank + 0.09, zk)); s.lada(8.33, bank, zk - 0.03, 8.39, bank + 0.09, zk + 0.03)
   // Hängande glaslampa: orange upptill, vitglödande nedtill
   const lx = 7.9, lz = -0.62, T = 1.79
   s.med({ farg: rgb(0.05, 0.03, 0.02) }); stav(s, new Vector3(lx, T, lz), new Vector3(lx, 2.42, lz), 0.004, 5)
@@ -278,13 +288,13 @@ function kontor(s: Samling, r: () => number, fin: boolean, lampor: Lampa[]) {
   for (let k = 0; k + 1 < lager.length; k++) {
     const [r0, y0, e0, f0] = lager[k], [r1, y1, , f1] = lager[k + 1], e = (e0 + lager[k + 1][2]) / 2
     s.med({ farg: f0.clone().lerp(f1, 0.5), grov: 0.25, extra: e })
-    s.geom(new CylinderGeometry(r0, r1, y0 - y1, 20, 1, true), flytt(lx, T + (y0 + y1) / 2, lz))
+    s.geom(new CylinderGeometry(r0, r1, y0 - y1, delat(20, 8), 1, true), flytt(lx, T + (y0 + y1) / 2, lz))
   }
   // Hissgardin med uppknuten kant och tofsar
   const zg = -0.235, topp = 2.14, kant = (x: number) => { const t = (x - 7.8) / 0.35; return t < -1 ? 1.72 - (-1 - t) * 0.06 : t > 1 ? 1.725 - Math.sin(Math.min(1, (t - 1) / 0.75) * Math.PI * 0.6) * 0.045 : 1.648 + 0.08 * t * t }
-  s.med({ farg: rgb(0.6, 0.465, 0.28), grov: 0.95, extra: -2 })
+  s.med({ farg: rgb(0.7, 0.6, 0.44), grov: 0.95, extra: -2 })
   const tyg = (u: number, v: number): P3 => { const x = 7.32 + u * 1.16, k = kant(x), yy = k + v * (topp - k), knut = Math.exp(-(((x - 7.45) / 0.03) ** 2)) + Math.exp(-(((x - 8.15) / 0.03) ** 2)); return [x, yy, zg + (0.012 * Math.sin((x - 7.8) * 34 + (v - 0.2) * 5) * Math.abs(x - 7.8) * 2.4 + 0.005 * Math.sin(x * 17)) * (1 - v * 0.8) + 0.014 * knut * (1 - v) + (v < 0.12 ? 0.012 * Math.sin((v / 0.12) * Math.PI) : 0)] }
-  s.falt(fin ? 48 : 24, 10, tyg).falt(fin ? 48 : 24, 10, (u, v) => { const p = tyg(1 - u, v); return [p[0], p[1], p[2] - 0.002] })
+  s.falt(delat(42), delat(8), tyg).falt(delat(42), delat(8), (u, v) => { const p = tyg(1 - u, v); return [p[0], p[1], p[2] - 0.002] })
   s.med({ farg: rgb(0.78, 0.72, 0.6), grov: 0.9, extra: -1 })
   for (const [x, l] of [[7.435, 0.24], [7.47, 0.31], [8.13, 0.2], [8.17, 0.28]]) {
     s.lada(x - 0.006, 1.74, zg + 0.012, x + 0.006, topp, zg + 0.018)
@@ -297,7 +307,7 @@ function kontor(s: Samling, r: () => number, fin: boolean, lampor: Lampa[]) {
   )
 }
 
-function sov(s: Samling, r: () => number, _fin: boolean, lampor: Lampa[]) {
+function sov(s: Samling, r: () => number, lampor: Lampa[]) {
   for (const z of [-4.4, -6.0]) for (const e of [-1, 1]) {
     s.ram(new Matrix4().makeTranslation(W - V - 0.07, 0, z).multiply(new Matrix4().makeRotationY(Math.PI / 2)))
     gardin(s, e < 0 ? -0.55 : 0.27, e < 0 ? -0.27 : 0.55, 2.78, 4.82, 0, rgb(0.6, 0.58, 0.54), r, 4)
@@ -308,7 +318,7 @@ function sov(s: Samling, r: () => number, _fin: boolean, lampor: Lampa[]) {
   lampor.push({ p: new Vector3(9.35, 3.7, -5.2), farg: VARM, styrka: 0.3, r: 0.1 })
 }
 
-function vardagsrum(s: Samling, r: () => number, _fin: boolean, lampor: Lampa[]) {
+function vardagsrum(s: Samling, r: () => number, lampor: Lampa[]) {
   s.ram(new Matrix4().makeTranslation(8.2, 0, -MATT.djup + V + 0.08).multiply(new Matrix4().makeRotationY(Math.PI)))
   gardin(s, -0.95, -0.55, 0.14, 2.38, 0, rgb(0.55, 0.52, 0.46), r, 5)
   gardin(s, 0.55, 0.95, 0.14, 2.38, 0, rgb(0.55, 0.52, 0.46), r, 5)
@@ -339,16 +349,21 @@ function vaggMedHal(s: Samling, a0: number, a1: number, b0: number, b1: number, 
 
 const VAGG_I_RUM: Partial<Record<Vagg, 'z+' | 'z-' | 'x+' | 'x-'>> = { fram: 'z+', 'utbygg-fram': 'z+', bak: 'z-', 'utbygg-syd': 'x-', 'gavel-syd': 'x-', 'utbygg-nord': 'x+', 'gavel-nord': 'x+' }
 
-/** Bygger rummet, kallar `fonster` för det som hör till öppningarna, och bakar ljuset i alltihop. */
-export function byggRum(s: Samling, namn: RumNamn, oppningar: Oppning[], ljus: number, fin: boolean, fonsterdelar: () => void) {
-  const d = RUM[namn], r = slump(namn.length * 71 + 5), start = s.antal, lampor: Lampa[] = [], nat = fin ? 0.2 : 0.4
+/** Bygger rummet, kallar `fonsterdelar` för det som hör till öppningarna, och bakar ljuset i alltihop. `skugga` får enkla väggar och lådor som kastar rummets skuggor. */
+export function byggRum(s: Samling, namn: RumNamn, oppningar: Oppning[], ljus: number, niva: Grad, fonsterdelar: () => void, skugga?: Samling) {
+  grad = niva
+  const fin = niva > 1
+  const d = RUM[namn], r = slump(namn.length * 71 + 5), start = s.antal, lampor: Lampa[] = [], nat = [0.8, 1.1, 0.42, namn === 'kok' || namn === 'kontor' ? 0.22 : 0.35][niva]
   s.block = []
   const hal = (sida: string): [number, number, number, number][] => oppningar.filter((o) => VAGG_I_RUM[o.vagg] === sida).map((o) => [o.mitt - o.b / 2, o.mitt + o.b / 2, o.y, o.y + o.h])
   s.ram().med({ farg: d.vagg, grov: 0.9 })
-  vaggMedHal(s, d.x0, d.x1, d.y0, d.y1, hal('z-'), (a, b) => [a, b, d.z0], nat)
-  vaggMedHal(s, -d.x1, -d.x0, d.y0, d.y1, hal('z+').map(([a, b, c, e]) => [-b, -a, c, e]), (a, b) => [-a, b, d.z1], nat)
-  vaggMedHal(s, -d.z1, -d.z0, d.y0, d.y1, hal('x-').map(([a, b, c, e]) => [-b, -a, c, e]), (a, b) => [d.x0, b, -a], nat)
-  vaggMedHal(s, d.z0, d.z1, d.y0, d.y1, hal('x+'), (a, b) => [d.x1, b, a], nat)
+  const vaggar = (s: Samling, nat: number) => {
+    vaggMedHal(s, d.x0, d.x1, d.y0, d.y1, hal('z-'), (a, b) => [a, b, d.z0], nat)
+    vaggMedHal(s, -d.x1, -d.x0, d.y0, d.y1, hal('z+').map(([a, b, c, e]) => [-b, -a, c, e]), (a, b) => [-a, b, d.z1], nat)
+    vaggMedHal(s, -d.z1, -d.z0, d.y0, d.y1, hal('x-').map(([a, b, c, e]) => [-b, -a, c, e]), (a, b) => [d.x0, b, -a], nat)
+    vaggMedHal(s, d.z0, d.z1, d.y0, d.y1, hal('x+'), (a, b) => [d.x1, b, a], nat)
+  }
+  vaggar(s, nat)
   s.med({ farg: rgb(0.78, 0.77, 0.74), grov: 0.9 })
   vaggMedHal(s, d.x0, d.x1, d.z0, d.z1, [], (a, b) => [a, d.y1, b], nat)
   for (let k = 0, x = d.x0; x < d.x1 - 0.01; k++, x += 0.19) { // golvbrädor
@@ -358,7 +373,12 @@ export function byggRum(s: Samling, namn: RumNamn, oppningar: Oppning[], ljus: n
     s.ruta([x1, d.y0, d.z1], [x1, d.y0, d.z0], [x, d.y0, d.z0], [x, d.y0, d.z1], Math.max(1, Math.round((d.z1 - d.z0) / nat)), 1)
   }
   s.med({ farg: VIT, grov: 0.5 }).lada(d.x0, d.y0, d.z0, d.x1, d.y0 + 0.08, d.z0 + 0.015, { utan: 'z-' }).lada(d.x0, d.y0, d.z0, d.x0 + 0.015, d.y0 + 0.08, d.z1, { utan: 'x-' }).lada(d.x1 - 0.015, d.y0, d.z0, d.x1, d.y0 + 0.08, d.z1, { utan: 'x+' })
-  d.inred(s, r, fin, lampor)
+  d.inred(s, r, lampor)
+  if (skugga) {
+    vaggar(skugga.ram(), 99)
+    vaggMedHal(skugga, d.x0, d.x1, d.z0, d.z1, [], (a, b) => [a, d.y1, b], 99)
+    for (const b of s.block) skugga.lada(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z)
+  }
   fonsterdelar()
   s.ram()
 

@@ -121,6 +121,13 @@ export class Nat {
     for (let i = 1; i < p.length - 1; i++) this.i.push(b, b + i, b + i + 1)
   }
 
+  /** Lägger ett annat näts ytor sist i det här. */
+  fogaTill(o: Nat) {
+    const b = this.p.length / 3
+    for (const [a, c] of [[this.p, o.p], [this.n, o.n], [this.t, o.t], [this.c, o.c], [this.d, o.d]]) for (const x of c) a.push(x)
+    for (const k of o.i) this.i.push(b + k)
+  }
+
   get trianglar() { return this.i.length / 3 }
 
   geometri(spegel: number | null = null, flyttal = false): BufferGeometry {

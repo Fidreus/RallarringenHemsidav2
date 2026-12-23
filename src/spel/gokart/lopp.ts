@@ -1,0 +1,313 @@
+/**
+ * Loppet: knyter ihop banan, fysiken, sakerna och förarna till ett spel med start, varv och målgång. Ren räkning i fasta steg.
+ *
+ *   const lopp = skapaLopp(val)                         bygger banan om den inte redan finns
+ *   lopp.steg({ 0: styrdon.las(lopp.tid) })             en gång per STEG. Spelaren är alltid kart 0
+ *   for (const h of lopp.handelser()) ...               en gång per bild. Listan återanvänds, spara den inte
+ *
+ * Skedena: inflygning (kan hoppas över) → nedrakning → kor → mal (spelaren är framme, resten kör in) → slut. Efter slut går det bra att
+ * fortsätta stega: kartarna rullar vidare bakom resultatet. I fri körning är loppet slut när allt är hittat.
+ *
+ * Varven räknas på sträckan man kört längs banan, framåt minus bakåt. Att backa över mållinjen eller åka i ring ger alltså ingenting, och
+ * den som lyfts tillbaka hamnar där den senast var på vägen.
+ */
+import { skapaBana } from './bana'
+import { nyKart, skapaFysik, vinkel } from './fysik'
+import { skapaForare, type Synfalt } from './forare'
+import { TRE, skapaSaker } from './saker'
+import { FORARE, STEG, type Bana, type Fas, type ForarId, type Handelse, type Kart, type Lopp, type Loppval, type Spoke, type Styrning } from './typer'
+import { slump } from '../../varld/slump'
+
+export const INFLYGNING = 5.5 // sekunder, lika lång som kamerans svep
+export const NEDRAKNING = 3.6 //  trean kommer efter 0,6
+const EFTERSPEL = [3.5, 7] as const // så länge visas målgången som minst, och så länge väntar man på de andra
+const VANTAN = 45 //             så länge får spelaren stå still när alla andra är framme innan loppet bryts
+const LANGST = 420 //            ett lopp tar slut även om någon bara åker i ring
+
+/** Rivstarten: gasen ska ner lite efter ettan. Sekunder före startskottet: tidigast, bäst, senast. */
+const RIVSTART = [1.15, 0.6, 0.08] as const
+const RIVTURBO = [0.45, 1.05] as const
+const SPINNTID = 0.9
+
+const HITTR = 1.35 // så nära en gömd bulle ska man komma
+const INSPELNING = 6 // steg mellan lägena i ett spöke, 20 per sekund
+/** Sekunder innan man lyfts tillbaka: står fast med gasen nere, kör åt fel håll, kommer ingen vart. */
+const FAST = 2.8, BAKVAND = 3.5, INGENVART = 9
+const FREDAD = 1.5
+
+export interface Extra {
+  /** Även kart 0 körs av datorn: för provkörningar, eller ett lopp att titta på bakom menyn. */
+  dator?: boolean
+}
+
+/** Det loppet minns om en kart. */
+interface Minne {
+  s: number
+  /** Sträckan när karten senast var på vägen, och platsen (för fri körning där man kan vara långt från slingan). */
+  vags: number
+  plats: { x: number; z: number; rikt: number }[]
+  platstid: number
+  varvstart: number
+  still: number
+  bak: number
+  langst: number
+  ingen: number
+  sak: boolean
+  tillbaka: boolean
+  /** När gasen trycktes ner under nedräkningen, NaN = uppe. */
+  gas: number
+  imal: boolean
+}
+
+export function skapaLopp(val: Loppval, bana: Bana = skapaBana(val.arstid, val.lage), extra: Extra = {}): Lopp {
+  const rnd = slump(val.fro), tavling = val.lage === 'lopp', fri = val.lage === 'fri', L = bana.langd
+  const fysik = skapaFysik(bana, { arstid: val.arstid, hjalpratt: val.hjalpratt }), saker = skapaSaker(bana, fysik, { lage: val.lage, svarighet: val.svarighet }, rnd)
+  const gang = skapaForare(bana, { arstid: val.arstid, svarighet: val.svarighet, fro: val.fro })
+  const varv = (d: number) => { d %= L; return d > L / 2 ? d - L : d < -L / 2 ? d + L : d }
+
+  // --- Startfältet: spelaren längre bak ju svårare det är, resten i slumpad ordning ---------------------------------
+  const andra = (Object.keys(FORARE) as ForarId[]).filter((f) => f !== val.forare)
+  for (let i = andra.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [andra[i], andra[j]] = [andra[j], andra[i]] }
+  const antal = tavling ? 6 : 1, min = !tavling ? 0 : extra.dator ? Math.floor(rnd() * 6) : { lugn: 2, lagom: 3, vild: 5 }[val.svarighet]
+  const karts: Kart[] = Array.from({ length: antal }, (_, i) => nyKart(i, i ? andra[i - 1] : val.forare, i === 0 && !extra.dator, bana.start[i === 0 ? min : i <= min ? i - 1 : i]))
+  const minnen: Minne[] = karts.map((k) => {
+    const q = bana.narmast(k.x, k.z)
+    k.s = q.s; k.sida = q.sida; k.strack = varv(q.s); k.y = bana.hojd(k.x, k.z)
+    return { s: q.s, vags: k.strack, plats: [], platstid: 0, varvstart: 0, still: 0, bak: 0, langst: k.strack, ingen: 0, sak: false, tillbaka: false, gas: NaN, imal: false }
+  })
+  const ordning = karts.map((k) => k.id).sort((a, b) => karts[b].strack - karts[a].strack)
+  ordning.forEach((id, i) => { karts[id].plats = i + 1 })
+  const jag = karts[0], jm = minnen[0]
+
+  let fas: Fas = 'inflygning', nu = -Math.round((INFLYGNING + (fri ? 0 : NEDRAKNING)) / STEG), malgang = Infinity, sistaIn = 0, sistFram = 0, bastaStrack = jag.strack
+  let ut: Handelse[] = [], gamla: Handelse[] = []
+  const tid = () => nu * STEG
+  const hittade = bana.gomda.map(() => false)
+  const syn: Synfalt = { karts, foremal: saker.foremal, paket: saker.paket, traffad: saker.traffad, tid: 0, manniska: extra.dator ? null : jag }
+
+  // --- Styrningen ----------------------------------------------------------------------------------------------------
+  const TOMMA: Styrning = { styr: 0, gas: 0, broms: 0, sladd: false, sak: false, bakat: false, tillbaka: false }, vantar: Styrning = { ...TOMMA }, rullar: Styrning = { ...TOMMA, broms: 0.25 }
+  const styrningar: Styrning[] = karts.map(() => TOMMA)
+
+  function startskott() {
+    fas = 'kor'
+    ut.push({ typ: 'rakna', n: 0 })
+    if (fri) return
+    for (const k of karts) {
+      // Datorförarna har olika mycket tur, spelaren har fingret
+      const fore = k.id === 0 && !extra.dator ? -jm.gas : rnd() < { lugn: 0.15, lagom: 0.4, vild: 0.75 }[val.svarighet] ? RIVSTART[2] + rnd() * 0.9 : NaN
+      if (fore >= RIVSTART[2] && fore <= RIVSTART[0]) {
+        const traff = 1 - Math.abs(fore - RIVSTART[1]) / (RIVSTART[0] - RIVSTART[2])
+        fysik.turbo(k, RIVTURBO[0] + (RIVTURBO[1] - RIVTURBO[0]) * traff, ut, 0.5 + 0.5 * traff)
+        ut.push({ typ: 'rivstart', kart: k.id, lyckad: true })
+      } else if (fore > RIVSTART[0] && val.svarighet !== 'lugn' && !val.hjalpratt) {
+        fysik.hjulspinn(k, SPINNTID)
+        ut.push({ typ: 'rivstart', kart: k.id, lyckad: false })
+      }
+    }
+    if (val.lage === 'tid') saker.ge(jag, 'bullar', TRE)
+  }
+
+  // --- Tillbaka till banan --------------------------------------------------------------------------------------------------
+  const P = { x: 0, z: 0, rikt: 0 }
+  const ledigt = (k: Kart, x: number, z: number, r: number) => {
+    for (const o of karts) if (o !== k && Math.hypot(o.x - x, o.z - z) < r) return false
+    for (const f of saker.foremal) if (f.slag === 'pol' && Math.hypot(f.x - x, f.z - z) < 2.2) return false
+    return true
+  }
+  function lyft(k: Kart) {
+    const m = minnen[k.id]
+    if (fri) {
+      // Där man senast körde på asfalten, en liten stund innan det gick fel
+      const p = m.plats.length ? m.plats.splice(0)[0] : bana.start[0]
+      fysik.placera(k, p.x, p.z, p.rikt)
+    } else {
+      let s = m.vags - 1.5
+      for (let i = 0; i < 12; i++, s -= 2.2) {
+        const q = bana.punkter[Math.floor((((s % L) + L) % L) / (L / bana.punkter.length)) % bana.punkter.length]
+        bana.punkt(s, q.spar, P)
+        if (ledigt(k, P.x, P.z, 2.4)) break
+      }
+      fysik.placera(k, P.x, P.z, P.rikt)
+      k.strack = m.vags = s
+    }
+    const q = bana.narmast(k.x, k.z)
+    k.s = m.s = q.s
+    k.sida = q.sida
+    k.fred = Math.max(k.fred, FREDAD)
+    m.still = m.bak = m.ingen = 0
+    gang.nolla(k)
+    ut.push({ typ: 'tillbaka', kart: k.id })
+  }
+
+  /** Håller reda på vägen och känner igen den som sitter fast, vänt fel eller snurrar runt i en trädgård. */
+  function passa(k: Kart, st: Styrning) {
+    const m = minnen[k.id], vill = !k.manniska || st.gas > 0.3 || st.broms > 0.3, fart = Math.abs(k.fart), pa = k.underlag === 'asfalt' || k.underlag === 'sten'
+    if (fri) {
+      if ((m.platstid -= STEG) <= 0 && pa && k.fart > 3 && !k.luft && fritt(k)) { m.platstid = 0.5; m.plats.push({ x: k.x, z: k.z, rikt: k.rikt }); if (m.plats.length > 3) m.plats.shift() }
+    } else if (pa && Math.abs(k.sida) < 4.6 && !k.luft && !k.felhall) m.vags = k.strack
+    if (k.snurr > 0 || k.luft) return
+    m.still = vill && fart < 0.8 ? m.still + STEG : fart > 1.5 ? 0 : m.still
+    m.bak = !fri && k.felhall ? m.bak + STEG : 0
+    if (k.strack > m.langst + 1 || fri || !vill) { m.langst = Math.max(m.langst, k.strack); m.ingen = 0 } else m.ingen += STEG
+    if (m.still > (fri ? 5 : FAST) || m.bak > BAKVAND || m.ingen > INGENVART) lyft(k)
+  }
+  /** Finns det plats runt karten? Bara sådana ställen är värda att minnas. */
+  function fritt(k: Kart) {
+    const { vaggar, stolpar } = bana.nara(k.x, k.z, 1.2)
+    for (const s of stolpar) if (Math.hypot(s.x - k.x, s.z - k.z) < s.r + 1.1) return false
+    for (const w of vaggar) {
+      const ex = w.b[0] - w.a[0], ez = w.b[1] - w.a[1], t = Math.max(0, Math.min(1, ((k.x - w.a[0]) * ex + (k.z - w.a[1]) * ez) / (ex * ex + ez * ez || 1)))
+      if (Math.hypot(k.x - w.a[0] - ex * t, k.z - w.a[1] - ez * t) < 1.5) return false
+    }
+    return true
+  }
+
+  // --- Varven och placeringen ---------------------------------------------------------------------------------------------
+  function rakna(k: Kart) {
+    const m = minnen[k.id], d = varv(k.s - m.s)
+    m.s = k.s
+    k.strack += d
+    if (fri) return
+    // Över linjen, och nere på vägen: den som hoppar över triangeln får sitt varv när den landat
+    const mal = (k.varv + 1) * L
+    if (k.mal === null && k.strack >= mal && Math.abs(k.sida) < 4.8) {
+      const nar = tid() - (d > 0 && d < 1 ? Math.min(1, (k.strack - mal) / d) * STEG : 0), t = nar - m.varvstart
+      m.varvstart = nar
+      k.varv++
+      const rekord = val.lage === 'tid' && t < Math.min(val.spoke?.tid ?? Infinity, k.bastaVarv ?? Infinity)
+      if (val.lage === 'tid') { if (rekord) sparaSpoke(t); inspelat.length = 0; inspelat.hel = true }
+      k.bastaVarv = Math.min(k.bastaVarv ?? Infinity, t)
+      ut.push({ typ: 'varv', kart: k.id, varv: k.varv, tid: t, rekord })
+      if (k.varv >= val.varv) { k.mal = nar; k.varvtid = t; k.sak = null; k.antal = k.lottar = 0; sistaIn = tid(); return }
+      if (k.varv === val.varv - 1) ut.push({ typ: 'sistaVarvet', kart: k.id })
+      if (val.lage === 'tid') saker.ge(k, 'bullar', TRE)
+    }
+    if (k.mal === null) k.varvtid = Math.max(0, tid() - m.varvstart)
+  }
+
+  /** Den som är i mål före den som kör, sedan sträckan. Några decimeter tröghet, så att siffran inte fladdrar när två ligger jämsides. */
+  const fore = (a: Kart, b: Kart) => (a.mal !== null || b.mal !== null ? (a.mal ?? Infinity) < (b.mal ?? Infinity) : a.strack > b.strack + 0.4)
+  function rangordna() {
+    for (let i = 1; i < ordning.length; i++) for (let j = i; j > 0 && fore(karts[ordning[j]], karts[ordning[j - 1]]); j--) { const a = ordning[j]; ordning[j] = ordning[j - 1]; ordning[j - 1] = a }
+    for (let i = 0; i < ordning.length; i++) karts[ordning[i]].plats = i + 1
+    for (const k of karts) if (k.mal !== null && !minnen[k.id].imal && !fri) { minnen[k.id].imal = true; ut.push({ typ: 'mal', kart: k.id, plats: k.plats, tid: k.mal }) }
+  }
+
+  // --- Spöket ----------------------------------------------------------------------------------------------------------------
+  const inspelat: number[] & { hel?: boolean } = Object.assign([] as number[], { hel: true })
+  let basta: Spoke | null = null
+  const S = { x: 0, y: 0, z: 0, rikt: 0 }
+  let spokeSyns = false
+  const sparaSpoke = (t: number) => { if (inspelat.hel && inspelat.length >= 8) basta = { tid: t, forare: jag.forare, arstid: val.arstid, data: [...inspelat, jag.x, jag.y, jag.z, jag.rikt] } }
+  function stegSpoke() {
+    if (fas === 'kor' && jag.mal === null) {
+      const n = Math.round((tid() - jm.varvstart) / STEG)
+      if (n >= 0 && n % INSPELNING === 0) { if (inspelat.length < 20 * 4 * 240) inspelat.push(jag.x, jag.y, jag.z, jag.rikt); else inspelat.hel = false }
+    }
+    const d = (basta ?? val.spoke)?.data, u = Math.max(0, jag.varvtid) / (INSPELNING * STEG), i = Math.floor(u) * 4
+    spokeSyns = !!d && (fas === 'nedrakning' || fas === 'kor') && jag.mal === null && i + 7 < d.length
+    if (!d || !spokeSyns) return
+    const t = u - Math.floor(u)
+    S.x = d[i] + (d[i + 4] - d[i]) * t; S.y = d[i + 1] + (d[i + 5] - d[i + 1]) * t; S.z = d[i + 2] + (d[i + 6] - d[i + 2]) * t
+    S.rikt = vinkel(d[i + 3] + vinkel(d[i + 7] - d[i + 3]) * t)
+  }
+
+  // --- Slutet ------------------------------------------------------------------------------------------------------------------
+  /** De som inte hunnit fram får den tid de var på väg mot, så att tabellen blir hel. Spelaren får ingen påhittad tid. */
+  function avsluta() {
+    fas = 'slut'
+    if (!tavling) return
+    let sist = tid()
+    for (const id of ordning) {
+      const k = karts[id]
+      if (k.mal !== null || k === jag) continue
+      const kvar = val.varv * L - k.strack
+      sist = Math.max(sist + 0.1 + rnd() * 0.2, tid() + kvar / Math.max(9, (k.strack / Math.max(10, tid())) * 1.02))
+      minnen[id].imal = true
+      k.mal = sist
+      k.sak = null
+      k.lottar = 0
+    }
+    rangordna()
+  }
+  function slutet() {
+    if (fas === 'kor') {
+      if (jag.mal !== null) { fas = 'mal'; malgang = tid() } else if (tavling) {
+        if (jag.strack > bastaStrack + 3) { bastaStrack = jag.strack; sistFram = tid() }
+        const andraKlara = karts.every((k) => k === jag || k.mal !== null)
+        if ((andraKlara && tid() - Math.max(sistFram, sistaIn) > VANTAN) || tid() > LANGST) avsluta()
+      }
+    } else if (fas === 'mal') {
+      const t = tid() - malgang
+      if (t > EFTERSPEL[1] || (t > EFTERSPEL[0] && karts.every((k) => k.mal !== null))) avsluta()
+    }
+  }
+
+  function leta() {
+    for (let i = 0; i < hittade.length; i++) {
+      if (hittade[i] || Math.hypot(bana.gomda[i][0] - jag.x, bana.gomda[i][1] - jag.z) > HITTR || jag.y - bana.hojd(jag.x, jag.z) > 1.4) continue
+      hittade[i] = true
+      let kvar = 0
+      for (const h of hittade) if (!h) kvar++
+      ut.push({ typ: 'hittade', kart: 0, nr: i, kvar })
+      if (!kvar) { jag.mal = tid(); jag.sak = null; jag.lottar = 0; jm.imal = true }
+    }
+  }
+
+  rangordna()
+  stegSpoke()
+  return {
+    val, bana, karts, foremal: saker.foremal, losa: fysik.losa, paket: saker.paket, hittade, ordning,
+    get fas() { return fas },
+    get tid() { return tid() },
+    get spokeLage() { return spokeSyns ? S : null },
+    steg(in_) {
+      const forra = tid()
+      nu++
+      const t = tid(), st = in_[0]
+      syn.tid = t
+
+      // Skedena fram till starten
+      if (fas === 'inflygning' && t >= (fri ? 0 : -NEDRAKNING)) { if (fri) startskott(); else fas = 'nedrakning' }
+      if (fas === 'nedrakning') {
+        for (let n = 3; n > 0; n--) if (forra < -n && t >= -n) ut.push({ typ: 'rakna', n: n as 1 | 2 | 3 })
+        if (st && st.gas > 0.4) { if (Number.isNaN(jm.gas)) jm.gas = t } else jm.gas = NaN
+        if (nu >= 0) startskott()
+      }
+
+      const igang = fas === 'kor' || fas === 'mal' || fas === 'slut'
+      for (const k of karts) {
+        const m = minnen[k.id], egen = k === jag && !extra.dator
+        if (!igang) { vantar.styr = egen ? st?.styr ?? 0 : 0; styrningar[k.id] = egen ? vantar : TOMMA; continue }
+        // Efter målgången tar datorn ratten. I fri körning kan man vara var som helst, då rullar karten bara ut
+        const s = (styrningar[k.id] = egen && k.mal === null ? st ?? TOMMA : fri ? rullar : gang.styr(k, syn))
+        if (k.mal === null) {
+          if (s.sak && !m.sak) saker.anvand(k, karts, s.bakat, t, ut)
+          if (s.tillbaka && !m.tillbaka && k.snurr <= 0) lyft(k)
+        }
+        m.sak = s.sak
+        m.tillbaka = s.tillbaka
+      }
+
+      fysik.steg(karts, styrningar, ut)
+      if (igang) {
+        for (const k of karts) { rakna(k); passa(k, styrningar[k.id]) }
+        saker.steg(karts, t, ut)
+        if (fri && fas === 'kor') leta()
+        rangordna()
+        slutet()
+      }
+      if (val.lage === 'tid') stegSpoke()
+    },
+    handelser() {
+      const h = ut
+      ut = gamla
+      ut.length = 0
+      gamla = h
+      return h
+    },
+    hoppaOver() { if (fas === 'inflygning') nu = fri ? -1 : -Math.round(NEDRAKNING / STEG) - 1 },
+    nyttSpoke: () => basta
+  }
+}

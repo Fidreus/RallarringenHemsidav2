@@ -1,0 +1,83 @@
+/** Orden i spelet och hur tal skrivs. */
+import type { Lage } from '../../../varld/typer'
+import type { Enhet } from '../lager'
+import { FORARE, type Foremal, type ForarId, type SakId, type Spellage, type Svarighet } from '../typer'
+
+export const LAGE: Record<Spellage, { namn: string; om: string }> = {
+  lopp: { namn: 'Lopp', om: 'Tre varv mot fem andra, med paket att plocka på vägen.' },
+  tid: { namn: 'Tidskörning', om: 'Ensam på banan mot klockan och ditt eget bästa varv.' },
+  fri: { namn: 'Fri körning', om: 'Kör var du vill på gatan och leta efter tio gömda' }
+}
+export const SVAR: Record<Svarighet, string> = { lugn: 'Lugn', lagom: 'Lagom', vild: 'Vild' }
+
+export const SAK: Record<SakId, Record<Lage, string>> = {
+  bulle: { dag: 'Kanelbulle', jul: 'Lussekatt' },
+  bullar: { dag: 'Tre bullar', jul: 'Tre lussekatter' },
+  boll: { dag: 'Vattenballong', jul: 'Snöboll' },
+  pol: { dag: 'Trädgårdsslang', jul: 'Isfläck' },
+  klippare: { dag: 'Robotgräsklippare', jul: 'Robotgräsklippare' },
+  vast: { dag: 'Reflexväst', jul: 'Reflexväst' },
+  fika: { dag: 'Fikapaus', jul: 'Fikapaus' }
+}
+/** Det som är kvar av de tre. */
+export const antalSaker = (n: number, arstid: Lage) => (n > 1 ? `${n > 2 ? 'Tre' : 'Två'} ${arstid === 'jul' ? 'lussekatter' : 'bullar'}` : `En ${arstid === 'jul' ? 'lussekatt' : 'bulle'}`)
+export const GOMDA: Record<Lage, string> = { dag: 'bullar', jul: 'pepparkakor' }
+
+export const ORDNING = ['', '1:a', '2:a', '3:e', '4:e', '5:e', '6:e'] as const
+/** Så säger man placeringen. */
+export const PLATSORD = ['', 'Du vann', 'Du kom tvåa', 'Du kom trea', 'Du kom fyra', 'Du kom femma', 'Du kom sexa'] as const
+
+/** 83.418 → "1:23,41". Hundradelarna klipps, de avrundas inte uppåt. */
+export function tidtext(s: number | null) {
+  if (s === null || !Number.isFinite(s)) return '–'
+  const h = Math.floor(s * 100 + 1e-6), m = Math.floor(h / 6000)
+  return `${m}:${String(Math.floor(h / 100) % 60).padStart(2, '0')},${String(h % 100).padStart(2, '0')}`
+}
+/** Skillnad med tecken: "+0,42". */
+export const skillnad = (s: number) => `${s < 0 ? '−' : '+'}${Math.abs(s).toFixed(2).replace('.', ',')}`
+
+const genitiv = (f: ForarId) => `${FORARE[f].namn}s`
+const PRYL: Record<Foremal['slag'], Record<Lage, { med: string; pa: string }>> = {
+  boll: { dag: { med: 'en vattenballong', pa: 'vattenballong' }, jul: { med: 'en snöboll', pa: 'snöboll' } },
+  pol: { dag: { med: '', pa: 'vattenpöl' }, jul: { med: '', pa: 'isfläck' } },
+  klippare: { dag: { med: '', pa: 'robotgräsklippare' }, jul: { med: '', pa: 'robotgräsklippare' } }
+}
+
+/** Vem träffade vem. null = jag. */
+export function trafftext(vem: ForarId | null, av: ForarId | null, sjalv: boolean, med: Foremal['slag'], arstid: Lage) {
+  const p = PRYL[med][arstid], offer = vem ? FORARE[vem].namn : 'Du', skytt = av ? FORARE[av].namn : 'Du'
+  if (med === 'pol') return sjalv ? `${offer} halkade på sin egen ${p.pa}`.replace('Du halkade på sin', 'Du halkade på din') : `${offer} halkade på ${av ? genitiv(av) : 'din'} ${p.pa}`
+  if (med === 'klippare') return sjalv ? `${offer} blev påkörd av sin egen gräsklippare`.replace('av sin', vem ? 'av sin' : 'av din') : `${av ? genitiv(av) : 'Din'} gräsklippare hann ikapp ${vem ? FORARE[vem].namn : 'dig'}`
+  return sjalv ? `${offer} träffade sig själv`.replace('Du träffade sig', 'Du träffade dig') : `${skytt} träffade ${vem ? FORARE[vem].namn : 'dig'} med ${p.med}`
+}
+
+/** Knapparna per enhet, i den ordning man behöver dem. `tecken` ritas av Knapphjalp. */
+export interface Knapprad { vad: string; tecken: string[]; eller?: string[]; om?: string }
+export const KNAPPAR: Record<Enhet, Knapprad[]> = {
+  tangentbord: [
+    { vad: 'Styr', tecken: ['←', '→'], eller: ['A', 'D'] },
+    { vad: 'Gasa', tecken: ['↑'], eller: ['W'] },
+    { vad: 'Bromsa och backa', tecken: ['↓'], eller: ['S'] },
+    { vad: 'Sladda', tecken: ['Mellanslag'], om: 'Håll in genom kurvan. När du släpper får du fart.' },
+    { vad: 'Använd saken', tecken: ['X'], eller: ['Skift'], om: 'Kör på ett paket så får du en sak.' },
+    { vad: 'Titta bakåt', tecken: ['C'] },
+    { vad: 'Tillbaka till banan', tecken: ['R'] },
+    { vad: 'Paus', tecken: ['Esc'], eller: ['P'] }
+  ],
+  handkontroll: [
+    { vad: 'Styr', tecken: ['spak'] },
+    { vad: 'Gasa', tecken: ['RT'], eller: ['A'] },
+    { vad: 'Bromsa och backa', tecken: ['LT'], eller: ['B'] },
+    { vad: 'Sladda', tecken: ['RB'], eller: ['X'], om: 'Håll in genom kurvan. När du släpper får du fart.' },
+    { vad: 'Använd saken', tecken: ['LB'], eller: ['Y'], om: 'Kör på ett paket så får du en sak.' },
+    { vad: 'Titta bakåt', tecken: ['spak ner'] },
+    { vad: 'Tillbaka till banan', tecken: ['Select'] },
+    { vad: 'Paus', tecken: ['Start'] }
+  ],
+  pek: [
+    { vad: 'Styr', tecken: ['ratt'], om: 'Lägg vänster tumme var du vill och dra i sidled.' },
+    { vad: 'Gasa', tecken: ['auto'], om: 'Går av sig själv. Dra tummen nedåt för att bromsa.' },
+    { vad: 'Sladda', tecken: ['sladd'], om: 'Håll in genom kurvan. När du släpper får du fart.' },
+    { vad: 'Använd saken', tecken: ['sak'], om: 'Kör på ett paket så får du en sak.' }
+  ]
+}

@@ -1,9 +1,10 @@
 /** Grässtrån runt kameran. Strån växer fram ruta för ruta där marken är grön och glesnar med avståndet mot markens matta. */
 import {
-  BufferGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Frustum, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, MeshStandardNodeMaterial, Sphere, Vector3, type Camera
+  BufferGeometry, DoubleSide, Float32BufferAttribute, Frustum, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, MeshStandardNodeMaterial, Sphere, Vector3, type Camera
 } from 'three/webgpu'
 import { attribute, cameraPosition, cameraViewMatrix, color, cos, float, floor, fract, mix as mix0, modelWorldMatrix, positionGeometry, sin, smoothstep, varying, vec3, vec4 } from 'three/tsl'
 import { brusCpu } from '../mark/brus'
+import { flackar } from '../mark/flackar'
 import { gronska } from '../mark/gronska'
 import { markhojd } from '../mark/hojd'
 import { SNOFARG, uSno } from '../miljo'
@@ -72,7 +73,7 @@ export function skapaGras(kvalitet: Kvalitet) {
     const max = kvalitet === 'lag' ? 6500 : i === 0 ? 5200 : 13000, g = new InstancedBufferGeometry(), b = tuva(l.stran, l.leder, l.radie, 40 + i)
     g.setIndex(b.index); for (const a of ['position', 'gS', 'gK']) g.setAttribute(a, b.getAttribute(a))
     const P = new InstancedBufferAttribute(new Float32Array(max * 4), 4), F = new InstancedBufferAttribute(new Uint8Array(max * 4), 4, true)
-    P.setUsage(DynamicDrawUsage); F.setUsage(DynamicDrawUsage); g.setAttribute('gP', P); g.setAttribute('gF', F); g.instanceCount = 0
+    g.setAttribute('gP', P); g.setAttribute('gF', F); g.instanceCount = 0
     const m = new Mesh(g, material(l)); m.frustumCulled = false; m.receiveShadow = true
     return { l, max, g, P, F, m, rutor: new Map<number, Ruta | null>() }
   })
@@ -85,11 +86,12 @@ export function skapaGras(kvalitet: Kvalitet) {
       const x = x0 + r() * RUTA, z = z0 + r() * RUTA, g = helt ? 1 : gronska(x, z), slumpad = r(), v = r()
       if (g < 0.12 + slumpad * 0.75 || STENBUMLINGAR.some((s) => Math.hypot(x - s.x, z - s.z) < s.r * 0.92)) continue
       const tomt = z < 7 && z > -40 && x > -4 && x < 13.6, vilt = z > 13, stort = brusCpu(1, x, z, 23), l0 = brusCpu(0, x, z, 3.7), s0 = brusCpu(0, x, z, 23)
-      const torrt = Math.min(1, Math.max(0, (stort * 0.55 + l0 * 0.5 - 0.45) / 0.4)), tt = torrt * torrt * (3 - 2 * torrt) * (tomt ? 0.3 : 0.5), kant = 1 - g, ljus = (s0 * 0.35 + 0.82) * (0.74 + r() * 0.46)
+      const [ft, ff, fj] = tomt ? flackar(x, z) : [0, 0, 0]
+      if (fj > 0.25 && r() < fj * 0.8) continue
+      const torrt = Math.min(1, Math.max(0, (stort * 0.55 + l0 * 0.5 - 0.45) / 0.4)), tt = torrt * torrt * (3 - 2 * torrt) * (tomt ? 0.3 : 0.5) * (1 - ft) + ft * 0.72, kant = 1 - g, ljus = (s0 * 0.35 + 0.82) * (0.74 + r() * 0.46)
       const h = vilt ? 0.05 + 0.05 * brusCpu(2, x, z, 9) + 0.035 * r() * r() : tomt ? 0.036 + 0.014 * r() + 0.012 * l0 : 0.045 + 0.02 * r() + 0.02 * l0
       // Samma färgrecept som mattan (mark/ytor.ts), något mättat eftersom strån skuggar varandra
-      const f = [0, 1, 2].map((c) => { const a = [0.062, 0.115, 0.022][c], b = [0.105, 0.16, 0.036][c], e = a + (b - a) * l0; return (e + ([0.25, 0.23, 0.085][c] - e) * tt) * ljus * 1.08 })
-      if (vilt) { f[0] *= 1.12; f[2] *= 0.95 }
+      const f = [0, 1, 2].map((c) => { const a = [0.062, 0.115, 0.022][c], b = [0.105, 0.16, 0.036][c], e = a + (b - a) * l0; return (e + ([0.28, 0.25, 0.105][c] - e) * tt) * ljus * 1.08 * (1 - ff * [0.3, 0.12, 0.22][c]) * (vilt ? [0.85, 0.8, 0.76][c] : 1) })
       P.push(x, markhojd(x, z) - 0.004, z, 0); F.push(...f.map((c) => Math.min(255, Math.round(c * 2 * 255))), Math.round(Math.min(1, (h * (1 + kant * 1.1 * v)) / 0.2) * 255))
     }
     const n = P.length / 4
@@ -99,12 +101,12 @@ export function skapaGras(kvalitet: Kvalitet) {
     return n ? { ute: x0 < -23 || x0 > 35 || z0 < -13 || z0 > 18, x: x0 + RUTA / 2, z: z0 + RUTA / 2, n, P: new Float32Array(P), F: new Uint8Array(F) } : null
   }
   const frustum = new Frustum(), M = new Matrix4(), klot = new Sphere(new Vector3(), RUTA * 0.72 + 1.2), kp = new Vector3(), kr = new Vector3(), fp = new Vector3(1e9, 0, 0), fr = new Vector3()
-  let vinter = -1, kvar = false
+  let vinter = -1, kvar = false, fx = 0, fy = 0, forsta = true
   const uppdatera = (kamera: Camera) => {
     kamera.getWorldPosition(kp); kamera.getWorldDirection(kr)
-    const nuV = uSno.value > 0.5 ? 1 : 0
-    if (!kvar && nuV === vinter && kp.distanceTo(fp) < 0.3 && kr.dot(fr) > 0.9985) return
-    fp.copy(kp); fr.copy(kr); vinter = nuV; kvar = false
+    const nuV = uVinter.value as number, [ex, ey] = [kamera.projectionMatrix.elements[0], kamera.projectionMatrix.elements[5]]
+    if (!kvar && nuV === vinter && ex === fx && ey === fy && kp.distanceTo(fp) < 0.3 && kr.dot(fr) > 0.9985) return
+    fp.copy(kp); fr.copy(kr); vinter = nuV; kvar = false; fx = ex; fy = ey
     frustum.setFromProjectionMatrix(M.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse))
     const h = tillHus66(kp)
     let nya = 0
@@ -123,7 +125,7 @@ export function skapaGras(kvalitet: Kvalitet) {
         const id = (i + 2000) * 5000 + j + 2000
         let q = rutor.get(id)
         if (q === undefined) {
-          if (nya > (fp.x === 1e9 ? 1e9 : 60)) { kvar = true; continue }
+          if (nya > 60 && !forsta) { kvar = true; continue }
           q = fyll(l, i, j, lagen.indexOf(L)); nya++; rutor.set(id, q)
         }
         if (!q) continue
@@ -135,6 +137,7 @@ export function skapaGras(kvalitet: Kvalitet) {
       for (const a of [P, F]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true }
       if (rutor.size > 900) for (const id of rutor.keys()) { if (rutor.size < 600) break; rutor.delete(id) }
     }
+    forsta = false
   }
   return { meshar: lagen.map((l) => l.m), uppdatera }
 }

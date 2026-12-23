@@ -1,0 +1,305 @@
+/**
+ * Spelets skeden, val och rekord. Rutorna läser härifrån, index.ts fyller i motorn. Se docs/SPEL.md.
+ *
+ *   spel.oppna(lage)                                                     sidans knapp, sätter `oppet`
+ *   const loss = kopplaMotor({ starta, paus, fortsatt, avsluta, ljud })   en gång, när spelet laddats
+ *   visaMatare(lopp, handelser, dt)                                      varje bild medan loppet kör
+ *   visaResultat(lopp)                                                   när lopp.fas blir 'slut'
+ *
+ * Skedet ändras bara här. Motorn behöver aldrig sätta det själv, den gör det som funktionerna heter.
+ */
+import { create } from 'zustand'
+import type { Lage } from '../../varld/typer'
+import { FORARE, type ForarId, type Handelse, type Lopp, type Loppval, type Spellage, type Spoke, type Svarighet } from './typer'
+
+export type Skede = 'meny' | 'laddar' | 'kor' | 'paus' | 'resultat'
+/** Det spelaren senast tog i. Styr vilka knappar som visas. */
+export type Enhet = 'tangentbord' | 'handkontroll' | 'pek'
+
+export interface Val { lage: Spellage; forare: ForarId; svarighet: Svarighet; hjalpratt: boolean; ljud: boolean }
+
+export interface Arsrekord {
+  /** Bästa varv i tidskörning. */
+  varv: { tid: number; forare: ForarId } | null
+  /** Bästa placering och bästa sluttid i lopp, per svårighet. */
+  lopp: Partial<Record<Svarighet, { plats: number; tid: number; forare: ForarId }>>
+  /** Flest hittade bullar i fri körning, och snabbaste tiden för alla. */
+  bullar: number
+  bullartid: number | null
+}
+
+export interface Resultatrad { forare: ForarId; jag: boolean; plats: number; tid: number | null; bastaVarv: number | null }
+export interface Resultat {
+  lage: Spellage
+  arstid: Lage
+  svarighet: Svarighet
+  forare: ForarId
+  plats: number
+  tid: number | null
+  rader: Resultatrad[]
+  /** Mina varvtider i ordning. */
+  varvtider: number[]
+  bastaVarv: number | null
+  /** Det som gällde före loppet, att jämföra med. */
+  forra: number | null
+  rekord: boolean
+  hittade: number
+  gomda: number
+}
+
+export type Forlopp = (andel: number, vad: string) => void
+
+/** Det index.ts gör åt rutorna. */
+export interface Motor {
+  /** Ställer upp ett lopp. Löftet är klart när första bilden kan visas, då går skedet till 'kor'. Ett fel visas i menyn. */
+  starta(val: Loppval, forlopp: Forlopp): Promise<void> | void
+  /** Samma val med ny slump. Utelämnad = `starta` igen. */
+  korIgen?(val: Loppval, forlopp: Forlopp): Promise<void> | void
+  /** Regler, ljud och effekter står stilla. Världen får gärna ritas vidare. */
+  paus(): void
+  fortsatt(): void
+  /** Loppet rivs, spelet är kvar och menyn visas. */
+  tillMenyn?(): void
+  /** Lämna spelet helt och gå tillbaka till att titta runt. */
+  avsluta(): void
+  ljud(pa: boolean): void
+  /** Hoppa över inflygningen. */
+  hoppaOver?(): void
+}
+
+export interface Spellager {
+  /** Spelet är framme. Sidan visar <Spelrutor /> och laddar motorn så länge det är sant. */
+  oppet: boolean
+  skede: Skede
+  val: Val
+  arstid: Lage
+  enhet: Enhet
+  laddar: { andel: number; vad: string }
+  fel: string | null
+  resultat: Resultat | null
+  rekord: Record<Lage, Arsrekord>
+  /** Så många gånger knapparna visats i början av ett lopp. */
+  sett: number
+}
+
+// --- Minnet i webbläsaren. Sidan kan ligga i en ram utan lagring, då glöms allt när den stängs. ---------
+
+const NYCKEL = 'rallarrallyt', spoknyckel = (l: Lage) => `${NYCKEL}-spoke-${l}`
+const lasMinne = (n: string): unknown => { try { return JSON.parse(localStorage.getItem(n) ?? 'null') } catch { return null } }
+const skrivMinne = (n: string, v: unknown) => { try { localStorage.setItem(n, JSON.stringify(v)) } catch { /* fullt eller avstängt */ } }
+
+const ettAv = <T extends string>(v: unknown, giltiga: readonly T[], annars: T) => (giltiga.includes(v as T) ? (v as T) : annars)
+const arTal = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
+const FORAR_ID = Object.keys(FORARE) as ForarId[]
+export const SVARIGHETER: readonly Svarighet[] = ['lugn', 'lagom', 'vild']
+export const LAGEN: readonly Spellage[] = ['lopp', 'tid', 'fri']
+
+function lasRekord(r: Partial<Arsrekord> | undefined): Arsrekord {
+  const ut: Arsrekord = { varv: null, lopp: {}, bullar: 0, bullartid: null }
+  if (!r || typeof r !== 'object') return ut
+  if (arTal(r.varv?.tid)) ut.varv = { tid: r.varv.tid, forare: ettAv(r.varv.forare, FORAR_ID, 'rav') }
+  for (const s of SVARIGHETER) {
+    const l = r.lopp?.[s]
+    if (l && arTal(l.tid) && arTal(l.plats)) ut.lopp[s] = { plats: l.plats, tid: l.tid, forare: ettAv(l.forare, FORAR_ID, 'rav') }
+  }
+  if (arTal(r.bullar)) ut.bullar = r.bullar
+  if (arTal(r.bullartid)) ut.bullartid = r.bullartid
+  return ut
+}
+
+const grov = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+
+function fran(): Pick<Spellager, 'val' | 'rekord' | 'sett'> {
+  const m = (lasMinne(NYCKEL) ?? {}) as { val?: Partial<Val>; rekord?: Partial<Record<Lage, Arsrekord>>; sett?: number }
+  return {
+    val: {
+      lage: ettAv(m.val?.lage, LAGEN, 'lopp'),
+      forare: ettAv(m.val?.forare, FORAR_ID, 'rav'),
+      svarighet: ettAv(m.val?.svarighet, SVARIGHETER, 'lagom'),
+      hjalpratt: m.val?.hjalpratt === true,
+      ljud: m.val?.ljud !== false
+    },
+    rekord: { dag: lasRekord(m.rekord?.dag), jul: lasRekord(m.rekord?.jul) },
+    sett: arTal(m.sett) ? m.sett : 0
+  }
+}
+
+export const useSpel = create<Spellager>(() => ({
+  oppet: false, skede: 'meny', arstid: 'dag', enhet: grov() ? 'pek' : 'tangentbord', laddar: { andel: 0, vad: '' }, fel: null, resultat: null, ...fran()
+}))
+export const lasSpel = useSpel.getState
+const satt = useSpel.setState
+const spara = () => { const { val, rekord, sett } = lasSpel(); skrivMinne(NYCKEL, { val, rekord, sett }) }
+
+export function lasSpoke(arstid: Lage): Spoke | null {
+  const s = lasMinne(spoknyckel(arstid)) as Spoke | null
+  return s && arTal(s.tid) && Array.isArray(s.data) && s.data.length >= 8 && s.data.length % 4 === 0 && FORAR_ID.includes(s.forare) ? { ...s, arstid } : null
+}
+
+// --- Motorn -------------------------------------------------------------------------------------------
+
+let motor: Motor | null = null
+let omgang = 0
+let vantar: (() => void) | null = null
+let varvtider: number[] = []
+let forraVarv: number | null = null // rekordet som gällde när loppet började
+
+/** Kopplar spelet till rutorna. Den som hunnit trycka på Kör innan spelet laddats får starta direkt. Ger en funktion som kopplar loss. */
+export function kopplaMotor(m: Motor) {
+  motor = m
+  m.ljud(lasSpel().val.ljud)
+  vantar?.()
+  vantar = null
+  return () => {
+    if (motor !== m) return
+    motor = null
+    omgang++
+    satt({ oppet: false, skede: 'meny', resultat: null, fel: null })
+  }
+}
+
+/** Årstiden följer världen: anropas när spelet öppnas och när sidan byter mellan dag och jul. */
+export const sattArstid = (arstid: Lage) => satt({ arstid })
+export const anmalEnhet = (enhet: Enhet) => { if (lasSpel().enhet !== enhet) satt({ enhet }) }
+export const andraVal = (v: Partial<Omit<Val, 'ljud'>>) => { satt((s) => ({ val: { ...s.val, ...v }, fel: null })); spara() }
+
+/** Det valda loppet, färdigt för reglerna. */
+export function loppval(): Loppval {
+  const { val, arstid } = lasSpel()
+  return {
+    lage: val.lage, forare: val.forare, svarighet: val.svarighet, hjalpratt: val.hjalpratt, varv: 3, arstid,
+    fro: (Math.random() * 2 ** 32) >>> 0, spoke: val.lage === 'tid' ? lasSpoke(arstid) : null
+  }
+}
+
+function kor(igen: boolean) {
+  const nr = ++omgang
+  satt({ skede: 'laddar', laddar: { andel: 0, vad: 'Ställer fram konerna' }, fel: null, resultat: null })
+  const gor = async () => {
+    const m = motor!, val = loppval(), forlopp: Forlopp = (andel, vad) => { if (nr === omgang) satt({ laddar: { andel, vad } }) }
+    varvtider = []
+    forraVarv = lasSpel().rekord[val.arstid].varv?.tid ?? null
+    try {
+      await (igen && m.korIgen ? m.korIgen(val, forlopp) : m.starta(val, forlopp))
+      if (nr !== omgang) return
+      satt({ skede: 'kor' })
+      if (typeof document !== 'undefined' && document.hidden) spel.paus()
+    } catch (e) {
+      console.error(e)
+      if (nr === omgang) satt({ skede: 'meny', fel: 'Loppet gick inte att starta. Försök igen.' })
+    }
+  }
+  if (motor) void gor()
+  else vantar = () => { if (nr === omgang) void gor() }
+}
+
+/** Det som knapparna gör. Allt går bra att anropa när som helst, det som inte passar skedet händer inte. */
+export const spel = {
+  /** Från sidans egen knapp: visar startmenyn. */
+  oppna(arstid: Lage) { satt({ oppet: true, skede: 'meny', arstid, resultat: null, fel: null }) },
+  starta() { if (lasSpel().skede === 'meny') kor(false) },
+  korIgen() { if (/paus|resultat/.test(lasSpel().skede)) kor(true) },
+  paus() {
+    if (lasSpel().skede !== 'kor') return
+    satt({ skede: 'paus' })
+    motor?.paus()
+  },
+  fortsatt() {
+    if (lasSpel().skede !== 'paus') return
+    satt({ skede: 'kor' })
+    motor?.fortsatt()
+  },
+  tillMenyn() {
+    const { skede } = lasSpel()
+    if (skede === 'meny') return
+    omgang++
+    satt({ skede: 'meny', resultat: null })
+    if (motor?.tillMenyn) motor.tillMenyn()
+    else motor?.paus()
+  },
+  avsluta() {
+    omgang++
+    vantar = null
+    satt({ oppet: false, skede: 'meny', resultat: null, fel: null })
+    motor?.avsluta()
+  },
+  sattLjud(pa: boolean) {
+    satt((s) => ({ val: { ...s.val, ljud: pa } }))
+    spara()
+    motor?.ljud(pa)
+  },
+  hoppaOver() { if (lasSpel().skede === 'kor') motor?.hoppaOver?.() },
+  /** Knapparna har visats i början av ett lopp. */
+  sett() { satt((s) => ({ sett: s.sett + 1 })); spara() }
+}
+
+// --- Mätarna och resultatet ---------------------------------------------------------------------------
+
+export type Matritare = (lopp: Lopp, handelser: readonly Handelse[], dt: number) => void
+let ritare: Matritare | null = null
+/** Används av rutorna. */
+export function kopplaMatare(r: Matritare) {
+  ritare = r
+  return () => { if (ritare === r) ritare = null }
+}
+
+const jagI = (lopp: Lopp) => { for (const k of lopp.karts) if (k.manniska) return k; return lopp.karts[0] }
+
+/** En gång per bild, med samma händelser som bilden och ljudet får. Ritar mätarna och sparar rekord i samma stund som de sätts. */
+export function visaMatare(lopp: Lopp, handelser: readonly Handelse[], dt: number) {
+  for (const h of handelser) {
+    if (h.typ === 'hittade') sparaBullar(lopp)
+    if (h.typ !== 'varv') continue
+    const k = lopp.karts[h.kart]
+    if (!k?.manniska) continue
+    varvtider.push(h.tid)
+    if (lopp.val.lage === 'tid') sparaVarv(lopp, h.tid, k.forare)
+  }
+  ritare?.(lopp, handelser, dt)
+}
+
+const sattRekord = (arstid: Lage, r: Partial<Arsrekord>) => { satt((s) => ({ rekord: { ...s.rekord, [arstid]: { ...s.rekord[arstid], ...r } } })); spara() }
+
+function sparaVarv(lopp: Lopp, tid: number, forare: ForarId) {
+  const { arstid } = lopp.val, forut = lasSpel().rekord[arstid].varv
+  if (forut && forut.tid <= tid) return
+  sattRekord(arstid, { varv: { tid, forare } })
+  const s = lopp.nyttSpoke()
+  if (s) skrivMinne(spoknyckel(arstid), { ...s, data: s.data.map((v) => Math.round(v * 100) / 100) })
+}
+
+function sparaBullar(lopp: Lopp) {
+  let n = 0
+  for (const h of lopp.hittade) if (h) n++
+  if (n > lasSpel().rekord[lopp.val.arstid].bullar) sattRekord(lopp.val.arstid, { bullar: n })
+  return n
+}
+
+/** Räknar ihop loppet, sparar rekord och visar resultatet. */
+export function visaResultat(lopp: Lopp) {
+  if (lasSpel().skede !== 'kor') return
+  const { lage, arstid, svarighet } = lopp.val, jag = jagI(lopp), gammalt = lasSpel().rekord[arstid]
+  const hittade = lage === 'fri' ? sparaBullar(lopp) : 0
+  let forra: number | null = null, rekord = false
+  if (lage === 'tid') {
+    forra = forraVarv
+    rekord = jag.bastaVarv !== null && (forra === null || jag.bastaVarv < forra)
+  } else if (lage === 'lopp' && jag.mal !== null) {
+    const f = gammalt.lopp[svarighet]
+    forra = f?.tid ?? null
+    rekord = !f || jag.mal < f.tid
+    if (rekord || jag.plats < f!.plats) sattRekord(arstid, { lopp: { ...gammalt.lopp, [svarighet]: { plats: Math.min(jag.plats, f?.plats ?? 9), tid: Math.min(jag.mal, f?.tid ?? Infinity), forare: rekord ? jag.forare : f!.forare } } })
+  } else if (lage === 'fri') {
+    forra = gammalt.bullartid
+    rekord = hittade === lopp.hittade.length && (forra === null || lopp.tid < forra)
+    if (rekord) sattRekord(arstid, { bullartid: lopp.tid })
+  }
+  satt({
+    skede: 'resultat',
+    resultat: {
+      lage, arstid, svarighet, forare: jag.forare, plats: jag.plats, tid: jag.mal ?? (lage === 'lopp' ? null : lopp.tid),
+      rader: lopp.ordning.map((id, i) => { const k = lopp.karts[id]; return { forare: k.forare, jag: k === jag, plats: i + 1, tid: k.mal, bastaVarv: k.bastaVarv } }),
+      varvtider: [...varvtider], bastaVarv: jag.bastaVarv, forra, rekord, hittade, gomda: lopp.hittade.length
+    }
+  })
+}

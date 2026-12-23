@@ -45,9 +45,10 @@ export async function skapaGrannar(ctx: Sammanhang): Promise<Del> {
     if (l.tak.trianglar) lagg(l.tak.geometri(), mat.tak, `tak-${n}`, false) // undertaket kastar skuggan
     if (l.glas.trianglar) lagg(l.glas.geometri(null, true), mat.glas, `glas-${n}`, false)
     if (l.sno.trianglar) snonat.push(lagg(l.sno.geometri(null, true), sno, `sno-${n}`, false))
-    if (l.lampa.trianglar) lysnat.push(lagg(l.lampa.geometri(null, true), mat.lampa, `lampor-${n}`, false, 6))
-    if (l.sken.trianglar) lysnat.push(lagg(l.sken.geometri(), mat.sken, `sken-${n}`, false, 5))
   })
+
+  for (const l of fjarran) { nara.lampa.fogaTill(l.lampa); nara.sken.fogaTill(l.sken) }
+  lysnat.push(lagg(nara.lampa.geometri(null, true), mat.lampa, 'lampor', false, 6), lagg(nara.sken.geometri(), mat.sken, 'sken', false, 5))
 
   let pagar: ReturnType<typeof panoramasteg> | null = null
   const sattLage = (lage: Lage) => { uJul.value = lage === 'jul' ? 1 : 0; delar.forEach((d) => d.sattLage?.(lage)) }

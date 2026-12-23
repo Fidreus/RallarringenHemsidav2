@@ -6,6 +6,7 @@ import { tillVarld } from '../varld/plats'
 import type { Varld } from '../varld/varld'
 import type { Lage } from '../varld/typer'
 import { adress } from './adress'
+import { overTaket, type Rakning } from './budget'
 import { satt } from './lager'
 import { VYER } from './titta/vyer'
 
@@ -42,21 +43,53 @@ function stall(v: Varld, namn: string) {
   k.updateProjectionMatrix()
 }
 
+let bild: Rakning = {}, skugga: Rakning = {}
+/** Räknar per del. Skuggan är den karta som ritades senast. */
+function rakna(v: Varld) {
+  let ny = false
+  v.foljRitning((del, trianglar, iKarta) => {
+    if (iKarta && ny) { skugga = {}; ny = false }
+    const r = ((iKarta ? skugga : bild)[del] ??= [0, 0])
+    r[0] += trianglar
+    r[1]++
+  })
+  return () => { bild = {}; ny = true }
+}
+let nollstall = () => {}
+const kort = (r: Rakning) => Object.entries(r).map(([d, [t, a]]) => `${d} ${Math.round(t / 1000)}k/${a}`).join(', ')
+
+let akning: ((t: number) => void) | null = null
+/** "a>b" åker rakt från den ena kameran till den andra medan bilderna ritas, för att se hur bilden klarar rörelse. */
+function stallEllerAk(v: Varld, namn: string) {
+  const [a, b] = namn.split('>'), k = v.kamera
+  akning = null
+  stall(v, b ?? a)
+  if (!b) return
+  const till = { p: k.position.clone(), q: k.quaternion.clone() }
+  stall(v, a)
+  const fran = { p: k.position.clone(), q: k.quaternion.clone() }
+  akning = (t) => { k.position.lerpVectors(fran.p, till.p, t); k.quaternion.slerpQuaternions(fran.q, till.q, t) }
+}
+
 async function rita(v: Varld, bilder: number) {
   const t0 = performance.now()
   let forra = t0
+  skugga = {}
   for (let n = 0; n < bilder; n++) {
     await bildruta()
     const nu = performance.now()
+    nollstall()
+    if (akning) akning(bilder > 1 ? n / (bilder - 1) : 1)
     v.steg(adress.tid !== null ? 1 / 60 : Math.min(0.1, (nu - forra) / 1000))
     forra = nu
   }
-  return { ms: Math.round((performance.now() - t0) / bilder), ...v.info }
+  return { ms: Math.round((performance.now() - t0) / bilder), ...v.info, delar: kort(bild), skugga: kort(skugga), over: overTaket(bild, skugga, v.kvalitet, v.lage) }
 }
 
 export async function fotografera(v: Varld) {
   const foto = (window as never as { __foto: Foto }).__foto
-  if (adress.kam) stall(v, adress.kam)
+  if (adress.kam) stallEllerAk(v, adress.kam)
+  nollstall = rakna(v)
   sattMiljo({ sno: adress.sno ?? undefined, natt: adress.natt ?? undefined })
   satt({ fas: 'klar' })
   if (adress.tid !== null) v.tid = adress.tid
@@ -67,7 +100,7 @@ export async function fotografera(v: Varld) {
       v.steg(4) // förbi den mjuka övergången
       satt({ lage: o.lage })
     }
-    if (o.kam) stall(v, o.kam)
+    if (o.kam) stallEllerAk(v, o.kam)
     sattMiljo({ sno: o.sno, natt: o.natt })
     if (adress.tid !== null) v.tid = adress.tid
     return rita(v, o.bilder ?? adress.bilder)

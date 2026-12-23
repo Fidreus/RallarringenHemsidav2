@@ -8,12 +8,12 @@ import { ranna, stupror, vindskiva } from './lister'
 import { lamnaMaterial, lanaMaterial } from './material'
 import { FODER, MATT as M, takhojd, type Oppning, type Vagg } from './matt'
 import { byggPanel, parlspont, type Panel } from './panel'
-import { kupa, laggMossa, laggNock, laggPannor, paTak, takfall, type Takfall } from './pannor'
+import { laggMossa, laggNock, laggPannor, PANNA, paTak, takfall, type Pannform, type Takfall } from './pannor'
 import { laggIstappar, laggSno, nocksno, snokudde, type SnoVal } from './sno'
 import * as T from './tillbehor'
 
 export interface HusASpec {
-  farger: { fasad: string; foder: string; vindskiva: string; stolpe: string; sockel: string; tak: string; plat?: string }
+  farger: { fasad: string; foder: string; vindskiva: string; stolpe: string; sockel: string; tak: string; plat?: string; ranna?: string }
   /** Speglar huset i x = 0. Placera gruppen vid spegellinjen (nr 64: x = 28 i nr 66:s ram). */
   spegel?: boolean
   garage: 'garage' | 'carport' | 'inget'
@@ -24,16 +24,20 @@ export interface HusASpec {
   entrelampa?: { x: number; y: number }
   garagelampa?: { x: number; y: number }
   slangvinda?: { x: number; y: number }
+  blomkruka?: { x: number; y: number; z: number }
   parabol?: boolean
   /** Låg utbyggnad, takkupa och rökrör på baksidan. */
   bak?: boolean
   /** Antal riktiga ljuskällor, 0 till 2. Lampglasen lyser ändå. */
   ljus?: 0 | 1 | 2
-  detalj?: 'hog' | 'mellan' | 'lag'
+  /** Utan värde följs kvaliteten. `fjarr` är för hus som aldrig ses på nära håll. */
+  detalj?: 'hog' | 'mellan' | 'lag' | 'fjarr'
+  /** Tar över takytorna (månghörningar i takfallets u och v). Då läggs riktiga pannor bara i raden vid takfoten, och `fran` säger var den slutar. */
+  takyta?: (t: Takfall, bitar: number[][][], fran: number) => void
   fro?: number
 }
 
-export const FARGER_66: HusASpec['farger'] = { fasad: '#b5ac9b', foder: '#eceae4', vindskiva: '#eeede9', stolpe: '#17191c', sockel: '#8a8982', tak: '#a26459', plat: '#8f4f4a' }
+export const FARGER_66: HusASpec['farger'] = { fasad: '#b5ac9b', foder: '#eceae4', vindskiva: '#eeede9', stolpe: '#17191c', sockel: '#8a8982', tak: '#976056', plat: '#8f4f4a' }
 
 const RAD = Math.PI / 180, Y: V3 = [0, 1, 0], NY: V3 = [0, -1, 0], X: V3 = [1, 0, 0], Z: V3 = [0, 0, 1], NX: V3 = [-1, 0, 0], NZ: V3 = [0, 0, -1]
 const { bredd: W, djup: D, takfot: H, takfotUtsprang: U, gavelUtsprang: Q, skarmtakHojd: S } = M, UB = M.utbygg, F = M.frontespis, G = M.garage
@@ -41,11 +45,13 @@ const TAN = Math.tan(M.lutning * RAD), COS = Math.cos(M.lutning * RAD), TJ = 0.1
 const GTAN = Math.tan(G.lutning * RAD), GCOS = Math.cos(G.lutning * RAD), GU = 0.4, GSIDA = 0.3, GBAK = 2 * G.nockZ - GU, GVAGG = GBAK + GU, GS = 2.4
 /** Baksidans utbyggnad och kupa, uppmätta i drönarfotot. */
 const BAK = { vagg: -15.3, kant: -15.81, lutning: 14.8, kupa: { x0: 0.52, x1: 5.76, takfot: 5.22, lutning: 27.4, vagg: -10.05, kant: -10.5, sida: 0.42 } }
+/** Rökrörets mynning i husramen. */
+export const SKORSTEN: V3 = [0.22, H + Math.tan(BAK.lutning * RAD) * (0.22 + U) + 1.22, -13.41]
 
 export function byggHusA(spec: HusASpec, ctx: Sammanhang): Del {
-  const detalj = spec.detalj ?? ctx.kvalitet, hog = detalj === 'hog', lag = detalj === 'lag', rnd = slump(spec.fro ?? 66), bak = spec.bak ?? false, harGarage = spec.garage !== 'inget', stangt = spec.garage === 'garage'
-  const c = { fasad: farg(spec.farger.fasad), vit: farg(spec.farger.foder), vind: farg(spec.farger.vindskiva), stolpe: farg(spec.farger.stolpe), sockel: farg(spec.farger.sockel), tak: farg(spec.farger.tak), plat: farg(spec.farger.plat ?? FARGER_66.plat!), ranna: farg('#e4e5e2'), bruk: farg('#a59c90') }
-  const tra = new Nat(), tak = new Nat(), plat = new Nat(), betong = new Nat(), glas = new Nat(), sno = new Nat(), is = new Nat()
+  const detalj = spec.detalj ?? ctx.kvalitet, hog = detalj === 'hog', fjarr = detalj === 'fjarr', lag = detalj === 'lag' || fjarr, rnd = slump(spec.fro ?? 66), bak = spec.bak ?? false, harGarage = spec.garage !== 'inget', stangt = spec.garage === 'garage'
+  const c = { fasad: farg(spec.farger.fasad), vit: farg(spec.farger.foder), vind: farg(spec.farger.vindskiva), stolpe: farg(spec.farger.stolpe), sockel: farg(spec.farger.sockel), tak: farg(spec.farger.tak), plat: farg(spec.farger.plat ?? FARGER_66.plat!), ranna: farg(spec.farger.ranna ?? '#e4e5e2'), bruk: farg('#a59c90') }
+  const tra = new Nat(), tak = new Nat(), snotak = new Nat(), plat = new Nat(), betong = new Nat(), glas = new Nat(), sno = new Nat(), is = new Nat()
 
   // --- Väggar ---------------------------------------------------------------------------------
   const hal = (v: Vagg, a: number, s: number) => spec.oppningar.filter((o) => o.vagg === v).map((o) => { const m = (o.mitt - a) * s; return { x0: m - o.b / 2, x1: m + o.b / 2, y0: o.y, y1: o.y + o.h } })
@@ -55,7 +61,7 @@ export function byggHusA(spec: HusASpec, ctx: Sammanhang): Del {
     const pk = [0, ...(o.bryt !== undefined ? [(o.bryt - a) * s] : []), l]
     byggPanel(tra, betong, {
       o: langsX ? [a, 0, fast] : [fast, 0, a], ex: langsX ? [s, 0, 0] : [0, 0, s], ez, bredd: l, topp: pk.map((q) => [q, t(a + q * s)]), hal: o.namn ? hal(o.namn, a, s) : [], foder: FODER - 0.004,
-      fasad: c.fasad, vit: c.vit, sockelfarg: c.sockel, ...o
+      fasad: c.fasad, vit: c.vit, sockelfarg: c.sockel, enkel: !hog, ...o
     }, rnd)
   }
   const huvudtopp = (z: number) => Math.min(takhojd(z), takhojd(-D - z)) - TJ / COS
@@ -129,15 +135,20 @@ export function byggHusA(spec: HusASpec, ctx: Sammanhang): Del {
     fall.kupaV = takfall([K.x0, K.takfot, 0], Z, K.lutning, X, { u0: K.kant + 0.1, u1: z1, L: kL, inom: [flytta(linje([z0, 0], [z1, kL]), -0.05)], bort: [] })
     fall.kupaH = takfall([K.x1, K.takfot, 0], NZ, K.lutning, NX, { u0: -z1, u1: -K.kant - 0.1, L: kL, inom: [flytta(linje([-z1, kL], [-z0, 0]), -0.05)], bort: [] })
   }
-  const baksida = new Set(['huvudBak', 'garageBak', 'bakV', 'bakH', 'kupaV', 'kupaH']), ned = { hog: 'mellan', mellan: 'lag', lag: 'lag' } as const
+  const baksida = new Set(['huvudBak', 'garageBak', 'bakV', 'bakH', 'kupaV', 'kupaH'])
+  const form = (namn: string): Pannform => (lag && baksida.has(namn) ? 'bak' : lag || baksida.has(namn) ? 'lag' : hog ? 'nara' : 'mellan')
+  // Under snön syns bara de nedersta raderna och pannorna intill takfönstren
+  const bar = (namn: string) => (u: number, v: number) => v < (hog ? 0.8 : 0.45) || (namn === 'huvudFram' && fonster.some((f) => Math.abs(u - f.u) < f.b / 2 + 0.3 && v > f.v - f.l / 2 - 0.6 && v < f.v + f.l / 2 + 0.3))
   const nara: Record<string, (u: number, v: number) => number> = { huvudFram: (_, v) => 0.12 + 0.35 * Math.max(0, v / L - 0.75), frontV: () => 0.05, frontH: () => 0.05 }
   for (const [namn, t] of Object.entries(fall)) {
-    laggPannor(tak, t, { detalj: baksida.has(namn) ? ned[detalj] : detalj, farg: c.tak, patina: nara[namn] ?? (() => 0.12), rnd })
+    const synlig = !baksida.has(namn)
+    if (synlig || !spec.takyta) laggPannor(tak, t, { form: form(namn), farg: c.tak, patina: nara[namn] ?? (() => 0.12), rnd, dold: snotak, bar: bar(namn), antal: spec.takyta && 1 })
     // Mörkt undertak, som också kastar takets skugga
     const P = paTak(t)
     let bitar: number[][][] = [[[t.u0 - 0.08, 0.02], [t.u1 + 0.05, 0.02], [t.u1 + 0.05, t.L - 0.05 * 0.5], [t.u0 - 0.08, t.L - 0.05 * 0.5]]]
     if (namn === 'huvudFram') for (const f of fonster) bitar = bitar.flatMap((q) => rutaBort(q, f.u - f.b / 2, f.u + f.b / 2, f.v - f.l / 2, f.v + f.l / 2))
     for (const h of t.inom) bitar = bitar.map((q) => kapa(q, flytta(h, gap - 0.02))[0]).filter((q) => q.length > 2)
+    spec.takyta?.(t, bitar, synlig ? t.L / Math.round(t.L / PANNA.langd) : 0)
     for (const q of bitar) for (const s of [1, -1]) plat.yta(q.map(([u, v]) => P(u, v, -0.05 - (s < 0 ? 0.02 : 0))), s > 0 ? t.n : [-t.n[0], -t.n[1], -t.n[2]], t.u, t.v, [0.17, 0.14, 0.13], [0.95, 0, 0.3, 0])
   }
   // Mossklumpar, flest på garaget precis som i fotot
@@ -148,7 +159,7 @@ export function byggHusA(spec: HusASpec, ctx: Sammanhang): Del {
   }
 
   // --- Nockar ----------------------------------------------------------------------------------
-  const seg = lag ? 5 : hog ? 10 : 7, ny = H + TAN * (D / 2 + U), fy = H + TAN * (F.bredd / 2 + U), gy = G.takfot + GTAN * (GU - G.nockZ), nf = farg('#bb7560'), nv = { bruk: c.bruk, seg, rnd }
+  const seg = lag ? 5 : hog ? 10 : 7, ny = H + TAN * (D / 2 + U), fy = H + TAN * (F.bredd / 2 + U), gy = G.takfot + GTAN * (GU - G.nockZ), nf = ton(c.tak, 1.12), nv = { bruk: c.bruk, seg, rnd }
   laggNock(tak, [-Q + 0.02, ny, -D / 2], [W + Q - 0.02, ny, -D / 2], Z, TAN, { ...nv, farg: nf, patina: () => 0.85 + rnd() * 0.15 })
   laggNock(tak, [F.bredd / 2, fy, FZ - 0.02], [F.bredd / 2, fy, zApex + 0.02], X, TAN, { ...nv, farg: nf, patina: (s) => (s < 0.8 ? 0.95 : 0.12 + rnd() * 0.15), andar: [true, false] })
   if (harGarage) laggNock(tak, [-G.bredd - GSIDA + 0.02, gy, G.nockZ], [-0.02, gy, G.nockZ], Z, GTAN, { ...nv, farg: nf, patina: () => 0.22 + rnd() * 0.15, andar: [true, false] })
@@ -162,7 +173,7 @@ export function byggHusA(spec: HusASpec, ctx: Sammanhang): Del {
   const gavel = (t: Takfall, u: number, ut: V3, spr: number, tan: number, o: { start?: number; soffFran?: number; ao?: number } = {}) => {
     const A = paTak(t)(u, 0, 0)
     vindskiva(tra, plat, A, t.v, t.n, ut, t.L, c.vind, { nock: tan, rnd, ...o })
-    if (spr > 0.05) parlspont(tra, plus(plus(A, ut, -spr), t.n, -TJ), ut, t.v, [-t.n[0], -t.n[1], -t.n[2]], [[0, o.soffFran ?? 0.1], [spr - 0.004, o.soffFran ?? 0.1], [spr - 0.004, t.L - TJ * tan], [0, t.L - TJ * tan]], c.vit, 0.7, rnd)
+    if (spr > 0.05) parlspont(tra, plus(plus(A, ut, -spr), t.n, -TJ), ut, t.v, [-t.n[0], -t.n[1], -t.n[2]], [[0, o.soffFran ?? 0.1], [spr - 0.004, o.soffFran ?? 0.1], [spr - 0.004, t.L - TJ * tan], [0, t.L - TJ * tan]], c.vit, 0.7, rnd, !hog)
   }
   const vaggV = U / COS // där väggen möter taket, mätt längs taket
   gavel(fall.huvudFram, W + Q, X, Q, TAN, { soffFran: vaggV - 0.14 })
@@ -184,8 +195,8 @@ export function byggHusA(spec: HusASpec, ctx: Sammanhang): Del {
 
   // --- Takfot: innertak, fotbräda, ränna ---------------------------------------------------------
   const innertak = (x0: number, x1: number, z0: number, z1: number, y: number, langsX: boolean, ao: number) => langsX
-    ? parlspont(tra, [0, y, 0], Z, X, NY, [[z0, x0], [z1, x0], [z1, x1], [z0, x1]], c.vit, ao, rnd)
-    : parlspont(tra, [0, y, 0], X, Z, NY, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], c.vit, ao, rnd)
+    ? parlspont(tra, [0, y, 0], Z, X, NY, [[z0, x0], [z1, x0], [z1, x1], [z0, x1]], c.vit, ao, rnd, !hog)
+    : parlspont(tra, [0, y, 0], X, Z, NY, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], c.vit, ao, rnd, !hog)
   const fot = 0.09, fotbrada = (o: V3, ex: V3, ez: V3, a: number, b: number, y: number, topp: number) => tra.lada(o, Y, ex, ez, [y - 0.018, topp, a, b, -0.024, 0], c.vit, [0.3, 0.3, 0.8, 0.5], { uv0: [rnd() * 3, 0] })
   innertak(UB.bredd, F.bredd + U - fot + 0.01, 0, UB.djup, S, false, 0.62)
   innertak(-U + fot, 0, 0, UB.djup, S, false, 0.62)
@@ -250,8 +261,7 @@ export function byggHusA(spec: HusASpec, ctx: Sammanhang): Del {
       ranna(plat, [x + n[0] * 0.03, K.takfot - 0.04, K.kant + 0.05], [x + n[0] * 0.03, K.takfot - 0.04, -7.78], n, c.ranna, { ...rv, krok: false })
     }
     // Rökrör och grå plåt
-    const e = BAK.lutning * RAD, r = { x: 0.22, z: -13.41 }
-    T.rokror(plat, [r.x, H + Math.tan(e) * (r.x + U), r.z], H + Math.tan(e) * (r.x + U) + 1.22, fall.bakV.n, fall.bakV.u, fall.bakV.v)
+    T.rokror(plat, plus(SKORSTEN, Y, -1.22), SKORSTEN[1], fall.bakV.n, fall.bakV.u, fall.bakV.v)
   }
 
   // --- Ränndalar -----------------------------------------------------------------------------------
@@ -282,19 +292,8 @@ export function byggHusA(spec: HusASpec, ctx: Sammanhang): Del {
     rannaDal([K.x1, K.takfot, z0], [km, K.takfot + k * (km - K.x0), z1], fall.huvudBak.n, fall.kupaH.n, X)
   }
 
-  // --- Takfönstrens plåtanslutning --------------------------------------------------------------------
-  const PF = paTak(fall.huvudFram), gra = farg('#5b6166')
-  for (const f of fonster) {
-    const x0 = f.u - f.b / 2, x1 = f.u + f.b / 2, y0 = f.v - f.l / 2, y1 = f.v + f.l / 2, d: V4 = [0.5, 0.35, 0.8, 1], n = fall.huvudFram.n, u = fall.huvudFram.u, v = fall.huvudFram.v
-    const r = (a: number, b: number, e: number, g: number, h: number) => plat.yta([PF(a, e, h), PF(b, e, h), PF(b, g, h), PF(a, g, h)], n, u, v, gra, d)
-    r(x0 - 0.075, x0 + 0.01, y0 - 0.02, y1 + 0.09, 0.004)
-    r(x1 - 0.01, x1 + 0.075, y0 - 0.02, y1 + 0.09, 0.004)
-    r(x0, x1, y1 - 0.01, y1 + 0.09, 0.006)
-    for (const [x, s] of [[x0 - 0.075, 1], [x1 + 0.075, -1]]) plat.yta([PF(x, y0 - 0.02, 0.004), PF(x, y1 + 0.09, 0.004), PF(x - 0.003 * s, y1 + 0.09, 0.032), PF(x - 0.003 * s, y0 - 0.02, 0.032)], [s, 0, 0], v, n, gra, d)
-    // Veckad blykappa över pannorna nedanför
-    const a = x0 - 0.13, b = x1 + 0.13, m = Math.ceil((b - a) / 0.03), fas = fall.huvudFram.u0
-    plat.rutnat(m, 3, (i, j) => { const q = a + ((b - a) * i) / m, w = [0.02, -0.03, -0.12, -0.19][j]; return PF(q, y0 + w, j === 0 ? 0.034 : kupa((((q - fas) % 0.3) + 0.3) % 0.3) + 0.03 - w * 0.02 + 0.004 * Math.sin(q * 31 + j)) }, gra, d, true)
-  }
+  // --- Huvar ----------------------------------------------------------------------------------------
+  const PF = paTak(fall.huvudFram)
   for (const h of spec.huvar ?? []) {
     const m = PF(h.x, (U - (h.z - 0.12)) / COS, 0), t = T.ventilhuv(plat, m, NZ, X, TAN, farg(spec.farger.plat ?? FARGER_66.plat!, 0.95))
     snokudde(sno, t, X, Z, 0.165, 0.165, 0.1)
@@ -310,6 +309,7 @@ export function byggHusA(spec: HusASpec, ctx: Sammanhang): Del {
   if (spec.entrelampa) ljuspkt.push(T.entrelampa(plat, glas, spec.entrelampa.x, spec.entrelampa.y, 0.022))
   if (spec.garagelampa && stangt) ljuspkt.push(T.garagelampa(plat, glas, spec.garagelampa.x, spec.garagelampa.y, 0.022))
   if (spec.slangvinda && stangt) T.slangvinda(plat, spec.slangvinda.x, spec.slangvinda.y)
+  if (spec.blomkruka && !lag) T.blomkruka(plat, [spec.blomkruka.x, spec.blomkruka.y, spec.blomkruka.z], slump(17))
   if (spec.parabol) T.parabol(plat, [-0.01, 5.5, -5.1], NX, farg('#7f868a'))
   if (spec.garage === 'carport') {
     // Öppen carport: stolpar, bärlina och panel i gavlarna
@@ -321,7 +321,7 @@ export function byggHusA(spec: HusASpec, ctx: Sammanhang): Del {
   }
 
   // --- Snö --------------------------------------------------------------------------------------------
-  const tat = hog ? 0.13 : lag ? 0.34 : 0.2, r2 = Math.SQRT1_2
+  const tat = hog ? 0.15 : lag ? 0.46 : 0.34, r2 = Math.SQRT1_2
   const dv = (p: V3) => (p[2] - U + p[0] + U) * r2, dh = (p: V3) => (p[2] - U + F.bredd + U - p[0]) * r2
   const kant = 0.066, S0 = (t: Takfall, o: Omit<SnoVal, 'tat'>) => laggSno(sno, t, { tat, ...o })
   const huvhal = (spec.huvar ?? []).map((h) => { const v = (U - h.z + 0.12) / COS; return [h.x - 0.13, h.x + 0.13, v - 0.16, v + 0.16, 0] as [number, number, number, number, 0] })
@@ -331,7 +331,7 @@ export function byggHusA(spec: HusASpec, ctx: Sammanhang): Del {
   const grov = { tat: Math.max(tat, 0.2) }
   if (!lag || !bak) laggSno(sno, fall.huvudBak, { ...grov, u0: -W - Q - kant, u1: Q + kant, fri: [true, true], tan: TAN, bort: bak ? fallBort() : [] })
   if (harGarage) {
-    S0(fall.garageFram, { u0: -G.bredd - GSIDA - kant, u1: -0.3, fri: [true, true], tan: GTAN, djup: 0.12, ras: 0.7 })
+    S0(fall.garageFram, { u0: -G.bredd - GSIDA - kant, u1: -0.15, fri: [true, true], tan: GTAN, djup: 0.12, ras: 0.7 })
     laggSno(sno, fall.garageBak, { ...grov, u0: 0.02, u1: G.bredd + GSIDA + kant, fri: [false, true], tan: GTAN, djup: 0.12 })
   }
   if (bak) {
@@ -377,22 +377,28 @@ export function byggHusA(spec: HusASpec, ctx: Sammanhang): Del {
     return o
   }
   nat(tra, mat.tra, true).name = 'tra'
-  nat(tak, mat.tak, false).name = 'tak'
+  const bara = tak.i.length
+  tak.fogaTill(snotak)
+  const pannor = nat(tak, mat.tak, false)
+  pannor.name = 'tak'
+  // På håll räcker plåtens material åt sockeln, och ett ritanrop sparas
+  if (fjarr) { for (let k = 0; k < betong.d.length; k += 4) betong.d[k] = 0.92; plat.fogaTill(betong) }
+  else nat(betong, mat.betong, false).name = 'betong'
   nat(plat, mat.plat, true).name = 'plat'
-  nat(betong, mat.betong, false).name = 'betong'
   if (glas.p.length) nat(glas, mat.glas, false).name = 'glas'
   const vinter = [nat(sno, mat.sno, false, true)]
   if (is.p.length) vinter.push(nat(is, mat.is, false, true))
-  // Snön växer i vertexsteget, så den vilande geometrins gränser räcker inte för klippning mot kameran
-  vinter.forEach((o) => { o.frustumCulled = false; o.visible = uSno.value > 0.001 })
-  const styrka = [9.5, 4]
+  // Snön växer i vertexsteget, så den vilande geometrins gränser behöver marginal
+  vinter.forEach((o) => { o.geometry.computeBoundingSphere(); o.geometry.boundingSphere!.radius += 0.6; o.visible = uSno.value > 0.001 })
+  // Flackare avtagande än i verkligheten: innertaket och plattorna kastar tillbaka mycket av ljuset
+  const styrka = [8, 4]
   const lampor = ljuspkt.slice(0, spec.ljus ?? 0).map((p) => {
-    const l = new PointLight(0xffc48a, 0, 9, 2)
+    const l = new PointLight(0xffd2a0, 0, 9, 1.4)
     l.position.set(sp === null ? p[0] : -p[0], p[1], p[2])
     grupp.add(l)
     return l
   })
-  const stall = () => { lampor.forEach((l, i) => { l.intensity = styrka[i] * uNatt.value }); vinter.forEach((o) => { o.visible = uSno.value > 0.001 }) }
+  const stall = () => { pannor.geometry.setDrawRange(0, uSno.value > 0.95 ? bara : Infinity); lampor.forEach((l, i) => { l.intensity = styrka[i] * uNatt.value }); vinter.forEach((o) => { o.visible = uSno.value > 0.001 }) }
   stall()
   grupp.userData.trianglar = Object.fromEntries(Object.entries({ tra, tak, plat, betong, glas, sno, is }).map(([k, n]) => [k, n.trianglar]))
   return {

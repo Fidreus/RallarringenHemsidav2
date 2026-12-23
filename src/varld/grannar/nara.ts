@@ -1,9 +1,10 @@
 // De två närmaste grannarna: nr 64 och 68, byggda med samma byggsats som nr 66, plus uteplats, uthus och bodar.
 import { attribute } from 'three/tsl'
-import { Group, Matrix4, Mesh, MeshStandardNodeMaterial, Vector3, type BufferAttribute, type Material } from 'three/webgpu'
+import { Group, Matrix4, Mesh, MeshStandardNodeMaterial, Vector3, type Material } from 'three/webgpu'
 import { byggHusA, type HusASpec } from '../hus'
-import { enhet, farg, kryss, minus, plus, ton, type V3, type V4 } from '../hus/geo'
+import { dela, enhet, farg, kryss, minus, mjuk, plus, prick, ton, type V3, type V4 } from '../hus/geo'
 import { ENTRELAMPA, MATT as M, OPPNINGAR, oppningsMatris, type Oppning } from '../hus/matt'
+import { paTak, type Takfall } from '../hus/pannor'
 import { Bygge } from '../jul/bygge'
 import { ljusstake, stjarnor } from '../jul/fonster'
 import type { Lampa } from '../jul/lampor'
@@ -15,24 +16,26 @@ import { Hus, husA, lampa, MORK, sken, SVART, VIT, type Farger, type Lager } fro
 import type { HusA, Plats } from './plan'
 
 const X: V3 = [1, 0, 0], NX: V3 = [-1, 0, 0], Y: V3 = [0, 1, 0], Z: V3 = [0, 0, 1], NZ: V3 = [0, 0, -1], TAN = Math.tan((M.lutning * Math.PI) / 180)
+/** Svartmålad panel som blekts: aldrig riktigt svart i dagsljus. */
+const SVART68 = '#38393b'
 const LACK: V4 = [0, 0.3, 0.92, 0.55], VARMT: V3 = ton([1, 0.76, 0.5], 0.16)
 
-interface Val { plats: Plats; spec: HusASpec; opp: OppningsSpec; oppningar: Oppning[]; morkRanna?: string; stakar: [string, number][]; stjarna?: string }
+interface Val { plats: Plats; spec: HusASpec; opp: OppningsSpec; oppningar: Oppning[]; stakar: [string, number][]; stjarna?: string }
+
+/** Takyta med pannorna i texturen, i samma nät som de andra grannarnas tak. */
+function takyta(h: Hus, t: Takfall, bitar: number[][][], fran: number) {
+  const P = paTak(t), nw = h.D(t.n), vw = h.D(t.v), uw = kryss(Y, enhet([nw[0], 0, nw[2]])), v0 = -prick(h.W(P(t.u0, 0, 0)), vw), topp = P(0, t.L, 0)[1], fot = P(0, 0, 0)[1]
+  for (const b of bitar) h.l.tak.yta((fran ? dela(b, (q) => q[1] - fran)[0] : b).map(([u, v]) => h.W(P(u, v, 0.012))), nw, uw, vw, h.f.tak, (p) => [1, 0.08 + 0.34 * mjuk(0.7, 1, (p[1] - fot) / (topp - fot)), 0.95, 0.86], [0, v0])
+}
 
 /** Hus ur byggsatsen, spegelvänt och ställt på plats, med adventsljus i fönstren. */
 function husUrSats(v: Val, ctx: Sammanhang, l: Lager): Del {
-  const { o, ez } = v.plats, grupp = new Group(), hus = byggHusA(v.spec, ctx), opp = byggOppningar(v.oppningar, { ljusUt: false, ...v.opp }, ctx), spegel = new Group(), jul = new Group(), rnd = slump(v.spec.fro ?? 1)
+  const { o, ez } = v.plats, grupp = new Group(), tak = farg(v.spec.farger.tak), ram = new Hus(l, v.plats, true, { fasad: tak, tak, vind: VIT, foder: VIT, ranna: VIT }, 1), hus = byggHusA({ ...v.spec, takyta: (t, bitar, fran) => takyta(ram, t, bitar, fran) }, ctx), opp = byggOppningar(v.oppningar, { ljusUt: false, fjarr: true, ...v.opp }, ctx), spegel = new Group(), jul = new Group(), rnd = slump(v.spec.fro ?? 1)
   grupp.position.set(o[0], 0, o[1]); grupp.rotation.y = Math.atan2(ez[0], ez[1])
   spegel.scale.x = -1
   spegel.add(opp.grupp, jul)
-  opp.grupp.traverse((q) => { if (q.name === 'oppningar-rum' || q.name === 'oppningar-sno') q.castShadow = false }) // väggarna skuggar redan rummen
   grupp.add(hus.grupp, spegel)
   grupp.updateMatrixWorld(true)
-  if (v.morkRanna) {
-    // Byggsatsen har alltid ljusa rännor: måla om dem
-    const f = (hus.grupp.getObjectByName('plat') as Mesh | undefined)?.geometry.getAttribute('farg') as BufferAttribute | undefined, fran = farg('#e4e5e2').map((c) => Math.round(c * 255)), till = farg(v.morkRanna).map((c) => Math.round(c * 255)), a = f?.array
-    if (f && a) { for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - fran[0]) + Math.abs(a[k + 1] - fran[1]) + Math.abs(a[k + 2] - fran[2]) < 5) { a[k] = till[0]; a[k + 1] = till[1]; a[k + 2] = till[2] } f.needsUpdate = true }
-  }
   // Ljusstakar och stjärna
   const saker = new Bygge(rnd), lampor: Lampa[] = [], op = (id: string) => v.oppningar.find((q) => q.id === id)!
   v.stakar.forEach(([id, dx]) => ljusstake(op(id), dx, saker, lampor, rnd, { z: -0.2, bredd: 0.38, trad: { farg: [0xb88a56, 0x8f1a16, 0xe9e2d2][Math.floor(rnd() * 3)], grov: 0.5, glod: 0.35 } }))
@@ -95,12 +98,12 @@ const byt = (id: string, nytt: Partial<Oppning>) => (o: Oppning) => (o.id === id
 export function skapa64(ctx: Sammanhang, l: Lager, plats: Plats, ram66: Plats): Del {
   const fasad = '#4a5458', mork = '#434d54', oppningar = OPPNINGAR.map((o) => ({ ...o, sprojs: o.slag === 'fonster' ? ([1, 2] as [number, number]) : undefined })).map(byt('gavel-n-1', { mitt: -4.25, y: 3.36, b: 0.94, h: 1.38 })).map(byt('gavel-n-2', { mitt: -6.12, y: 3.36, b: 0.94, h: 1.38 })).map(byt('gavel-n-3', { mitt: -5.4, y: 0.92, b: 0.78, h: 1.24 }))
   const del = husUrSats({
-    plats, oppningar, morkRanna: '#25282b',
-    spec: { farger: { fasad, foder: mork, vindskiva: '#414b52', stolpe: '#a5662f', sockel: '#7c7d7b', tak: '#ab6a5a', plat: '#9c5349' }, spegel: true, garage: 'garage', oppningar, takfonster: [{ x: 5.85, z: -1.95, b: 0.66, l: 1.08 }], huvar: [], entrelampa: ENTRELAMPA, bak: true, ljus: 0, detalj: 'lag', fro: 64 },
+    plats, oppningar,
+    spec: { farger: { fasad, foder: mork, vindskiva: '#414b52', stolpe: '#a5662f', sockel: '#7c7d7b', tak: '#985a4c', plat: '#9c5349', ranna: '#25282b' }, spegel: true, garage: 'garage', oppningar, takfonster: [{ x: 5.85, z: -1.95, b: 0.66, l: 1.08 }], huvar: [], entrelampa: ENTRELAMPA, bak: true, ljus: 0, detalj: 'fjarr', fro: 64 },
     opp: { foder: 0x434d54, foderTopp: 0xab6f38, karm: 0xe9e9e6, dorr: 0xc2cdcc, port: 0x4a5258, smyg: 0xa56832, morkSmyg: OPPNINGAR.map((o) => o.id), frostade: ['garage-syd'], rum: { kok: 0.85, kontor: 0.45 }, takfonster: [{ x: 5.85, z: -1.95, b: 0.66, l: 1.08 }] },
     stakar: [['kok', -0.75], ['gavel-n-1', 0], ['gavel-n-2', 0]], stjarna: 'kontor'
   }, ctx, l)
-  const f: Farger = { fasad: farg(fasad), tak: farg('#ab6a5a'), vind: farg('#414b52'), foder: farg(mork), ranna: farg('#25282b') }, h = new Hus(l, plats, true, f, 640), g = new Hus(l, ram66, true, { ...f, vind: farg('#1d1f22') }, 641), pryd = farg('#5b676e')
+  const f: Farger = { fasad: farg(fasad), tak: farg('#985a4c'), vind: farg('#414b52'), foder: farg(mork), ranna: farg('#25282b') }, h = new Hus(l, plats, true, f, 640), g = new Hus(l, ram66, true, { ...f, vind: farg('#1d1f22') }, 641), pryd = farg('#5b676e')
   const { bredd: B, gavelUtsprang: Q, nock, djup: D } = M
   gavelprydnad(h, [B + Q - 0.03, nock, -D / 2], Z, X, 1.28, pryd)
   gavelprydnad(h, [M.frontespis.bredd / 2, M.frontespis.nock, M.utbygg.djup + M.frontespis.utsprang - 0.03], X, Z, 0.95, pryd)
@@ -150,12 +153,12 @@ export function skapa68(ctx: Sammanhang | null, l: Lager, h68: HusA): Del | null
   const oppningar = OPPNINGAR.filter((o) => o.id !== 'garage' && o.id !== 'garage-syd').map(byt('kontor', { luft: 2, b: 1.3 }))
   const del = ctx && husUrSats({
     plats, oppningar,
-    spec: { farger: { fasad: '#232426', foder: '#eceae4', vindskiva: '#eeede9', stolpe: '#e9e7e1', sockel: '#7f7e79', tak: '#99594c', plat: '#8f4540' }, spegel: true, garage: 'carport', oppningar, takfonster: [], huvar: [{ x: 0.62, z: -0.82 }], entrelampa: ENTRELAMPA, bak: false, ljus: 0, detalj: 'lag', fro: 68 },
+    spec: { farger: { fasad: SVART68, foder: '#eceae4', vindskiva: '#eeede9', stolpe: '#e9e7e1', sockel: '#7f7e79', tak: '#8c5044', plat: '#8f4540' }, spegel: true, garage: 'carport', oppningar, takfonster: [], huvar: [{ x: 0.62, z: -0.82 }], entrelampa: ENTRELAMPA, bak: false, ljus: 0, detalj: 'fjarr', fro: 68 },
     opp: { foder: 0xe6e6e2, karm: 0xe9e9e6, dorr: 0x2c2e31, smyg: 0xdcdcd8, morkSmyg: [], frostade: ['gavel-n-3'], rum: { kok: 0.7 }, takfonster: [] },
     stakar: [['kok', 0.7], ['kontor', 0.32]], stjarna: 'kok-nord'
   }, ctx, l)
-  if (!ctx) husA(l, { ...h68, garage: 'carport', takkupa: false }, true, '#99594c')
-  const svart = farg('#232426'), vit = farg('#e6e5df'), h = new Hus(l, plats, true, { fasad: svart, tak: farg('#99594c'), vind: VIT, foder: VIT, ranna: VIT }, 680), g0 = -M.garage.bredd, zb = -4.92, ze = -7.2, zs = -9.6
+  if (!ctx) husA(l, { ...h68, garage: 'carport', takkupa: false }, true, '#8c5044')
+  const svart = farg(SVART68), vit = farg('#e6e5df'), h = new Hus(l, plats, true, { fasad: svart, tak: farg('#8c5044'), vind: VIT, foder: VIT, ranna: VIT }, 680), g0 = -M.garage.bredd, zb = -4.92, ze = -7.2, zs = -9.6
   // Boden längst in i carporten: vit liggande panel, sedan husets svarta panel med ett litet fönster
   h.vagg([[g0, 0.03, zb], [0, 0.03, zb], [0, 2.36, zb], [g0, 2.36, zb]], Z, vit, { panel: 0.5, sockel: false, takfot: 2.5 })
   h.vagg([[g0 - 0.01, 0.03, ze], [g0 - 0.01, 0.03, zb], [g0 - 0.01, 2.36, zb], [g0 - 0.01, 2.36, ze]], NX, vit, { panel: 0.5, sockel: false })

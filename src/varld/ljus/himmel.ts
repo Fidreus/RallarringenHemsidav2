@@ -1,7 +1,8 @@
 /** Himlen: bakgrund, dis och omgivningsljus ur samma funktion, så att de alltid hör ihop. */
-import { BackSide, ClampToEdgeWrapping, Color, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicNodeMaterial, PMREMGenerator, RepeatWrapping, SRGBColorSpace, Scene, SphereGeometry, TextureLoader, Vector3, type CubeRenderTarget, type Node, type Texture, type WebGPURenderer } from 'three/webgpu'
+import { BackSide, ClampToEdgeWrapping, Color, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicNodeMaterial, PMREMGenerator, RepeatWrapping, SRGBColorSpace, Scene, SphereGeometry, Texture, Vector3, type CubeRenderTarget, type Node, type WebGPURenderer } from 'three/webgpu'
 import { asin, atan, cameraPosition, dot, exp, float, floor, Fn, fog, hash, If, length, max, mix, mx_noise_float, normalize, normalWorldGeometry, positionLocal, positionWorld, renderGroup, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { solriktning } from '../plats'
+import { hamtaBild } from '../texturer'
 import type { Lage } from '../typer'
 
 type F = Node<'float'>
@@ -50,7 +51,8 @@ export interface Himmel {
 
 export function skapaHimmel(scen: Scene, r: WebGPURenderer, startlage: Lage): Himmel {
   const ladda = (lage: Lage) => {
-    const t = new TextureLoader().load(`${import.meta.env.BASE_URL}tillgangar/himlar/${lage}.jpg`, () => fanga())
+    const t = new Texture()
+    hamtaBild(t, `himlar/${lage}.jpg`, { klar: () => fanga() })
     t.colorSpace = SRGBColorSpace
     t.wrapS = RepeatWrapping
     t.wrapT = ClampToEdgeWrapping
@@ -122,7 +124,8 @@ export function skapaHimmel(scen: Scene, r: WebGPURenderer, startlage: Lage): Hi
     c.assign(mix(c, uMark, smoothstep(0.5, -3, el)))
     return c
   })()
-  rum.add(new Mesh(new SphereGeometry(10, 48, 32), klot))
+  const form = new SphereGeometry(10, 48, 32)
+  rum.add(new Mesh(form, klot))
   const gen = new PMREMGenerator(r)
   let kub: CubeRenderTarget | null = null, slut = false
   function fanga() {
@@ -149,7 +152,7 @@ export function skapaHimmel(scen: Scene, r: WebGPURenderer, startlage: Lage): Hi
     kasta() {
       slut = true
       Object.values(bilder).forEach((t) => t.dispose())
-      kub?.dispose(); gen.dispose(); klot.dispose()
+      kub?.dispose(); gen.dispose(); klot.dispose(); form.dispose()
       scen.environment = null; s.backgroundNode = null; s.fogNode = null
     }
   }

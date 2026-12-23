@@ -10,9 +10,17 @@ Världen består av delar i `src/varld/<del>/`. Varje del är ren Three.js, bygg
 - Snö, mörker, vind och tid läses från `miljo.ts` (`uSno`, `uNatt`, `uTid`, `uVind`). Uppåtvända ytor får snö med `medSno`. Lägesbyten ska inte bygga om material.
 - Material: `MeshStandardNodeMaterial` eller `MeshPhysicalNodeMaterial` från `three/webgpu`, noder från `three/tsl`. Koden ska fungera i både WebGL 2 och WebGPU: inga `ShaderMaterial`, ingen GLSL, inga compute-shaders.
 - Högst 16 texturer per material i WebGL 2, och skuggor och omgivningsljus tar upp till fem av dem.
-- Texturer hämtas från Poly Haven (CC0) via `tillgangar/<del>.json` och `npm run tillgangar`. UV i meter, `pbr(namn, meter)` i `texturer.ts`.
+- Texturer hämtas från Poly Haven (CC0) via `tillgangar/<del>.json` och `npm run tillgangar`. UV i meter, `textur(fil)` och `pbr(namn, meter)` i `texturer.ts`. De försöker en gång till om nätet krånglar och halverar bilderna i `lag`.
+- Varje bild ritas i ett enda pass. Budgeten för trianglar per del står i `src/app/budget.ts`, och `serie.mjs` larmar när den spräcks.
+- Ett material som far förbi (snö, gnistor, rök) sätter `mrtNode = mrt({ velocity: vec2(9, 9) })`. Då lämnar det inga spår i utjämningen i `hog`. Ett som rör sig på egen hand räknar ut sin egen `velocity`. Allt annat ska räknas som stilla.
 - Slump görs med `slump(frö)` så att världen ser likadan ut varje gång.
 - Inga registreringsskyltar, namn eller personer.
+
+## Skuggor
+
+- `castShadow` och `receiveShadow` som vanligt. Solens kartor ritas bara om när rutan flyttas, när något ändras och var tredje bild för vindens skull. I julläget finns ingen sol och inga kartor ritas.
+- Skuggkartorna ritar allt som har `castShadow`, även det som ligger bakom kameran. Ett detaljerat nät bör därför ha `castShadow = false` och en enkel skuggkropp bredvid sig: ett nät med `castShadow = true` och `layers.set(SKUGGLAGER)` (`miljo.ts`) syns inte i bilden men skuggar.
+- Har något fast flyttats eller lagts till efter start: `ljus.ritaOmSkuggor()`. Rör sig stora saker hela tiden: `rorelse.skuggor = true` i `miljo.ts` så länge det pågår, då ritas den nära kartan om varje bild.
 
 ## Studion
 
@@ -23,14 +31,12 @@ Världen består av delar i `src/varld/<del>/`. Varje del är ren Three.js, bygg
 - `sno=0&natt=1` åsidosätter läget, till exempel för att jämföra med kvällsfotot (`kam=ref-kvall`).
 
 `node verktyg/foto.mjs ut.png "studio.html?…" 1000 562` tar en bild och skriver ut trianglar, ritanrop och fel.
-`node verktyg/serie.mjs <mapp> "kvalitet=lag&tid=1" 960x540 namn:dag:gatan namn2:jul:hus40` tar många bilder i en enda sidladdning, vilket är mycket snabbare. Med `FOTO_SIDA=studio.html` visas bara valda delar. Kameran kan vara `hus40` (nr 40 från gatan), `bak40`, ett namn i `data/kameror.json` eller åtta tal.
-`node verktyg/provkor.mjs` klickar sig igenom sidan.
 `python3 verktyg/jamfor.py ut.png docs/referens/66-dronare.jpg jamfor.png` lägger den bredvid fotot.
 
-## Adressval för den som bygger
+## Hela sidan
 
-- `?prov` lägger världen i `window.__varld`.
-- `?foto` väntar in allt och svarar i `window.__foto`, för verktygen.
-- `?kvalitet=lag|mellan|hog`, `?webgpu`, `?lage=jul`.
+`node verktyg/serie.mjs mapp "kvalitet=hog&tid=5" 960x540 gata:dag:gatan entre:jul:entre` tar flera bilder i en enda sidladdning. Kameran är en av sidans vyer, ett namn i `data/kameror.json` eller tal i husramen. `FOTO_DELAR=1` skriver ut trianglar och ritanrop per del, och för den senaste skuggkartan.
 
-Hela gatan: [GATAN.md](GATAN.md). Gokartspelet: [SPEL.md](SPEL.md).
+`node verktyg/provkor.mjs` klickar igenom hela gränssnittet och rapporterar konsolfel. `PROV_TOM=1` byter ut de tunga delarna mot tomma, för att snabbt prova bara gränssnittet.
+
+Verktygen delar på två lås i `.foto/`, så att högst två webbläsare körs samtidigt. `FOTO_ADRESS` väljer en annan server än `http://localhost:5173/` och `FOTO_TID` den längsta väntan i sekunder.

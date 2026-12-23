@@ -1,0 +1,247 @@
+/**
+ * Spelets kamera: låg jakt bakom karten, inflygning över banan, titta bakåt och en rund åkning efter målgången.
+ *
+ *   const kam = skapaSpelkamera({ kamera: v.kamera, spelare: 0 })
+ *   kam.bakat = styrning.bakat                      varje bild, före uppdatera
+ *   kam.uppdatera(lopp, handelser, dt, alfa)        sätter läge, riktning och bildvinkel
+ *   kam.svep(bana, dt)                              i menyn: glider sakta runt banan
+ *
+ * Allt räknas i förhållande till karten, så kameran kan svänga mjukt men aldrig bli efter.
+ */
+import type { PerspectiveCamera } from 'three/webgpu'
+import { STEG, TOPPFART, type Bana, type Bilddel, type Handelse, type Kart, type Lopp, type Stolpe, type Vagg } from '../typer'
+
+export interface SpelkameraVal {
+  kamera: PerspectiveCamera
+  /** Id på den kart som följs. */
+  spelare?: number
+  /** Ingen skakning, ingen inflygning, lugnare bildvinkel. Utelämnad = följer webbläsarens inställning. */
+  lugn?: boolean
+  /** Så länge inflygningen varar, sekunder. */
+  inflygning?: number
+}
+export interface Spelkamera extends Bilddel {
+  spelare: number
+  bakat: boolean
+  /** Var man hör ifrån, och åt vilket håll höger är. Uppdateras varje bild, ge det till ljudet. */
+  readonly oron: { x: number; z: number; hx: number; hz: number }
+  /** Hoppar direkt på plats i nästa bild, utan att glida dit. */
+  kapa(): void
+  svep(bana: Bana, dt: number): void
+}
+
+const klamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
+const mjuk = (t: number) => { t = klamp(t); return t * t * (3 - 2 * t) }
+const blanda = (a: number, b: number, t: number) => a + (b - a) * t
+const vinkel = (a: number) => { a %= 2 * Math.PI; return a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a }
+/** Andel av vägen till målet på dt sekunder, lika mjukt i alla bildhastigheter. */
+const narma = (takt: number, dt: number) => 1 - Math.exp(-takt * dt)
+
+/** Halva tjockleken på det som kameran inte får hamna i. Murar, halm och snitselband tittar man över. */
+const TJOCK: Record<Vagg['slag'], number> = { hus: 0.05, hack: 0.45, staket: 0.05, mur: 0, halm: 0, grans: 0 }
+const LUFT = 0.35 //     så nära en vägg får kameran komma
+/** 2 = för hög att titta över, 1 = kameran lyfter över den, 0 = bryr sig inte. */
+const HOJD: Record<Stolpe['slag'], number> = { trad: 2, bil: 1, buske: 1, annat: 1, lykta: 2, sten: 0 }
+const GIRMAX = 5.6 //    så fort får kameran vrida sig, radianer per sekund
+const ENKLA_STEG = 0.32 // meter mellan proven när vägen bakåt synas
+
+export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
+  const k = val.kamera, stilla = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
+  const lugn = () => val.lugn ?? stilla?.matches ?? false
+  const oron = { x: 0, z: 0, hx: 1, hz: 0 }, T0 = val.inflygning ?? 5.5
+  let spelare = val.spelare ?? 0, bakat = false, ny = true
+  // Det som glider: blickens och kamerans riktning, avstånd, höjd, bildvinkel
+  let gir = 0, glid = 0, blick = 0, lyft = 0, avst = 3.4, hojd = 1.5, fov = 60, ky = 0, drag = 0, skak = 0, dopp = 0, doppfart = 0, lut = 0, klocka = 0
+  let forraX = 0, forraZ = 0, flygtid = 0, malvinkel = 0, rundavst = 3, imal = 0, vagS = 0, svepvikt = 0
+  // Färdig ställning: läge och punkt att titta på. Två stycken, så att den ena kan tona över i den andra.
+  const jakt = { x: 0, y: 0, z: 0, mx: 0, my: 0, mz: 0, fov: 60, lut: 0 }, flyg = { ...jakt }
+  const p1 = { x: 0, y: 0, z: 0, rikt: 0 }
+
+  const satt = (a: typeof jakt, b: typeof jakt | null, t: number) => {
+    const u = b ? t : 0, f = b ?? a
+    k.position.set(blanda(a.x, f.x, u), blanda(a.y, f.y, u), blanda(a.z, f.z, u))
+    k.lookAt(blanda(a.mx, f.mx, u), blanda(a.my, f.my, u), blanda(a.mz, f.mz, u))
+    const l = blanda(a.lut, f.lut, u), v = blanda(a.fov, f.fov, u)
+    if (l) k.rotateZ(l)
+    if (Math.abs(k.fov - v) > 0.01) { k.fov = v; k.updateProjectionMatrix() }
+    k.updateMatrixWorld()
+    const e = k.matrixWorld.elements
+    oron.x = k.position.x; oron.z = k.position.z; oron.hx = e[0]; oron.hz = e[2]
+  }
+
+  /** Avståndet till det närmaste som skymmer i en punkt, minus dess marginal. Under 0 = för nära. `slut` = kamerans egen plats, `over` = kameran är så högt att den ser över bilar och buskar. */
+  function luft(v: readonly Vagg[], s: readonly Stolpe[], x: number, z: number, slut: boolean, over: boolean) {
+    let d = 9
+    for (let i = 0; i < v.length; i++) {
+      const w = v[i]
+      if (!TJOCK[w.slag]) continue
+      const m = (w.tjock ?? TJOCK[w.slag]) + LUFT
+      const ax = w.a[0], az = w.a[1], ex = w.b[0] - ax, ez = w.b[1] - az, t = klamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))
+      d = Math.min(d, Math.hypot(x - ax - ex * t, z - az - ez * t) - m)
+    }
+    for (let i = 0; i < s.length; i++) {
+      const o = s[i], h = HOJD[o.slag], smal = o.r < 0.3
+      if (!h || (over && h === 1)) continue
+      if (smal && !slut) continue // en smal stam får svepa förbi, men kameran ska inte hamna i den
+      d = Math.min(d, Math.hypot(x - o.x, z - o.z) - o.r - (smal ? 0.16 : 0.3))
+    }
+    return d
+  }
+  /** Hur långt bort kameran kan stå från (x, z) i riktningen (dx, dz) utan att hamna i eller bakom ett hus eller en häck. */
+  function fritt(bana: Bana, x: number, z: number, dx: number, dz: number, langst: number, over: boolean) {
+    const { vaggar, stolpar } = bana.nara(x + dx * langst * 0.5, z + dz * langst * 0.5, langst * 0.5 + 1.2), n = Math.ceil(langst / ENKLA_STEG)
+    let fri = 0
+    for (let i = 1; i <= n; i++) {
+      const d = (langst * i) / n
+      if (luft(vaggar, stolpar, x + dx * d, z + dz * d, i === n, over) >= 0) { fri = d; continue }
+      let a = fri, b = d
+      for (let j = 0; j < 6; j++) { const m = (a + b) / 2; if (luft(vaggar, stolpar, x + dx * m, z + dz * m, i === n, over) >= 0) a = m; else b = m }
+      return Math.max(0.7, a)
+    }
+    return langst
+  }
+  /** Mjuk, liten skakning ur tre svängningar som aldrig går i takt. */
+  const darr = (f: number) => (Math.sin(klocka * f) + Math.sin(klocka * f * 1.71 + 2) * 0.7 + Math.sin(klocka * f * 2.93 + 5) * 0.4) / 2.1
+
+  /** 0 = liggande, 1 = stående telefon: längre bak, högre och med större bildvinkel, så att man ser vägen på bredden. */
+  const staende = () => klamp((1.15 - k.aspect) / 0.6)
+
+  function folj(lopp: Lopp, c: Kart, handelser: readonly Handelse[], dt: number, alfa: number) {
+    const bak = (1 - alfa) * STEG, x = c.x - c.vx * bak, y = c.y - c.vy * bak, z = c.z - c.vz * bak, st = staende(), still = lugn()
+    klocka = (klocka + dt) % 1000
+    if (Math.hypot(x - forraX, z - forraZ) > 3 + 40 * dt) ny = true // lyft tillbaka till banan
+    forraX = x; forraZ = z
+    let small = 0
+    for (let i = 0; i < handelser.length; i++) {
+      const h = handelser[i]
+      if (h.typ === 'rakna' || h.kart !== c.id) continue
+      if (h.typ === 'krock') small = Math.max(small, h.mot === 'losdel' ? 0.12 + 0.2 * h.styrka : 0.2 + 0.6 * h.styrka)
+      else if (h.typ === 'landning') { const s = h.styrka ?? 0.5; doppfart -= 0.7 + 1.9 * s; small = Math.max(small, 0.35 * s) }
+      else if (h.typ === 'traff') small = Math.max(small, 0.6)
+      else if (h.typ === 'tillbaka') ny = true
+    }
+    skak = Math.max(small, skak * Math.exp(-4.2 * dt))
+    const fart = Math.max(0, c.fart), full = klamp(fart / TOPPFART), turbo = c.turbo > 0 ? klamp(c.turbo / 0.25) : 0
+
+    // Riktningen: nosen, dragen en bit mot dit farten bär. Under en snurr följer kameran farten, inte nosen.
+    const fard = Math.hypot(c.vx, c.vz) > 2.5 && (c.fart > 1 || c.snurr > 0) ? Math.atan2(-c.vx, -c.vz) : c.rikt
+    const malglid = klamp(vinkel(fard - c.rikt), -0.9, 0.9) * 0.45
+    glid = ny ? malglid : glid + (malglid - glid) * narma(8, dt)
+    const malgir = c.snurr > 0 ? (Math.hypot(c.vx, c.vz) > 2.5 ? fard : gir) : c.rikt + glid
+    // Blicken går före in i kurvan: dit nosen pekar, plus lite extra med hjulutslag och sladd.
+    const malblick = c.snurr > 0 ? gir : c.rikt - (c.hjul * 0.07 + c.sladd * 0.1) * (0.4 + 0.6 * full)
+    if (ny) { gir = malgir; blick = malblick; ky = y; doppfart = dopp = skak = drag = lut = lyft = 0 }
+    // Ju längre efter, desto kvickare: lugn på raksträckan, men högst en femtedels varv efter i hårnålen.
+    const efter = vinkel(malgir - gir), takt = Math.min(15, 5.5 + 42 * Math.max(0, Math.abs(efter) - 0.12))
+    gir += klamp(efter * narma(takt, dt), -GIRMAX * dt, GIRMAX * dt)
+    blick += vinkel(malblick - blick) * narma(9, dt)
+    // I luften stannar kameran kvar längre ner, så att hoppet syns. Vid landningen sviktar den.
+    ky += (y - ky) * narma(c.luft ? 5 : 12, dt)
+    const n = Math.max(1, Math.ceil(dt / 0.01))
+    for (let i = 0; i < n; i++) { const h = dt / n; doppfart += (-170 * dopp - 17 * doppfart) * h; dopp += doppfart * h }
+    if (still) dopp *= 0.3
+    drag += (turbo - drag) * narma(turbo > drag ? 7 : 2.2, dt)
+
+    const langst = 3.05 + 0.3 * full + (still ? 0.1 : 0.4) * drag + 1.15 * st
+    const g1 = bakat ? c.rikt + Math.PI : gir, dx = Math.sin(g1), dz = Math.cos(g1) // bakåt från karten sett
+    // En bil eller buske i vägen: lyft över den. Ett hus, en häck eller ett träd: gå närmare.
+    const lagt = fritt(lopp.bana, x, z, dx, dz, langst, false), hogt = lagt < langst ? fritt(lopp.bana, x, z, dx, dz, langst, true) : langst
+    const mallyft = klamp((Math.min(hogt, langst * 0.9) - lagt) / 0.5)
+    lyft = ny || bakat ? mallyft : lyft + (mallyft - lyft) * narma(mallyft > lyft ? 14 : 2.5, dt)
+    const plats = blanda(lagt, hogt, mjuk(lyft * 2 - 0.6))
+    avst = ny || bakat ? plats : Math.min(plats, avst + (plats - avst) * narma(plats > avst ? 3.5 : 30, dt))
+    const trangt = 1 - klamp(avst / langst), nara = mjuk(trangt * 1.35)
+    hojd = 1.42 + 0.1 * full + 0.62 * st + 1.05 * Math.max(trangt * 1.1, lyft)
+
+    const skada = still ? 0 : skak * skak, surr = still ? 0 : 0.0035 * drag + 0.0012 * full
+    const a = jakt, mark = lopp.bana.hojd(x + dx * avst, z + dz * avst)
+    a.x = x + dx * avst + darr(37) * 0.1 * skada
+    a.z = z + dz * avst + darr(41) * 0.1 * skada
+    a.y = Math.max(mark + 0.5, ky + hojd + dopp * 0.55 + darr(33) * (0.09 * skada + surr))
+    // Punkten man ser på ligger framför karten och hålls på samma avstånd, så att blicken inte hoppar när kameran trycks in.
+    const b1 = bakat ? c.rikt + Math.PI : gir + vinkel(blick - gir) * (0.75 - 0.35 * st), fram = blanda(5.2 + 1.6 * full, 0.7, nara)
+    a.mx = x - Math.sin(b1) * fram
+    a.mz = z - Math.cos(b1) * fram
+    a.my = ky + 1.02 + 0.1 * st - 0.55 * nara - 0.3 * lyft + dopp * 0.25 + (y - ky) * 0.35
+    const malfov = 58 + 15 * st + (still ? 3 : 9) * full * full + (still ? 1 : 9) * drag
+    fov = ny ? malfov : fov + (malfov - fov) * narma(malfov > fov ? 8 : 3.2, dt)
+    a.fov = fov
+    // Lite lutning in i kurvan
+    const mallut = still || bakat ? 0 : klamp(-c.hjul * 0.018 - c.sladd * 0.022, -0.045, 0.045) * full
+    lut += (mallut - lut) * narma(5, dt)
+    a.lut = lut + darr(29) * 0.03 * skada
+    ny = false
+  }
+
+  /** En punkt en bit över banan, med hörnen avrundade så att färden blir lugn. */
+  function overBanan(bana: Bana, s: number, bredd: number) {
+    let sx = 0, sy = 0, sz = 0, v = 0
+    for (let i = -3; i <= 3; i++) { const q = 1 - Math.abs(i) / 4; bana.punkt(s + (i / 3) * bredd, 0, p1); sx += p1.x * q; sy += bana.hojd(p1.x, p1.z) * q; sz += p1.z * q; v += q }
+    p1.x = sx / v; p1.y = sy / v; p1.z = sz / v
+  }
+  function flygvy(bana: Bana, s: number, hogt: number, fram: number) {
+    overBanan(bana, s, 13)
+    flyg.x = p1.x; flyg.z = p1.z; flyg.y = p1.y + hogt
+    overBanan(bana, s + fram, 10)
+    flyg.mx = p1.x; flyg.mz = p1.z; flyg.my = p1.y + 0.6
+    flyg.fov = 56 + 16 * staende(); flyg.lut = 0
+  }
+
+  /** Rundan efter målgången. Börjar där jakten slutade, svänger ut mot sidan och går sedan sakta runt. */
+  function runda(lopp: Lopp, c: Kart, dt: number, alfa: number) {
+    const bak = (1 - alfa) * STEG, x = c.x - c.vx * bak, z = c.z - c.vz * bak, st = staende()
+    if (!imal) { malvinkel = gir; rundavst = avst }
+    imal += dt
+    malvinkel += dt * (lugn() ? 0 : 0.36 * mjuk(imal / 2.5))
+    const v = malvinkel + (lugn() ? 2.4 : 0), dx = Math.sin(v), dz = Math.cos(v), langst = 4 + 1.5 * st, plats = fritt(lopp.bana, x, z, dx, dz, langst, false)
+    // Känner efter dit karten och rundan är på väg den närmaste sekunden, så att den hinner gå in mjukt innan häcken kommer
+    let mal = plats
+    for (let i = 1; i < 10; i++) { const t = i * 0.1, w = v + (lugn() ? 0 : 0.36 * t); mal = Math.min(mal, fritt(lopp.bana, x + c.vx * t, z + c.vz * t, Math.sin(w), Math.cos(w), langst, false)) }
+    rundavst = Math.min(plats, rundavst + (mal - rundavst) * narma(mal < rundavst ? 5 : 1.4, dt))
+    const f = flyg, trangt = 1 - klamp(rundavst / langst)
+    f.x = x + dx * rundavst; f.z = z + dz * rundavst; f.y = Math.max(lopp.bana.hojd(f.x, f.z) + 0.5, ky + 1.35 + 0.5 * st + trangt)
+    f.mx = x; f.mz = z; f.my = ky + 0.82; f.fov = 47 + 14 * st; f.lut = 0
+  }
+
+  return {
+    oron,
+    get spelare() { return spelare }, set spelare(v) { if (v !== spelare) ny = true; spelare = v },
+    get bakat() { return bakat }, set bakat(v) { bakat = v },
+    kapa() { ny = true; imal = 0; flygtid = 0 },
+    uppdatera(lopp, handelser, dt, alfa) {
+      let c: Kart | undefined
+      for (let i = 0; i < lopp.karts.length; i++) if (lopp.karts[i].id === spelare) c = lopp.karts[i]
+      if (!c) return
+      svepvikt = 0
+      const flyger = lopp.fas === 'inflygning'
+      if (flyger || c.mal !== null) bakat = false
+      if (flyger && !flygtid) ny = true
+      folj(lopp, c, handelser, dt, alfa)
+      if (c.mal !== null) {
+        runda(lopp, c, dt, alfa)
+        return satt(jakt, flyg, lugn() ? 1 : mjuk(imal / 1.8))
+      }
+      imal = 0
+      if (flyger || (flygtid > 0 && flygtid < T0)) {
+        // Slutar inflygningen lite för tidigt går sista biten fort. Hoppar man över den klipps det direkt.
+        if (!flyger && T0 - flygtid > 1.6) { flygtid = 0; return satt(jakt, null, 0) }
+        flygtid += flyger ? dt : dt * 2
+        const u = klamp(flygtid / T0), start = lopp.bana.narmast(c.x, c.z).s
+        if (lugn()) return satt(jakt, null, 0)
+        flygvy(lopp.bana, start - 7 - 100 * (1 - u) ** 1.8, blanda(9.5, 3.2, mjuk(u * 1.15)), 17)
+        return satt(flyg, jakt, mjuk((u - 0.55) / 0.45))
+      }
+      flygtid = 0
+      satt(jakt, null, 0)
+    },
+    svep(bana, dt) {
+      if (!svepvikt) vagS = bana.langd * 0.93
+      svepvikt = 1
+      vagS = (vagS + dt * (lugn() ? 0 : 4.2)) % bana.langd
+      flygvy(bana, vagS, 6.2 + Math.sin((vagS / bana.langd) * Math.PI * 6) * 1.2, 15)
+      satt(flyg, null, 0)
+      ny = true
+    },
+    kasta() { ny = true }
+  }
+}

@@ -21,6 +21,8 @@ export interface Del {
 /** Renderar scenen med efterbehandling. */
 export interface Bildkedja {
   rendera(): void
+  /** Bygger shaders för det som syns, i bakgrunden där det går. */
+  kompilera(): Promise<void>
   sattLage(lage: Lage): void
   kasta(): void
 }

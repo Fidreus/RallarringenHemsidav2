@@ -12,7 +12,8 @@ function Flyt() {
     return () => clearInterval(t)
   }, [])
   if (!m || m.byter) return <p className="flyt">{m ? 'Bilden byggs om till en annan kvalitet just nu.' : 'Bilden laddas.'}</p>
-  return <p className="flyt">Just nu {m.takt} bilder per sekund i {NIVA[m.kvalitet]} kvalitet, {m.bredd} × {m.hojd} bildpunkter.</p>
+  const omdome = m.takt >= 28 ? 'Bilden flyter bra' : m.kvalitet === 'lag' ? 'Bilden hackar lite' : 'Bilden hackar lite, prova lägre kvalitet'
+  return <p className="flyt">{omdome} ({m.takt} {m.takt === 1 ? 'bild' : 'bilder'} per sekund, {NIVA[m.kvalitet]} kvalitet, {m.bredd} × {m.hojd} bildpunkter).</p>
 }
 
 export function Om({ stang }: { stang(): void }) {

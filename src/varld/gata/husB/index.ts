@@ -1,0 +1,75 @@
+// Husen av typ B och C, bodarna och husen runt om. Geometrin slås ihop per material och husgrupp, så att det som är utom synhåll slipper ritas.
+import { Group, Mesh, type BufferGeometry, type Material, type Texture } from 'three/webgpu'
+import { Lager } from '../../grannar/enkelhus'
+import { skapaMaterial, uJul } from '../../grannar/material'
+import { lamnaMaterial, lanaMaterial } from '../../hus/material'
+import { uNatt, uSno } from '../../miljo'
+import { byggPanorama, panoramasteg } from '../../oppningar/spegling'
+import type { Del, Lage, Sammanhang } from '../../typer'
+import { bodlista, byggBod } from './bodar'
+import type { Grad } from './bygg'
+import { former } from './form'
+import { byggHus } from './hus'
+import { bakhus, byggBakhus, type Bakhus } from './runtom'
+
+/** Hus som ligger nära varandra ritas ihop. Bodarna följer med den närmaste gruppen. */
+const GRUPPER: [string, number[]][] = [['norr', [5, 44, 46, 48]], ['oster', [32, 36]], ['mitten', [12]], ['infart', [2, 4, 6]]]
+const paus = () => new Promise<void>((r) => setTimeout(r))
+
+export async function skapaHusB(ctx: Sammanhang): Promise<Del> {
+  const grupp = new Group(), grad: Grad = ctx.kvalitet === 'lag' ? 0 : ctx.kvalitet === 'mellan' ? 1 : 2, bredd = grad ? 512 : 256, bilder: Partial<Record<'dag' | 'jul', Texture>> = {}, nu = (): 'dag' | 'jul' => (uNatt.value > 0.5 ? 'jul' : 'dag')
+  bilder[nu()] = byggPanorama(nu() === 'jul', bredd)
+  const mat = skapaMaterial(bilder[nu()]!, grad > 0), sno = lanaMaterial().sno, geometrier: BufferGeometry[] = [], snonat: Mesh[] = [], lysnat: Mesh[] = [], ljus = new Lager()
+  const lagg = (g: BufferGeometry, m: Material, namn: string, skugga: boolean, ordning = 0) => {
+    const mesh = new Mesh(g, m)
+    mesh.name = `husB-${namn}`
+    mesh.castShadow = skugga
+    mesh.receiveShadow = m !== mat.lampa && m !== mat.sken
+    mesh.renderOrder = ordning
+    mesh.matrixAutoUpdate = false
+    g.computeBoundingSphere()
+    geometrier.push(g)
+    grupp.add(mesh)
+    return mesh
+  }
+  const klar = (l: Lager, namn: string, nara: boolean) => {
+    if (l.vagg.trianglar) lagg(l.vagg.geometri(), mat.vagg, `vagg-${namn}`, nara) // undertaket kastar takets skugga
+    if (l.tak.trianglar) lagg(l.tak.geometri(), mat.tak, `tak-${namn}`, false)
+    if (l.glas.trianglar) lagg(l.glas.geometri(null, true), mat.glas, `glas-${namn}`, false)
+    if (l.sno.trianglar) snonat.push(lagg(l.sno.geometri(null, true), sno, `sno-${namn}`, false))
+    ljus.lampa.fogaTill(l.lampa); ljus.sken.fogaTill(l.sken)
+  }
+
+  const F = former(), bodar = bodlista(), mitt = GRUPPER.map(([, n]) => { const p = F.filter((f) => n.includes(f.hus.nr)).map((f) => f.ram.o); return [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length] })
+  for (const [i, [namn, nr]] of GRUPPER.entries()) {
+    const l = new Lager()
+    for (const f of F) if (nr.includes(f.hus.nr)) { byggHus(l, f, grad); if (grad) await paus() }
+    for (const b of bodar) { const d = mitt.map((m) => Math.hypot(m[0] - b.poly[0][0], m[1] - b.poly[0][1])); if (d.indexOf(Math.min(...d)) === i) byggBod(l, b, grad) }
+    klar(l, namn, true)
+    await paus()
+  }
+
+  const bak = bakhus([85, 130, 190][grad]), hall = (b: Bakhus) => (b.h.plats.o[1] < -62 ? 'norrut' : b.h.plats.o[0] > 0 ? 'osterut' : 'vasterut')
+  for (const h of ['norrut', 'osterut', 'vasterut']) { const l = new Lager(); bak.filter((b) => hall(b) === h).forEach((b) => byggBakhus(l, b)); klar(l, h, false); await paus() }
+
+  if (ljus.lampa.trianglar) lysnat.push(lagg(ljus.lampa.geometri(null, true), mat.lampa, 'lampor', false, 6))
+  if (ljus.sken.trianglar) lysnat.push(lagg(ljus.sken.geometri(), mat.sken, 'sken', false, 5))
+
+  let pagar: ReturnType<typeof panoramasteg> | null = null
+  const sattLage = (lage: Lage) => { uJul.value = lage === 'jul' ? 1 : 0 }
+  sattLage(ctx.lage)
+  const syns = () => { for (const m of snonat) m.visible = uSno.value > 0.02; for (const m of lysnat) m.visible = uNatt.value > 0.02 }
+  syns()
+  return {
+    grupp,
+    sattLage,
+    uppdatera() {
+      const n = nu(), b = bilder[n]
+      if (b && mat.spegel.value !== b) mat.spegel.value = b
+      const annat = b ? (n === 'dag' ? 'jul' : 'dag') : n
+      if (!bilder[annat]) { pagar ??= panoramasteg(annat === 'jul', bredd); const s = pagar.next(); if (s.done) { bilder[annat] = s.value; pagar = null } }
+      syns()
+    },
+    kasta() { geometrier.forEach((g) => g.dispose()); mat.kasta(); Object.values(bilder).forEach((t) => t?.dispose()); lamnaMaterial() }
+  }
+}

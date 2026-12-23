@@ -16,6 +16,14 @@ export function sattMiljo(m: { sno?: number; natt?: number; vind?: number }) {
   if (m.vind !== undefined) uVind.value = m.vind
 }
 
+/**
+ * Skuggkroppar: nät på det här lagret (`o.layers.set(SKUGGLAGER)`, castShadow = true) syns inte i bilden men ritas i solens skuggkartor.
+ * Ett detaljerat nät kan då ha castShadow = false och låta en enkel kropp skugga i sitt ställe.
+ */
+export const SKUGGLAGER = 1
+/** Sätt `skuggor` till true medan stora saker med skugga far fram (bilspel). Då ritas den nära skuggkartan om varje bild. */
+export const rorelse = { skuggor: false }
+
 export const SNOFARG = new Color(0.86, 0.9, 0.96)
 
 export interface SnoVal {

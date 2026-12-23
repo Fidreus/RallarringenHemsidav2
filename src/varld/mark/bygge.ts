@@ -14,6 +14,8 @@ export class Bygge {
   delar: BufferGeometry[] = []
   /** Yttre matris för allt som läggs till (t.ex. en möbels plats). */
   bas = new Matrix4()
+  /** grans = minsta radie som ger rundade kanter, varv = andel av svarvarnas sidor. Enklare delar i lägre kvalitet. */
+  constructor(private grans = 0, private varv = 1) {}
   lagg(g: BufferGeometry, y: Yta, m?: Matrix4) {
     const o = g.index ? g.clone() : mergeVertices(g)
     for (const n of Object.keys(o.attributes)) if (n !== 'position' && n !== 'normal') o.deleteAttribute(n)
@@ -33,7 +35,7 @@ export class Bygge {
   }
   /** Låda med rundade kanter (radie 0 = enkel låda), mitten i p. */
   lada(b: number, h: number, d: number, y: Yta, p: V3, r?: V3, radie = 0.004, seg = 1) {
-    if (!radie) return this.lagg(new BoxGeometry(b, h, d), y, matris(p, r))
+    if (!radie || radie < this.grans) return this.lagg(new BoxGeometry(b, h, d), y, matris(p, r))
     return this.lagg(new RoundedBoxGeometry(b, h, d, seg, Math.min(radie, b / 2.01, h / 2.01, d / 2.01)), y, matris(p, r))
   }
   /** Rör eller list mellan två punkter. platt = [bredd, tjocklek] ger rektangulär profil. */
@@ -41,10 +43,12 @@ export class Bygge {
     const p = new Vector3(...a), d = new Vector3(...b).sub(p), l = d.length()
     q.setFromUnitVectors(v.set(0, 1, 0), d.clone().normalize())
     const m = new Matrix4().compose(p.addScaledVector(d, 0.5), q, enhet)
-    if (typeof profil === 'number') return this.lagg(ror(profil, l, sidor), y, m)
+    if (typeof profil === 'number') return this.lagg(ror(profil, l, this.sidor(sidor)), y, m)
+    if (this.grans) return this.lagg(new BoxGeometry(profil[0], l, profil[1]), y, m)
     return this.lagg(new RoundedBoxGeometry(profil[0], l, profil[1], 1, Math.min(...profil) * 0.3), y, m)
   }
-  svarv(p: [number, number][], y: Yta, var_: V3, sidor = 20) { return this.lagg(svarv(p, sidor), y, matris(var_)) }
+  svarv(p: [number, number][], y: Yta, var_: V3, sidor = 20) { return this.lagg(svarv(p, this.sidor(sidor)), y, matris(var_)) }
+  private sidor(n: number) { return Math.max(5, Math.round(n * this.varv)) }
   klar() { const g = mergeGeometries(this.delar); this.delar.forEach((d) => d.dispose()); this.delar = []; return g }
 }
 

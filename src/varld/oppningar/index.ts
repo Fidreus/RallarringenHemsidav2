@@ -1,7 +1,7 @@
 // Fönster, dörr, garageport, takfönster och rummen innanför.
-import { Color, Group, Mesh, SpotLight, type BufferGeometry, type MeshStandardNodeMaterial, type Texture } from 'three/webgpu'
+import { Color, Group, Mesh, MeshStandardNodeMaterial, SpotLight, type BufferGeometry, type Texture } from 'three/webgpu'
 import { OPPNINGAR, TAKFONSTER, oppningsMatris, type Oppning } from '../hus/matt'
-import { uNatt, uSno } from '../miljo'
+import { SKUGGLAGER, uNatt, uSno } from '../miljo'
 import { placera66 } from '../plats'
 import { slump } from '../slump'
 import type { Del, Sammanhang } from '../typer'
@@ -30,13 +30,15 @@ export interface OppningsSpec {
   takfonster?: { x: number; z: number; b: number; l: number }[]
   /** Strålkastare som släpper ut fönsterljuset på marken. */
   ljusUt?: boolean
+  /** Hus som aldrig ses på nära håll: enklare rum som inte kastar skugga. */
+  fjarr?: boolean
 }
 
 /** Färgerna är avlästa ur fotona: vita foder, mörk smyg på utbyggnaden och porten, gråvit dörr. */
 export const SPEC66: Required<OppningsSpec> = {
   foder: 0xe6e6e2, foderTopp: 0xe6e6e2, karm: 0xe9e9e6, dorr: 0xdfd8c8, port: 0xe8eaec, smyg: 0x15182a,
   morkSmyg: ['kok', 'kok-syd', 'kok-nord', 'garage'], frostade: ['garage-syd', 'gavel-n-3'], ila: ['entre', 'entre-sida', 'kok-nord', 'gavel-n-3'],
-  rum: { kok: 1, hall: 0.25, kontor: 1, sov: 0.5, vardagsrum: 0.8 }, takfonster: TAKFONSTER, ljusUt: true
+  rum: { kok: 1, hall: 0.25, kontor: 1, sov: 0.5, vardagsrum: 0.8 }, takfonster: TAKFONSTER, ljusUt: true, fjarr: false
 }
 
 const RUM_FOR: Record<string, RumNamn | undefined> = { kok: 'kok', hall: 'hall', kontor: 'kontor', sov: 'sov', vardagsrum: 'vardagsrum' }
@@ -66,7 +68,7 @@ function forbered(fin: boolean) {
  * Speglade hus: sätt scale.x = -1 på en förälder.
  */
 export function byggOppningar(oppningar: Oppning[], egen: OppningsSpec, ctx: Sammanhang): Del {
-  const spec = { ...SPEC66, ...egen }, fin = ctx.kvalitet !== 'lag', r = slump(6606)
+  const spec = { ...SPEC66, ...egen }, fin = ctx.kvalitet !== 'lag', grad = spec.fjarr ? 0 : ({ lag: 1, mellan: 2, hog: 3 } as const)[ctx.kvalitet], skugga = grad > 1 ? new Samling() : undefined, r = slump(6606)
   const c = (h: number) => new Color(h)
   const farger = { foder: c(spec.foder), foderTopp: c(egen.foderTopp ?? spec.foder), karm: c(spec.karm), smyg: c(spec.smyg), dorr: c(spec.dorr), port: c(spec.port), bleck: c(0xe4e6e6) }
   const d: Delar = { ute: new Samling(), inne: new Samling(), glas: new Samling(), takglas: new Samling(), sno: new Samling() }
@@ -79,12 +81,12 @@ export function byggOppningar(oppningar: Oppning[], egen: OppningsSpec, ctx: Sam
     if (!dorren) foder(d.ute, o, farger, ljusbredvid && { op: ljusbredvid, dx: ljusbredvid.mitt - o.mitt, dy: ljusbredvid.y - o.y })
     if (o.slag === 'garageport') garageport(d, o, farger)
     else if (o.slag === 'dorr') dorr(d, o, farger, { fin }, r)
-    else fonster(d, o, farger, { mork: spec.morkSmyg.includes(o.id), frostad: spec.frostade.includes(o.id), bank: o.rum === 'kok' ? 0.12 : o.rum === 'kontor' ? 0.14 : 0.03, plisse: o.rum === 'kok', glod: rumAv(o) ? (spec.rum[rumAv(o)!] ?? 0) : 0, sno: spec.ila.includes(o.id) ? 0 : 1, fin }, r)
+    else fonster(d, o, farger, { mork: spec.morkSmyg.includes(o.id), frostad: spec.frostade.includes(o.id), grovt: grad < 2, bank: o.rum === 'kok' ? 0.12 : o.rum === 'kontor' ? 0.14 : 0.03, plisse: o.rum === 'kok', glod: rumAv(o) ? (spec.rum[rumAv(o)!] ?? 0) : 0, sno: spec.ila.includes(o.id) ? 0 : 1, fin }, r)
   }
   const rumAv = (o: Oppning) => (o.rum && !spec.frostade.includes(o.id) && o.slag !== 'garageport' ? RUM_FOR[o.rum] : undefined)
   for (const rum of Object.keys(spec.rum) as RumNamn[]) {
     const egna = oppningar.filter((o) => rumAv(o) === rum)
-    if (egna.length) byggRum(d.inne, rum, egna, spec.rum[rum] ?? 0, fin, () => egna.forEach(byggEn))
+    if (egna.length) byggRum(d.inne, rum, egna, spec.rum[rum] ?? 0, grad, () => egna.forEach(byggEn), skugga)
   }
   const start = d.inne.antal
   oppningar.filter((o) => { const n = rumAv(o); return !n || spec.rum[n] === undefined }).forEach(byggEn)
@@ -105,11 +107,13 @@ export function byggOppningar(oppningar: Oppning[], egen: OppningsSpec, ctx: Sam
     return mesh
   }
   lagg(d.ute, 'ute', uteMaterial(ctx, d.ute.lyser), { kastar: true })
-  lagg(d.inne, 'rum', rumsMaterial(ctx), { kastar: fin })
+  lagg(d.inne, 'rum', rumsMaterial(ctx))
+  // Inredningens skuggor kastas av väggar och några lådor
+  if (skugga) lagg(skugga, 'skugga', new MeshStandardNodeMaterial(), { kastar: true })?.layers.set(SKUGGLAGER)
   const spegel = speglingsnod(panorama(fin))
   lagg(d.glas, 'glas', glasMaterial(spegel), { ordning: 2 })
   lagg(d.takglas, 'takglas', takglasMaterial())
-  const sno = lagg(d.sno, 'sno', snoMaterial(), { kastar: true })
+  const sno = lagg(d.sno, 'sno', snoMaterial())
 
   // Varmt ljus ut från köket och från kontoret. Lamporna sitter strax utanför glaset och pekar bort från väggen, så att inget läcker genom den.
   const lampor: [SpotLight, number][] = []

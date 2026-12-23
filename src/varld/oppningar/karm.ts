@@ -67,10 +67,10 @@ function droppbleck(s: Samling, x0: number, x1: number, bak: number, f: Farger, 
   }
 }
 
-function limpa(s: Samling, x0: number, x1: number, z0: number, z1: number, y: (z: number) => number, h: number, r: Slump) {
+function limpa(s: Samling, x0: number, x1: number, z0: number, z1: number, y: (z: number) => number, h: number, r: Slump, grovt: boolean) {
   const a = r() * 9, b = r() * 9, L = x1 - x0, kant = (u: number, l: number, rr: number) => Math.sqrt(Math.max(0, 1 - Math.max(0, 1 - Math.min(u, 1 - u) * l / rr) ** 2))
-  const nx = Math.max(6, Math.round(L / 0.05))
-  s.falt(nx, 7, (u, v) => {
+  const nx = Math.max(6, Math.round(L / (grovt ? 0.17 : 0.08)))
+  s.falt(nx, grovt ? 4 : 5, (u, v) => {
     const uu = Math.min(1, Math.max(0, u)), vv = Math.min(1, Math.max(0, v)), x = x0 + u * L, z = z1 + v * (z0 - z1)
     const hh = h * kant(uu, L, 0.05) * Math.sqrt(Math.max(0, 1 - Math.max(0, 1 - (vv * (z1 - z0)) / 0.045) ** 2)) * (0.86 + 0.14 * Math.sin(x * 9 + a) * Math.sin(x * 3.7 + b))
     return [x, y(z) + hh + 0.001, z + (vv < 0.02 ? 0.006 * Math.sin(x * 14 + b) : 0), hh]
@@ -78,7 +78,7 @@ function limpa(s: Samling, x0: number, x1: number, z0: number, z1: number, y: (z
 }
 
 /** Fönster eller sidoljus: smyg, karm, bågar, glas och insidans vita smyg. */
-export function fonster(d: Delar, op: Oppning, f: Farger, o: { mork: boolean; frostad: boolean; bank: number; plisse: boolean; glod: number; sno: number; fin: boolean }, r: Slump) {
+export function fonster(d: Delar, op: Oppning, f: Farger, o: { mork: boolean; frostad: boolean; bank: number; plisse: boolean; glod: number; sno: number; fin: boolean; grovt: boolean }, r: Slump) {
   const m = fonstermatt(op), { b, h } = op, { T, KA, BA, D } = m, s = d.ute
   const xi = b / 2 - T
   // Smygens utsida. På utbyggnaden är den mörk.
@@ -87,8 +87,8 @@ export function fonster(d: Delar, op: Oppning, f: Farger, o: { mork: boolean; fr
   s.ruta([xi, 0, D], [xi, 0, 0.004], [xi, h - T, 0.004], [xi, h - T, D])
   s.ruta([-xi, h - T, D], [xi, h - T, D], [xi, h - T, 0.004], [-xi, h - T, 0.004])
   droppbleck(s, -xi - 0.012, xi + 0.012, D, f, o.sno, o.glod)
-  if (o.sno > 0.5 && o.fin) limpa(d.sno, -xi + 0.005, xi - 0.005, D + 0.004, 0.052, (z) => 0.011 + ((0.05 - z) / (0.05 - D)) * 0.023, 0.03, r)
-  if (o.sno > 0.5 && o.fin) limpa(d.sno, -b / 2 - F_UT - 0.018, b / 2 + F_UT + 0.018, 0.002, 0.052, () => h - F_IN + F_HOJD + 0.004, 0.034, r)
+  if (o.sno > 0.5 && o.fin) limpa(d.sno, -xi + 0.005, xi - 0.005, D + 0.004, 0.052, (z) => 0.011 + ((0.05 - z) / (0.05 - D)) * 0.023, 0.03, r, o.grovt)
+  if (o.sno > 0.5 && o.fin) limpa(d.sno, -b / 2 - F_UT - 0.018, b / 2 + F_UT + 0.018, 0.002, 0.052, () => h - F_IN + F_HOJD + 0.004, 0.034, r, o.grovt)
 
   // Karm
   s.med({ farg: f.karm, grov: 0.45, adring: 0.6 })
@@ -143,8 +143,8 @@ export function fonster(d: Delar, op: Oppning, f: Farger, o: { mork: boolean; fr
   for (let k = 1; k < m.lufter.length; k++) in_.lada(m.lufter[k - 1].x1 - 0.002, m.under + KA, m.bakkant, m.lufter[k].x0 + 0.002, m.topp - KA, G - 0.01, { utan: 'z+y+y-' })
   // Fönsterbänk
   in_.med({ farg: new Color(0.7, 0.69, 0.66), grov: 0.35 })
-  in_.lada(-b / 2 + 0.001, 0.0, -VAGG, b / 2 - 0.001, 0.034, m.bakkant + 0.004, { nat: 0.12, utan: 'z-y-' })
-  if (o.bank > 0) in_.lada(-b / 2 - 0.04, 0.004, -VAGG - o.bank, b / 2 + 0.04, 0.034, -VAGG, { nat: 0.12 })
+  in_.lada(-b / 2 + 0.001, 0.0, -VAGG, b / 2 - 0.001, 0.034, m.bakkant + 0.004, { nat: o.grovt ? 0.6 : 0.16, utan: 'z-y-' })
+  if (o.bank > 0) in_.lada(-b / 2 - 0.04, 0.004, -VAGG - o.bank, b / 2 + 0.04, 0.034, -VAGG, { nat: o.grovt ? 0.6 : 0.16 })
 }
 
 const cyl = (r: number, l: number, seg = 14, r2 = r) => new CylinderGeometry(r2, r, l, seg)
@@ -175,7 +175,7 @@ export function dorr(d: Delar, op: Oppning, f: Farger, o: { fin: boolean }, r: S
 
   // Dörrblad med hål för fönstret
   const x = b / 2 - 0.015, y0 = 0.008, y1 = h - 0.014, cy = 1.51, R = 0.28
-  s.med({ farg: f.dorr, grov: 0.4, adring: 0.12 })
+  s.med({ farg: f.dorr, grov: 0.4, adring: 0.12, glod: 0.35 }) // ljus som studsar mellan innertaket och plattorna
   const form = new Shape().moveTo(-x, y0).lineTo(x, y0).lineTo(x, y1).lineTo(-x, y1).closePath()
   form.holes.push(new Path().moveTo(-R, cy).lineTo(R, cy).absarc(0, cy, R, 0, Math.PI, false) as Path)
   s.geom(new ShapeGeometry(form, seg), new Matrix4().makeTranslation(0, 0, F))
@@ -263,13 +263,12 @@ export function takfonster(d: Delar, t: { x: number; z: number; b: number; l: nu
   d.takglas.ruta([-gx, g0, H - 0.013], [gx, g0, H - 0.013], [gx, g1, H - 0.013], [-gx, g1, H - 0.013])
   // Intäckning: smala rännor i sidorna, plåt upptill och veckat förkläde nedtill
   s.med({ farg: new Color(0.055, 0.062, 0.068), grov: 0.55, metall: 0.3, extra: 0.9 })
-  s.lada(-x - 0.045, -y - 0.02, -0.05, -x, y + 0.06, 0.022, { utan: 'z-' }).lada(x, -y - 0.02, -0.05, x + 0.045, y + 0.06, 0.022, { utan: 'z-' })
-  s.lada(-x - 0.045, y, -0.05, x + 0.045, y + 0.07, 0.028, { utan: 'z-' })
+  s.lada(-x - 0.056, -y - 0.03, -0.05, -x, y + 0.075, 0.02, { utan: 'z-' }).lada(x, -y - 0.03, -0.05, x + 0.056, y + 0.075, 0.02, { utan: 'z-' })
+  s.lada(-x - 0.056, y, -0.05, x + 0.056, y + 0.075, 0.026, { utan: 'z-' })
   s.med({ farg: new Color(0.095, 0.115, 0.125), grov: 0.6, metall: 0.35, extra: 0.9 })
-  // Går utanpå husets egen plåt, som annars sticker fram.
-  const bx = x + 0.137
+  const bred = x + 0.06, flik = 0.055 // förklädet, och de små öronen upptill
   s.falt(fin ? 84 : 36, 5, (u, v) => {
-    const px = -bx + u * 2 * bx, ut = Math.max(0, Math.abs(px) - x - 0.05), py = -y - 0.215 + v * (0.215 - ut * 0.3) - 0.02 * Math.min(1, ut / 0.03), vag = Math.sin(((px + t.x) / 0.15) * Math.PI * 2)
+    const px = (u * 2 - 1) * (bred + (v > 0.7 ? flik : 0)), ut = Math.max(0, Math.abs(px) - x - 0.05), py = -y - 0.215 + v * (0.215 - ut * 0.3), vag = Math.sin(((px + t.x) / 0.15) * Math.PI * 2)
     return [px, py, 0.064 + 0.008 * vag * (1 - v * 0.75) + 0.0016 * Math.sin(px * 190) * (1 - v) + v * 0.012 - (v < 0.02 || u < 0.004 || u > 0.996 ? 0.032 : 0)]
   })
   d.ute.ram()
