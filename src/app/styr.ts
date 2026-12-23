@@ -229,7 +229,7 @@ export async function valjKvalitet(kvalitet: Kvalitetsval) {
   await varld?.sattKvalitet(kvalitet === 'auto' ? gissaKvalitet() : kvalitet, kvalitet === 'auto')
 }
 
-function spara() {
+export function spara() {
   const { lage, vy, hus, folj, kvalitet } = las()
   skrivAdress({ lage, vy, hus, folj, kvalitet, spel: useSpel.getState().oppet })
 }

@@ -161,10 +161,11 @@ ok(sma < 6, `vid ${sma} hus går det inte att klicka sig bort från dörren`)
   let dolda = 0, prov = 0, stopp = 0, flygande = 0, ryck = 0, over = 0, nara = 9, langt = 0, fartFor = 0; const plats = q.kam.position.clone()
   for (let i = 0; i < 30 * 120; i++) {
     ga(dt); q.t.uppdatera(dt)
-    const fart = plats.distanceTo(q.kam.position) / dt, flyger = fart > 6
+    const fart = plats.distanceTo(q.kam.position) / dt, flyger = fart > 2.5
     if (flyger && !flygande) stopp++
     flygande = flyger ? flygande + 1 : 0
-    ryck = Math.max(ryck, Math.abs(fart - fartFor)); fartFor = fart
+    if (i) ryck = Math.max(ryck, Math.abs(fart - fartFor)) // första bilden kan vara mitt i en åkning
+    fartFor = fart
     plats.copy(q.kam.position); mal.set(katt.plats.x, katt.plats.y, katt.plats.z)
     if (!flyger && i % 15 === 0) { prov++; over += plats.y - hojd(mal.x, mal.z); const l = Math.hypot(plats.x - mal.x, plats.z - mal.z); nara = Math.min(nara, l); langt = Math.max(langt, l); if (g.fri(mal.x, mal.y, mal.z, plats.x, plats.y, plats.z) < 1) dolda++ }
   }
