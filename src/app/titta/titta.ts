@@ -61,7 +61,7 @@ export class Titta implements Upplevelse {
   #tur = tur('hela')
   #folj: Foljare | null = null
   #smyg: Smyg | null = null
-  /** Ett klipp till nästa tagning är på väg. */
+  /** Ett klipp till nästa händelse är på väg, för den som bett om lugn. Annars flyger kameran dit. */
   #klipper = false
   #klippaus = 0
   /** Den som ska följas men inte syns än: tomten är på väg. */
@@ -135,7 +135,7 @@ export class Titta implements Upplevelse {
     this.#vy = vy
     this.#hus = hus
     this.#byt(this.#vyLaget())
-    if (this.#smyg && this.#v.liv) { this.#flykt = null; return } // klipper dit direkt
+    if (this.#smyg && this.#v.liv) { this.#flykt = null; return } // letar själv upp det som händer
     this.#flyg(plats(vy, hus, this.#v.lage, this.#k.aspect))
   }
 
@@ -228,6 +228,8 @@ export class Titta implements Upplevelse {
       const nu = this.#hitta(this.#folj.vem.id)
       if (!nu?.finns()) { this.#slappFoljd(); this.#byt('fri') } else this.#folj.vem = nu
     }
+    // Nissarna gömmer sig inte för en kamera som följer en av dem
+    this.#v.liv?.foljer?.(this.#folj?.vem.id ?? this.#smyg?.vem?.id ?? null)
     const f = this.#flykt
     if (f && this.#folj) this.#folj.landning(f.b.fran, f.b.mot, dt)
     if (f) {
@@ -281,6 +283,7 @@ export class Titta implements Upplevelse {
 
   stoppa() {
     this.#byte++
+    this.#v.liv?.foljer?.(null)
     for (const { sen } of this.#slapp.values()) clearTimeout(sen)
     this.#av.abort()
     this.#styr.dispose()
@@ -361,22 +364,22 @@ export class Titta implements Upplevelse {
     this.#k.lookAt(this.#styr.target)
   }
 
-  /** Kameran som letar upp det som händer. Klippen tonas över. */
+  /** Kameran som letar upp det som händer och flyger dit. */
   #smyga(g: Smyg, alla: readonly Foljbar[], dt: number) {
     const k = this.#k, mot = this.#styr.target
     this.#klippaus -= dt
-    if (this.#klipper || (g.vem && !g.stega(dt, alla, k.position, mot)) || this.#klippaus > 0) return
-    const t = g.nasta(alla, k.aspect)
-    if (!t) { this.#klippaus = 2; return }
+    if (this.#klipper || (g.vem && !g.stega(dt, alla, k, mot)) || this.#klippaus > 0) return
+    const vem = g.nasta(alla, k)
+    if (!vem) { this.#klippaus = 2; return }
+    if (!this.#lugn.matches) return this.val.hander?.(vem)
     this.#klipper = true
     void this.#v.overtona(() => {
       this.#klipper = false
       if (this.#smyg !== g) return
-      k.fov = t.fov
-      k.updateProjectionMatrix()
-      g.stega(0, alla, k.position, mot)
+      g.framme()
+      g.stega(0, alla, k, mot)
       k.lookAt(mot)
-      this.val.hander?.(t.vem)
+      this.val.hander?.(vem)
     }, 0.7).catch(() => { this.#klipper = false })
   }
 

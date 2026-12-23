@@ -9,7 +9,7 @@ import { HINDER, tillHinder, type Hinder } from '../../varld/gata/prylar/hinder'
 import { tillHus66, tillVarld } from '../../varld/plats'
 import { BILAR, HACK, KLOTBUSKE, PLANTERING_68, type Rekt } from '../../varld/tomt'
 import { MATT, takhojd } from '../../varld/hus/matt'
-import type { Vector3 } from 'three/webgpu'
+import { Vector3 } from 'three/webgpu'
 
 const MARGINAL = 0.55
 export const LAGST = 0.55
@@ -65,6 +65,35 @@ function tillKontur(k: [number, number][], x: number, z: number) {
     minst = Math.min(minst, tillLinje(ax, az, bx, bz, x, z))
   }
   return inne ? 0 : minst
+}
+
+// För kameran i "Livet på gatan", som hänger snett ovanför och flyger mellan husen --------------------
+const HUS66RUTA: Rekt = { x0: -g.bredd, x1: MATT.bredd, z0: -15.2, z1: MATT.utbygg.djup }
+const P = new Vector3()
+const TRADEN = [...TOMTER, GEMENSAMT].flatMap((t) => t.trad)
+/** Står punkten under eller tätt intill ett tak eller en vägg? */
+export function underTak(p: Vector3, marginal: number) {
+  const over = p.y - hojd(p.x, p.z)
+  if (over < 8.5) {
+    const q = tillHus66(p)
+    if (avstand(HUS66RUTA, q.x, q.z) < marginal) for (const { r, h } of HUS) if (avstand(r, q.x, q.z) < marginal && over < h(klam(q.x, r.x0, r.x1), klam(q.z, r.z0, r.z1)) + marginal) return true
+  }
+  return HUSEN.some((b) => over < b.h && avstand(b.r, p.x, p.z) < marginal && tillKontur(b.k, p.x, p.z) < marginal)
+}
+/** Står punkten bland grenarna i ett träd? Under kronan på ett högt träd är det fritt. */
+export const iKrona = (x: number, y: number, z: number) => TRADEN.some((t) => {
+  if (Math.abs(t.x - x) > t.kronradie + 0.4 || Math.hypot(t.x - x, t.z - z) > t.kronradie + 0.4) return false
+  const over = y - hojd(x, z)
+  return over > t.hojd * (t.slag === 'tuja' ? 0 : 0.3) - 0.3 && over < t.hojd + 0.4
+})
+/** Så högt över marken måste man vara för att flyga fritt här, meter. */
+export function friHojd(x: number, z: number) {
+  let over = 1.5
+  for (const b of HUSEN) if (b.h > over && avstand(b.r, x, z) < 0.8 && tillKontur(b.k, x, z) < 0.8) over = b.h
+  const q = tillHus66(P.set(x, 0, z))
+  if (avstand(HUS66RUTA, q.x, q.z) < 0.8) over = Math.max(over, 8.1)
+  for (const t of TRADEN) if (t.hojd > over && Math.hypot(t.x - x, t.z - z) < t.kronradie + 0.6) over = t.hojd + 0.6
+  return over
 }
 
 export function begransaMal(p: Vector3) {

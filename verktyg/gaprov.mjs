@@ -6,7 +6,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..'), lage = process.argv[2] ?? 'dag'
-const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } })
+const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: `${rot}/node_modules/.vite-prov` })
 const { Gang, narmasteGata, traffa } = await server.ssrLoadModule('/src/app/titta/ga.ts'), { Vector3, PerspectiveCamera } = await server.ssrLoadModule('three/webgpu')
 const karta = JSON.parse(readFileSync(resolve(rot, 'data/gatukarta.json'), 'utf8')), k = new PerspectiveCamera(), g = new Gang(), fel = []
 const inne = (f, x, z) => { let i = false; for (let a = 0, b = f.length - 1; a < f.length; b = a++) if (f[a][1] > z !== f[b][1] > z && x < ((f[b][0] - f[a][0]) * (z - f[a][1])) / (f[b][1] - f[a][1]) + f[a][0]) i = !i; return i }
@@ -157,10 +157,20 @@ ok(sma < 6, `vid ${sma} hus går det inte att klicka sig bort från dörren`)
   // Försvinner den stannar kameran, och "Livet på gatan" letar upp den igen
   katt.syns = false; q.kor(0.2); ok(q.lag.at(-1) === 'fri', `läget är ${q.lag.at(-1)} när den som följs försvinner`)
   katt.syns = true; q.t.gaTill('livet'); q.kor(1)
-  let dolda = 0, prov = 0, klipp = 0; const plats = q.kam.position.clone()
-  for (let i = 0; i < 30 * 120; i++) { ga(dt); q.t.uppdatera(dt); if (plats.distanceTo(q.kam.position) > 1) klipp++; plats.copy(q.kam.position); mal.set(katt.plats.x, katt.plats.y, katt.plats.z); if (i % 15 === 0) { prov++; if (g.fri(mal.x, mal.y, mal.z, plats.x, plats.y, plats.z) < 1) dolda++ } }
-  if (process.env.VISA) console.log(`livet: ${klipp} klipp på två minuter, dold ${dolda} av ${prov}`)
-  ok(klipp > 3 && klipp < 20 && dolda < prov * 0.12, `livet på gatan: ${klipp} klipp på två minuter, dold ${dolda} av ${prov} gånger`)
+  // Kameran flyger dit, hänger ungefär tre meter ovanför och följer med. Den som visas ska synas, och bilden får inte rycka
+  let dolda = 0, prov = 0, stopp = 0, flygande = 0, ryck = 0, over = 0, nara = 9, langt = 0, fartFor = 0; const plats = q.kam.position.clone()
+  for (let i = 0; i < 30 * 120; i++) {
+    ga(dt); q.t.uppdatera(dt)
+    const fart = plats.distanceTo(q.kam.position) / dt, flyger = fart > 6
+    if (flyger && !flygande) stopp++
+    flygande = flyger ? flygande + 1 : 0
+    ryck = Math.max(ryck, Math.abs(fart - fartFor)); fartFor = fart
+    plats.copy(q.kam.position); mal.set(katt.plats.x, katt.plats.y, katt.plats.z)
+    if (!flyger && i % 15 === 0) { prov++; over += plats.y - hojd(mal.x, mal.z); const l = Math.hypot(plats.x - mal.x, plats.z - mal.z); nara = Math.min(nara, l); langt = Math.max(langt, l); if (g.fri(mal.x, mal.y, mal.z, plats.x, plats.y, plats.z) < 1) dolda++ }
+  }
+  const livet = `livet på gatan: ${stopp} flygningar på två minuter, dold ${dolda} av ${prov} gånger, i snitt ${(over / prov).toFixed(1)} m över och ${nara.toFixed(1)}-${langt.toFixed(1)} m bort, största ryck ${ryck.toFixed(1)} m/s på en bild`
+  if (process.env.VISA) console.log(livet)
+  ok(stopp > 1 && stopp < 20 && dolda < prov * 0.12 && over / prov > 2.6 && over / prov < 4 && nara > 2 && langt < 10 && ryck < 9, livet)
   q.t.stoppa()
 }
 console.log(`${lage}: ${vaggar.length} väggar, ${stolpar.length} stolpar och ${husytor.length} slutna rum räknades på ${rakna.toFixed(0)} ms (allt ${laddtid.toFixed(0)} ms). ${start} promenader, ${steg} steg, ${tidSteg.toFixed(3)} ms per steg, i snitt ${(sum / start).toFixed(0)} m, kortast ${minst.toFixed(1)} m.`)

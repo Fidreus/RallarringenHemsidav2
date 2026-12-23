@@ -61,7 +61,7 @@ async function oppna({ vag = '', dag, ...o }) {
 }
 const matt = (s) => s.evaluate(() => {
   const r = (e) => { const b = e?.getBoundingClientRect(); return b && b.width ? [b.left, b.top, b.right, b.bottom] : null }
-  const rutor = Object.fromEntries(['.bild', '.rad', '.guide', '.guide-knapp', '.kors', '.bygger', '.karta', '.foljlista', '.handelse'].map((q) => [q, r(document.querySelector(q))]))
+  const rutor = Object.fromEntries(['.bild', '.rad', '.guide', '.guide-knapp', '.kors', '.bygger', '.karta', '.foljlista'].map((q) => [q, r(document.querySelector(q))]))
   const text = (e) => (e.ariaLabel || e.textContent).trim().slice(0, 24)
   return {
     rutor,
@@ -74,7 +74,7 @@ const matt = (s) => s.evaluate(() => {
 const krockar = (a, b) => a && b && Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1
 async function granska(s, namn) {
   const m = await matt(s), q = m.rutor
-  for (const [a, b] of [['.guide', '.kors'], ['.guide-knapp', '.kors'], ['.guide', '.bygger'], ['.guide-knapp', '.bygger'], ['.kors', '.bygger'], ['.guide', '.rad'], ['.kors', '.rad'], ['.foljlista', '.guide'], ['.foljlista', '.guide-knapp'], ['.foljlista', '.rad'], ['.handelse', '.guide'], ['.handelse', '.guide-knapp'], ['.handelse', '.foljlista'], ['.handelse', '.rad']]) ok(!krockar(q[a], q[b]), `${namn}: ${a} ligger på ${b}`)
+  for (const [a, b] of [['.guide', '.kors'], ['.guide-knapp', '.kors'], ['.guide', '.bygger'], ['.guide-knapp', '.bygger'], ['.kors', '.bygger'], ['.guide', '.rad'], ['.kors', '.rad'], ['.foljlista', '.guide'], ['.foljlista', '.guide-knapp'], ['.foljlista', '.rad']]) ok(!krockar(q[a], q[b]), `${namn}: ${a} ligger på ${b}`)
   for (const [vad, l] of Object.entries({ 'för låg': m.sma, kapad: m.kapat, 'utanför skärmen': m.ute })) ok(!l.length, `${namn}: ${vad}: ${l.join(', ')}`)
   await s.screenshot({ path: `${mapp}/${namn.replaceAll(' ', '-')}.png` })
 }
@@ -83,6 +83,7 @@ const fokus = (s) => s.evaluate(() => document.activeElement?.ariaLabel || docum
 
 if (gor('rutor')) for (const [w, h, finger] of [[1920, 1080, 0], [1440, 900, 0], [1280, 720, 0], [1024, 768, 0], [844, 390, 1], [667, 375, 1], [390, 844, 1], [360, 640, 1], [320, 568, 1]]) {
   const s = await oppna({ viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h}`, tryck = (namn) => s.getByRole('button', { name: namn })[finger ? 'tap' : 'click']()
+  await tryck('Så styr du'); await s.waitForTimeout(100) // under julen öppnas guiden inte av sig själv
   await granska(s, `${n} titta`)
   await tryck('Gå på gatan'); await s.waitForTimeout(400)
   await granska(s, `${n} går`)
@@ -94,7 +95,9 @@ if (gor('rutor')) for (const [w, h, finger] of [[1920, 1080, 0], [1440, 900, 0],
   await s.evaluate(() => document.querySelector('.bild > p.bygger:last-child')?.remove())
   if (await s.getByRole('button', { name: 'Sluta gå' }).isVisible()) await tryck('Sluta gå')
   await tryck('Livet på gatan'); await s.waitForTimeout(1500)
-  ok((await s.locator('.handelse').textContent()).length > 4, `${n}: ingen mening om det som händer`)
+  // Ingen text i bilden, men skärmläsaren får veta vad som händer
+  ok((await s.locator('[data-handelse]').textContent()).length > 4, `${n}: ingen mening om det som händer`)
+  ok(await s.evaluate(() => !document.querySelector('.hjalp') && document.querySelector('[data-handelse]').getBoundingClientRect().width <= 1), `${n}: text i bilden i Livet på gatan`)
   await granska(s, `${n} livet`)
   await tryck('Följ någon'); await s.waitForTimeout(300)
   await granska(s, `${n} lista`)
@@ -104,6 +107,7 @@ if (gor('rutor')) for (const [w, h, finger] of [[1920, 1080, 0], [1440, 900, 0],
 }
 if (gor('rutor')) {
   const s = await oppna({ viewport: { width: 1280, height: 720 } })
+  await s.getByRole('button', { name: 'Så styr du' }).click()
   await s.getByRole('button', { name: 'Stäng guiden' }).focus(); await s.keyboard.press('Enter'); await s.waitForTimeout(80)
   ok((await fokus(s)) === 'Så styr du', 'fokus försvinner när guiden stängs')
   await s.keyboard.press('Enter'); await s.waitForTimeout(80)
@@ -134,9 +138,9 @@ if (gor('start')) await Promise.all([
   const s = await oppna({ vag, dag, viewport: { width: 1280, height: 720 } }), vy = () => s.evaluate(() => document.querySelector('.vyer [aria-pressed=true]')?.textContent)
   ok(n.startsWith('jul, rört') || (await vy()) === 'Hela gatan', `${n}: börjar inte över hela gatan utan med ${await vy()}`)
   await gor?.(s)
-  await s.waitForTimeout(10500)
+  await s.waitForTimeout(6500)
   ok((await vy()) === vantat, `start ${n}: ${await vy()} i stället för ${vantat}`)
-  if (vantat === 'Livet på gatan') ok(!new URL(s.url()).search && (await s.locator('.handelse').textContent()).length > 4, `start ${n}: adressen blev ${s.url()}`)
+  if (vantat === 'Livet på gatan') ok(!new URL(s.url()).search && (await s.locator('[data-handelse]').textContent()).length > 4, `start ${n}: adressen blev ${s.url()}`)
   if (n === 'jul, klickat Hela gatan') ok(new URL(s.url()).search === '?vy=hela', `start ${n}: adressen blev ${s.url()}`)
   await s.context().close()
 }))

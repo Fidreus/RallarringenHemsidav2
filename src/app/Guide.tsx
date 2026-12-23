@@ -1,7 +1,8 @@
 /** Knappguiden nere i bilden: så här tittar och går man. Den visas en gång per sätt att röra sig och går att öppna igen. När man går finns också tangenterna att trycka på. */
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { adress } from './adress'
 import { las, useLager } from './lager'
-import { gaPaGatan, tryck } from './styr'
+import { gaPaGatan, stannaKvar, tryck } from './styr'
 import type { Knapp } from './titta/titta'
 
 const MINNE = 'rallarringen-guide'
@@ -43,7 +44,9 @@ function Kors() {
 
 export function Guide({ gomd }: { gomd: boolean }) {
   const laget = useLager((s) => s.laget), del = laget === 'gar' ? 'ga' : 'titta'
-  const [oppen, sattOppen] = useState(() => !sedda().includes(del)), [finger, sattFinger] = useState(() => matchMedia('(pointer: coarse)').matches)
+  // "Livet på gatan" visas utan text i bilden. Guiden kommer när besökaren tar över, och öppnas inte heller av sig själv strax innan
+  const livet = useLager((s) => s.laget === 'tur' && s.vy === 'livet'), tyst = useLager((s) => s.laget === 'tur' && adress.livsstart) || livet, sjalv = () => !tyst && !sedda().includes(del)
+  const [oppen, sattOppen] = useState(sjalv), [finger, sattFinger] = useState(() => matchMedia('(pointer: coarse)').matches)
 
   // Fokus följer med när guiden byts mot knappen och tillbaka
   const rot = useRef<HTMLDivElement>(null), flytta = useRef(false)
@@ -54,7 +57,7 @@ export function Guide({ gomd }: { gomd: boolean }) {
     m.addEventListener('change', byt)
     return () => m.removeEventListener('change', byt)
   }, [])
-  useEffect(() => sattOppen(!sedda().includes(del)), [del])
+  useEffect(() => sattOppen(sjalv()), [del, tyst])
   // Guiden stänger sig själv en stund efter att man kommit igång
   useEffect(() => {
     if (!oppen || laget === 'tur' || sedda().includes(del)) return
@@ -68,7 +71,7 @@ export function Guide({ gomd }: { gomd: boolean }) {
   }, [])
   const stang = () => { minns(del); flytta.current = true; sattOppen(false) }
 
-  if (gomd) return null
+  if (gomd || livet) return null
   return (
     <div ref={rot} className="hjalp" data-del={del}>
       {del === 'ga' && <Kors />}
@@ -101,7 +104,7 @@ export function Guide({ gomd }: { gomd: boolean }) {
             </>)}
           </ul>
         </section>
-      ) : <button type="button" className="knapp guide-knapp" onClick={() => { flytta.current = true; sattOppen(true) }}>Så styr du</button>}
+      ) : <button type="button" className="knapp guide-knapp" onClick={() => { stannaKvar(); flytta.current = true; sattOppen(true) }}>Så styr du</button>}
     </div>
   )
 }

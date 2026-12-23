@@ -95,7 +95,7 @@ export function App() {
         {karta && fas === 'klar' && <Gatukarta valt={hus} valj={(nr) => { valjHus(nr); if (smal()) sattKarta(false) }} stang={() => sattKarta(false)} />}
         {!spelar && fas === 'klar' && adress.ui && <Guide gomd={karta || (lista && smal())} />}
         {lista && !spelar && fas === 'klar' && <Foljlista stang={() => sattLista(false)} />}
-        {handelse && !lista && !spelar && fas === 'klar' && adress.ui && <p className="handelse">{handelse}</p>}
+        {handelse && !lista && !spelar && fas === 'klar' && adress.ui && <p className="dold" data-handelse>{handelse}</p>}
         <div className="vantan" data-klar={fas === 'klar' || undefined} aria-hidden={fas === 'klar'}>
           <div className="vantan-inne">
             <Ritning andel={fel ? 1 : 0.13 + 0.87 * andel} />

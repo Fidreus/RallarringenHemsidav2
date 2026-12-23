@@ -79,6 +79,9 @@ let klocka = 0
 /** När den första titten över gatan är slut och kameran letar upp det som händer. 0 = inte alls. Den som vill ha lugnt på skärmen slipper. */
 let livsstart = 0
 
+/** Den som öppnar guiden under den första titten över gatan får läsa klart. */
+export const stannaKvar = () => { livsstart = 0 }
+
 export function folj(id: FoljId) {
   satt({ vy: null, hus: null })
   titta?.folj(id)
@@ -125,7 +128,7 @@ export async function starta(el: HTMLElement) {
     // Användaren kan ha bytt läge medan allt laddades.
     if (las().lage !== s.lage) void valjLage(las().lage)
     if (las().vy !== s.vy || las().hus !== s.hus) titta.gaTill(las().vy, las().hus)
-    if (adress.livsstart && nr === 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) livsstart = Date.now() + 8000
+    if (adress.livsstart && nr === 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) { livsstart = Date.now() + 5000; window.setTimeout(kollaLivet, 5030) }
     clearInterval(klocka)
     klocka = window.setInterval(kollaLivet, 700)
     kollaLivet()

@@ -1,25 +1,56 @@
 /**
- * "Livet på gatan": en diskret kamera som letar upp det som händer. Den står still en bit bort, som en granne vid häcken, följer med blicken
- * och byter plats när det händer något roligare, när något skymmer eller när den sett klart.
+ * "Livet på gatan": en kamera som letar upp det som händer. Den flyger snabbt dit, stannar ungefär tre meter snett ovanför så att man ser var på gatan
+ * det är, och hänger med om den som visas rör sig. Sedan vidare till nästa, eller tidigare om något skymmer eller det händer något roligare.
  */
-import { MathUtils, Vector3 } from 'three/webgpu'
+import { MathUtils, Vector3, type PerspectiveCamera } from 'three/webgpu'
 import { hojd } from '../../varld/gata/hojd'
 import type { Foljbar } from '../../varld/liv/typer'
 import { narmasteGata, type Gang } from './ga'
+import { friHojd, iKrona, underTak } from './hinder'
 
-/** Sekunder: kortaste och längsta tagning, och hur länge något får skymma. */
-const KORTAST = 8, LANGST = [15, 24] as const, SKYMD = 1.3
-const RIKTNINGAR = 18
+/** Sekunder: kortaste och längsta stopp, och hur länge något får skymma. */
+const KORTAST = 7, LANGST = [11, 18] as const, SKYMD = 1.2
+/** Så långt ovanför den som visas hänger kameran, meter. */
+const OVAN = 2.7
+/** Och så långt bort, längs marken. */
+const BORT: Record<Foljbar['id'], number> = { sigge: 5, katt14: 5, vegas: 5.2, nisse: 5.6, skottare: 7.5, ladcykel: 7, v70: 9.5, traktor: 11.5, tomte: 16 }
+const RIKTNINGAR = 20
 /** Halva längden på det som är stort nog att skymma, meter. */
 const LANGD: Partial<Record<Foljbar['id'], number>> = { v70: 2.4, traktor: 3.6, ladcykel: 1.2 }
+/** Den som visas ligger så långt under bildens mitt, som del av bildvinkeln. Ovanför syns gatan och husen. */
+const UNDER = 0.2
+/** Så långt från gatan som tomten är värd att flyga till. */
+const TOMTEN = 150
 
-export interface Tagning { vem: Foljbar; fran: Vector3; fov: number }
+const varv = (v: number) => Math.atan2(Math.sin(v), Math.cos(v))
+const mjuk = (t: number) => t * t * t * (t * (6 * t - 15) + 10)
+/** Lyftet under åkningen, 0 till 1 och tillbaka. Det börjar före farten framåt och landar mjukt. */
+const hopp = (t: number) => Math.sin(Math.PI * t * t * (3 - 2 * t))
+/** Kritiskt dämpad fjäder: mjuk start, mjukt stopp och inget efterspel. */
+function fjader(nu: number, mal: number, fart: number, tid: number, dt: number): [number, number] {
+  const w = 2 / tid, e = Math.exp(-w * dt), d = nu - mal, t = (fart + w * d) * dt
+  return [mal + (d + t) * e, (fart - w * t) * e]
+}
 
 export class Smyg {
   vem: Foljbar | null = null
-  #fran = new Vector3()
-  #mot = new Vector3()
-  #tmp = new Vector3()
+  /** Kamerans riktning från den som visas, avstånd längs marken och höjd över den. */
+  #v = 0
+  /** Riktningen just nu: den svänger mjukt till #v. */
+  #vnu = 0
+  #vfart = 0
+  #r = 5
+  #h = 3
+  /** Punkten kameran hänger över. Den följer efter när den som visas gått en bit. */
+  #ankar = new Vector3()
+  #fart = new Vector3()
+  #mal = new Vector3()
+  #ser2 = new Vector3()
+  /** Åkningen: var den började, åt vilket håll kameran såg, och hur långt den kommit. */
+  #a = { fran: new Vector3(), yaw: 0, lut: 0, fov: 45, langd: 6, /** Så mycket vrids kameran, åt det håll som är kortast. */ vrid: 0 }
+  #u = 1
+  #sek = 1
+  #lyft = 0
   #t = 0
   #slut = 0
   #skymd = 0
@@ -29,82 +60,149 @@ export class Smyg {
   #tid = 0
   constructor(private gang: Gang) {}
 
+  get flyger() { return this.#u < 1 }
+
   #intresse = (f: Foljbar) => f.intresse?.() ?? 0.4
   /** Fri sikt förbi hus, häckar, granar och de andra bilarna på gatan? */
   #ser(alla: readonly Foljbar[], f: Foljbar, px: number, py: number, pz: number, x: number, y: number, z: number) {
     if (this.gang.fri(px, py, pz, x, y, z, true) < 1) return false
-    for (const { finns, id, plats: b } of alla) {
-      if (id === f.id || !(id in LANGD) || !finns()) continue
-      const s = Math.sin(b.yaw), c = Math.cos(b.yaw), n = Math.ceil(Math.hypot(x - px, z - pz) / 0.5)
-      for (let i = 1; i <= n; i++) { const u = i / n, dx = px + (x - px) * u - b.x, dz = pz + (z - pz) * u - b.z; if (Math.abs(dx * s + dz * c) < LANGD[id]! + 0.3 && Math.abs(dx * c - dz * s) < 1.3) return false }
+    for (const annan of alla) {
+      const { id, hojd: hog } = annan
+      if (id === f.id || !(id in LANGD) || !annan.finns()) continue
+      const b = annan.plats, s = Math.sin(b.yaw), c = Math.cos(b.yaw), n = Math.ceil(Math.hypot(x - px, z - pz) / 0.5), topp = hojd(b.x, b.z) + hog + 0.2
+      for (let i = 1; i <= n; i++) { const u = i / n, dx = px + (x - px) * u - b.x, dz = pz + (z - pz) * u - b.z; if (py + (y - py) * u < topp && Math.abs(dx * s + dz * c) < LANGD[id]! + 0.3 && Math.abs(dx * c - dz * s) < 1.3) return false }
     }
     return true
   }
+  /** Högt över marken finns inget som skymmer. */
+  #iLuften = (f: Foljbar) => f.id === 'tomte'
+  #ut(f: Foljbar, v: number, r: number, h: number, ut: Vector3, fran: { x: number; y: number; z: number } = f.plats) {
+    ut.set(fran.x + Math.sin(v) * r, fran.y + h, fran.z + Math.cos(v) * r)
+    ut.y = Math.max(ut.y, hojd(ut.x, ut.z) + 1.6)
+    return ut
+  }
+  /** Får kameran hänga här, och syns den som visas därifrån? */
+  #duger(alla: readonly Foljbar[], f: Foljbar, p: Vector3) {
+    if (this.#iLuften(f)) return true
+    return !underTak(p, 0.7) && !iKrona(p.x, p.y, p.z) && this.#ser(alla, f, f.plats.x, f.plats.y, f.plats.z, p.x, p.y, p.z)
+  }
+
   /** Vem som är roligast att titta på nu. Den som nyss visats får vänta. */
   #valj(alla: readonly Foljbar[]) {
     let bast: Foljbar | null = null, poang = -1
     for (const f of alla) {
-      if (!f.finns()) continue
+      if (!f.finns() || (f.id === 'tomte' && Math.hypot(f.plats.x + 20, f.plats.z + 10) > TOMTEN)) continue
       const sedan = this.#tid - (this.#sett.get(f.id) ?? -200), p = this.#intresse(f) * MathUtils.smoothstep(sedan, 4, 70) + Math.random() * 0.12
       if (p > poang) { poang = p; bast = f }
     }
     return bast
   }
 
-  /** Letar en plats med fri sikt. null = ingen syns från någonstans just nu. */
-  nasta(alla: readonly Foljbar[], form: number): Tagning | null {
+  /** Väljer vem som ska visas härnäst och börjar åka dit från där kameran är. null = ingen syns från någonstans just nu. */
+  nasta(alla: readonly Foljbar[], k: PerspectiveCamera): Foljbar | null {
     for (let forsok = 0; forsok < 4; forsok++) {
       const f = this.#valj(alla)
       if (!f) return null
       this.#sett.set(f.id, this.#tid)
-      const p = f.plats, luft = p.y - hojd(p.x, p.z) > 8, matt = MathUtils.clamp(f.hojd, 0.35, 2.4), r0 = luft ? 34 : 6.5 + matt * 3, r1 = luft ? 58 : 11 + matt * 4.5, fx = Math.sin(p.yaw), fz = Math.cos(p.yaw)
+      const p = f.plats, fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), gata = narmasteGata(p.x, p.z).yaw, bas = BORT[f.id] * (k.aspect < 1 ? 1.1 : 1), h = f.hojd / 2 + OVAN, c = this.#mal
+      const start = Math.random() * 2 * Math.PI, yaw = Math.atan2(k.getWorldDirection(c).x, c.z)
       let bast = -Infinity
-      const start = Math.random() * 2 * Math.PI
-      for (let i = 0; i < RIKTNINGAR; i++) for (const andel of [0.15, 0.6, 1]) for (const h of [1.75, 3.4]) {
-        const v = start + (i / RIKTNINGAR) * 2 * Math.PI, r = r0 + (r1 - r0) * andel, x = p.x + Math.sin(v) * r, z = p.z + Math.cos(v) * r
-        if (!this.gang.ledig(x, z)) continue
-        const y = hojd(x, z) + h
-        if (!this.#ser(alla, f, p.x, p.y, p.z, x, y, z)) continue
-        // Helst fri sikt också dit den är på väg, snett framifrån, lågt, och inte mitt på gatan
-        const fram = this.gang.fri(p.x + fx * 5, p.y, p.z + fz * 5, x, y, z, true), g = narmasteGata(x, z), vinkel = Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - 0.55)
-        const s = fram * 1.2 - vinkel * 0.5 - (h > 2 ? 0.25 : 0) - (Math.hypot(g.x - x, g.z - z) < 2.6 ? 0.6 : 0) + Math.random() * 0.35
-        if (s > bast) { bast = s; this.#fran.set(x, y, z) }
+      for (let i = 0; i < RIKTNINGAR; i++) for (const [r, hh] of [[bas, h], [bas * 1.25, h + 0.4], [bas * 0.8, h]]) {
+        const v = start + (i / RIKTNINGAR) * 2 * Math.PI
+        if (!this.#duger(alla, f, this.#ut(f, v, r, hh, c))) continue
+        // Helst snett framifrån, med gatan i bakgrunden, fri sikt dit den är på väg, och utan att behöva vända sig om mitt i åkningen
+        const fram = this.#iLuften(f) ? 1 : this.gang.fri(p.x + fx * 4, p.y, p.z + fz * 4, c.x, c.y, c.z, true)
+        const s = fram * 0.9 - Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - 0.5) * 0.4 + Math.abs(Math.cos(v - gata)) * 0.45 - Math.abs(r - bas) * (r < bas ? 0.3 : 0.05) - Math.hypot(c.x - k.position.x, c.z - k.position.z) * 0.004 - Math.abs(varv(v + Math.PI - yaw)) * 0.12 + Math.random() * 0.3
+        if (s > bast) { bast = s; this.#v = v; this.#r = r; this.#h = hh }
       }
       if (bast === -Infinity) continue
       this.vem = f
       this.#t = this.#skymd = 0
+      this.#kolla = 0.25
       this.#slut = LANGST[0] + Math.random() * (LANGST[1] - LANGST[0])
-      this.#mot.set(p.x, p.y, p.z)
-      return { vem: f, fran: this.#fran, fov: this.#fov(form) }
+      this.#ankar.set(p.x, p.y, p.z)
+      this.#fart.set(0, 0, 0)
+      this.#vnu = this.#v
+      this.#vfart = 0
+      this.#ser2.copy(this.#ankar)
+      this.#avfard(k)
+      return f
     }
     return null
   }
-  /** Teleobjektiv: den som visas fyller ungefär en femtedel av bildens höjd. */
-  #fov(form: number) {
-    const f = this.vem!, r = this.#fran.distanceTo(this.#mot), hog = MathUtils.clamp(f.hojd * 4 + 0.9, 2.2, 9) * (f.id === 'tomte' ? 2.4 : 1)
-    return MathUtils.clamp(MathUtils.radToDeg(2 * Math.atan(hog / 2 / r)) * (form < 1 ? 1.35 : 1), 11, 40)
+  /** Sparar var åkningen börjar och räknar ut hur högt den måste gå för att klara tak och träd på vägen. */
+  #avfard(k: PerspectiveCamera) {
+    const a = this.#a, d = k.getWorldDirection(this.#mal)
+    a.fran.copy(k.position)
+    a.yaw = Math.atan2(d.x, d.z); a.lut = Math.asin(MathUtils.clamp(d.y, -1, 1)); a.fov = k.fov
+    const b = this.#ut(this.vem!, this.#v, this.#r, this.#h, this.#mal), vag = Math.hypot(b.x - a.fran.x, b.z - a.fran.z), N = 28, krav: number[] = []
+    for (let i = 1; i < N; i++) { const u = mjuk(i / N), x = MathUtils.lerp(a.fran.x, b.x, u), z = MathUtils.lerp(a.fran.z, b.z, u); krav.push(hojd(x, z) + friHojd(x, z) - MathUtils.lerp(a.fran.y, b.y, u)) }
+    let minst = Infinity
+    for (let l = vag < 9 ? 0 : Math.min(5, vag * 0.1); l < 27; l += 1.5) {
+      const kostnad = krav.reduce((s, m, i) => s + (hopp((i + 1) / N) * l < m ? 6 : 0), l)
+      if (kostnad < minst) { minst = kostnad; this.#lyft = l }
+    }
+    a.langd = Math.max(4, this.#r)
+    this.#u = 0
+    a.vrid = varv(this.#v + Math.PI - a.yaw)
+    this.#sek = MathUtils.clamp(0.75 + 0.155 * Math.sqrt(vag + 1.5 * this.#lyft) + 0.2 * Math.abs(a.vrid), 0.9, 3.4)
   }
+  /** Hoppar över åkningen, för den som bett om lugn. */
+  framme() { this.#u = 1 }
 
-  /** Ställer kameran för bilden. true = dags för en ny tagning. */
-  stega(dt: number, alla: readonly Foljbar[], fran: Vector3, mot: Vector3) {
-    this.#tid += dt; this.#t += dt
+  #fov = (k: PerspectiveCamera) => (k.aspect < 1 ? 60 : 46)
+
+  /** Ställer kameran för bilden. `mot` blir punkten den ser på. true = dags för någon annan. */
+  stega(dt: number, alla: readonly Foljbar[], k: PerspectiveCamera, mot: Vector3): boolean {
+    this.#tid += dt
     const f = alla.find((q) => q.id === this.vem?.id)
     if (!f?.finns()) return true
     this.vem = f
-    const p = f.plats, langt = this.#tmp.set(p.x, p.y, p.z).distanceTo(this.#fran)
-    this.#mot.lerp(this.#tmp, 1 - Math.exp(-dt * 2.6))
-    // Den som filmar andas
-    fran.copy(this.#fran)
-    fran.x += Math.sin(this.#t * 0.31) * 0.06; fran.y += Math.sin(this.#t * 0.83) * 0.012
-    mot.copy(this.#mot)
-    mot.y += Math.sin(this.#t * 0.57 + 1) * 0.0012 * langt
+    const p = f.plats, luft = this.#iLuften(f), a = this.#a, fov = this.#fov(k)
+    // Kameran hänger still så länge den som visas håller sig i närheten, och åker mjukt efter när den går iväg
+    const dx = p.x - this.#ankar.x, dz = p.z - this.#ankar.z, bort = Math.hypot(dx, dz), slack = luft || this.#u < 1 ? 0 : this.#r * 0.16, drag = this.#skymd ? 0 : Math.max(0, bort - slack) / (bort || 1), tid = luft ? 0.25 : 0.42
+    ;[this.#ankar.x, this.#fart.x] = fjader(this.#ankar.x, this.#ankar.x + dx * drag, this.#fart.x, tid, dt)
+    ;[this.#ankar.z, this.#fart.z] = fjader(this.#ankar.z, this.#ankar.z + dz * drag, this.#fart.z, tid, dt)
+    ;[this.#ankar.y, this.#fart.y] = fjader(this.#ankar.y, p.y, this.#fart.y, 0.7, dt)
+    ;[this.#vnu, this.#vfart] = fjader(this.#vnu, this.#v, this.#vfart, 0.7, dt)
+    const hem = this.#ut(f, this.#vnu, this.#r, this.#h, this.#mal, this.#ankar)
+    if (this.#u < 1) {
+      this.#u = Math.min(1, this.#u + dt / this.#sek)
+      const u = mjuk(this.#u)
+      k.position.lerpVectors(a.fran, hem, u)
+      k.position.y += this.#lyft * hopp(this.#u)
+    } else {
+      this.#t += dt
+      k.position.copy(hem)
+      k.position.x += Math.sin(this.#t * 0.31) * 0.05; k.position.y += Math.sin(this.#t * 0.83) * 0.02 // den svävar
+    }
+    this.#ser2.lerp(mot.set(p.x, p.y, p.z), 1 - Math.exp(-dt * (this.#u < 1 ? 12 : luft ? 9 : 4)))
+    // På vägen vrids kameran mot det den kommer att se när den är framme, inte mot det den flyger förbi
+    const s = this.#ser2, o = this.#u < 1 ? hem : k.position, vag = Math.max(0.5, Math.hypot(s.x - o.x, s.z - o.z)), u = this.#u < 1 ? mjuk(Math.min(1, this.#u * 1.15)) : 1
+    let yaw = Math.atan2(s.x - o.x, s.z - o.z), lut = Math.atan2(s.y - o.y, vag) + MathUtils.degToRad(fov) * UNDER
+    if (this.#u < 1) { a.vrid += varv(yaw - a.yaw - a.vrid); yaw = a.yaw + a.vrid * u; lut = MathUtils.lerp(a.lut, lut, u) }
+    const l = MathUtils.lerp(a.langd, Math.hypot(vag, s.y - o.y), u)
+    mot.set(k.position.x + Math.sin(yaw) * Math.cos(lut) * l, k.position.y + Math.sin(lut) * l, k.position.z + Math.cos(yaw) * Math.cos(lut) * l)
+    const vinkel = MathUtils.lerp(a.fov, fov, u)
+    if (Math.abs(k.fov - vinkel) > 0.01) { k.fov = vinkel; k.updateProjectionMatrix() }
+    if (this.#u < 1) return false
+
     this.#kolla -= dt
     if (this.#kolla > 0) return false
     this.#kolla = 0.25
-    this.#skymd = !this.#ser(alla, f, p.x, p.y, p.z, fran.x, fran.y, fran.z) ? this.#skymd + 0.25 : 0
-    if (this.#skymd > SKYMD || langt > (f.id === 'tomte' ? 120 : 30)) return true
+    if (!luft) this.#vidare(alla, f, k.position)
+    if (this.#skymd > SKYMD || vag > this.#r * 2 + 4 || (luft && Math.hypot(p.x + 20, p.z + 10) > TOMTEN * 1.3)) return true
     if (this.#t < KORTAST) return false
     const nu = this.#intresse(f)
     return this.#t > this.#slut || (this.#t > KORTAST + 2 && alla.some((q) => q !== f && q.finns() && this.#intresse(q) > nu + 0.35 && this.#tid - (this.#sett.get(q.id) ?? -200) > 30))
+  }
+  /** Är platsen dit kameran är på väg upptagen eller skymd går den runt till närmaste fria sida. Finns ingen står den kvar tills det blivit för länge. */
+  #vidare(alla: readonly Foljbar[], f: Foljbar, nu: Vector3) {
+    const q = new Vector3(), dit = (v: number) => this.#duger(alla, f, this.#ut(f, v, this.#r, this.#h, q)) && this.gang.fri(nu.x, nu.y, nu.z, q.x, q.y, q.z, true) === 1
+    for (let i = 0; i <= 12; i++) {
+      const v = this.#v + ((i + 1) >> 1) * (i % 2 ? 1 : -1) * 0.2
+      if (dit(v)) { this.#v = v; this.#skymd = 0; return }
+    }
+    this.#skymd = this.#ser(alla, f, f.plats.x, f.plats.y, f.plats.z, nu.x, nu.y, nu.z) ? 0.01 : this.#skymd + 0.25
   }
 }
