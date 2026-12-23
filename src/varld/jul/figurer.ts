@@ -13,7 +13,7 @@ const kudde = (x: number, y: number, z: number, rx: number, h: number, rz: numbe
 export function snogubbe(s: Samling, x: number, y: number, z: number, vrid: number) {
   const M = flytt(x, y, z, 0, vrid), r = s.rnd, P = (a: number, b: number, c: number) => v3(a, b, c).applyMatrix4(M)
   const klot: [number, number, number, number][] = [[0, 0.3, 0, 0.385], [0.012, 0.8, 0.006, 0.272], [-0.006, 1.185, 0.012, 0.185]]
-  for (const [a, b, c, R] of klot) s.sno.lagg(new SphereGeometry(R, 30, 22), flytt(0, 0, 0, r() * 0.3, r() * 6).premultiply(new Matrix4().makeScale(1, 0.93, 1)).premultiply(new Matrix4().makeTranslation(a, b, c)).premultiply(M), { farg: 0xffffff })
+  for (const [a, b, c, R] of klot) s.sno.lagg(new SphereGeometry(R, 26, 17), flytt(0, 0, 0, r() * 0.3, r() * 6).premultiply(new Matrix4().makeScale(1, 0.93, 1)).premultiply(new Matrix4().makeTranslation(a, b, c)).premultiply(M), { farg: 0xffffff })
   // Snö som packats runt fötterna och mellan kloten
   for (let k = 0; k < 16; k++) { const a = k * 0.42 + r() * 0.4, d = 0.3 + r() * 0.1, q = 0.07 + r() * 0.08; s.kuddar.push(kudde(x + Math.cos(a) * d, y + 0.012, z + Math.sin(a) * d, q * 1.7, q * 0.55, q, -a + 1.57)) }
   for (const [h, R] of [[0.555, 0.215], [1.018, 0.15]]) for (let k = 0; k < 9; k++) { const a = k * 0.7 + r() * 0.5; s.kuddar.push(kudde(x + Math.cos(a) * R, y + h + (r() - 0.5) * 0.03, z + Math.sin(a) * R, 0.085, 0.035 + r() * 0.02, 0.05, -a + 1.57)) }

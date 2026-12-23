@@ -35,11 +35,11 @@ export class Bygge {
   lada(o: V3, ex: V3, ey: V3, ez: V3, r: [number, number, number, number, number, number], c: V3, d: V4 = [0, 0.4, 0.95, 0.55], utan = '') { this.l.vagg.lada(o, ex, ey, ez, r, c, d, { utan }) }
   /** Låda längs husets axlar: x0 x1 y0 y1 z0 z1. */
   block(r: [number, number, number, number, number, number], c: V3, ao = 0.92, grov = 0.6, utan = 'y') { this.lada([0, 0, 0], X, Y, Z, r, c, [0, Math.min(1, Math.max(0, r[3]) / 8), ao, grov], utan) }
-  /** Kör ett verktyg som ritar för husets plåtmaterial (råhet, metall, ljus, snö) och gör om talen till väggens (panel, höjd, ljus, råhet). */
-  plat(rita: (n: Nat) => void) {
+  /** Kör ett verktyg som ritar för husets plåtmaterial (råhet, metall, ljus, snö) och gör om talen till väggens (panel, höjd, ljus, råhet). `matt` = minsta råhet. */
+  plat(rita: (n: Nat) => void, matt = 0) {
     const n = new Nat()
     rita(n)
-    for (let k = 0; k < n.p.length / 3; k++) { const g = n.d[k * 4], ao = n.d[k * 4 + 2]; n.d[k * 4] = 0; n.d[k * 4 + 1] = Math.min(1, Math.max(0.1, n.p[k * 3 + 1] / 8)); n.d[k * 4 + 2] = ao; n.d[k * 4 + 3] = g }
+    for (let k = 0; k < n.p.length / 3; k++) { const g = n.d[k * 4], ao = n.d[k * 4 + 2]; n.d[k * 4] = 0; n.d[k * 4 + 1] = Math.min(1, Math.max(0.1, n.p[k * 3 + 1] / 8)); n.d[k * 4 + 2] = ao; n.d[k * 4 + 3] = Math.max(matt, g) }
     this.l.vagg.fogaTill(n)
   }
 
@@ -194,13 +194,13 @@ export class Bygge {
       if (o.skiva) l.vagg.yta([F.A, F.B, plus(F.B, v, L), plus(F.A, v, L)], n, e, v, o.skiva, [1, 0.35, 0.95, 0.4])
       else this.tegel(F, c, { start, patina: o.patina, glest: o.glest?.[i] })
       // Undersidan syns under utsprången och kastar takets skugga
-      for (const w of bitar) if (w.length > 2) l.vagg.yta(w.map(([q, r]) => plus(Pv(q, r), n, -(o.skiva ? 0.05 : TJ))), neg(n), e, v, ton(vind, 0.92), [0, 0.4, 0.62, 0.7])
+      for (const w of bitar) if (w.length > 2) l.vagg.yta(w.map(([q, r]) => plus(Pv(q, r), n, -(o.skiva ? 0.05 : TJ))), neg(n), [v[0] * 1.3, v[1] * 1.3, v[2] * 1.3], e, ton(vind, 0.96), [o.skiva ? 0 : 0.5, 0.4, 0.64, 0.7])
       // Fotbräda, inklädd takfot och ränna
       const rn = o.ranna ? o.ranna[i] : [a0 + 0.04, a1 - 0.04]
       if (rn && !o.skiva) {
         const [r0, r1] = rn as [number, number], y = t.fot, k8 = kant - s * 0.075, dj = o.soffit ?? 0.95, d: V4 = [0, 0.3, 0.78, 0.6]
         l.vagg.yta([P(r0, k8, y - 0.11), P(r1, k8, y - 0.11), P(r1, k8, y + 0.02), P(r0, k8, y + 0.02)], ut, e, Y, f.vind, d)
-        l.vagg.yta([P(r0, k8, y - 0.11), P(r1, k8, y - 0.11), P(r1, kant - s * dj, y - 0.11), P(r0, kant - s * dj, y - 0.11)], [0, -1, 0], e, ut, f.vind, [0, 0.3, 0.6, 0.7])
+        l.vagg.yta([P(r0, k8, y - 0.11), P(r1, k8, y - 0.11), P(r1, kant - s * dj, y - 0.11), P(r0, kant - s * dj, y - 0.11)], [0, -1, 0], [ut[0] * 1.6, 0, ut[2] * 1.6], e, f.vind, [0.5, 0.3, 0.62, 0.7])
         this.ranna(P(r0, kant + s * 0.012, y - 0.035), P(r1, kant + s * 0.012, y - 0.035), ut)
       }
       // Vindskivor: två brädor omlott och en täckbräda över pannornas kant
@@ -229,7 +229,7 @@ export class Bygge {
   /** Plåt i ränndalen från takfotens hörn A till toppen T, mellan två fall med normalerna n1 och n2. */
   ranndal(A: V3, T: V3, n1: V3, n2: V3, c = this.f.plat) {
     const d = enhet(minus(T, A))
-    for (const n of [n1, n2]) { let t = enhet(kryss(d, n)); if (t[1] < 0) t = neg(t); const u = (p: V3, b: number, h: number) => plus(plus(p, t, b), n, h); this.l.vagg.yta([u(A, 0, 0.03), u(T, 0, 0.03), u(T, 0.1, 0.034), u(A, 0.1, 0.034)], n, d, t, c, [0, 0.4, 0.75, 0.5]) }
+    for (const n of [n1, n2]) { let t = enhet(kryss(d, n)); if (t[1] < 0) t = neg(t); const u = (p: V3, b: number, h: number) => plus(plus(p, t, b), n, h); this.l.vagg.yta([u(A, 0, 0.03), u(T, 0, 0.03), u(T, 0.1, 0.034), u(A, 0.1, 0.034)], n, d, t, c, [0, 0.4, 0.72, 0.72]) }
   }
 
   /** Punkt på ett takfall rakt ovanför (x, z). */

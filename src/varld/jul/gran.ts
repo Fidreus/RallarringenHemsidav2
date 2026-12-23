@@ -13,8 +13,12 @@ export interface GranVal {
   tathet: number
   /** Största längd på en kvistflik. */
   flik: number
+  /** Kvistar som ligger djupare in i kronan än så (0..1) glesas ut. */
+  gallra: number
   /** Minsta avstånd mellan lamporna. */
   lampavstand: number
+  /** Snöns yta: dit ner når de nedersta grenarna, men inte längre. */
+  golv: number
 }
 
 const BARK = { farg: 0x5a4636, grov: 0.95, ton: 0.2 }
@@ -27,16 +31,24 @@ export function byggGran(o: GranVal, rnd: () => number, tra: Bygge) {
   tra.ror(Array.from({ length: 9 }, (_, k) => v3(o.x + Math.sin(k * 1.3) * 0.01 * H / 7, k / 8 * H * 0.97 - 0.05, o.z + Math.cos(k * 1.7) * 0.01 * H / 7)), (t) => blanda(H * 0.0125, H * 0.002, t), 8, BARK)
 
   const kvist = (p: Vector3, d: Vector3, n: Vector3, l: number, slag: number, boj: number, sno: number, morker = 1) => {
+    // Kvistar som pekar ner i snön viker av längs med den
+    const under = o.golv - (p.y + (d.y - boj) * l)
+    if (under > 0) { d.y = Math.min(0.3, d.y + under / l); d.normalize(); n.addScaledVector(d, -n.dot(d)).normalize() }
     const ex = p.x + d.x * l * 0.6 - o.x, ez = p.z + d.z * l * 0.6 - o.z, a = Math.hypot(ex, ez), R = Math.max(0.12, kronradie(p.y))
     const oppen = mjuk(0.1, 1.0, a / R) * morker
+    if (oppen < o.gallra && rnd() < 0.6) return // skyms av kvistarna utanför
     kort.push({ p: [p.x, p.y, p.z], d: [d.x, d.y, d.z], n: [n.x, n.y, n.z], l, slag, boj, ljus: blanda(0.2, 1, oppen), sno: sno * blanda(0.45, 1, oppen), ton: r(0.72, 1.22), ut: [ex / (a + 0.05), ez / (a + 0.05)] })
   }
   const gren = (y: number, az: number, L: number, t: number) => {
-    const e = (blanda(-13, 44, t ** 1.25) + r(-6, 6)) * Math.PI / 180, ut = v3(Math.cos(az), 0, Math.sin(az)), sned = r(-0.14, 0.14), sidan = v3(-ut.z, 0, ut.x), hang = r(0.1, 0.24) * (1 - t * 0.8), lyft = r(0.2, 0.7) * (1 - t)
-    const P = (s: number) => bas.clone().addScaledVector(ut, Math.cos(e) * L * s).addScaledVector(sidan, sned * L * s * s).addScaledVector(upp, y + Math.sin(e) * L * s - hang * L * s * s + lyft * L * Math.max(0, s - 0.62) ** 2)
+    const e = (blanda(-13, 44, t ** 1.25) + r(-6, 6)) * Math.PI / 180, ut = v3(Math.cos(az), 0, Math.sin(az)), sned = r(-0.14, 0.14), sidan = v3(-ut.z, 0, ut.x), lag = o.golv + 0.02 + r(0, 0.1), hang = r(0.1, 0.24) * (1 - t * 0.8), lyft = r(0.2, 0.7) * (1 - t)
+    const P = (s: number) => {
+      const p = bas.clone().addScaledVector(ut, Math.cos(e) * L * s).addScaledVector(sidan, sned * L * s * s), h = y + Math.sin(e) * L * s - hang * L * s * s + lyft * L * Math.max(0, s - 0.62) ** 2 - lag
+      p.y = lag + 0.07 * Math.log(1 + Math.exp(h / 0.07)) // grenen lägger sig längs snön i stället för att gå igenom den
+      return p
+    }
     const T = (s: number) => P(s + 0.02).sub(P(s - 0.02)).normalize()
-    const steg = 5
-    tra.ror(Array.from({ length: steg + 1 }, (_, k) => P((k / steg) * 0.93)), (q) => blanda(0.006 + L * 0.0075, 0.0025, q), H > 4 ? 3 : 4, BARK)
+    const steg = 4
+    tra.ror(Array.from({ length: steg + 1 }, (_, k) => P((k / steg) * 0.93)), (q) => blanda(0.006 + L * 0.0075, 0.0025, q), 3, BARK)
     const antal = Math.max(2, Math.round(L * 0.84 / o.tathet))
     for (let k = 0; k < antal; k++) for (const si of [-1, 1]) {
       const s = 0.13 + 0.83 * ((k + r(0.1, 0.9)) / antal), t0 = T(s), p = P(s), sida = v3(-t0.z, 0, t0.x).normalize().multiplyScalar(si), v = blanda(62, 38, s) * r(0.85, 1.15) * Math.PI / 180

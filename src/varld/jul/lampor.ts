@@ -1,10 +1,11 @@
-import { AdditiveBlending, Box3, Data3DTexture, LatheGeometry, LinearFilter, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RGBAFormat, UnsignedByteType, Vector2, Vector3, type Node } from 'three/webgpu'
+import { AdditiveBlending, Box3, Data3DTexture, LinearFilter, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RGBAFormat, UnsignedByteType, Vector3, type Node } from 'three/webgpu'
 import {
   attribute, cameraProjectionMatrix, cameraViewMatrix, color, cross, dot, float, length, max, mix, modelWorldMatrix, normalize, positionGeometry, positionViewDirection, screenSize,
   normalView, smoothstep, step, texture3D, transformNormalToView, uniform, varying, vec2, vec3, vec4
 } from 'three/tsl'
 import { uNatt, uTid } from '../miljo'
-import { instanser, kortnat, sfarRunt } from './bygge'
+import type { Kvalitet } from '../typer'
+import { instanser, kortnat, sfarRunt, svarvad } from './bygge'
 
 /** Lampornas sken på omgivningen, linjärt. */
 export const SKEN = [1, 0.52, 0.2] as const
@@ -31,11 +32,11 @@ const SOCKELFARG: Record<Sockel, number> = { gron: 0, vit: 1, svart: 2, ingen: -
 
 /** Droppformat glas: 0 vid sockeln, 1 i spetsen. */
 function glas(sidor: number, ringar: number) {
-  const pkt: Vector2[] = []
-  for (let k = 0; k <= ringar; k++) { const t = k / ringar; pkt.push(new Vector2(k === ringar ? 0.0001 : 0.55 * (1 - t) ** 1.5 + Math.sin(Math.PI * t ** 0.72) ** 0.8 * 0.93, t)) }
-  return new LatheGeometry(pkt, sidor)
+  const pkt: [number, number][] = []
+  for (let k = 0; k <= ringar; k++) { const t = k / ringar; pkt.push([k === ringar ? 0 : 0.55 * (1 - t) ** 1.5 + Math.sin(Math.PI * t ** 0.72) ** 0.8 * 0.93, t]) }
+  return svarvad(pkt, sidor)
 }
-const sockelform = (sidor: number) => new LatheGeometry((sidor > 6 ? [[0, -0.75], [0.62, -0.75], [0.72, -0.3], [0.86, -0.22], [0.86, 0.14], [0.5, 0.18]] : [[0, -0.75], [0.66, -0.75], [0.86, 0.14]]).map(([r, y]) => new Vector2(r || 0.0001, y)), sidor)
+const sockelform = (sidor: number) => svarvad(sidor > 6 ? [[0, -0.75], [0.62, -0.75], [0.72, -0.3], [0.86, -0.22], [0.86, 0.14], [0.5, 0.18]] : [[0.62, -0.75], [0.86, 0.14]], sidor)
 
 const radera = (l: Lampa, fro: number) => [l.p.x, l.p.y, l.p.z, l.r, l.d.x, l.d.y, l.d.z, l.l, l.styrka, fro, SOCKELFARG[l.sockel], l.lever ? 1 : 0]
 
@@ -53,7 +54,8 @@ export const fladder = (fro: Node<'float'>) => {
   return t.sin().mul(0.5).add(t.mul(2.17).sin().mul(0.3)).add(t.mul(0.31).sin().mul(0.6)).mul(0.13).add(0.95)
 }
 
-export function skapaLampor(lampor: { nara: Lampa[]; fjarran: Lampa[] }, rnd: () => number) {
+/** nara = slipat glas, fjarran = enklare former, bort = bara en liten droppe, för lampor högt upp. */
+export function skapaLampor(lampor: { nara: Lampa[]; fjarran: Lampa[]; bort: Lampa[] }, rnd: () => number, kval: Kvalitet) {
   const mg = new MeshStandardNodeMaterial({ roughness: 0.12, metalness: 0 })
   {
     const { A, B, v } = riktad(), C = attribute('iC', 'vec4'), g = positionGeometry
@@ -82,7 +84,8 @@ export function skapaLampor(lampor: { nara: Lampa[]; fjarran: Lampa[] }, rnd: ()
     const med = l.map((a, k) => [a, rader[k]] as const).filter(([a]) => a.sockel !== 'ingen').map(([, r]) => r)
     if (med.length) meshar.push(new Mesh(instanser(sockelform(sid), n, med, sf), ms))
   }
-  satt(lampor.nara, 10, 7); satt(lampor.fjarran, 5, 3)
+  if (kval === 'lag') { satt(lampor.nara, 5, 3); satt(lampor.fjarran, 4, 2) } else { satt(lampor.nara, 8, 5); satt(lampor.fjarran, 5, 3) }
+  satt(lampor.bort, 4, 2)
   return meshar
 }
 

@@ -89,22 +89,21 @@ def dack(R, b, fr, sp=56, n=96, slitbana='sommar'):
     """R = ytterradie, b = bredd, fr = fälgradie. Yttersidan är åt +Y."""
     w = b / 2; h = R - fr
     sida = [(fr - .004, w * .80), (fr + .004, w * .90), (fr + .010, w * .965), (fr + h * .20, w * 1.005), (fr + h * .40, w * 1.022), (fr + h * .58, w * 1.018), (fr + h * .62, w * 1.026), (fr + h * .72, w * 1.008), (fr + h * .86, w * .96), (R - .010, w * .905), (R - .0045, w * .86)]
-    ut = svarv(sida[::-1], n); q = svarv(sida[::-1][::2], n // 2)
-    inn = Nat(q.v * [1, -1, 1], q.n * [1, -1, 1], q.t[:, ::-1])
+    ut = svarv(sida[::-1], n)
     # mittribbor med spår runt om
     k = w * .60; g = .0045 if slitbana == 'sommar' else .003; dj = .0065
     sp_y = [-k, -k * .34, k * .34, k]; prof = []; pil = lambda y: R - .0012 * (y / w) ** 2 * 2
     for i, y in enumerate(sp_y): prof += [(pil(y), y - g), (R - dj, y - g + .0012), (R - dj, y + g - .0012), (pil(y), y + g)]
-    mitt = svarv(prof[1:-1][::-1], n * 3 // 4, 30)
+    mitt = svarv(prof[1:-1][::-1] if n > 40 else [(pil(-w * .86) - .006, -w * .86), (pil(-k), -k), (pil(0), 0), (pil(k), k + g)][::-1], n * 3 // 4, 30)
     # skulderblock med tvärspår
     sk = []
     P = sp; f = np.array([0, .14, .20, .94]); t = (np.arange(P)[:, None] + f).ravel() / P * 2 * np.pi; nere = np.tile([1, 1, 0, 0], P).astype(bool)
     ys = np.array([k + g, w * .72, w * .86, w * .90]); r0 = np.array([pil(k), R - .0018, R - .0045, R - .0085])
     r = np.where(nere, r0[:, None] - np.array([.004, .005, .005, .002])[:, None], r0[:, None])
-    for s in (1, -1):
+    for s in (1,):
         q = np.stack([r * np.cos(t), np.broadcast_to(ys[:, None] * s, r.shape), r * np.sin(t)], -1)
         o = form(q, 30, stangd_v=True); sk.append(o if s < 0 else o.vand())
-    return ut + inn + mitt + sk[0] + sk[1]
+    return ut + mitt + sk[0]  # insidan syns aldrig på en parkerad bil
 
 
 GLES = False  # glesare fälgar i den lätta varianten
@@ -199,7 +198,7 @@ def hjul(R, b, falg, Rf, skiva_r=.1775, slitbana='sommar', grov=False):
     bana = Nat(bana.v, -bana.n, bana.t[:, ::-1]) if np.sum(bana.n[:, [0, 2]] * bana.v[:, [0, 2]]) > 0 else bana
     dk = dack(R, b, Rf + .010, slitbana=slitbana, n=32 if grov else 60, sp=15 if grov else 34)
     d = svarv([(.070, y - .040), (.078, y - .042), (.080, y - .062), (skiva_r, y - .062), (skiva_r, y - .094), (.08, y - .094)][::-1], int(56 * g), 30)
-    return dict(dack=dk, falg=sk.flytta((0, y, 0)) + nav.flytta((0, y, 0)), kant=lapp, bana=bana, skiva=d)
+    return dict(gummi=dk, falg=sk.flytta((0, y, 0)) + nav.flytta((0, y, 0)), kant=lapp, bana=bana, skiva=d)
 
 
 def ok(R, y, b=.062, h=.058, a0=-34, a1=34, stor=True):

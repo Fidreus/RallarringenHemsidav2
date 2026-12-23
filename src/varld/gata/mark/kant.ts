@@ -3,7 +3,7 @@ import { BufferAttribute, BufferGeometry, Mesh, MeshStandardNodeMaterial } from 
 import { medSno, uSno } from '../../miljo'
 import { T, brus, lut, markTextur, type Nod } from '../../mark/brus'
 import type { Kvalitet } from '../../typer'
-import { F, KANTSTEN, klamp, mjuk, tillRam, type Karta } from './former'
+import { F, klamp, mjuk, type Karta } from './former'
 import { hojdRam } from './nat'
 
 const BRED = 0.12, NER = 0.05
@@ -11,27 +11,17 @@ const BRED = 0.12, NER = 0.05
 const SNITT: [number, number, number, number][] = [[0, -1, -1, 0], [0.004, 0.8, -1, 0.15], [0.018, 1, -0.35, 0.94], [BRED - 0.01, 1, 0.2, 0.98], [BRED, 0.85, 1, 0.2], [BRED, -1, 1, 0]]
 
 export function skapaKantsten(k: Karta, kval: Kvalitet): Mesh {
-  const pos: number[] = [], nor: number[] = [], bag: number[] = [], idx: number[] = [], dl = kval === 'hog' ? 0.25 : kval === 'mellan' ? 0.5 : 1
-  for (const { linje, h } of KANTSTEN) {
-    const p = linje.map((q) => tillRam(q[0], q[1])), punkter: [number, number][] = []
-    for (let i = 1; i < p.length; i++) {
-      const [a, b] = [p[i - 1], p[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / dl)), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l
-      for (let s = i === 1 ? 0 : 1; s <= n; s++) {
-        const x = a[0] + ((b[0] - a[0]) * s) / n, z = a[1] + ((b[1] - a[1]) * s) / n
-        // Flytta punkten till asfaltens kant, vinkelrätt mot linjen
-        let bast = 0, minst = 1e9
-        for (let o = -1; o <= 1; o += 0.05) { const d = Math.abs(k.prov(F.asfalt, x + nx * o, z + nz * o)) + Math.abs(o) * 0.02; if (d < minst) { minst = d; bast = o } }
-        if (minst < 0.12) punkter.push([x + nx * bast, z + nz * bast])
-      }
-    }
-    for (let v = 0; v < 3; v++) for (let i = 1; i < punkter.length - 1; i++) for (let q = 0; q < 2; q++) punkter[i][q] = punkter[i][q] * 0.5 + (punkter[i - 1][q] + punkter[i + 1][q]) * 0.25
+  const pos: number[] = [], nor: number[] = [], bag: number[] = [], idx: number[] = [], steg = kval === 'lag' ? 2 : 1
+  for (const { p, h, sida } of k.kanter) {
+    const punkter = p.filter((_, i) => i === p.length - 1 || i % steg === 0)
+    // I hög kvalitet delas varje halvmeter en gång till
+    if (kval === 'hog') for (let i = punkter.length - 1; i > 0; i--) punkter.splice(i, 0, [(punkter[i][0] + punkter[i - 1][0]) / 2, (punkter[i][1] + punkter[i - 1][1]) / 2])
     let s = 0, forra = -1
     for (let i = 0; i < punkter.length; i++) {
       const [x, z] = punkter[i], a = punkter[Math.max(0, i - 1)], b = punkter[Math.min(punkter.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
       if (i) s += Math.hypot(x - punkter[i - 1][0], z - punkter[i - 1][1])
       if (i && Math.hypot(x - punkter[i - 1][0], z - punkter[i - 1][1]) > 2) forra = -1
-      let ux = -(b[1] - a[1]) / l, uz = (b[0] - a[0]) / l
-      if (k.prov(F.asfalt, x + ux * 0.4, z + uz * 0.4) > k.prov(F.asfalt, x - ux * 0.4, z - uz * 0.4)) { ux = -ux; uz = -uz }
+      const ux = ((b[1] - a[1]) / l) * sida, uz = (-(b[0] - a[0]) / l) * sida
       // Nedsänkt där uppfarten går ut
       const upp = Math.max(k.prov(F.marksten, x + ux * 0.6, z + uz * 0.6), k.prov(F.asfalt, x + ux * 0.9, z + uz * 0.9)), H = h + (0.012 - h) * mjuk(-0.7, 0.1, upp), slut = Math.min(1, i / 2, (punkter.length - 1 - i) / 2), y = hojdRam(x, z), rad = pos.length / 3
       for (const [o, v, n, m] of SNITT) { pos.push(x + ux * (o - 0.01), y + (v < 0 ? -NER : H * v * (0.25 + 0.75 * slut)), z + uz * (o - 0.01)); const q = Math.hypot(n, m); nor.push((ux * n) / q, m / q, (uz * n) / q); bag.push(s, klamp(o / BRED)) }
@@ -53,6 +43,8 @@ export function skapaKantsten(k: Karta, kval: Kvalitet): Mesh {
   m.roughnessNode = T.float(0.88)
   m.normalNode = T.transformNormalToView(T.normalize(T.normalGeometry.add(T.vec3(lut(T.texture(bt.n, p.div(0.5)), 0.5).x, 0, lut(T.texture(bt.n, p.div(0.5)), 0.5).y))))
   medSno(m)
+  // Under snön: stenen sjunker undan, så att den inte sticker upp där täcket tunnas ut mot den färdiga ytan
+  m.positionNode = T.positionGeometry.sub(T.vec3(0, T.smoothstep(0.35, 1, uSno).mul(0.075), 0))
   const o = new Mesh(geo, m)
   o.receiveShadow = true
   return o

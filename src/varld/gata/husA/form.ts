@@ -136,6 +136,11 @@ function oppningar(h: HusA, f: Form, e: Eget): Op[] {
     else std('bakutbygg', 'glasparti', m, 0.12, Math.min(3.6, w * 0.56), 2.02, 4)
   }
 
+  if (nr === 52) { // köksfönstret är tre skilda smala fönster
+    const i = alla.findIndex((o) => o.vagg === 'utbygg-fram'), k = alla[i], b = 0.78
+    alla.splice(i, 1, ...[-1, 0, 1].map((q) => ({ ...k, luft: 1, b, mitt: k.mitt + (q * (k.b - b)) / 2 })))
+  }
+
   const ut: Op[] = alla.map(({ mitt, y, plan, foderbredd, ...o }) => {
     const G = f.G, X: V3 = [1, 0, 0], NX: V3 = [-1, 0, 0], Z: V3 = [0, 0, 1], NZ: V3 = [0, 0, -1]
     let p: V3 = [mitt, y, 0], n: V3 = Z, b = o.b
@@ -191,7 +196,7 @@ export function tolka(h: HusA): Form {
   }
   f.op = oppningar(h, f, e)
   const st = h.entre?.stolpar ?? (nr === 16 || nr === 52 ? [] : [[6.3, 2.6, 'vit'] as [number, number, string]])
-  f.stolpe = st.map(([x, z, c]) => ({ x, z: x > 0 ? Math.min(z, Fr.z1 - 0.3) : z, farg: h.farger.stolpe && nr !== 7 ? h.farger.stolpe : stolpfarg(c), fot: nr === 58 ? '#ecebe6' : '#a9a7a0', ...(/stenfot|sockelsten/.test(c) ? { hog: true as const } : {}) }))
+  f.stolpe = st.map(([x, z, c]) => ({ x, z: x > 0 ? Math.min(z, Fr.zv - 0.05) : z, farg: h.farger.stolpe && nr !== 7 ? h.farger.stolpe : stolpfarg(c), fot: nr === 58 ? '#ecebe6' : '#a9a7a0', ...(/stenfot|sockelsten/.test(c) ? { hog: true as const } : {}) }))
   for (const s of h.tak.skorsten ?? []) {
     const x = s.X ?? 0, z = s.Z ?? 0
     if (/huv/.test(s.slag)) { f.huvar.push([x, z]); if ((s.antal ?? 1) > 1 || /två/.test(s.slag)) f.huvar.push([x + 0.3, z - 0.3]) }

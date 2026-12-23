@@ -54,7 +54,7 @@ export function stjarnor(lista: { m: Matrix4; n: number; R: number; inre: number
   const papper = t.sub(0.107).max(float(0)), av = float(1).div(u.mul(u).mul(7).add(0.8)) // lampan sitter i mitten
   m.colorNode = color(0x9c8a72)
   const pap = vec3(1, 0.5, 0.2).mul(t.mul(6).min(float(1))).mul(av).mul(2.5).add(vec3(1, 0.74, 0.44).mul(papper).mul(av.mul(0.6).add(0.4)).mul(6))
-  const tat = vec3(1, 0.62, 0.27).mul(float(1).sub(v).pow(1.5).mul(2.1).add(0.55)).mul(av.mul(0.5).add(0.75))
+  const tat = vec3(1, 0.62, 0.27).mul(float(1).sub(v).saturate().pow(1.5).mul(2.1).add(0.55)).mul(av.mul(0.5).add(0.75))
   m.emissiveNode = pap.mul(float(1).sub(s)).add(tat.mul(s)).mul(uNatt)
   return { mesh: new Mesh(g, m), textur: tx }
 }

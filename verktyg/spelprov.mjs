@@ -556,7 +556,8 @@ Object.assign(PROV, {
     // Genom väggen till andra sidan: räknas inte förrän man är tillbaka
     const l = skapaLopp(loppval({ lage: 'tid' }), b); l.hoppaOver()
     const k = l.karts[0]; let flyttad = false, varv = 0
-    for (let i = 0; i < 40 / STEG; i++) { if (!flyttad && k.strack > 60) { flyttad = true; const p = b.punkt(170, 0); k.x = p.x; k.z = p.z; k.rikt = p.rikt; k.vx = k.vz = 0 } l.steg({ 0: f(k) }); for (const h of l.handelser()) if (h.typ === 'varv') varv++ }
+    // Hinner över linjen, men inte det hela varv som krävs efter det
+    for (let i = 0; i < 30 / STEG; i++) { if (!flyttad && k.strack > 60) { flyttad = true; const p = b.punkt(170, 0); k.x = p.x; k.z = p.z; k.rikt = p.rikt; k.vx = k.vz = 0 } l.steg({ 0: f(k) }); for (const h of l.handelser()) if (h.typ === 'varv') varv++ }
     ok(varv === 0, `den som tar sig 110 m längre fram utan att köra dit får inget varv (${varv})`)
     // Ett ärligt varv räknas en gång, på rätt sträcka
     const arlig = regellopp({ lage: 'tid', varv: 3 }, (k) => f(k), { klar: (l) => l.fas === 'slut' }), v = arlig.alla.filter((h) => h.typ === 'varv')

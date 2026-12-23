@@ -39,7 +39,7 @@ def paneler(F, L):
     p('vent', hd, 'vent', L['vent'].mean(0), 'blank', inset=skal(hd, 'vent', .001, .011, .016, .003), spalt=.002, ruta=.02)
     # ----- glas: vindruta, tak och bakruta i ett svep, sedan sidorutor -----
     upp = (0, .02, 1)
-    p('vindruta', upp, 'mitt_topp cowl glaskant takskarv_f', (.7, .2, 1.1), 'ruta', spalt=.006, djup=.008)
+    p('vindruta', upp, 'mitt_topp cowl glaskant takskarv_f', (.7, .2, 1.1), 'vindruta', spalt=.006, djup=.008)
     p('takglas', upp, 'mitt_topp glaskant takskarv_f takskarv_b', (-.2, .2, 1.4), 'takglas', spalt=.006, djup=.008)
     p('bakruta', upp, 'mitt_topp glaskant takskarv_b', (-1.4, .2, 1.3), 'bakruta', spalt=.006, djup=.008)
     sd = (0, 1, .35)
@@ -137,6 +137,7 @@ SNOFRITT = dict(lykta=(.012, .05), huv_fram=(.012, .05), lapp=(.078, .11))  # sn
 
 def sno_tjocklek(x, y, z, n):
     t = steg(.50, .82, n[:, 2]) * steg(-2.36, -2.34, x) * steg(2.26, 2.24, x)
-    rand = lambda v, a, b, m=.05: steg(a - m, a + m, v) * steg(b + m, b - m, v)
-    skrap = rand(x + .10 * np.abs(y), .22, 1.03) * np.maximum(rand(y, .02, .56), .92 * rand(y, -.46, -.12) * steg(.38, .62, x))  # förarsidan fri, passagerarsidan halvt skrapad
-    return t * (1 - skrap)
+    return t
+
+
+VINDRUTA = (1.120, .235, .99, .655, .93)  # till frosten: nederkant och överkant (x) i mittlinjen, längd längs glaset, halv bredd nertill, höjd till sidorutornas underkant

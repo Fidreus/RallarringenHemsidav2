@@ -29,6 +29,7 @@ export async function skapaVaxter(ctx: Sammanhang): Promise<Del> {
       if (forra < 0 || stilla === 30) uVinter.value = sno > 0.5 ? 1 : 0
       forra = sno
       for (const s of buskar.sno) s.visible = sno > 0.02
+      buskar.blom.visible = uVinter.value < 0.5
       kamera.getWorldPosition(uOga.value)
       for (const f of glesa) f(uOga.value)
       gras.uppdatera(kamera)

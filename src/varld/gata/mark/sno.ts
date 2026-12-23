@@ -96,7 +96,7 @@ export function laggSno(mat: Nod, s: Nod, p: Nod, f: Nod, ra: Nod, l: Nod, o: { 
   // Våt mark i flack vinkel ska inte spegla det varma stråket vid horisonten (se snoPaMark i mark/sno.ts)
   if (mat instanceof MeshPhysicalNodeMaterial) mat.specularIntensityNode = T.mix(1, 0.22, blot.mul(s.x.oneMinus()))
   // Markens lutning + ytans egen + snöns form och korn
-  const lutn = T.normalGeometry.xz.div(T.normalGeometry.y).add(l.mul(s.x.mul(0.75).oneMinus())).add(s.zw.mul(s.x)).add(g.yz.mul(uSno))
+  const lutn = T.normalGeometry.xz.div(T.normalGeometry.y).add(l.mul(s.x.mul(T.smoothstep(0.02, 0.055, g.x).mul(0.25).add(0.75)).oneMinus())).add(s.zw.mul(s.x)).add(g.yz.mul(uSno))
   mat.normalNode = T.transformNormalToView(T.normalize(T.vec3(lutn.x, 1, lutn.y)))
   if (!o.glitter) return
   // Enstaka korn som blänker i vissa vinklar, som på snön runt nr 66

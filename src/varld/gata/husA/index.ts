@@ -18,6 +18,22 @@ interface Byggt { h: HusA; l: Huslager }
 /** Så nära, i meter, måste kameran vara ett av gruppens hus för att lockläkten ska ritas som geometri. */
 const LAKTAVSTAND = { lag: 38, mellan: 45, hog: 60 }
 
+/** Gränserna där glaset (sl(k) i grannar/material.ts) väljer mellan två utseenden. */
+const VAL: Record<number, number> = { 4: 0.62, 5: 0.86, 9: 0.5, 14: 0.72, 16: 0.6, 18: 0.45, 19: 0.5 }, lugna = new Map<number, number>()
+/**
+ * Rummets slumptal, valt så att inget av glasets egna slumptal hamnar intill en gräns eller slår runt. Talet varierar i sjunde decimalen mellan bildpunkterna,
+ * glaset gör det 4000 gånger större, och på en gräns blir då gardiner och tavlor prickiga.
+ */
+function lugnt(x: number): number {
+  let v = lugna.get(x)
+  if (v !== undefined) return v
+  const bra = (q: number) => { for (let k = 1; k < 20; k++) { const e = Math.sin(q * (91.7 + k * 37.3) + k * 1.7) * 4375.85, s = e - Math.floor(e); if (s < 0.03 || s > 0.97 || Math.abs(s - (VAL[k] ?? -1)) < 0.03) return false } return true }
+  v = Math.fround(x * 0.02)
+  for (let i = 0; i < 300 && !bra(v); i++) v = Math.fround(v + 0.0000731)
+  lugna.set(x, v)
+  return v
+}
+
 /**
  * Skriver husens nät till en geometri i världen. Spegelvända hus får sina trianglar vända, och uv i sidled byter tecken eftersom materialen räknar ut
  * sidled ur normalen. På glaset räknas uv i stället från andra kanten. Lampornas brickor vänds mot kameran i skuggningen och ska inte vändas här.
@@ -43,8 +59,7 @@ function varlden(hus: Byggt[], namn: Lagernamn): BufferGeometry | null {
       if (namn === 'sno') { const dx = q.d[k4], dz = q.d[k4 + 2]; D[v4] = dx * ax + dz * bx; D[v4 + 1] = q.d[k4 + 1]; D[v4 + 2] = dx * az + dz * bz; D[v4 + 3] = q.d[k4 + 3] } else for (let m = 0; m < 4; m++) D[v4 + m] = flyt ? q.d[k4 + m] : u8(q.d[k4 + m])
     }
     for (let k = 0; k < q.i.length; k += 3, j += 3) { I[j] = b + q.i[k]; I[j + 1] = b + q.i[k + (vand ? 2 : 1)]; I[j + 2] = b + q.i[k + (vand ? 1 : 2)] }
-    // Rummens slumptal hålls litet: glaset gör stora tal av det, och med ett helt tal flimrar gardinerna av avrundningen mellan bildpunkterna
-    if (namn === 'glas') for (let k = b; k < b + n; k++) D[k * 4 + 2] *= 0.02
+    if (namn === 'glas') for (let k = b; k < b + n; k++) D[k * 4 + 2] = lugnt(D[k * 4 + 2])
     b += n
   }
   const g = new BufferGeometry()
@@ -60,8 +75,8 @@ export async function skapaHusA(ctx: Sammanhang): Promise<Del> {
   const grupp = new Group(), fin = ctx.kvalitet === 'hog', lag = ctx.kvalitet === 'lag', bredd = lag ? 256 : 512, bilder: Partial<Record<'dag' | 'jul', Texture>> = {}, nu = (): 'dag' | 'jul' => (uNatt.value > 0.5 ? 'jul' : 'dag')
   bilder[nu()] = byggPanorama(nu() === 'jul', bredd)
   const mat = skapaMaterial(bilder[nu()]!, !lag), snomat = lanaMaterial().sno, geometrier: BufferGeometry[] = [], snonat: Mesh[] = [], lysnat: Mesh[] = [], vaggar: { g: BufferGeometry; hus: [number, number][] }[] = []
-  let t0 = performance.now()
-  const paus = async (ms = 25) => { if (performance.now() - t0 > ms) { await new Promise((r) => setTimeout(r)); t0 = performance.now() } }
+  let t0 = performance.now(), summa = 0, langst = 0
+  const paus = async (ms = 25) => { const d = performance.now() - t0; if (d > ms) { summa += d; langst = Math.max(langst, d); await new Promise((r) => setTimeout(r)); t0 = performance.now() } }
   const lagg = (hus: Byggt[], lager: Lagernamn, m: Material, namn: string, skugga = false, ordning = 0) => {
     const g = varlden(hus, lager)
     if (!g) return
@@ -93,6 +108,7 @@ export async function skapaHusA(ctx: Sammanhang): Promise<Del> {
   lagg(alla, 'lampa', mat.lampa, 'alla', false, 6)
   lagg(alla, 'sken', mat.sken, 'alla', false, 5)
 
+  if (import.meta.env.DEV) console.warn(`gata/husA: ${(summa + performance.now() - t0).toFixed(0)} ms i steg om högst ${langst.toFixed(0)} ms, ${grupp.children.reduce((q, m) => q + (m as Mesh).geometry.index!.count / 3, 0)} trianglar i ${grupp.children.length} nät`)
   const syns = () => { for (const m of snonat) m.visible = uSno.value > 0.02; for (const m of lysnat) m.visible = uNatt.value > 0.02 }
   let pagar: ReturnType<typeof panoramasteg> | null = null
   syns()

@@ -202,17 +202,19 @@ def sno(F, T, h=.036, x0=-2.5, x1=2.4, b=1.0, undvik=(), fro=3, tjock=.030):
     """Snötäcke som höjdfält ovanpå karossen. T(x, y, z, n) ger mängden 0..1 och täcket klipps längs en slät nivålinje.
     undvik = [(kurva, a, b)]: ingen snö närmare än a, full snö från b. Slutna kurvor hålls fria även inuti."""
     from scipy.interpolate import RectBivariateSpline
-    from scipy.ndimage import distance_transform_edt, gaussian_filter
+    from scipy.ndimage import distance_transform_edt, gaussian_filter, label
     from scipy.spatial import cKDTree
     from yta import inuti
     ner = lambda x, y: skjut(F, np.c_[x, y, 0 * x + 2.2], np.array([0, 0, -1.]))
     X, Y = np.arange(x0, x1, h), np.arange(-b, b + h / 2, h); gx, gy = np.meshgrid(X, Y, indexing='ij'); W = gx.shape; p, ok = ner(gx.ravel(), gy.ravel()); n = np.zeros_like(p); n[ok] = normal(F, p[ok])
-    r = np.random.default_rng(fro); br = [gaussian_filter(r.standard_normal(W), q, mode='nearest') for q in (1.6, 3.5, 9)]; br = [q / q.std() for q in br]; t = np.where(ok, T(p[:, 0], p[:, 1], p[:, 2], n), 0); a = p * [1, 0, 1] + np.abs(p) * [0, 1, 0]
+    r = np.random.default_rng(fro); br = [gaussian_filter(r.standard_normal(W), q, mode='nearest') for q in (1.6, 3.5, 9)]; br = [q / q.std() for q in br]; t0 = t = np.where(ok, T(p[:, 0], p[:, 1], p[:, 2], n), 0); a = p * [1, 0, 1] + np.abs(p) * [0, 1, 0]; nara = np.full(len(p), .55)
     for k, d0, d1 in undvik:
-        d = cKDTree(jamna(k, .008)).query(a)[0]; d = np.where(inuti([k[:-1, :2]], a[:, :2]), -1, d) if np.linalg.norm(k[0] - k[-1]) < 1e-3 else d; t = t * steg(d0, d1, d)
-    t = gaussian_filter(t.reshape(W), .6); f = t + br[0] * .05 + br[1] * .04 - .45; z = p[:, 2].reshape(W); f[~ok.reshape(W)] = -1
+        d = cKDTree(jamna(k, .008)).query(a)[0]; d = np.where(inuti([k[:-1, :2]], a[:, :2]), -d, d) if np.linalg.norm(k[0] - k[-1]) < 1e-3 else d; t = t * steg(d0, d1, d)
+        nara = np.minimum(nara, (d - d0 - .45 * (d1 - d0)) / (2.5 * h))  # rakt avstånd, så att kanten blir slät fast rutnätet är grovt
+    t, t0 = (gaussian_filter(q.reshape(W), .6) for q in (t, t0)); f = np.minimum(t0 + br[0] * .05 + br[1] * .04 - .45, nara.reshape(W) + (br[0] + br[1]) * .06); z = p[:, 2].reshape(W); f[~ok.reshape(W)] = -1
     for q, w in ((z[1:], z[:-1]), (z[:, 1:], z[:, :-1])):  # stup i karossen: den lägre sidan lämnas bar
         for u, v, m in ((q, w, f[1:] if q.shape[0] < W[0] else f[:, 1:]), (w, q, f[:-1] if q.shape[0] < W[0] else f[:, :-1])): m[v - u > h * 1.6] = -1
+    oar = label(f > 0)[0]; f = np.where((f > 0) & (np.bincount(oar.ravel())[oar] < 14), -np.abs(f), f)  # inga lösa flisor
     fin = lambda s: np.linspace(s[0], s[-1], (len(s) - 1) * 4 + 1); m = RectBivariateSpline(X, Y, f, kx=1, ky=1)(fin(X), fin(Y)) > 0; d = distance_transform_edt(m)[::4, ::4] * h / 4
     tj = tjock * (.6 + .4 * np.clip(t, 0, 1)) * np.sqrt(1 - (1 - np.clip(d / .07, 0, 1)) ** 2) * (1 + .08 * br[1] + .15 * br[2]); tj = tj.ravel(); V = [p + (np.array([0, 0, .8]) + n * .35) * tj[:, None] + n * .0015]; f = f.ravel()
     i = np.arange((W[0] - 1) * W[1]).reshape(-1, W[1])[:, :-1].ravel(); tr = np.r_[np.c_[i, i + W[1], i + W[1] + 1], np.c_[i, i + W[1] + 1, i + 1]]; antal = (f[tr] > 0).sum(1); ut = [tr[antal == 3]]; snitt, ny, xy = {}, [], []

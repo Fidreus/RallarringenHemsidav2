@@ -6,7 +6,7 @@
  * På så vis behövs inget eget pass för djup och normaler, som skulle rita alla trianglar en gång till.
  */
 import { BlendMode, NormalBlending, RenderPipeline, Vector2, Vector3, VelocityNode, type Camera, type Node, type PerspectiveCamera, type Scene, type Texture, type WebGPURenderer } from 'three/webgpu'
-import { builtinAOContext, context, float, Fn, hash, max, min, mix, modelViewMatrix, mrt, pass, positionLocal, renderGroup, renderOutput, screenCoordinate, screenSize, screenUV, smoothstep, texture, uniform, vec2, vec4 } from 'three/tsl'
+import { builtinAOContext, context, float, Fn, hash, max, min, mix, modelViewMatrix, mrt, pass, positionLocal, renderGroup, renderOutput, screenCoordinate, screenSize, screenUV, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import type { Bildkedja, Lage, Sammanhang } from '../typer'
@@ -94,10 +94,10 @@ export function skapaBild(r: WebGPURenderer, scen: Scene, kamera: Camera, ctx: S
     kasta.push(() => { farg.dispose(); skymd.dispose() })
   }
 
-  // Bara det som är ljusare än en solbelyst vit vägg glöder, med mjuk övergång.
+  // Bara det som är ljusare än en solbelyst vit vägg glöder, med mjuk övergång. En trasig bildpunkt (NaN) är aldrig större än noll och kan inte spridas till en fläck.
   const ljust = Fn(() => {
-    const c = ljusbild.rgb.min(40), l = max(c.r, max(c.g, c.b)), over = l.sub(uTroskel).max(0)
-    return vec4(c.mul(over.div(l.add(1e-4))), 1)
+    const c = ljusbild.rgb.min(40).toVar(), l = c.r.add(c.g).add(c.b).greaterThan(0).select(max(c.r, max(c.g, c.b)), 0).toVar(), over = l.sub(uTroskel).max(0)
+    return vec4(over.greaterThan(0).select(c.mul(over.div(l.add(1e-4))), vec3(0)), 1)
   })()
   const glod = bloom(ljust as never, uGlod as never, 0.55, 0)
   glod.setResolutionScale(hog ? 0.5 : 0.25)

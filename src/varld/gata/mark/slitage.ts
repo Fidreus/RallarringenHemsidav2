@@ -21,6 +21,8 @@ const spricka = (d: number, b: number, u: number): Prov => { const slut = mjuk(1
 
 const malad = (u: number, v: number, streck: number): Prov => { const w = brusCpu(3, u, v * 0.3, 0.9), g = brusCpu(2, u, v * 0.3, 1.1), a = mjuk(0.52, 0.44, Math.abs(v) + (w - 0.5) * 0.12) * streck * mjuk(0.16, 0.42, w * 0.6 + g * 0.5); return [0.62, 0.62, 0.6, a * 0.86, a * 0.002] }
 
+const dackspar = (u: number, v: number): Prov => { const i = mjuk(0.92, 0.72, Math.abs(v)), m = 0.72 + 0.28 * mjuk(-0.4, 0.4, Math.sin(u * 125.66 + Math.abs(v) * 7)) * mjuk(0.9, 0.2, Math.abs(v)), w = brusCpu(1, u, v * 0.3, 1.9); return [0.17, 0.175, 0.185, i * m * (0.42 + w * 0.5), -i * m * 0.01] }
+
 /** En bild i atlasen: u, v i -1..1. Färgen är linjär, h = höjd i meter. */
 const BILDER: { halv: number; f(u: number, v: number): Prov }[] = [
   // 0 brunnslock i gjutjärn med rutmönster, ram och en skarv i asfalten runt om
@@ -70,12 +72,14 @@ const BILDER: { halv: number; f(u: number, v: number): Prov }[] = [
     return [0.3, 0.34, 0.42, a * 0.62, h]
   } },
   // 9 däckspår längs u, tonas ut på tvären
-  { halv: 1, f: (u, v) => { const i = mjuk(0.92, 0.72, Math.abs(v)), m = 0.72 + 0.28 * mjuk(-0.4, 0.4, Math.sin(u * 125.66 + Math.abs(v) * 7)) * mjuk(0.9, 0.2, Math.abs(v)), w = brusCpu(1, u, v * 0.3, 1.9); return [0.17, 0.175, 0.185, i * m * (0.42 + w * 0.5), -i * m * 0.01] } },
+  { halv: 1, f: (u, v) => dackspar(u, v) },
   // 10 löst grus som sopats ihop
   { halv: 1, f: (u, v) => { const r = mjuk(1, 0.2, Math.hypot(u, v * 1.2) + (brusCpu(1, u, v, 1.3) - 0.5) * 0.9), g = brusCpu(3, u, v, 0.23), a = mjuk(0.62, 0.7, g * 0.7 + r * 0.35) * r, l = 0.24 + brusCpu(2, u, v, 0.27) * 0.16; return [l, l * 0.96, l * 0.89, a, a * 0.004] } },
   // 11 målad heldragen linje, nött. 12 streckad: två streck per bild
   { halv: 1, f: (u, v) => malad(u, v, 1) },
-  { halv: 1, f: (u, v) => malad(u, v, mjuk(0.27, 0.255, Math.abs(Math.abs(u) - 0.5))) }
+  { halv: 1, f: (u, v) => malad(u, v, mjuk(0.27, 0.255, Math.abs(Math.abs(u) - 0.5))) },
+  // 13 däckspår som löper ut i gatans snö
+  { halv: 1, f: (u, v) => { const p = dackspar(u, v), slut = mjuk(0.9, -0.7, u + (brusCpu(2, u, v, 0.8) - 0.5) * 0.5); return [p[0], p[1], p[2], p[3] * slut, p[4] * slut] } }
 ]
 async function atlas(kval: Kvalitet, paus: () => Promise<void> | void) {
   const N = kval === 'lag' ? 768 : 1024, n = N / RUTOR, F1 = new Uint8Array(N * N * 4), F2 = new Uint8Array(N * N * 4).fill(128), h = new Float32Array(n * n)
@@ -171,7 +175,7 @@ function marken(k: Karta): Marke[] {
     for (const s of [0.73, -0.73]) {
       const a = tillRam(...iVarlden(h.plats, cx + s, z1)), b = tillRam(...iVarlden(h.plats, cx + s, z1 + 1)), dx = b[0] - a[0], dz = b[1] - a[1]
       let l = 1; while (l < 16 && asf(a[0] + dx * l, a[1] + dz * l) < 1) l += 0.5
-      for (let i = 0, n = Math.max(1, Math.round(l / 2)); i < n && l < 16; i++) { const t = ((i + 0.5) / n) * l; satt({ x: a[0] + dx * t, z: a[1] + dz * t, v: Math.atan2(dz, dx), l: l / n / 2, b: 0.13, bild: 9, styrka: 0.85, sno: true }) }
+      for (let i = 0, n = Math.max(1, Math.round(l / 2)); i < n && l < 16; i++) { const t = ((i + 0.5) / n) * l; satt({ x: a[0] + dx * t, z: a[1] + dz * t, v: Math.atan2(dz, dx), l: l / n / 2, b: 0.13, bild: i === n - 1 ? 13 : 9, styrka: 0.85, sno: true }) }
     }
   }
   return ut
@@ -194,7 +198,7 @@ export async function skapaSlitage(k: Karta, nat: Marknat, noder: Kartnoder, kva
         if (tagna.has(n)) continue
         tagna.add(n)
         const m = lista[n]
-        if (m.bild < 11 && x1 - x0 > 9) continue
+        if (m.bild !== 11 && m.bild !== 12 && x1 - x0 > 9) continue
         const c = Math.cos(m.v), s = Math.sin(m.v), uv = v.map((q) => { const dx = P[q] - m.x, dz = P[q + 2] - m.z; return [(dx * c + dz * s) / m.l, (dz * c - dx * s) / m.b] })
         if (uv.every((q) => q[0] > 1) || uv.every((q) => q[0] < -1) || uv.every((q) => q[1] > 1) || uv.every((q) => q[1] < -1)) continue
         // Sprickor och lock hör till gatan. Samma triangel kan finnas i flera lager: ta den bara en gång

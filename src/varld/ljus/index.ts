@@ -2,7 +2,7 @@ import { DirectionalLight, Group, type Camera, type Object3D, type Scene, type W
 import { sattMiljo } from '../miljo'
 import type { Del, Lage, Sammanhang } from '../typer'
 import { skapaHimmel } from './himmel'
-import { skuggaLampor } from './lampskugga'
+import { skuggaLampor, skymLampor } from './lampskugga'
 import { skapaSkuggor } from './skuggor'
 import { sattBildton } from './ton'
 
@@ -12,7 +12,7 @@ export { SOL } from './himmel'
 export interface Ljus extends Del {
   /** Ritar om skuggkartorna. Anropa när hus eller annat fast lagts till efter start. genast = båda i nästa bild, även i skymningen. */
   ritaOmSkuggor(genast?: boolean): void
-  /** Låter husets utelampor skugga, i 'hog'. Anropas en gång, innan shaders byggs. */
+  /** Låter husets utelampor skugga: med kartor i 'hog', annars skymmer bara huset självt. Anropas en gång, innan shaders byggs. */
   skuggaLampor(hus: Object3D): void
 }
 
@@ -42,7 +42,7 @@ export function skapaLjus(ctx: Sammanhang, scen: Scene, r: WebGPURenderer): Ljus
     sattLage(lage) { nu = lage; himmel.sattLage(lage); satt(lage); ritaOmLampor() },
     uppdatera(_dt, _tid, kamera: Camera) { skuggor.uppdatera(kamera) },
     ritaOmSkuggor(genast) { skuggor.ritaOm(genast); ritaOmLampor() },
-    skuggaLampor(hus) { if (ctx.kvalitet === 'hog') { lampor = skuggaLampor(hus); ritaOmLampor() } },
+    skuggaLampor(hus) { if (ctx.kvalitet === 'hog') { lampor = skuggaLampor(hus); ritaOmLampor() } else skymLampor(hus) },
     kasta() { skuggor.kasta(); himmel.kasta(); sol.dispose() }
   }
 }

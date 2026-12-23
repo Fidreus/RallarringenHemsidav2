@@ -8,7 +8,7 @@ import { Bygge, matris, svarv, type V3, type Yta } from './bygge'
 import { T, brus, markTextur, type Nod } from './brus'
 
 const ALU: Yta = { farg: [0.62, 0.62, 0.6], ra: 0.38, metall: 0.25 }
-const VAV: Yta = { farg: [0.058, 0.055, 0.052], ra: 0.85, slag: 3 }
+const VAV: Yta = { farg: [0.118, 0.116, 0.112], ra: 0.85, slag: 3 }
 const SVART: Yta = { farg: [0.018, 0.018, 0.02], ra: 0.42 }
 const JARN: Yta = { farg: [0.085, 0.052, 0.042], ra: 0.68, metall: 0.35, slag: 4 }
 
@@ -19,12 +19,12 @@ export const STOLAR = [{ x: 7.2, z: 0.98, rot: 0.42 }, { x: 8.98, z: 0.95, rot: 
 /** Låg avsats framför entrédörren: hörnen i husramen, 8 cm hög. */
 export const STEG = { h: 0.08, horn: [[4.23, 0.01], [6.08, 0.01], [6.08, 0.98], [5.52, 1.5], [4.23, 1.5]] as [number, number][] }
 
-function lock(b: Bygge, x: number, z: number, r: number, y = 0.017) {
+function lock(b: Bygge, x: number, z: number, r: number, y = 0.017, slat = false) {
   // Ram, lock och mönster av upphöjda knastrar i ringar
   b.svarv([[r * 1.0, -0.02], [r * 1.08, -0.02], [r * 1.08, y + 0.002], [r * 1.0, y + 0.002]], JARN, [x, 0, z], 36)
   b.svarv([[r * 0.975, y - 0.01], [r * 0.975, y - 0.001], [r * 0.93, y], [r * 0.93, y - 0.004], [0, y - 0.004]], JARN, [x, 0, z], 36)
   if (r < 0.15) { b.lada(r * 0.5, 0.004, r * 0.16, JARN, [x, y - 0.002, z], [0, 0.6, 0], 0.001); return }
-  for (const [rr, n] of [[0.8, 22], [0.62, 17], [0.44, 12], [0.26, 7]] as const) for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + rr * 3; b.lada(r * 0.13, 0.006, r * 0.09, JARN, [x + Math.cos(a) * r * rr, y - 0.003, z + Math.sin(a) * r * rr], [0, -a, 0], 0) }
+  if (!slat) for (const [rr, n] of [[0.8, 22], [0.62, 17], [0.44, 12], [0.26, 7]] as const) for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + rr * 3; b.lada(r * 0.13, 0.006, r * 0.09, JARN, [x + Math.cos(a) * r * rr, y - 0.003, z + Math.sin(a) * r * rr], [0, -a, 0], 0) }
   b.svarv([[r * 0.13, y - 0.004], [r * 0.13, y], [0, y]], JARN, [x, 0, z], 12)
 }
 
@@ -37,7 +37,7 @@ function karl(b: Bygge, x: number, z: number, rot: number) {
   g.computeVertexNormals()
   b.lada(0.58, 0.035, 0.65, plast, [0, 0.965, 0.0], undefined, 0.012, 2)
   // Lock med svag välvning, handtag fram och gångjärn bak
-  b.lada(0.585, 0.05, 0.69, { farg: [0.03, 0.031, 0.034], ra: 0.46 }, [0, 1.005, 0.015], [0.035, 0, 0], 0.022, 3)
+  b.lada(0.585, 0.05, 0.69, { farg: [0.03, 0.031, 0.034], ra: 0.46 }, [0, 1.005, 0.015], [0.035, 0, 0], 0.022, 2)
   b.lada(0.47, 0.022, 0.52, { farg: [0.03, 0.031, 0.034], ra: 0.46 }, [0, 1.033, 0.0], [0.035, 0, 0], 0.01, 2)
   b.lada(0.3, 0.03, 0.06, plast, [0, 0.99, 0.37], undefined, 0.012, 2)
   for (const s of [-1, 1]) b.lada(0.03, 0.05, 0.12, plast, [s * 0.2, 1.0, -0.37], undefined, 0.008)
@@ -57,7 +57,7 @@ function stol(b: Bygge, x: number, z: number, rot: number) {
     b.stang([X, 0.0, 0.25], [X * 0.985, 0.63, 0.215], ALU, ben)
     b.stang([X, 0.0, -0.29], [X * 0.985, 0.42, -0.2], ALU, ben); b.stang([X * 0.985, 0.42, -0.2], [X * 0.97, 0.64, -0.245], ALU, ben)
     b.stang([X * 0.97, 0.62, -0.24], [X * 0.965, 0.9, -0.335], ALU, ben)
-    b.lada(0.04, 0.02, 0.52, ALU, [X, 0.64, -0.01], [0.03, 0, 0], 0.007, 2)
+    b.lada(0.04, 0.02, 0.52, ALU, [X, 0.64, -0.01], [0.03, 0, 0], 0.007)
     b.stang([X * 0.93, 0.425, 0.215], [X * 0.93, 0.4, -0.2], ALU, [0.022, 0.026])
     b.lada(0.022, 0.012, 0.036, SVART, [X, 0.006, 0.25], undefined, 0.003); b.lada(0.022, 0.012, 0.036, SVART, [X, 0.006, -0.29], undefined, 0.003)
   }
@@ -103,7 +103,7 @@ export function prylar(kval: Kvalitet) {
   const b = new Bygge(enkel[0], enkel[1]), glas = new Bygge(enkel[0], enkel[1]), r = slump(9)
   for (const k of BRUNNAR) lock(b, k.x, k.z, k.r)
   lock(b, VENTIL.x, VENTIL.z, VENTIL.r, 0.007)
-  lock(b, -13.3, 2.2, 0.32) // brunnen på infarten vid 68
+  lock(b, -13.3, 2.2, 0.32, 0.017, true) // brunnen på infarten vid 68
   SOPKARL.forEach((k, i) => karl(b, k.x, k.z, Math.PI / 2 - 0.12 + i * 0.2))
 
   // Lådan i rabatten: nästan svart med blå ton, grått lutande lock
@@ -186,8 +186,14 @@ export function prylar(kval: Kvalitet) {
   m.roughnessNode = Y.x.add(b1.z.sub(0.5).mul(0.2)).add(lag.mul(0.2)).clamp(0.05, 1)
   m.metalnessNode = Y.y
   medSno(m, { lutning: [0.75, 0.96], brus: 0.35, styrka: 0.92 })
-  const o = new Mesh(b.klar(), m)
+  // Det som ligger platt på marken eller är litet kastar ingen skugga som syns: det läggs sist, och skuggpasset stannar före
+  const smatt = (g: BufferGeometry) => { g.computeBoundingBox(); g.computeBoundingSphere(); return g.boundingBox!.max.y < 0.06 || g.boundingSphere!.radius < 0.1 }
+  const stort = b.delar.filter((g) => !smatt(g)), skuggantal = stort.reduce((s, g) => s + g.index!.count, 0)
+  b.delar = [...stort, ...b.delar.filter((g) => !stort.includes(g))]
+  const nat = b.klar(), o = new Mesh(nat, m)
   o.castShadow = o.receiveShadow = true
+  o.onBeforeShadow = () => nat.setDrawRange(0, skuggantal)
+  o.onAfterShadow = () => nat.setDrawRange(0, Infinity)
 
   const gm = new MeshStandardNodeMaterial({ roughness: 0.25, color: 0xd8d8d4 })
   gm.emissiveNode = T.attribute('farg', 'vec3').mul(T.attribute('yta', 'vec3').x).mul(uNatt)

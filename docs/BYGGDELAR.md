@@ -21,6 +21,7 @@ Världen består av delar i `src/varld/<del>/`. Varje del är ren Three.js, bygg
 - `castShadow` och `receiveShadow` som vanligt. Solens kartor ritas bara om när rutan flyttas, när något ändras och var tredje bild för vindens skull. I julläget finns ingen sol och inga kartor ritas.
 - Skuggkartorna ritar allt som har `castShadow`, även det som ligger bakom kameran. Ett detaljerat nät bör därför ha `castShadow = false` och en enkel skuggkropp bredvid sig: ett nät med `castShadow = true` och `layers.set(SKUGGLAGER)` (`miljo.ts`) syns inte i bilden men skuggar.
 - Husets två utelampor skuggar i `hog` i julläget. Deras kartor ritas en gång per lägesbyte och ligger sedan still, så det som flyttar sig bör inte stå i lampljuset. Fler lampor i andra delar ska vara `PointLight` eller `SpotLight` utan `castShadow`: de räknas i en gemensam slinga (högst 8 av varje) och kostar ingen ny shader.
+- Lampor som bara ska ge sken på det närmaste behöver ingen ljuskälla: `Skenytor` i `jul/sken.ts` lägger ljuset på väggen, snön eller bladen i ett enda ritanrop.
 - Har något fast flyttats eller lagts till efter start: `ljus.ritaOmSkuggor()`. Rör sig stora saker hela tiden: `rorelse.skuggor = true` i `miljo.ts` så länge det pågår, då ritas den nära kartan om varje bild.
 
 ## Studion

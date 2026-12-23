@@ -1,7 +1,7 @@
 // Det som rör sig i luften: snöfall, rök och lågor.
-import { AdditiveBlending, CustomBlending, Mesh, MeshBasicNodeMaterial, OneFactor, Sphere, Vector3, type Node, type NodeBuilder } from 'three/webgpu'
+import { AdditiveBlending, Mesh, MeshBasicNodeMaterial, Sphere, Vector3, type Node } from 'three/webgpu'
 import {
-  attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, dot, float, Fn, fract, length, max, mix, modelWorldMatrix, mrt, modelWorldMatrixInverse, mx_noise_float, normalize, positionGeometry, screenSize,
+  attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, dot, float, fract, length, max, mix, modelWorldMatrix, mrt, modelWorldMatrixInverse, mx_noise_float, normalize, positionGeometry, screenSize,
   smoothstep, step, varying, vec2, vec3, vec4
 } from 'three/tsl'
 import { MATT } from '../hus/matt'
@@ -50,8 +50,7 @@ export function snofall(kval: Kvalitet, rnd: () => number, ljus: [number, number
   const R0 = C.x, R = max(R0, px.mul(0.62)), tunn = R0.div(R)
   const vri = t.mul(C.w.sub(0.5).mul(2.4)).add(fas), c = vri.cos(), s = vri.sin(), qx = g.x.sub(0.5).mul(2), qy = g.y.mul(2), platt = C.w.mul(0.35).add(0.65)
   const hx = qx.mul(c).sub(qy.mul(s).mul(platt)), hy = qx.mul(s).add(qy.mul(c).mul(platt))
-  const plats = (extra: F) => cameraProjectionMatrix.mul(vec4(vy.xyz.add(vec3(hx, hy, 0).mul(R.add(extra)).mul(step(0.001, synlig))), 1))
-  m.vertexNode = plats(float(0) as unknown as F)
+  m.vertexNode = cameraProjectionMatrix.mul(vec4(vy.xyz.add(vec3(hx, hy, 0).mul(R).mul(step(0.001, synlig))), 1))
   // Ljuset räknas per flinga: himlens blå skymning och varmt sken nära lamporna.
   let varm: F = float(0) as unknown as F
   for (const [x, y, z, e] of ljus) { const d = p.sub(vec3(x, y, z)); varm = varm.add(float(e).div(dot(d, d).add(0.35))) as F }
@@ -62,16 +61,9 @@ export function snofall(kval: Kvalitet, rnd: () => number, ljus: [number, number
   m.opacityNode = tat.mul(uNatt)
   const mesh = new Mesh(instanser(kortnat(1, 1), ['iA', 'iB'], rader, new Sphere(new Vector3(), 1e4)), m)
   mesh.frustumCulled = false; mesh.renderOrder = 8
-  if (kval !== 'hog') return [mesh]
-  // Tidsfiltret (TRAA) i bildkedjan suddar bort små genomskinliga saker som rör sig. I förpasset, det enda som skriver
-  // rörelse, markeras därför flingornas bildpunkter med en orimlig rörelse: då slängs historiken just där. I färgpasset ritas inget.
-  const spar = new MeshBasicNodeMaterial({ depthWrite: false, alphaTest: 0.5, fog: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor })
-  spar.vertexNode = plats(px.mul(0.7) as unknown as F)
-  spar.opacityNode = Fn((b: NodeBuilder) => (b.renderer as unknown as { getMRT(): { has(n: string): boolean } | null }).getMRT()?.has('velocity') ? step(0.1, tat) : float(0))() as never // bara där flingan syns
-  spar.mrtNode = mrt({ output: vec4(0), velocity: vec2(9, 9) }) // adderas: normalen under ska vara orörd, annars blir skuggningen svart där
-  const markor = new Mesh(mesh.geometry, spar)
-  markor.frustumCulled = false; markor.renderOrder = 100
-  return [mesh, markor]
+  // Tidsfiltret (TRAA) i bildkedjan suddar bort små genomskinliga saker som rör sig. Där flingan syns skrivs därför en orimlig rörelse, och då slängs historiken just där.
+  if (kval === 'hog') m.mrtNode = mrt({ velocity: vec4(9, 9, 0, step(0.1, tat.mul(uNatt))) })
+  return mesh
 }
 
 /** Rök ur skorstenen: mjuka moln som stiger, dras med vinden och löses upp. */
@@ -104,22 +96,10 @@ export function lagor(lista: Laga[], rnd: () => number) {
   const svaj = uTid.mul(5.1).add(B.x.mul(40)).sub(u.mul(2.6)).sin().mul(0.5).add(uTid.mul(11.3).add(B.x.mul(17)).sub(u.mul(4)).sin().mul(0.28)).mul(u.mul(u)).mul(0.16)
   m.positionNode = A.xyz.add(s.mul(g.y.add(svaj).mul(A.w).mul(0.62))).add(vec3(0, u.mul(1.12).sub(0.06).mul(hojd), 0))
   const q = varying(vec2(g.y.mul(2), g.x)), fro = varying(B.x), brus = mx_noise_float(vec3(q.x.mul(1.6), q.y.mul(2.2).sub(uTid.mul(2.3)), fro.mul(50))).mul(0.2).mul(q.y)
-  const bredd = q.y.add(0.05).sqrt().mul(float(1.02).sub(q.y)).mul(1.28).add(0.02), x = q.x.abs().add(brus).div(bredd.max(float(0.03)))
+  const bredd = q.y.add(0.05).max(0).sqrt().mul(float(1.02).sub(q.y)).mul(1.28).add(0.02), x = q.x.abs().add(brus).div(bredd.max(float(0.03)))
   const kropp = smoothstep(1, 0.35, x).mul(smoothstep(0, 0.06, q.y)).mul(smoothstep(1, 0.82, q.y)), karna = smoothstep(0.72, 0.05, x).mul(smoothstep(0.95, 0.25, q.y)), bla = smoothstep(0.2, 0.02, q.y)
   m.colorNode = mix(vec3(3.2, 1.05, 0.16), vec3(12, 7.6, 3.1), karna).mul(kropp).mul(float(1).sub(bla.mul(0.75))).add(vec3(0.05, 0.12, 0.5).mul(bla).mul(kropp)).mul(varying(B.y.min(float(1)))).mul(uNatt)
   const mesh = new Mesh(instanser(kortnat(6, 2), ['iA', 'iB'], rader, sfarRunt(rader, 0.5)), m)
   mesh.renderOrder = 7
-  return mesh
-}
-
-/** Varmt sken på snön under den stora granen, i stället för en ljuskälla till. */
-export function skenPaMark(ytor: { x: number; y: number; z: number; r: number; styrka: number; lever: boolean }[], rnd: () => number) {
-  const rader = ytor.map((y) => [y.x, y.y, y.z, y.r, y.styrka, rnd(), y.lever ? 1 : 0, 0])
-  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false })
-  const A = attribute('iA', 'vec4'), B = attribute('iB', 'vec4'), g = positionGeometry, q = varying(vec2(g.x.sub(0.5).mul(2), g.y.mul(2))), r2 = dot(q, q)
-  m.positionNode = A.xyz.add(vec3(g.x.sub(0.5).mul(2).mul(A.w), 0, g.y.mul(-2).mul(A.w)))
-  m.colorNode = vec3(...SKEN).mul(varying(B.x.mul(mix(float(1), fladder(B.y as F), B.z)))).mul(float(0.09).div(r2.add(0.09))).mul(smoothstep(1, 0.1, r2)).mul(uNatt)
-  const mesh = new Mesh(instanser(kortnat(1, 1), ['iA', 'iB'], rader, sfarRunt(rader, 6)), m)
-  mesh.renderOrder = 2
   return mesh
 }

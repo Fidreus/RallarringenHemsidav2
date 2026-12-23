@@ -79,7 +79,8 @@ export async function skapaTrad(kvalitet: Kvalitet) {
     const grovt = m.index[0] + m.index[1], hojd = new Vector3()
     let nu = Infinity
     im.userData.glesa = (oga: Vector3) => { nu = hit.some((t) => hojd.set(t.x, Math.min(oga.y, m.skala * t.s), t.z).distanceTo(oga) < 20) ? Infinity : grovt; g.setDrawRange(0, nu) }
-    im.onBeforeShadow = () => g.setDrawRange(0, grovt)
+    // Under lövverket räcker stam och huvudgrenar, kala träd behöver även mellangrenarna
+    im.onBeforeShadow = () => g.setDrawRange(0, lag || uVinter.value < 0.5 ? m.index[0] : grovt)
     im.onAfterShadow = () => g.setDrawRange(0, nu)
     const kp = new Int16Array(buf, m.kp, m.kort * 4), kq = new Int16Array(buf, m.kq, m.kort * 4), kn = new Int8Array(buf, m.kn, m.kort * 4)
     for (const t of hit) {

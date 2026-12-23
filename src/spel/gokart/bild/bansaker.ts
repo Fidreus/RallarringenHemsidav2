@@ -8,7 +8,7 @@ import { skapaGlod } from '../../../varld/jul/lampor'
 import { uNatt, uSno, uVind, uTid } from '../../../varld/miljo'
 import { slump } from '../../../varld/slump'
 import type { Lage, Sammanhang } from '../../../varld/typer'
-import type { Bana, Bilddel, Handelse, Lopp, Ramp } from '../typer'
+import type { Bana, Bilddel, Foremal, Handelse, Lopp, Ramp } from '../typer'
 import { STOLPHOJD, bygga, granris, lampor, type Bagmatt } from './bage'
 import { Form, SLAG, SOPAD, flytt, markskugga, v3, type Yta } from './sakform'
 import { BAL, guldbulle, halmbal, klippare, paketDag, paketJul, pepparkaka, snoboll, vattenballong, type Niva } from './sakmodeller'
@@ -422,8 +422,15 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
   const framP = new Float32Array(antalP).fill(1), svallP = new Float32Array(antalP), framB = new Float32Array(antalB), svallB = new Float32Array(antalB)
   const polAlder = new Map<number, number>()
   let klocka = 0, gront = 0, tidForra = 0
-  /** Senaste läget per bollplats, för att räkna ut farten mellan bilderna. */
-  const bollid = new Int32Array(MAXFOREMAL).fill(-1), bollF = new Float32Array(MAXFOREMAL * 3)
+  /** Plats och fart per föremål. Reglerna går i egna steg, så saken ritas en bit efter sitt senaste läge, precis som kartarna. */
+  const spar = new Map<number, Float32Array>()
+  const folj = (f: Foremal, steg: number, bak: number) => {
+    let a = spar.get(f.id)
+    if (!a) spar.set(f.id, (a = Float32Array.of(f.x, f.y, f.z, 0, 0, 0, f.x, f.y, f.z)))
+    if (steg > 1e-4) for (let i = 0; i < 3; i++) { const v = i ? (i > 1 ? f.z : f.y) : f.x; a[i + 3] = (v - a[i]) / steg; a[i] = v }
+    for (let i = 0; i < 3; i++) a[i + 6] = a[i] - a[i + 3] * bak
+    return a
+  }
 
   const satt = (o: InstancedMesh, k: number, x: number, y: number, z: number, rx: number, ry: number, rz: number, s: number) => o.setMatrixAt(k, _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.setScalar(s)))
   const svava = (o: InstancedMesh, k: number, x: number, y: number, z: number, fram: Float32Array, svall: Float32Array, finns: boolean, dt: number, flack: number, guld: number, hojd: number, vrid: number) => {
@@ -458,7 +465,9 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
     }
     if (gront > 0 && (gront -= dt) <= 0) L.set(0, 0, 0, 0)
 
-    for (let k = 0; k < antalP; k++) { const p = bana.paket[k]; svava(paket, k, p.x, py[k], p.z, framP, svallP, lopp.paket[k] === 0, dt, k, 0, 0.82, 1.15) }
+    // När spelaren är i mål går kameran runt karten: då är paketen bara i vägen
+    const framme = lopp.karts[0]?.mal === null
+    for (let k = 0; k < antalP; k++) { const p = bana.paket[k]; svava(paket, k, p.x, py[k], p.z, framP, svallP, framme && lopp.paket[k] === 0, dt, k, 0, 0.82, 1.15) }
     paket.instanceMatrix.needsUpdate = true
     if (antalB) {
       const fri = lopp.val.lage === 'fri'
@@ -468,14 +477,13 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
 
     // Det som kastats, lagts ut eller kör själv
     let nb = 0, np = 0, nk = 0, i = antalP + antalB
-    const fram = alfa * (1 / 120)
+    const bak = (1 - alfa) / 120
     for (const f of lopp.foremal) {
       if (f.slag === 'boll' && nb < MAXFOREMAL) {
-        const o = nb * 3, samma = bollid[nb] === f.id && steg > 1e-4, vx = samma ? (f.x - bollF[o]) / steg : 0, vy = samma ? (f.y - bollF[o + 1]) / steg : 0, vz = samma ? (f.z - bollF[o + 2]) / steg : 0, x = f.x + vx * fram, z = f.z + vz * fram
-        bollid[nb] = f.id; bollF[o] = f.x; bollF[o + 1] = f.y; bollF[o + 2] = f.z
+        const a = folj(f, steg, bak), x = a[6], z = a[8]
         // Ballongen dallrar och drar ut sig i fartens riktning
         const dal = sin(klocka * 22 + f.id) * 0.07, jul = uJul.value as number, d = 1 + 0.1 * (1 - jul) + dal * (1 - jul)
-        bollar.setMatrixAt(nb, _m.compose(_p.set(x, f.y + vy * fram, z), _q.setFromEuler(_e.set(jul ? klocka * 14 : 0, f.rikt, 0)), _s.set(2 - d, 2 - d, d)))
+        bollar.setMatrixAt(nb, _m.compose(_p.set(x, a[7], z), _q.setFromEuler(_e.set(jul ? klocka * 14 : 0, f.rikt, 0)), _s.set(2 - d, 2 - d, d)))
         if (i < flackar.mesh.count) flackar.satt(i++, x, bana.hojd(x, z) + snoyta(bana, x, z), z, 0.42, 0, 1, 0, lutning(bana, x, z).x, LUT.z)
         nb++
       } else if (f.slag === 'pol' && np < MAXFOREMAL) {
@@ -486,15 +494,15 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
         const e = polar.instanceMatrix.array, o = np++ * 16
         e[o + 1] = LUT.x * e[o] + LUT.z * e[o + 2]; e[o + 9] = LUT.x * e[o + 8] + LUT.z * e[o + 10]
       } else if (f.slag === 'klippare' && nk < MAXFOREMAL) {
-        const w = klocka * 31 + f.id * 3
-        lutning(bana, f.x, f.z)
-        satt(klipp, nk++, f.x, f.y + 0.008 * sin(w * 1.3), f.z, 0.012 * sin(w) - LUT.x * sin(f.rikt) - LUT.z * cos(f.rikt), f.rikt + 0.05 * sin(klocka * 7), 0.014 * sin(w * 0.8) + LUT.x * cos(f.rikt) - LUT.z * sin(f.rikt), 1)
-        if (i < flackar.mesh.count) flackar.satt(i++, f.x, bana.hojd(f.x, f.z) + snoyta(bana, f.x, f.z), f.z, 0.72, 0, 1, 0, LUT.x, LUT.z)
+        const w = klocka * 31 + f.id * 3, a = folj(f, steg, bak), x = a[6], z = a[8]
+        lutning(bana, x, z)
+        satt(klipp, nk++, x, a[7] + 0.008 * sin(w * 1.3), z, 0.012 * sin(w) - LUT.x * sin(f.rikt) - LUT.z * cos(f.rikt), f.rikt + 0.05 * sin(klocka * 7), 0.014 * sin(w * 0.8) + LUT.x * cos(f.rikt) - LUT.z * sin(f.rikt), 1)
+        if (i < flackar.mesh.count) flackar.satt(i++, x, bana.hojd(x, z) + snoyta(bana, x, z), z, 0.72, 0, 1, 0, LUT.x, LUT.z)
       }
     }
     // Glöm pölar som torkat, men inte de som ligger kvar (de skulle växa fram igen)
     if (polAlder.size > np + 8) for (const id of polAlder.keys()) if (!finnsKvar(lopp, id)) polAlder.delete(id)
-    for (let k = nb; k < MAXFOREMAL; k++) bollid[k] = -1
+    if (spar.size > lopp.foremal.length + 4) for (const id of spar.keys()) if (!finnsKvar(lopp, id)) spar.delete(id)
     bollar.count = nb; polar.count = np; klipp.count = nk
     for (; i < flackar.mesh.count; i++) flackar.satt(i, 0, LAGST, 0, 0, 0, 0)
     bollar.instanceMatrix.needsUpdate = polar.instanceMatrix.needsUpdate = klipp.instanceMatrix.needsUpdate = true

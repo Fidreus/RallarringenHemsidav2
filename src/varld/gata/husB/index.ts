@@ -14,10 +14,11 @@ import { bakhus, byggBakhus, type Bakhus } from './runtom'
 
 /** Hus som ligger nära varandra ritas ihop. Bodarna följer med den närmaste gruppen. */
 const GRUPPER: [string, number[]][] = [['norr', [5, 44, 46, 48]], ['oster', [32, 36]], ['mitten', [12]], ['infart', [2, 4, 6]]]
-const paus = () => new Promise<void>((r) => setTimeout(r))
-
 export async function skapaHusB(ctx: Sammanhang): Promise<Del> {
   const grupp = new Group(), grad: Grad = ctx.kvalitet === 'lag' ? 0 : ctx.kvalitet === 'mellan' ? 1 : 2, bredd = grad ? 512 : 256, bilder: Partial<Record<'dag' | 'jul', Texture>> = {}, nu = (): 'dag' | 'jul' => (uNatt.value > 0.5 ? 'jul' : 'dag')
+  // Bygget delas upp i korta steg, så att sidan inte låser sig. I utvecklingsläge skrivs tiderna ut.
+  let t0 = performance.now(), arbete = 0, langst = 0
+  const matt = () => { const d = performance.now() - t0; arbete += d; langst = Math.max(langst, d) }, paus = async () => { matt(); await new Promise<void>((r) => setTimeout(r)); t0 = performance.now() }
   bilder[nu()] = byggPanorama(nu() === 'jul', bredd)
   const mat = skapaMaterial(bilder[nu()]!, grad > 0), sno = lanaMaterial().sno, geometrier: BufferGeometry[] = [], snonat: Mesh[] = [], lysnat: Mesh[] = [], ljus = new Lager()
   const lagg = (g: BufferGeometry, m: Material, namn: string, skugga: boolean, ordning = 0) => {
@@ -49,7 +50,7 @@ export async function skapaHusB(ctx: Sammanhang): Promise<Del> {
     await paus()
   }
 
-  const bak = bakhus([80, 130, 175][grad]), hall = (b: Bakhus) => (b.h.plats.o[1] < -62 ? 'norrut' : b.h.plats.o[0] > 0 ? 'osterut' : 'vasterut')
+  const bak = bakhus([80, 130, 150][grad]), hall = (b: Bakhus) => (b.h.plats.o[1] < -62 ? 'norrut' : b.h.plats.o[0] > 0 ? 'osterut' : 'vasterut')
   for (const h of ['norrut', 'osterut', 'vasterut']) { const l = new Lager(); for (const [i, b] of bak.filter((b) => hall(b) === h).entries()) { byggBakhus(l, b); if (i % 16 === 15) await paus() } klar(l, h, false); await paus() }
 
   if (ljus.lampa.trianglar) lysnat.push(lagg(ljus.lampa.geometri(null, true), mat.lampa, 'lampor', false, 6))
@@ -60,6 +61,8 @@ export async function skapaHusB(ctx: Sammanhang): Promise<Del> {
   sattLage(ctx.lage)
   const syns = () => { for (const m of snonat) m.visible = uSno.value > 0.02; for (const m of lysnat) m.visible = uNatt.value > 0.02 }
   syns()
+  matt()
+  if (import.meta.env.DEV) console.warn(`gata/husB: ${Math.round(arbete)} ms i steg om högst ${Math.round(langst)} ms, ${geometrier.reduce((s, g) => s + (g.index?.count ?? 0) / 3, 0)} trianglar i ${geometrier.length} nät`)
   return {
     grupp,
     sattLage,

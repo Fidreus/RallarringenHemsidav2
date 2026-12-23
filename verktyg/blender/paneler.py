@@ -6,6 +6,7 @@ from scipy.spatial import cKDTree
 from yta import Nat, inuti, jamna, normal, skjut
 
 GROV = 1.0  # 1 = full kvalitet, större = grövre nät
+ENKEL = False  # fasade i stället för rundade kanter och springor utan botten, för den lätta modellen
 
 
 def bas(d):
@@ -268,6 +269,7 @@ class Panel:
         k = np.sqrt(.5)
         R = [(p, n), (p + b * r * k - n * r * (1 - k), (n + bu) * k), (p + b * r - n * r, bu)]
         S = [R[2], (p + b * r - n * dj, bu)]
+        botten = botten and not ENKEL
         if botten: S += [(p + b * r - n * dj, n), (p + b * (r + spalt + .006) - n * dj, n)]
         ed = np.array([i for i in range(m) if not sym[i]], int); e2 = (ed + 1) % m
 
@@ -278,7 +280,7 @@ class Panel:
                 t += [np.c_[A, D, C], np.c_[A, C, B]]
             return Nat(v, nn, np.concatenate(t))
         if not len(ed): return
-        s.kant = s.kant + band(R, (0, 1))
+        s.kant = s.kant + (band([R[0], R[2]], (0,)) if ENKEL else band(R, (0, 1)))
         v = ~np.isnan(dv); alla = ed
         ed = np.array([i for i in alla if v[i] and v[(i + 1) % m]], int); e2 = (ed + 1) % m
         if len(ed): s.kant = s.kant + band([R[2], (p + b * r - n * np.nan_to_num(dv)[:, None], bu)], (0,))
@@ -343,7 +345,7 @@ def _ett(i):
             elif n == 'bas_F': h.update(np.round(v(pr), 6).tobytes())
             elif n == 'fria': [h.update(np.round(x, 6).tobytes()) for x in v]
             else: h.update(f'{n}{v}'.encode())
-        h.update(f'{GROV}'.encode()); h.update(open(__file__, 'rb').read())
+        h.update(f'{GROV}{ENKEL}'.encode()); h.update(open(__file__, 'rb').read())
         c = os.environ.get('PANELCACHE'); c = c and os.path.join(c, h.hexdigest() + '.pkl')  # sätt PANELCACHE till en egen mapp för snabbare ombyggen
         if c and os.path.exists(c): return pickle.load(open(c, 'rb'))
         P = Panel(F, d, ku, np.array(fro, float), **k); ut = (P.yta, P.kant, P.spalt)

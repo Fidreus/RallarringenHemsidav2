@@ -4,6 +4,7 @@
  */
 import { BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three/webgpu'
 import type { Kvalitet } from '../../typer'
+import { markhojd } from '../../mark/hojd'
 import { hojd } from '../hojd'
 import { F, avstRekt, klamp, mjuk, urRam, type Karta } from './former'
 import { lutningar, snotjocklek } from './sno'
@@ -118,7 +119,9 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
     }
     // Moturs sett uppifrån (z nedåt i kartan): nv, sv, so, no med mittpunkter där grannen är finare
     const fin = (a: number, b: number) => lov.get(key(L, i + a, j + b)) === -1, ring: number[] = [], mitt: number[] = []
-    const kant = (X0: number, Z0: number, X1: number, Z1: number, a: number, b: number) => { ring.push(horn(X0, Z0)); if (fin(a, b)) { mitt.push(ring.length); ring.push(horn((X0 + X1) / 2, (Z0 + Z1) / 2)) } }
+    // Mot den färdiga ytan finns ett hörn varje halvmeter, som där: då går höjden ihop utan springa
+    const mot = (X0: number, Z0: number, X1: number, Z1: number) => s === 1 && (((X0 === X1 && (X0 === hal.x0 || X0 === hal.x1)) && Math.min(Z0, Z1) >= hal.z0 && Math.max(Z0, Z1) <= hal.z1) || ((Z0 === Z1 && (Z0 === hal.z0 || Z0 === hal.z1)) && Math.min(X0, X1) >= hal.x0 && Math.max(X0, X1) <= hal.x1))
+    const kant = (X0: number, Z0: number, X1: number, Z1: number, a: number, b: number) => { ring.push(horn(X0, Z0)); if (fin(a, b) || mot(X0, Z0, X1, Z1)) { mitt.push(ring.length); ring.push(horn((X0 + X1) / 2, (Z0 + Z1) / 2)) } }
     kant(X, Z, X, Z + s, -1, 0); kant(X, Z + s, X + s, Z + s, 0, 1); kant(X + s, Z + s, X + s, Z, 1, 0); kant(X + s, Z, X, Z, 0, -1)
     const start = mitt.length ? mitt[0] : (i + j) & 1
     for (let b = 0; b < 3; b++) if (bits & (1 << b)) { const ut = idx[b * 4 + klampRuta(X + s / 2, k, DEL[b][0]) + klampRuta(Z + s / 2, k, DEL[b][1], true) * 2]; for (let t = 1; t + 1 < ring.length; t++) ut.push(ring[start], ring[(start + t) % ring.length], ring[(start + t + 1) % ring.length]) }
@@ -128,7 +131,9 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
   const n = PX.length / 2, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), sno = new Float32Array(n * 4)
   for (let v = 0; v < n; v++) {
     if (v % 4000 === 3999) await paus()
-    const X = PX[v * 2], Z = PX[v * 2 + 1], y = hojdRam(X, Z), e = 0.5
+    const X = PX[v * 2], Z = PX[v * 2 + 1], ut = avstRekt(X, Z, hal), e = 0.5
+    // Gräset runt nr 66 ligger någon centimeter högre och är lite ojämnt: samma höjd vid skarven, utjämnat på fyra meter
+    const y = hojdRam(X, Z) + (ut < 4 ? markhojd(klamp(X, hal.x0 + 0.01, hal.x1 - 0.01), klamp(Z, hal.z0 + 0.01, hal.z1 - 0.01)) * mjuk(4, 0, ut) * mjuk(0.1, -0.3, k.prov(F.asfalt, X, Z)) : 0)
     pos[v * 3] = X; pos[v * 3 + 1] = y; pos[v * 3 + 2] = Z
     // Normalen ur höjdfunktionen: sömlös över hålets kant och över rutor av olika storlek
     const ax = (hojdRam(X - e, Z) - hojdRam(X + e, Z)) / (2 * e), az = (hojdRam(X, Z - e) - hojdRam(X, Z + e)) / (2 * e), l = Math.sqrt(ax * ax + az * az + 1)

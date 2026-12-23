@@ -1,0 +1,300 @@
+// Kör gokartspelet i den riktiga sidan utan bild, i fasta steg, och tar bilder i valda ögonblick. Datorn kör spelarens kart, så samma frö ger samma bilder.
+// node verktyg/spelfoto.mjs <mapp> "kvalitet=lag&lage=dag" 640x360 [val] <ögonblick>[:<bilder>] ...
+//   val: fro=5 forare=rav spel=lopp|tid|fri svar=lugn|lagom|vild max=120 (sekunder) kol=3 (karta.png) rutor=0 (utan mätare)
+//   ögonblick: se V nedan, eller t12.5 (sekunder efter startskottet). De tas i den ordning de händer. meny, paus och resultat visar rutorna.
+//   bilder = hur många som ritas innan fotot tas: 2 räcker på lag och mellan, hög behöver ungefär 8 för sin utjämning
+// Alla bilder läggs också ihop på en karta, <mapp>/karta.png.
+// node verktyg/spelfoto.mjs --prov ["kvalitet=lag"]   provar bildtakter, paus, byte av årstid, läckor och att gatan är som förut efteråt
+// Delar lås med de andra verktygen. FOTO_ADRESS väljer server, FOTO_TID längsta väntan i sekunder.
+import { createRequire } from 'node:module'
+import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
+const require = createRequire(import.meta.url)
+let pw
+try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
+const arg = process.argv.slice(2), prov = arg[0] === '--prov'
+if (prov) arg.splice(0, 1, '.foto/spel/prov-ut')
+const [mapp, grund = 'kvalitet=lag', matt = prov ? '480x270' : '640x360', ...rest] = arg
+if (!prov && !rest.length) { console.error('node verktyg/spelfoto.mjs mapp "kvalitet=lag&lage=dag" 640x360 [fro=5 ...] start sladd mal ...'); process.exit(2) }
+const val = { fro: 5, forare: 'rav', spel: 'lopp', svar: 'vild', max: 120, kol: 3, rutor: 1 }
+const lista = rest.filter((r) => { const m = /^(\w+)=(.*)$/.exec(r); if (m) val[m[1]] = isNaN(m[2]) ? m[2] : Number(m[2]); return !m }).map((r) => { const [namn, n] = r.split(':'); return { namn, bilder: Number(n ?? (/kvalitet=(lag|mellan)/.test(grund) ? 2 : 8)) } })
+const [b, h] = matt.split('x').map(Number), lasmapp = new URL('../.foto/', import.meta.url).pathname
+mkdirSync(lasmapp, { recursive: true })
+mkdirSync(mapp, { recursive: true })
+let las
+for (; !las;) {
+  for (const n of [1, 2]) {
+    const f = `${lasmapp}las${n}`
+    try { const fd = openSync(f, 'wx'); writeSync(fd, String(process.pid)); closeSync(fd); las = f; break } catch {
+      try { const p = Number(readFileSync(f, 'utf8')); try { process.kill(p, 0) } catch { if (p) unlinkSync(f) } } catch {}
+    }
+  }
+  if (!las) await new Promise((r) => setTimeout(r, 300))
+}
+const slapp = () => { try { unlinkSync(las) } catch {} }
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { slapp(); process.exit(1) })
+
+/** I sidan: laddar spelet, visar rutorna om sidan inte gör det själv, och lägger allt som behövs i window.S. */
+async function ladda(val) {
+  const v = window.__varld, till = (f) => import(/* @vite-ignore */ f), text = async (f) => (await fetch(f)).text()
+  const [{ Gokart }, lager, { STEG }] = await Promise.all([till('/src/spel/gokart/index.ts'), till('/src/spel/gokart/lager.ts'), till('/src/spel/gokart/typer.ts')])
+  const S = (window.S = { v, lager, STEG, Gokart, spel: lager.spel, las: lager.lasSpel, vanta: async (f, sek = 200) => { for (let i = 0; i < sek * 20; i++) { if (f()) return true; await new Promise((r) => setTimeout(r, 50)) } throw new Error('Väntade för länge på ' + f) } })
+  S.oppna = async (o = {}) => {
+    S.spel.oppna(v.lage)
+    S.g = new Gokart({ lamna: () => v.sattUpplevelse(null), ...o })
+    v.sattUpplevelse(S.g)
+    await new Promise((r) => setTimeout(r, 50))
+    if (!document.querySelector('.rr') && val.rutor) {
+      const [main, app] = [await text('/src/app/main.tsx'), await text('/src/app/App.tsx')], hitta = (t, n) => new RegExp(`"([^"]*/${n}\\.js[^"]*)"`).exec(t)[1]
+      const [{ default: dom }, { default: React }, { Spelrutor }] = await Promise.all([till(hitta(main, 'react-dom_client')), till(hitta(app, 'react')), till('/src/spel/gokart/ui/Spelrutor.tsx')])
+      const ram = document.createElement('div')
+      ram.style.cssText = 'position:absolute;inset:0;pointer-events:none'
+      document.querySelector('.bild').append(ram)
+      dom.createRoot(ram).render(React.createElement(() => lager.useSpel((s) => s.oppet) && React.createElement(Spelrutor)))
+    }
+  }
+  // Samma slump varje gång
+  const slump = Math.random
+  S.starta = async (o = {}) => {
+    lager.andraVal({ lage: val.spel, forare: val.forare, svarighet: val.svar, hjalpratt: false, ...o })
+    Math.random = () => val.fro / 2 ** 32
+    S.spel.starta()
+    Math.random = slump
+    await S.vanta(() => S.las().skede !== 'laddar')
+    if (S.las().fel) throw new Error(S.las().fel)
+  }
+}
+
+/** Varje bild har ett villkor och tas första gången det stämmer, i den ordning de händer. k = spelarens kart, h = händelser i steget. */
+const V = `({
+  flyg: (l) => l.fas === 'inflygning' && l.tid > -7.2, start: (l) => l.fas === 'nedrakning' && l.tid > -1.4, kor: (l) => l.tid > 0.35, falt: (l) => l.tid > 3.2,
+  sladd: (l, k) => k.sladd && k.sladdtid > 0.35 && k.gnista === 0, gnista: (l, k) => k.gnista === 1 && k.sladdtid > 1, orange: (l, k) => k.gnista === 2 && k.sladdtid > 1.6,
+  turbo: (l, k, h) => k.turbo > 0.4 && h.length === 0 && l.tid > 4, hopp: (l, k) => k.luft && k.y - l.bana.hojd(k.x, k.z) > 0.4, landning: (l, k, h) => h.some((e) => e.typ === 'landning' && e.kart === 0),
+  paket: (l, k) => { const p = l.bana.paket.find((p, i) => l.paket[i] === 0 && Math.hypot(p.x - k.x, p.z - k.z) < 6.5); return p && (p.x - k.x) * -Math.sin(k.rikt) + (p.z - k.z) * -Math.cos(k.rikt) > 4.5 },
+  fick: (l, k, h) => h.some((e) => e.typ === 'fick' && e.kart === 0), traff: (l, k) => k.snurr > 0.4 && k.snurr < 0.75, krock: (l, k, h) => h.some((e) => e.typ === 'krock' && e.kart === 0 && e.styrka > 0.3),
+  innan: (l, k) => k.s > 273 && k.s < 278 && l.tid > 6, harnal: (l, k) => k.s > 291 && k.s < 297 && l.tid > 6, slalom: (l, k) => k.s > 186 && k.s < 190, norr: (l, k) => k.s > 100 && k.s < 104, ost: (l, k) => k.s > 160 && k.s < 164, vast: (l, k) => k.s > 40 && k.s < 44, ramp: (l, k) => k.s > 243 && k.s < 247,
+  fika: (l, k) => l.karts.some((o) => o.fika > 0.5 && Math.hypot(o.x - k.x, o.z - k.z) < 9 && o !== k) || k.fika > 1, boll: (l, k) => l.foremal.some((f) => f.slag === 'boll' && Math.hypot(f.x - k.x, f.z - k.z) < 7), klippare: (l, k) => l.foremal.some((f) => f.slag === 'klippare' && Math.hypot(f.x - k.x, f.z - k.z) < 7 && (f.x - k.x) * -Math.sin(k.rikt) + (f.z - k.z) * -Math.cos(k.rikt) > 2), pol: (l, k) => l.foremal.some((f) => f.slag === 'pol' && Math.hypot(f.x - k.x, f.z - k.z) < 7 && (f.x - k.x) * -Math.sin(k.rikt) + (f.z - k.z) * -Math.cos(k.rikt) > 3),
+  paus: (l) => l.tid > 10, spoke: (l, k) => l.spokeLage && l.tid > 30 && Math.hypot(l.spokeLage.x - k.x, l.spokeLage.z - k.z) > 2, bulle: (l, k) => l.bana.gomda.some(([x, z], i) => !l.hittade?.[i] && Math.hypot(x - k.x, z - k.z) < 8 && (x - k.x) * -Math.sin(k.rikt) + (z - k.z) * -Math.cos(k.rikt) > 4),
+  vastpa: (l, k) => k.vast > 2, losdel: (l, k, h) => h.some((e) => e.typ === 'krock' && e.kart === 0 && e.mot === 'losdel'), bakat: (l) => l.tid > 6, narkamp: (l, k) => l.tid > 5 && l.karts.filter((o) => o !== k && Math.hypot(o.x - k.x - Math.sin(k.rikt) * -5, o.z - k.z - Math.cos(k.rikt) * -5) < 3.5).length > 1,
+  varv: (l, k, h) => h.some((e) => e.typ === 'varv' && e.kart === 0), sista: (l, k, h) => h.some((e) => e.typ === 'sistaVarvet' && e.kart === 0), mal: (l, k) => k.mal !== null && l.tid - k.mal > 0.9, runda: (l, k) => k.mal !== null && l.tid - k.mal > 3
+})`
+
+let kod = 0
+const lasare = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] })
+try {
+  const s = await lasare.newPage({ viewport: { width: b, height: h }, locale: 'sv-SE' }), t0 = Date.now(), klocka = () => ((Date.now() - t0) / 1000).toFixed(1)
+  s.setDefaultTimeout(Number(process.env.FOTO_TID ?? 240) * 1000)
+  s.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 700)) })
+  s.on('pageerror', (e) => console.log('[pageerror]', String(e.stack ?? e).slice(0, 900)))
+  await s.goto(`${process.env.FOTO_ADRESS ?? 'http://localhost:5173/'}index.html?prov&ui=0&${grund}`, { waitUntil: 'domcontentloaded' })
+  await s.waitForFunction('window.__varld && document.querySelector(".vantan[data-klar]")')
+  await s.evaluate(ladda, val)
+  if (process.env.SPEL_FORE) await s.evaluate(readFileSync(process.env.SPEL_FORE, 'utf8'))
+  console.log(`världen klar på ${klocka()} s`)
+  if (prov) kod = await provkor(s)
+  else {
+    const bilder = [], ta = async (namn) => { const f = `${mapp}/${namn}.png`; await s.screenshot({ path: f }); bilder.push([namn, f]) }
+    await s.evaluate('S.oppna({ dator: true })')
+    if (lista.some((o) => o.namn === 'meny')) {
+      await s.evaluate('S.vanta(() => S.g.bakom)')
+      await s.waitForTimeout(1500)
+      await s.evaluate('S.v.stopp(); for (let i = 0; i < 240; i++) S.g.uppdatera(1 / 60); S.v.steg(1 / 60); S.v.steg(1 / 60)')
+      await ta('meny')
+      await s.evaluate('for (let i = 0; i < 600; i++) S.g.uppdatera(1 / 60); S.v.steg(1 / 60); S.v.steg(1 / 60)')
+      await ta('meny2')
+      await s.evaluate('S.v.start()')
+    }
+    await s.evaluate('S.starta()')
+    await s.evaluate('S.v.stopp(); S.g.lopp.karts[0].manniska = true')
+    console.log(`loppet uppställt på ${klocka()} s`)
+    const kvar = new Map(lista.filter((o) => !['meny', 'resultat'].includes(o.namn)).map((o) => [o.namn, o.bilder]))
+    const sok = (namn, max) => s.evaluate(({ namn, V, max }) => {
+      const S = window.S, W = (S.W ??= (0, eval)(V)), l = S.g.lopp, k = l.karts[0]
+      while (l.tid < max && S.las().skede === 'kor') {
+        let h = []
+        const vanlig = l.handelser
+        l.handelser = () => (h = [...vanlig.call(l)])
+        try { S.g.uppdatera(1 / 60) } finally { l.handelser = vanlig }
+        for (const n of namn) if (/^t[\d.]+$/.test(n) ? l.tid >= Number(n.slice(1)) : W[n]?.(l, k, h)) return n
+      }
+      return null
+    }, { namn, V, max })
+    for (;;) {
+      if (!kvar.size) break
+      const n = await sok([...kvar.keys()], val.max)
+      if (!n) break
+      const i = await s.evaluate(({ n, bilder }) => {
+        const S = window.S, l = S.g.lopp, k = l.karts[0], t = performance.now()
+        if (n === 'bakat') { S.g.bakat = true; for (let i = 0; i < 5; i++) S.g.uppdatera(1 / 60) }
+        for (let i = 0; i < bilder; i++) S.v.steg(1 / 60)
+        S.g.bakat = null
+        const i = S.v.info, r = (x) => Math.round(x * 10) / 10
+        return { bild: n, t: r(l.tid), s: r(k.s), sida: r(k.sida), plats: k.plats, fart: r(k.fart), ms: Math.round((performance.now() - t) / bilder), trianglar: i.trianglar, anrop: i.anrop, kam: S.v.kamera.position.toArray().map(r), fel: i.fel }
+      }, { n, bilder: kvar.get(n) })
+      if (n === 'paus') {
+        await s.evaluate('S.spel.paus(); S.v.steg(1 / 60)')
+        await s.waitForTimeout(700)
+      }
+      await ta(n)
+      await s.evaluate('S.spel.fortsatt()')
+      kvar.delete(n)
+      console.log(JSON.stringify(i))
+    }
+    if (kvar.size) console.log(`hände aldrig inom ${val.max} s: ${[...kvar.keys()].join(', ')}`)
+    if (lista.some((o) => o.namn === 'resultat')) {
+      const skede = await s.evaluate('(() => { for (let i = 0; i < 60 * 300 && S.las().skede === "kor"; i++) S.g.uppdatera(1 / 60); for (let i = 0; i < 90; i++) S.g.uppdatera(1 / 60); S.v.steg(1 / 60); S.v.steg(1 / 60); return S.las().skede })()')
+      if (skede !== 'resultat') console.log('FEL loppet tog aldrig slut, skedet är', skede)
+      await s.waitForTimeout(1500)
+      await ta('resultat')
+    }
+    const u = await lasare.newPage({ viewport: { width: b * Math.min(val.kol, bilder.length), height: h * Math.ceil(bilder.length / val.kol) } })
+    await u.setContent(`<style>body{margin:0;display:grid;grid-template-columns:repeat(${val.kol},${b}px);background:#000}div{position:relative;height:${h}px}span{position:absolute;right:0;bottom:0;background:#000b;color:#fff;font:12px sans-serif;padding:2px 6px}</style>${bilder.map(([n, f]) => `<div><img src="data:image/png;base64,${readFileSync(f).toString('base64')}"><span>${n}</span></div>`).join('')}`)
+    writeFileSync(`${mapp}/karta.png`, await u.screenshot())
+    console.log(`klart på ${klocka()} s, ${mapp}/karta.png`)
+  }
+} catch (e) { console.log('FEL', String(e.stack ?? e).slice(0, 900)); kod = 1 } finally { await lasare.close(); slapp() }
+process.exit(kod)
+
+/** Det som bara går att prova i sidan. */
+async function provkor(s) {
+  let fel = 0
+  const ok = (bra, text) => { console.log(`${bra ? '  ok  ' : '  FEL '} ${text}`); if (!bra) fel++ }, i = (f, a) => s.evaluate(f, a)
+  const minne = () => i('(({ geometrier, texturer }) => ({ geometrier, texturer }))(S.v.info)'), nara = (a, b) => Math.hypot(...a.map((x, i) => x - b[i])) < 1e-3
+  const vy = () => i('({ plats: S.v.kamera.position.toArray(), blick: S.v.kamera.quaternion.toArray().slice(0, 4), fov: S.v.kamera.fov, barn: S.v.scen.children.length, pekare: S.v.duk.style.cursor })')
+  const oppna = async () => { await i('S.oppna({ dator: true })'); await i('S.vanta(() => S.g.bakom)'); await i('new Promise((r) => setTimeout(r, 1200))') }
+  const stang = async () => { await i('S.spel.avsluta()'); await i('new Promise((r) => setTimeout(r, 300))') }
+  const fore = await vy(), m0 = await minne()
+
+  console.log('\nöppna, köra och stänga')
+  await oppna()
+  ok(await i('S.las().skede === "meny" && S.g.lopp === null'), 'menyn visas med ett lopp bakom')
+  const max = []
+  for (const varv of [1, 2, 3]) {
+    if (varv > 1) await oppna()
+    await i('S.starta({ lage: "lopp" })')
+    await i('for (let j = 0; j < 60 * 12; j++) S.v.upplevelse.uppdatera(1 / 60); S.v.steg(1 / 60)')
+    if (varv === 1) ok(await i('S.g.lopp.karts.length === 6 && S.las().skede === "kor" && !S.las().fel'), 'loppet går med sex kartar')
+    max.push(await minne())
+    await stang()
+    max.push(await minne())
+  }
+  const e = await vy()
+  ok(e.barn === fore.barn, `inget kvar i scenen (${fore.barn} före, ${e.barn} efter)`)
+  ok(e.fov === fore.fov && e.pekare === fore.pekare, `bildvinkel och pekare tillbaka (${e.fov})`)
+  ok(await i('!S.las().oppet && !document.querySelector(".rr")') || val.rutor === 0, 'rutorna är borta')
+  // Första gången skapas sådant som delas och ligger kvar, så det är andra och tredje gången som jämförs
+  ok(max[3].geometrier === max[5].geometrier && max[3].texturer === max[5].texturer, `inget minne som växer: ${m0.geometrier}/${m0.texturer} före, stängt ${[1, 3, 5].map((j) => `${max[j].geometrier}/${max[j].texturer}`).join(', ')} (geometrier/texturer), i spel ${max[4].geometrier}/${max[4].texturer}`)
+  void nara
+
+  console.log('\nbildtakter')
+  await oppna()
+  const korning = (hz) => i(async (hz) => {
+    const { S } = window
+    await S.starta({ lage: 'lopp' })
+    S.v.stopp()
+    const l = S.g.lopp, k = l.karts[0], n = [], kam = S.v.kamera.position
+    let fx = 0, fz = 0, kx = 0, kz = 0
+    const nod = S.v.scen.getObjectByName(`gokart ${k.forare}`).parent
+    while (l.tid < 20) {
+      S.g.uppdatera(1 / hz)
+      const p = nod.position, d = Math.hypot(p.x - fx, p.z - fz) * hz, c = Math.hypot(kam.x - kx, kam.z - kz) * hz
+      if (l.tid > 2 && !k.snurr && !k.luft) n.push([d - Math.hypot(k.vx, k.vz), c])
+      fx = p.x; fz = p.z; kx = kam.x; kz = kam.z
+    }
+    const kast = n.map(([d]) => Math.abs(d)).sort((a, b) => a - b), ryck = n.slice(1).map((x, j) => Math.abs(x[1] - n[j][1])).sort((a, b) => a - b), q = (a, p) => Math.round(a[Math.floor(a.length * p)] * 100) / 100
+    return { hz, x: k.x, z: k.z, tid: l.tid, avvik: [q(kast, 0.5), q(kast, 0.95)], ryck: [q(ryck, 0.5), q(ryck, 0.95)] }
+  }, hz)
+  const k = []
+  for (const hz of [30, 60, 144]) { k.push(await korning(hz)); console.log('      ', JSON.stringify(k.at(-1))); await i('S.v.start(); S.spel.tillMenyn(); S.vanta(() => S.g.bakom)') }
+  ok(k.every((a) => Math.hypot(a.x - k[0].x, a.z - k[0].z) < 1), `samma lopp i 30, 60 och 144 bilder per sekund (${k.map((a) => `${a.x.toFixed(2)};${a.z.toFixed(2)}`).join('  ')})`)
+
+  console.log('\npaus och avbrott')
+  await i('S.starta({ lage: "lopp" })')
+  const p = await i(async () => {
+    const { S } = window, g = S.g, l = g.lopp, ut = {}
+    S.v.stopp()
+    for (let j = 0; j < 900; j++) g.uppdatera(1 / 60)
+    const t0 = l.tid
+    S.spel.paus()
+    for (let j = 0; j < 300; j++) g.uppdatera(1 / 60)
+    ut.paus = l.tid - t0
+    ut.skede = S.las().skede
+    S.spel.fortsatt()
+    g.uppdatera(0); ut.noll = l.tid - t0
+    g.uppdatera(9); ut.lang = l.tid - t0
+    S.v.start()
+    return ut
+  })
+  ok(p.paus === 0 && p.skede === 'paus', 'klockan står still i pausen')
+  ok(p.noll === 0 && p.lang <= 0.2501, `efter nio sekunders avbrott går spelet ${p.lang.toFixed(3)} s framåt, inte nio`)
+  await i('S.spel.paus(); S.spel.korIgen()'); await i('S.vanta(() => S.las().skede === "kor" && S.g.lopp)')
+  ok(await i('S.g.lopp.fas === "nedrakning" || S.g.lopp.fas === "inflygning"'), 'kör igen börjar om')
+
+  console.log('\ntid och fri körning')
+  const sp = await i(async () => {
+    const { S } = window
+    S.spel.tillMenyn(); await S.vanta(() => S.g.bakom)
+    await S.starta({ lage: 'tid' })
+    S.v.stopp()
+    const l = S.g.lopp, ut = { karts: l.karts.length }
+    for (let j = 0; j < 60 * 45 && !l.varvtider?.length; j++) S.g.uppdatera(1 / 60)
+    for (let j = 0; j < 120; j++) S.g.uppdatera(1 / 60)
+    ut.spoke = !!l.spokeLage; ut.tid = l.tid
+    for (let j = 0; j < 60 * 300 && S.las().skede === 'kor'; j++) S.g.uppdatera(1 / 60)
+    ut.skede = S.las().skede; ut.rekord = S.las().resultat?.bastaVarv
+    S.v.steg(1 / 60)
+    S.v.start()
+    S.spel.tillMenyn(); await S.vanta(() => S.g.bakom)
+    await S.starta({ lage: 'fri' })
+    ut.fri = S.g.lopp.karts.length; ut.gomda = S.g.lopp.gomda?.length
+    S.v.steg(1 / 60)
+    return ut
+  })
+  ok(sp.karts === 1 && sp.skede === 'resultat' && sp.rekord > 0, `tidskörning går i mål, bästa varv ${sp.rekord?.toFixed(2)} s`)
+  ok(sp.spoke, `spöket kör med efter första varvet (${sp.tid.toFixed(1)} s)`)
+  ok(sp.fri === 1, 'fri körning startar')
+
+  console.log('\nbyta årstid mitt i')
+  await i('S.v.sattLage(S.v.lage === "dag" ? "jul" : "dag")')
+  await i('S.vanta(() => S.g.bakom)')
+  ok(await i('S.las().skede === "meny" && S.las().arstid === S.v.lage && S.g.lopp === null'), `tillbaka i menyn, nu ${await i('S.v.lage')}`)
+  await i('S.starta({ lage: "lopp" })')
+  ok(await i('S.g.lopp.val.arstid === S.v.lage'), 'loppet går i den nya årstiden')
+  await stang()
+
+  console.log('\nmed tangenterna')
+  await i('S.oppna()'); await i('S.vanta(() => S.g.bakom)')
+  if (val.rutor) {
+    await i('S.lager.andraVal({ lage: "fri" })')
+    await s.locator('.rr-stor').click()
+    await i('S.vanta(() => S.las().skede === "kor" && S.g.lopp)')
+    ok(await i('S.g.lopp.val.lage === "fri"'), 'knappen Kör startar')
+    await s.keyboard.press('Enter')
+    await i('S.vanta(() => S.g.lopp.fas === "kor", 60)')
+    const a = await i('(({ x, z, rikt }) => ({ x, z, rikt }))(S.g.lopp.karts[0])')
+    await s.keyboard.down('ArrowUp'); await s.waitForTimeout(2500)
+    const c = await i('(({ x, z, rikt, fart }) => ({ x, z, rikt, fart }))(S.g.lopp.karts[0])')
+    await s.keyboard.down('ArrowLeft'); await s.waitForTimeout(500)
+    const d = await i('S.g.lopp.karts[0].hjul')
+    await s.keyboard.up('ArrowLeft'); await s.keyboard.up('ArrowUp')
+    ok(Math.hypot(c.x - a.x, c.z - a.z) > 3 && c.fart > 3, `gasen drar ${Math.hypot(c.x - a.x, c.z - a.z).toFixed(1)} m på två och en halv sekund`)
+    ok(d < -0.3, `vänster styr åt vänster (${d.toFixed(2)})`)
+    await s.keyboard.press('Escape')
+    ok(await i('S.las().skede === "paus"'), 'Escape pausar')
+    await s.keyboard.press('Escape')
+    ok(await i('S.las().skede === "kor"'), 'Escape igen fortsätter')
+  }
+  if (process.env.SPEL_NIVA) {
+    await i('S.spel.paus(); S.spel.tillMenyn()'); await i('S.vanta(() => S.g.bakom)'); await i('S.starta({ lage: "lopp" })')
+    console.log('\nbyta kvalitet mitt i')
+    await i('for (let j = 0; j < 900; j++) S.g.uppdatera(1 / 60)')
+    const t = await i('S.g.lopp.tid')
+    await i((k) => window.S.v.sattKvalitet(k), process.env.SPEL_NIVA)
+    await i('S.vanta(() => S.g.lopp)')
+    const u = await i('S.g.lopp.tid')
+    ok(u >= t && u < t + 8, `loppet fortsätter där det var (${t.toFixed(1)} s, ${u.toFixed(1)} s efteråt)`)
+  }
+  await stang()
+  ok((await i('S.v.info.fel')).length === 0, 'inga fel i världen')
+  console.log(fel ? `\n${fel} fel` : '\nAllt stämmer')
+  return fel ? 1 : 0
+}

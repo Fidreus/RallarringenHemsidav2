@@ -245,7 +245,7 @@ export function snomaterial(k?: Snokarta) {
 const BITX = 21, BITZ = 18 // meter: täcket läggs i sex bitar, så att de utanför bilden hoppas över
 /** Snötäcket som geometri. Varje kvadratmeter delas så fint som snön där kräver. Höjden skalas med uSno. */
 export function snotacke(k: Snokarta, kval: Kvalitet): Mesh[] {
-  const nx = NARA.x1 - NARA.x0, nz = NARA.z1 - NARA.z0, [fel, finast, storsta] = kval === 'hog' ? [0.022, 3, 0.04] : kval === 'mellan' ? [0.04, 3, 1] : [0.05, 2, 1]
+  const nx = NARA.x1 - NARA.x0, nz = NARA.z1 - NARA.z0, [fel, finast, storsta] = kval === 'hog' ? [0.026, 3, 0.045] : kval === 'mellan' ? [0.04, 3, 1] : [0.05, 2, 1]
   // Medelvärde över några centimeter: resten av formen ligger i normalen. Snön tunnas ut mot det detaljerade områdets kant
   const M = 0.04, medel = (x: number, z: number) => (k.prov(x, z) * 2 + k.prov(x - M, z - M) + k.prov(x + M, z - M) + k.prov(x - M, z + M) + k.prov(x + M, z + M)) / 6
   const T0 = (x: number, z: number) => medel(x, z) * mjuk(0, 2.5, Math.min(x - NARA.x0, NARA.x1 - x, z - NARA.z0, NARA.z1 - z))

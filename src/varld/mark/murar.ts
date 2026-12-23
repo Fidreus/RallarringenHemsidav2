@@ -123,10 +123,10 @@ export function murar(kval: Kvalitet) {
 }
 
 // --- Sten ---
-/** Rund sten: klot kapat av några plan, sedan ojämnheter. Enhetsradie. */
-export function stenform(fro: number, detalj: number, plan: number, grov: number) {
+/** Rund sten: klot kapat av några plan, sedan ojämnheter. Enhetsradie. `rund` = hur nära ytan planen får ligga. */
+export function stenform(fro: number, detalj: number, plan: number, grov: number, rund = 0.66) {
   const r = slump(fro), g = mergeVertices(new IcosahedronGeometry(1, detalj).deleteAttribute('uv').deleteAttribute('normal')), p = g.attributes.position, v = new Vector3()
-  const P = Array.from({ length: plan }, () => { const n = new Vector3(r() - 0.5, (r() - 0.35) * 0.8, r() - 0.5).normalize(); return { n, d: 0.66 + r() * 0.26 } })
+  const P = Array.from({ length: plan }, () => { const n = new Vector3(r() - 0.5, (r() - 0.35) * 0.8, r() - 0.5).normalize(); return { n, d: rund + r() * (0.92 - rund) } })
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).normalize()
     let R = 1
@@ -144,11 +144,12 @@ const stenfarg = (g: BufferGeometry, f: [number, number, number], fro: number) =
 export function stenar(kval: Kvalitet) {
   const r = slump(77), ut: BufferGeometry[] = [], M = new Matrix4(), q = new Quaternion(), Y = new Vector3(0, 1, 0), fin = kval === 'lag' ? 0 : 1
   STENBUMLINGAR.forEach((s, i) => {
-    const g = stenform(i ? 905 : 411, fin ? 11 : 6, i ? 9 : 7, i ? 1.05 : 0.8)
-    g.applyMatrix4(M.compose(new Vector3(s.x, s.h * 0.3 - 0.06, s.z), q.setFromAxisAngle(Y, i ? 0.5 : -0.35), new Vector3(s.r * 1.06, s.h * 0.78, s.r * (i ? 0.8 : 0.86))))
-    ut.push(stenfarg(g, [0.115, 0.111, 0.098], i * 3.7))
+    const g = stenform(i ? 905 : 411, fin ? 11 : 6, i ? 9 : 6, i ? 1.05 : 0.95, i ? 0.66 : 0.78)
+    // Den stora är rund och reser sig brant ur gräset, den lilla är kantig och låg
+    g.applyMatrix4(M.compose(new Vector3(s.x, s.h * (i ? 0.3 : 0.4) - 0.05, s.z), q.setFromAxisAngle(Y, i ? 0.5 : -0.35), new Vector3(s.r * 1.02, s.h * (i ? 0.78 : 0.7), s.r * (i ? 0.8 : 0.86))))
+    ut.push(stenfarg(g, [0.072, 0.075, 0.07], i * 3.7))
     // Den lilla är tvåfärgad: brunröd åt vänster, ljus åt höger
-    if (i) { const p = g.attributes.position, t = g.attributes.ton; for (let k = 0; k < p.count; k++) { const v = Math.min(1, Math.max(0, (p.getX(k) - s.x + (p.getY(k) - 0.12) * 0.5 + (brusCpu(1, p.getX(k), p.getZ(k), 1.3) - 0.5) * 0.16) / 0.09 + 0.5)); t.setXYZ(k, 0.16 + 0.165 * v, 0.13 + 0.18 * v, 0.105 + 0.17 * v) } }
+    if (i) { const p = g.attributes.position, t = g.attributes.ton; for (let k = 0; k < p.count; k++) { const v = Math.min(1, Math.max(0, (p.getX(k) - s.x + (p.getY(k) - 0.12) * 0.5 + (brusCpu(1, p.getX(k), p.getZ(k), 1.3) - 0.5) * 0.16) / 0.09 + 0.5)); t.setXYZ(k, 0.1 + 0.115 * v, 0.079 + 0.118 * v, 0.062 + 0.107 * v) } }
   })
   // Kullerstenarna i rabatten (runt 3.1, 5.4) och de ljusa vid husväggen
   const lagg = (x: number, z: number, s: number, f: [number, number, number], d: number) => {
@@ -183,10 +184,11 @@ export function stenar(kval: Kvalitet) {
   medSno(m, { lutning: [0.45, 0.8], brus: 0.3 })
   const o = new Mesh(g, m), stora = antal(3)
   o.castShadow = o.receiveShadow = true
-  const synliga = () => g.setDrawRange(0, uSno.value > 0.97 ? ovanSno : Infinity)
+  // onBeforeRender går även i skuggpasset, så det synliga antalet ställs av `folj`
+  const folj = () => g.setDrawRange(0, uSno.value > 0.97 ? ovanSno : Infinity)
   o.onBeforeShadow = () => g.setDrawRange(0, stora)
-  o.onAfterShadow = o.onBeforeRender = synliga
-  return o
+  o.onAfterShadow = folj
+  return { o, folj }
 }
 
 /** Löst grus ovanpå grusytorna: en stenform, många instanser. `hus` = hur många som ligger i remsan vid väggen, där snön inte når in. */

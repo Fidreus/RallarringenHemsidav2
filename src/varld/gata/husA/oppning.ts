@@ -85,6 +85,9 @@ export function fonster(g: Bygge, o: Op, rum: Rum, val: { foder: V3; karm: V3; b
     nat.yta([r.P(e, 0.012, 0.02), r.P(f, 0.012, 0.02), r.P(f, -0.006, 0.082), r.P(e, -0.006, 0.082)], N, r.R, Y, val.bleck, d)
     nat.yta([r.P(-x, 0.018, -0.045), r.P(x, 0.018, -0.045), r.P(x, 0.012, 0.02), r.P(-x, 0.012, 0.02)], N, r.R, Y, val.bleck, d)
     r.L(e, f, -0.03, -0.006, 0.074, 0.082, val.bleck, 'zYy', d)
+    // Snön lägger sig tjockast på de bleck som inte har tak över sig
+    const skyddad = o.vagg === 'fram' || o.vagg === 'utbygg-nord' || o.vagg === 'utbygg-fram'
+    g.snoyta([r.P(e + 0.01, 0.006, 0.006), r.P(f - 0.01, 0.006, 0.006), r.P(f - 0.01, -0.004, 0.08), r.P(e + 0.01, -0.004, 0.08)], N, skyddad ? 0.022 : 0.05)
   }
   r.ring(-x, x, 0, o.h, 0.032, -0.04, -0.06, val.karm, [0, 0.4, 0.75, 0.5])
   if (o.fylld) { r.L(-x + 0.02, x - 0.02, 0.02, y0, -0.05, -0.018, val.karm); for (let i = 0; i < luft; i++) { const k = o.b / luft, a = -x + i * k; r.L(a + 0.09, a + k - 0.09, 0.09, y0 - 0.07, -0.02, -0.008, ton(val.karm, 0.96)) } }

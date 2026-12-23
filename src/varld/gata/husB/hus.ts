@@ -5,7 +5,7 @@ import { BETONG, SVART, type Lager } from '../../grannar/enkelhus'
 import type { HusB, P2 } from '../data'
 import type { Dorrstil } from '../husA/oppning'
 import { Rit, type Grad, type Kulor, type Platar } from './bygg'
-import { iPolygon, takY, tillRam, type Husform } from './form'
+import { iPolygon, takY, tillRam, type Husform, type Sida } from './form'
 
 const VITT = '#eceae4', TEGEL = farg('#96584a'), SNITT = farg('#C69084')
 
@@ -17,24 +17,25 @@ export const malat = (hex: string, ljus = 1): V3 => {
 /** Drönarbilden är överexponerad: bara skillnaden mellan husens tegel tas därifrån. */
 export const tegelton = (hex: string): V3 => { const c = farg(hex); return TEGEL.map((x, i) => x * (1 + (c[i] / SNITT[i] - 1) * 0.8)) as V3 }
 
-interface Ror { p: P2; slag: 'plat' | 'murad' | 'rokror' | 'huv' | 'rodror'; topp?: number; c?: string }
-interface Egen { kapa?: string; ranna?: string; stolpe?: string; tjock?: number; dorr?: string; ror?: Ror[]; plat?: Platar; lampor?: 1 | 2; stil?: Dorrstil }
-/** Lägen i världen, avlästa i flygfotona. `topp` = meter över husets nock. */
+interface Ror { p: P2; slag: 'plat' | 'murad' | 'rokror' | 'huv' | 'rodror' | 'luftror' | 'vent'; topp?: number; c?: string }
+interface Egen { kapa?: string; ranna?: string; stolpe?: string; tjock?: number; dorr?: string; ror?: Ror[]; plat?: Platar; lampor?: 1 | 2; stil?: Dorrstil; /** Foder, knutar och gavellist när de inte är vita. */ foder?: string; /** Skärmväggar vid uteplatserna: [del, sida, läge längs väggen, djup]. */ skarmar?: [number, Sida, number, number][] }
+/** Lägen i världen, inmätta i drönarfilmen eller flygfotot. `topp` = meter över husets nock. De gråbeige fodren på längorna syns tydligt i filmen, data säger vitt. */
 const EGET: Record<number, Egen> = {
-  2: { ror: [{ p: [-91.49, 109.85], slag: 'rokror', topp: 0.4 }] },
-  5: { kapa: '#1e1f21', ranna: '#1e1f21', stolpe: '#1e1f21', plat: { 4: { c: farg('#202124'), fals: true }, 5: { c: farg('#d9dcda'), fals: true } }, ror: [{ p: [-35.7, -56], slag: 'plat', topp: 1.2, c: '#2a2523' }, { p: [-35.2, -54.4], slag: 'huv' }, { p: [-37.4, -54.2], slag: 'huv' }] },
-  6: { ror: [{ p: [-49.81, 120.18], slag: 'huv', c: '#232426' }, { p: [-41.72, 113.25], slag: 'huv', c: '#232426' }] },
-  12: { ror: [{ p: [-24.6, 47.6], slag: 'plat', topp: 0.75, c: '#232426' }, { p: [-24.2, 44.5], slag: 'huv' }] },
+  2: { foder: '#a5a18d', skarmar: [[0, 'z1', 8.12, 1.5]], ror: [{ p: [-91.49, 109.85], slag: 'rokror', topp: 0.4 }, { p: [-78.8, 112.2], slag: 'huv' }] },
+  4: { foder: '#b1ad9a', skarmar: [[1, 'x1', -0.72, 2], [2, 'x0', -0.72, 2]] },
+  5: { kapa: '#1e1f21', ranna: '#1e1f21', stolpe: '#1e1f21', plat: { 4: { c: farg('#202124'), fals: true }, 5: { c: farg('#d9dcda'), fals: true } }, ror: [{ p: [-33.02, -56.45], slag: 'plat', topp: 1.25, c: '#2a2523' }, { p: [-35.5, -57.57], slag: 'huv' }, { p: [-34.8, -55.1], slag: 'huv' }, { p: [-38.81, -57.25], slag: 'luftror' }] },
+  6: { foder: '#b1ad9a', skarmar: [[1, 'x0', -0.72, 2], [2, 'x1', -0.72, 2]], ror: [{ p: [-47.76, 118.46], slag: 'vent' }, { p: [-50.13, 120.04], slag: 'vent' }, { p: [-42.3, 113.16], slag: 'huv' }] },
+  12: { ror: [{ p: [-23.51, 47.4], slag: 'plat', topp: 1.35, c: '#232426' }, { p: [-23.57, 44.93], slag: 'huv' }, { p: [-26.37, 47.11], slag: 'huv' }, { p: [-26.94, 47.64], slag: 'luftror' }] },
   32: { ror: [{ p: [98.2, -106.6], slag: 'plat', topp: 1.6, c: '#1f2022' }, { p: [96.6, -108.9], slag: 'huv' }, { p: [101.3, -108.6], slag: 'huv' }], lampor: 2 },
   36: { ror: [{ p: [62.6, -134], slag: 'murad', topp: 0.75 }, { p: [67.3, -130], slag: 'huv' }] },
   44: { ror: [{ p: [16, -95.6], slag: 'huv' }, { p: [18.7, -97.3], slag: 'huv', c: '#232426' }] },
   46: { ror: [{ p: [-4.6, -93.2], slag: 'huv' }, { p: [-1.5, -94.9], slag: 'huv', c: '#232426' }] },
-  48: { kapa: '#8a4436', tjock: 0.2, plat: { 4: { c: farg('#d5d8d6'), fals: true } }, ror: [{ p: [-27.6, -93.4], slag: 'rodror', topp: 0.9 }, { p: [-31.6, -92.4], slag: 'huv' }, { p: [-28.7, -89.7], slag: 'huv' }] }
+  48: { kapa: '#8a4436', tjock: 0.2, plat: { 4: { c: farg('#d5d8d6'), fals: true } }, ror: [{ p: [-27.6, -93.4], slag: 'rodror', topp: 0.9 }, { p: [-28.42, -90.99], slag: 'huv' }, { p: [-31.64, -91.66], slag: 'huv' }, { p: [-30.58, -90.81], slag: 'luftror' }] }
 }
 
 export function kulorer(h: HusB): Kulor {
-  const f = h.farger, e = EGET[h.nr] ?? {}, vit = malat(f.foder)
-  return { fasad: malat(f.fasad), foder: vit, vind: malat(f.vindskiva), kapa: e.kapa ? farg(e.kapa) : ton(vit, 0.86), sockel: f.sockel ? farg(f.sockel, 0.62) : BETONG, tak: tegelton(h.tak.farg), ranna: farg(e.ranna ?? VITT, 0.9), stolpe: e.stolpe ? farg(e.stolpe) : malat('#f0efeb'), dorr: malat(f.dorr ?? '#eceae5', 0.96), port: malat(f.port ?? '#eceae5'), bage: malat('#f3f3f0') }
+  const f = h.farger, e = EGET[h.nr] ?? {}, vit = malat(f.foder), foder = e.foder ? malat(e.foder) : vit
+  return { fasad: malat(f.fasad), foder, vind: malat(f.vindskiva), kapa: e.kapa ? farg(e.kapa) : ton(vit, 0.86), sockel: f.sockel ? farg(f.sockel, 0.62) : BETONG, tak: tegelton(h.tak.farg), ranna: farg(e.ranna ?? VITT, 0.9), stolpe: e.stolpe ? farg(e.stolpe) : malat('#f0efeb'), dorr: malat(f.dorr ?? '#eceae5', 0.96), port: malat(f.port ?? '#eceae5'), bage: malat('#f3f3f0') }
 }
 
 /** Siffrorna som streck i ett rutnät 0..1 × 0..1,7. */
@@ -61,9 +62,15 @@ function rorPaTak(r: Rit, f: Husform, q: Ror) {
   const [x, z] = tillRam(f.ram, q.p), over = f.delar.filter((d) => x > d.r.x0 && x < d.r.x1 && z > d.r.z0 && z < d.r.z1).map((d) => takY(d, x, z)), y = Math.max(2, ...over), nock = Math.max(...f.delar.map((d) => d.nock)), t = nock + (q.topp ?? 0), g = r.grad
   if (q.slag === 'huv') {
     // Ventilationshuv: låda med snedställt lock
-    const c = q.c ? farg(q.c) : farg('#8a3b30')
+    const c = q.c ? farg(q.c) : farg('#94503f')
     r.block([x - 0.13, x + 0.13, y - 0.1, y + 0.26, z - 0.13, z + 0.13], c, [0, 0.6, 0.85, 0.5]); r.block([x - 0.17, x + 0.17, y + 0.3, y + 0.34, z - 0.17, z + 0.17], c, [0, 0.6, 0.95, 0.45], '')
     if (g) r.block([x - 0.1, x + 0.1, y + 0.26, y + 0.3, z - 0.1, z + 0.1], SVART, [0, 0.6, 0.4, 0.8], 'yY')
+  } else if (q.slag === 'vent') {
+    // Fläktlåda av plåt på en röd fot
+    r.block([x - 0.3, x + 0.3, y - 0.25, y + 0.28, z - 0.3, z + 0.3], farg('#94503f'), [0, 0.6, 0.85, 0.5]); r.block([x - 0.36, x + 0.36, y + 0.28, y + 0.66, z - 0.36, z + 0.36], farg('#a9adae'), [0, 0.7, 0.95, 0.35], '')
+    if (g) for (const h of [0.36, 0.46, 0.56]) r.block([x - 0.364, x + 0.364, y + h, y + h + 0.025, z - 0.28, z + 0.28], farg('#55595b'), [0, 0.7, 0.8, 0.5], 'yYzZ')
+  } else if (q.slag === 'luftror') {
+    r.l.vagg.ror([r.W([x, y - 0.1, z]), r.W([x, y + 0.24, z])], 0.055, g ? 8 : 5, farg('#6d2d25'), [0, 0.7, 0.9, 0.5], true)
   } else if (q.slag === 'plat') {
     const c = farg(q.c ?? '#232426')
     r.block([x - 0.27, x + 0.27, y - 0.4, t, z - 0.27, z + 0.27], c, [0, 0.7, 0.92, 0.42]); r.block([x - 0.31, x + 0.31, t, t + 0.05, z - 0.31, z + 0.31], ton(c, 1.3), [0, 0.7, 0.95, 0.4], '')
@@ -102,16 +109,19 @@ export function byggHus(l: Lager, f: Husform, kvalitet: Grad) {
   const h = f.hus, grad: Grad = h.typ === 'C' && kvalitet ? 1 : kvalitet, e = EGET[h.nr] ?? {}, r = new Rit(l, f.ram, h.niva, grad, kulorer(h), h.nr * 71 + 9), plat = e.plat ?? {}
   r.dorrstil = e.stil ?? 'rektangel'
   r.grov = h.typ === 'C'
+  r.helfoder = h.typ === 'C'
   if (h.typ === 'C' && !grad) r.lakt = r.kupor = 'inga' // ligger en bit från gatan
   for (const v of f.vaggar) r.vagg(f, v)
   r.knutar(f); r.tak(f, plat); r.nockar(f, plat); r.rannor(f, plat); r.kanter(f, plat); r.stupror(f, h.typ === 'C' ? 8 : 6); r.snotak(f)
   for (const k of f.fack) r.fack(f, k, k.slag === 'carport' ? e.tjock ?? 0.14 : k.slag === 'altan' ? 0.11 : 0.14)
+  for (const [del, sida, s, djup] of e.skarmar ?? []) r.skarm(r.vaggram({ sida, k: f.delar[del].v[sida] }), s, djup)
   for (const q of e.ror ?? []) rorPaTak(r, f, q)
   for (const s of h.tak.solceller ?? []) if (s.poly) solceller(r, f, s.poly)
 
   if (h.nr === 5 && grad) { // parabolen på taket, sedd i både film och foto 4
-    const [x, z] = [-1.1, 5.2], y = takY(f.delar[0], x, z), n = new Nat()
-    parabol(n, r.W([x, y, z]), r.D([1, 0, 0]), farg('#c9cac8'))
+    const [x, z] = [0.45, 5.46], y = takY(f.delar[0], x, z), n = new Nat()
+    r.l.vagg.ror([r.W([x, y - 0.1, z]), r.W([x, y + 0.56, z])], 0.025, 6, farg('#8f9496'), [0, 0.6, 0.9, 0.5], true)
+    parabol(n, r.W([x, y + 0.52, z]), r.D([1, 0, 0]), farg('#a9b0b6'))
     for (let i = 0; i < n.d.length; i += 4) { const ra = n.d[i]; n.d[i] = 0; n.d[i + 1] = 0.6; n.d[i + 3] = ra }
     r.l.vagg.fogaTill(n)
   }

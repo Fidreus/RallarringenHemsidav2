@@ -18,8 +18,8 @@ export async function skapaMark(ctx: Sammanhang): Promise<Del> {
   const grupp = placera66(new Group()), k = ctx.kvalitet
   const sno = await skapaSnokarta(k), tacke = snotacke(sno, k), smasten = losgrus(k), sten = marksten(sno), blad = lov(k)
   grupp.add(omrade(k), asfalt(sno, k), ...gras(sno, k), grus(sno), ...sten.map((s) => s.o), ...tacke)
-  const saker = prylar(k), kapor = snokapor(k)
-  grupp.add(murar(k), stenar(k), smasten.o, blad, ...saker.delar, kapor)
+  const saker = prylar(k), kapor = snokapor(k), block = stenar(k)
+  grupp.add(murar(k), block.o, smasten.o, blad, ...saker.delar, kapor)
   // Snön ritas alltid en gång (så att materialet är klart) men tom när det är barmark
   const fullKapa = kapor.geometry.index!.count, antalBlad = blad.count, oga = new Vector3()
   const folj: Del['uppdatera'] = (_dt, _tid, kamera) => {
@@ -27,6 +27,7 @@ export async function skapaMark(ctx: Sammanhang): Promise<Del> {
     for (const t of tacke) t.geometry.setDrawRange(0, pa ? Infinity : 3)
     kapor.geometry.setDrawRange(0, pa ? fullKapa : 3)
     saker.ljus.intensity = 75 * uNatt.value
+    block.folj()
     // Det som ligger under full snö hoppas över: löv, stenar på oskottade ytor och allt grus utom det vid husväggen. På håll räcker en del av stenarna.
     const { x, y, z } = tillHus66(kamera.getWorldPosition(oga)), d = Math.hypot(x - 2, y, z - 4.5)
     blad.count = full ? 1 : antalBlad

@@ -10,7 +10,9 @@ import { Bygge, neg, NX, NZ, X, Y, Z, type Fall, type Kulorer } from './verktyg'
 
 /** Bakre takfallets höjd. */
 const bak = (p: V3) => H + TAN * (DJ + UT + p[2])
-const SVART = farg('#1c1d1f'), HUV = farg('#7a3a35'), ALU = farg('#8f9496'), VARM: V3 = [1, 0.8, 0.56], COS = Math.cos((M.lutning * Math.PI) / 180), SIN = Math.sin((M.lutning * Math.PI) / 180)
+const SVART = farg('#1c1d1f'), HUV = farg('#632d2b'), ALU = farg('#8f9496'), VARM: V3 = [1, 0.8, 0.56], COS = Math.cos((M.lutning * Math.PI) / 180), SIN = Math.sin((M.lutning * Math.PI) / 180)
+/** Innertakens spont: panelens mönster i smalare bredd (0,5 i data = samma normal längs hela ytan). */
+const SPONT: V3 = [1.6, 0, 0]
 const ljushet = (c: V3) => 0.21 * c[0] ** 2 + 0.72 * c[1] ** 2 + 0.07 * c[2] ** 2
 
 /** Målat trä är aldrig så mättat eller vitt i dagsljus som i ett färgprov: dra ner kulören, och låt varje hus åldras lite på sitt sätt. */
@@ -27,9 +29,9 @@ function pannfarg(hex: string, nr: number): V3 {
 export type Huslager = Lager & { lakt: Nat }
 export function byggHus(f: Form, fin: boolean): Huslager {
   const { h, U, F: Fr, G, K, Bu } = f, nr = f.nr, fg = h.farger, rnd = slump(nr * 131 + 7), vit = farg('#eceae4'), mork = ['#3B3F45', '#4B5157'].includes(fg.vindskiva)
-  const c: Kulorer = { fasad: malad(fg.fasad, nr), tak: pannfarg(h.tak.farg, nr), vind: malad(fg.vindskiva, nr + 100), foder: malad(fg.foder, nr + 200), ranna: fg.stupror ? farg(fg.stupror) : mork ? SVART : malad('#EFEEE9', nr + 300), sockel: farg(fg.sockel ?? '#8E8B86', 0.9), vit, plat: nr === 16 || nr === 56 ? farg('#4a2b28') : farg('#74403a') }
+  const c: Kulorer = { fasad: malad(fg.fasad, nr), tak: pannfarg(h.tak.farg, nr), vind: malad(fg.vindskiva, nr + 100), foder: malad(fg.foder, nr + 200), ranna: fg.stupror ? farg(fg.stupror) : mork ? SVART : malad('#EFEEE9', nr + 300), sockel: farg(fg.sockel ?? '#8E8B86', 0.9), vit, plat: nr === 16 || nr === 56 ? farg('#4a2b28') : farg('#5d302d') }
   const g = new Bygge(f.op, fin, c, nr * 77 + 3), { l } = g, bandfarg = (q: Farg): V3 => ({ vagg: ton(c.fasad, 1.06), foder: c.foder, mork: ton(c.fasad, 0.8), vit })[q]
-  const D: V4 = [0, 0.35, 0.6, 0.6], lakt = true, inre = (z: number) => takhojd(z) - 0.15 / COS
+  const lakt = true, inre = (z: number) => takhojd(z) - 0.15 / COS
 
   // --- Väggar ---
   const s = S + 0.06, gz = Fr.zv + 0.02, gl = Fr.x0 + 0.09, gh = Fr.x1 - 0.09, fy = (x: number) => Fr.fot + TAN * Math.min(x - Fr.x0, Fr.x1 - x) - 0.15 / COS, xm = Fr.mitt
@@ -51,10 +53,11 @@ export function byggHus(f: Form, fin: boolean): Huslager {
 
   // --- Huvudtak och frontespis ---
   g.sadel({ x0: -Q, x1: B + Q, z0: -DJ - UT, z1: UT, fot: H, nock: M.nock + 0.01, mitt: -DJ / 2 }, 'x', 'huvud', { ranna: [[-Q + 0.03, B + Q - 0.03], [Fr.x1 + 0.03, B + Q - 0.03]], hal: [[Fr.x0, UT], [xm, UT - (xm - Fr.x0)], [Fr.x1, UT]], glest: [true, false], vind: [[-0.04, -0.04], [0.28, -0.04]] })
-  g.sadel(Fr, 'z', 'frontespis', { over: (p) => H + TAN * (UT - p[2]), gavel: [false, true], ranna: [[0.55, Fr.z1 - 0.04], [0.55, Fr.z1 - 0.04]], soffit: 0.4 })
-  // Innertak av pärlspont över entrén, med balk i framkant
-  for (const [x0, x1, z0, z1] of [[Fr.x0 + 0.02, Fr.x1 + 0.4, -0.02, 0.6], [Fr.x0 + 0.09, Fr.x1 - 0.09, 0.6, Fr.z1 - 0.03]]) l.vagg.yta([[x0, S, z0], [x1, S, z0], [x1, S, z1], [x0, S, z1]], [0, -1, 0], X, Z, c.vind, D)
-  g.block([Fr.x0 + 0.09, Fr.x1 - 0.09, S - 0.02, S + 0.1, Fr.z1 - 0.06, Fr.z1 - 0.025], c.vind, 0.85, 0.6, 'z')
+  g.sadel(Fr, 'z', 'frontespis', { over: (p) => H + TAN * (UT - p[2]), gavel: [false, true], ranna: [[0.55, Fr.z1 - 0.04], [0.55, Fr.z1 - 0.04]], soffit: 0.21 })
+  // Innertak av pärlspont över entrén, fram till gavelväggen. Utanför den är taksprånget öppet, med en smal låda under takfoten på var sida
+  for (const [x0, x1, z0, z1] of [[Fr.x0 + 0.02, Fr.x1 + 0.4, -0.02, 0.6], [gl, gh, 0.6, gz - 0.005]]) l.vagg.yta([[x0, S, z0], [x1, S, z0], [x1, S, z1], [x0, S, z1]], [0, -1, 0], SPONT, Z, c.vind, [0.5, 0.35, 0.68, 0.6])
+  g.block([gl, gh, S - 0.018, S + 0.014, gz - 0.02, gz + 0.03], c.vind, 0.85, 0.6, 'z')
+  for (const [x, n] of [[Fr.x0 + 0.21, X], [Fr.x1 - 0.21, NX]] as [number, V3][]) l.vagg.yta([[x, H - 0.11, gz], [x, H - 0.11, Fr.z1 - 0.03], [x, H, Fr.z1 - 0.03], [x, H, gz]], n, Z, Y, c.vind, [0, 0.35, 0.7, 0.6])
   const apex: V3 = [xm, Fr.nock, UT - (xm - Fr.x0)], nf: V3 = [0, COS, SIN]
   for (const [x, sx] of [[Fr.x0, -1], [Fr.x1, 1]]) g.ranndal([x, H, UT], apex, nf, [sx * SIN, COS, 0])
   for (const st of f.stolpe) stolpe(g, st, S)
@@ -147,7 +150,7 @@ function karnap(g: Bygge, f: Form) {
 }
 
 function garage(g: Bygge, f: Form, G: NonNullable<Form['G']>, rnd: () => number) {
-  const c = g.f, t = (G.nock - G.fot) / (G.mitt - G.z0), tak = (z: number) => G.fot + t * Math.min(G.z1 - z, z - G.z0) - 0.155, hel = G.fot + 0.02, l = g.l.vagg, nr = f.nr, D: V4 = [0, 0.3, 0.6, 0.6]
+  const c = g.f, t = (G.nock - G.fot) / (G.mitt - G.z0), tak = (z: number) => G.fot + t * Math.min(G.z1 - z, z - G.z0) - 0.155, hel = G.fot + 0.02, l = g.l.vagg, nr = f.nr
   g.sadel(G, 'x', 'garage', { glest: [true, false], gavel: [true, false], ranna: [[G.x0 + 0.04, nr === 52 ? 0 : -0.02], [G.x0 + 0.04, G.z1 > 1 ? -UT - 0.03 : f.F.x0 - 0.03]], soffit: 0.36 })
   const sida = (z0: number, z1: number, y = 0): V3[] => [[G.xv, y, z0], [G.xv, y, z1], [G.xv, tak(z1), z1], ...(z0 < G.mitt && z1 > G.mitt ? [[G.xv, tak(G.mitt), G.mitt] as V3] : []), [G.xv, tak(z0), z0]]
   const vagg = (z: number, n: V3, ao = 1) => g.vagg([[G.xv, 0, z], [0, 0, z], [0, hel, z], [G.xv, hel, z]], n, c.fasad, { takfot: G.fot, ao, lakt: g.fin })
@@ -166,7 +169,7 @@ function garage(g: Bygge, f: Form, G: NonNullable<Form['G']>, rnd: () => number)
   g.block([G.xv - 0.03, G.xv + 0.09, 2.22, 2.4, zi, G.zf], c.foder); g.block([G.xv, 0, 2.24, 2.5, G.zf - 0.07, G.zf + 0.03], c.foder, 0.9, 0.6, 'xX')
   if (G.genom) g.block([G.xv, 0, 2.24, 2.5, G.zb - 0.03, G.zb + 0.07], c.foder, 0.9, 0.6, 'xX')
   // Innertak
-  l.yta([[G.xv, 2.46, zi], [0, 2.46, zi], [0, 2.46, G.zf], [G.xv, 2.46, G.zf]], [0, -1, 0], X, Z, ton(c.vit, 0.8), D)
+  l.yta([[G.xv, 2.46, zi], [0, 2.46, zi], [0, 2.46, G.zf], [G.xv, 2.46, G.zf]], [0, -1, 0], SPONT, Z, ton(c.vit, 0.85), [0.5, 0.3, 0.6, 0.6])
   const p = 0.055, stolp = (x: number, z: number, q = c.foder) => { g.block([x - p, x + p, 0.1, 2.24, z - p, z + p], q, 0.95, 0.55, 'yY'); g.block([x - 0.1, x + 0.1, -0.4, 0.12, z - 0.1, z + 0.1], c.sockel, 0.9, 0.9) }
   if (nr === 60) {
     // Panelskärm framtill och spjälpanel på långsidan i grågrön ram
@@ -276,7 +279,7 @@ function tillbygge(g: Bygge, f: Form, t: Till, rnd: () => number) {
 function takdelar(g: Bygge, f: Form, rnd: () => number) {
   const { l } = g
   for (const tf of f.h.tak.takfonster ?? []) {
-    const t = g.fall.huvud[tf.sida === 'gata' ? 1 : 0], p = g.pa(t, tf.X, tf.Z), antal = tf.antal ?? 1, b = 0.78, h = 1.18, W = antal * b + (antal - 1) * 0.1, e = t.e, { v, n } = t, D: V4 = [0, 0.5, 0.95, 0.4], grå = farg('#5d6265')
+    const t = g.fall.huvud[tf.sida === 'gata' ? 1 : 0], p = g.pa(t, tf.X, tf.Z), antal = tf.antal ?? 1, b = 0.78, h = 1.18, W = antal * b + (antal - 1) * 0.1, e = t.e, { v, n } = t, D: V4 = [0, 0.5, 0.95, 0.66], grå = farg('#3d4145')
     g.lada(p, e, v, n, [-W / 2 - 0.07, W / 2 + 0.07, -h / 2 - 0.12, h / 2 + 0.08, 0, 0.05], ton(grå, 0.8), D, 'z') // plåtinklädnad mot pannorna
     for (let i = 0; i < antal; i++) {
       const u = -W / 2 + b / 2 + i * (b + 0.1), L = (a: number, q: number, s: number, w: number) => g.lada(p, e, v, n, [u + a, u + q, s, w, 0.04, 0.095], grå, D, 'z')
@@ -287,8 +290,8 @@ function takdelar(g: Bygge, f: Form, rnd: () => number) {
     }
   }
   const front = (x: number, z: number): Fall | undefined => (z > 0 ? g.fallet('frontespis', x, z) : g.fallet('huvud', x, z))
-  for (const [x, z] of f.huvar) { const zz = Math.max(-1.6, z), t = z < -5.2 ? g.fall.huvud[0] : g.fall.huvud[1], fy = f.F.fot + TAN * Math.min(x - f.F.x0, f.F.x1 - x), zu = z < -5.2 ? z : Math.min(zz, UT - (fy - H) / TAN - 0.18); g.plat((n) => ventilhuv(n, g.pa(t, x, zu), [0, 0, -Math.sign(t.n[2])], X, TAN, HUV)) }
-  for (const [x, z] of f.ror) { const t = front(x, z); if (t) g.plat((n) => avluftning(n, g.pa(t, x, z), t.n, farg('#8b4a40'))) }
+  for (const [x, z] of f.huvar) { const zz = Math.max(-1.6, z), t = z < -5.2 ? g.fall.huvud[0] : g.fall.huvud[1], fy = f.F.fot + TAN * Math.min(x - f.F.x0, f.F.x1 - x), zu = z < -5.2 ? z : Math.min(zz, UT - (fy - H) / TAN - 0.18); g.plat((n) => ventilhuv(n, g.pa(t, x, zu), [0, 0, -Math.sign(t.n[2])], X, TAN, HUV), 0.7) }
+  for (const [x, z] of f.ror) { const t = front(x, z); if (t) g.plat((n) => avluftning(n, g.pa(t, x, z), t.n, farg('#6b332d')), 0.7) }
   for (const s of f.skorsten) {
     // Fyrkantig plåtskorsten: slät låda med falsar, krage i taket och huv
     const y0 = takhojd(s.z) - 0.4, b = 0.31, d = 0.25, k = farg('#232426')

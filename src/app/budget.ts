@@ -3,11 +3,11 @@ import type { Kvalitet, Lage } from '../varld/typer'
 
 const DELAR = ['hus', 'grannar', 'bilar', 'jul', 'mark', 'oppningar', 'vaxter'] as const
 const TAK: Record<Kvalitet, Record<Lage, number[]>> = {
-  hog: { dag: [100, 95, 130, 0, 140, 45, 360], jul: [80, 150, 130, 170, 130, 45, 280] },
-  mellan: { dag: [80, 90, 125, 0, 120, 35, 250], jul: [45, 130, 125, 150, 110, 35, 240] },
-  lag: { dag: [35, 80, 60, 0, 70, 15, 95], jul: [35, 80, 60, 90, 70, 15, 95] }
+  hog: { dag: [100, 105, 160, 0, 145, 45, 370], jul: [80, 150, 160, 170, 150, 45, 280] },
+  mellan: { dag: [80, 105, 125, 0, 120, 35, 250], jul: [45, 150, 125, 150, 110, 35, 240] },
+  lag: { dag: [35, 85, 70, 0, 75, 20, 95], jul: [35, 85, 70, 95, 75, 20, 95] }
 }
-const SKUGGA = 200 // per karta
+const SKUGGA = 240 // per karta
 
 export type Rakning = Record<string, [trianglar: number, anrop: number]>
 

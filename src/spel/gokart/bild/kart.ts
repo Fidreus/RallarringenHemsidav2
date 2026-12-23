@@ -45,6 +45,8 @@ export interface Karts extends Bilddel {
   nod(id: number): Object3D | null
   /** Människans förare vrider huvudet bakåt så länge knappen är nere. Datorförarna sköter det själva. */
   tittaBakat(id: number, pa: boolean): void
+  /** Ställer om kartarna till ett nytt startfält med samma förare. false = det går inte, bygg nya. Har loppet färre kartar göms resten. */
+  ordna(forare: readonly ForarId[]): boolean
   /** Byter förare i spökkarten, eller tar bort den. Den syns bara när loppet har ett `spokeLage`. */
   sattSpoke(forare: ForarId | null): void
   sattLage(lage: Lage): void
@@ -475,7 +477,7 @@ export async function skapaKarts(forare: ForarId[], ctx: Sammanhang, val: KartVa
   const modell = (i: number) => (lag || (blandat && i !== spelare) ? grov : fin)!
   const grupp = new Group(), mat = kartmaterial(), markmat = markmaterial(lag), vit = new Color('#f3ece0'), falu = new Color('#a3231b')
   grupp.name = 'gokartar'
-  let lage = ctx.lage, spoke: Figur | null = null, spokmat: ReturnType<typeof spokmaterial> | null = null, spokkart: Kart | null = null, forraTid = -1e9
+  let lage = ctx.lage, spoke: Figur | null = null, spokmat: ReturnType<typeof spokmaterial> | null = null, spokkart: Kart | null = null, forraTid = -1e9, spoktid = 0
   const sol = solriktning(SOL.dag.azimut, SOL.dag.hojd), solut = min(2.2, 1 / max(0.3, Math.tan(Math.asin(sol.y)))), solL = Math.hypot(sol.x, sol.z) || 1
 
   const figurer = forare.map((f, i) => {
@@ -513,19 +515,21 @@ export async function skapaKarts(forare: ForarId[], ctx: Sammanhang, val: KartVa
   if (val.spoke) sattSpoke(val.spoke)
 
   /** Spökets fart och styrning finns inte inspelade, så de läses ur hur det rör sig. */
-  const korSpoke = (lopp: Lopp, dt: number) => {
-    const l = lopp.spokeLage, f = lopp.val.spoke?.forare
+  const korSpoke = (lopp: Lopp, dt: number, alfa: number) => {
+    const l = lopp.spokeLage, f = (lopp.nyttSpoke?.() ?? lopp.val.spoke)?.forare, steg = lopp.tid - spoktid
+    spoktid = lopp.tid
     if (l && f && spoke?.forare !== f) sattSpoke(f)
     if (!spoke || !spokkart) return
     if (!l) return spoke.dolj()
     const k = spokkart
-    if (dt > 0) {
-      const dx = l.x - k.x, dz = l.z - k.z, langt = dx * dx + dz * dz > 9, fart = langt ? 0 : (-dx * sin(l.rikt) - dz * cos(l.rikt)) / dt
-      k.fart = mot(k.fart, fart, 8, dt)
-      k.hjul = mot(k.hjul, langt ? 0 : klamp((-vinkel(l.rikt - k.rikt) / dt) * 0.45, -1, 1), 6, dt)
+    if (steg > 1e-4) {
+      const dx = l.x - k.x, dz = l.z - k.z, langt = dx * dx + dz * dz > 9, fart = langt ? 0 : (-dx * sin(l.rikt) - dz * cos(l.rikt)) / steg
+      k.fart = mot(k.fart, fart, 8, steg)
+      k.hjul = mot(k.hjul, langt ? 0 : klamp((-vinkel(l.rikt - k.rikt) / steg) * 0.45, -1, 1), 6, steg)
+      k.vx = langt ? 0 : dx / steg; k.vy = langt ? 0 : (l.y - k.y) / steg; k.vz = langt ? 0 : dz / steg
+      k.x = l.x; k.y = l.y; k.z = l.z; k.rikt = l.rikt
     }
-    k.x = l.x; k.y = l.y; k.z = l.z; k.rikt = l.rikt
-    spoke.stall(k, null, dt, 1, false)
+    spoke.stall(k, null, dt, alfa, false)
   }
 
   const handelse = (h: Handelse, lopp: Lopp) => {
@@ -543,6 +547,15 @@ export async function skapaKarts(forare: ForarId[], ctx: Sammanhang, val: KartVa
   return {
     grupp, sattSpoke,
     nod: (id) => figurer[id]?.fig.rot ?? null,
+    ordna(ny) {
+      if (ny.length !== figurer.length || (blandat && ny[spelare] !== figurer[spelare].fig.forare)) return false
+      const kvar = [...figurer], ut: typeof figurer = []
+      for (const f of ny) { const i = kvar.findIndex((q) => q.fig.forare === f); if (i < 0) return false; ut.push(...kvar.splice(i, 1)) }
+      figurer.splice(0, figurer.length, ...ut)
+      figurer.forEach(({ fig }) => { fig.bakat = false; fig.nolla() })
+      koppskala.fill(0)
+      return true
+    },
     tittaBakat(id, pa) { const f = figurer[id]?.fig; if (f) f.bakat = pa },
     sattLage(l) { lage = l; figurer.forEach(({ fig }) => fig.sattJul(l === 'jul')); spoke?.sattJul(l === 'jul') },
     uppdatera(lopp, handelser, dt, alfa) {
@@ -573,7 +586,7 @@ export async function skapaKarts(forare: ForarId[], ctx: Sammanhang, val: KartVa
       }
       if (antal) koppar.instanceMatrix.needsUpdate = true
       koppar.count = antal
-      korSpoke(lopp, dt)
+      korSpoke(lopp, dt, alfa)
     },
     kasta() {
       figurer.forEach(({ fig, remsa }) => { fig.kasta(); remsa.kasta() })

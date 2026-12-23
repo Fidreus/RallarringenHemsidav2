@@ -168,7 +168,7 @@ function grasfarg(p: Nod, tx: { f: Nod; n: Nod }, enkel = false) {
   f = f.mul(stort.x.mul(0.35).add(0.82))
   // Klöver och småfläckar, en till fem decimeter
   const sma = brus(p, 2.1), tuv = brus(p, 0.85)
-  f = T.mix(f, f.mul(T.vec3(0.68, 0.9, 0.95)), T.smoothstep(0.5, 0.72, sma.x)).mul(sma.z.mul(0.5).add(0.75)).mul(tuv.z.mul(0.95).add(0.275)).mul(T.vec3(0.63, 0.77, 0.54))
+  f = T.mix(f, f.mul(T.vec3(0.68, 0.9, 0.95)), T.smoothstep(0.5, 0.72, sma.x)).mul(sma.z.mul(0.8).add(0.6)).mul(tuv.z.mul(0.95).add(0.275)).mul(T.vec3(0.63, 0.77, 0.54))
   // Den gemensamma ytan på andra sidan gatan är äldre, mörkare gräs
   f = f.mul(T.smoothstep(13, 13.8, p.y).mul(0.2).oneMinus())
   return { f: f.mul(t.f.mul(2.1).add(0.12)), l: t.l, torrt }
@@ -184,7 +184,7 @@ export function gras(sno: Snokarta, kval: Kvalitet) {
   const fl = T.texture(flacktextur(), p.sub(T.vec2(FLACK.x0, FLACK.z0)).div(T.vec2(FLACK.x1 - FLACK.x0, FLACK.z1 - FLACK.z0))).toVar(), stra = y.f.g.mul(6).clamp(0.45, 1.4)
   const glest = brus(p, 1.3)
   let f: Nod = T.mix(y.f, T.vec3(0.2, 0.185, 0.078).mul(stra).mul(glest.z.mul(0.5).add(0.75)), fl.x.mul(T.smoothstep(0.12, 0.62, glest.x.mul(0.6).add(glest.z.mul(0.5)))).mul(0.85))
-  f = f.mul(T.mix(T.vec3(1), T.vec3(0.72, 0.9, 0.78), fl.y))
+  f = f.mul(T.mix(T.vec3(1), T.vec3(0.46, 0.7, 0.52), fl.y))
   // Brun, mossig jord där gräset är glest: utmed häcken och plattorna, och i kanten mot gatan
   const jordig = T.max(fl.z.mul(0.85), bort.mul(T.smoothstep(-0.55, -0.02, kant.add(b.x.sub(0.5).mul(0.5)))).mul(0.8)).toVar()
   const torrkant = T.mix(T.vec3(0.13, 0.108, 0.05), T.vec3(0.085, 0.1, 0.034), T.smoothstep(0.4, 0.6, b.z)) // gulnat gräs mot asfalten

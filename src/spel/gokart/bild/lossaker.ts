@@ -45,7 +45,7 @@ export function skapaLossaker(bana: Bana, ctx: Sammanhang): Bilddel & { grupp: G
   grupp.updateMatrixWorld(true)
 
   // Läget per sak mellan bilderna: förra platsen (för farten), hur mycket den lagt sig till ro, om den var hel
-  const F = new Float32Array(N * 3), vila = new Float32Array(N), hel = new Uint8Array(N).fill(1), trasig = new Int16Array(N).fill(-1)
+  const F = new Float32Array(N * 3), V = new Float32Array(N * 3), vila = new Float32Array(N), hel = new Uint8Array(N).fill(1), trasig = new Int16Array(N).fill(-1)
   // Snögubbar i bitar: enkel fallrörelse per klump. x y z vx vy vz storlek vinkel
   const B = new Float32Array(BITAR * MAXTRASIGA * 8), alder = new Float32Array(MAXTRASIGA).fill(1e3), H = new Float32Array(max(1, gubbar) * 9), r = slump(2412)
   let tidForra = 0, forsta = true
@@ -68,16 +68,19 @@ export function skapaLossaker(bana: Bana, ctx: Sammanhang): Bilddel & { grupp: G
   }
 
   function uppdatera(lopp: Lopp, _handelser: readonly Handelse[], dt: number, alfa: number) {
-    const steg = lopp.tid - tidForra, fram = alfa / 120
+    const steg = lopp.tid - tidForra, bak = (1 - alfa) / 120
     tidForra = lopp.tid
     let hela = 0 // snögubbar som står, tätt packade så att de trasiga inte ritas
     for (const l of lopp.losa) {
       const k = plats.get(l.id)
       if (k === undefined || !flackar) continue
-      const slag = lista[k].slag, o = k * 3, ok = !forsta && steg > 1e-4 && hypot(l.x - F[o], l.z - F[o + 2]) < 3
-      const vx = ok ? (l.x - F[o]) / steg : 0, vy = ok ? (l.y - F[o + 1]) / steg : 0, vz = ok ? (l.z - F[o + 2]) / steg : 0, fart = hypot(vx, vz)
+      const slag = lista[k].slag, o = k * 3, hopp = forsta || steg < 0 || hypot(l.x - F[o], l.z - F[o + 2]) > 3
+      // Inget regelsteg sedan förra bilden: farten är den den var
+      if (hopp) V[o] = V[o + 1] = V[o + 2] = 0
+      else if (steg > 1e-4) { V[o] = (l.x - F[o]) / steg; V[o + 1] = (l.y - F[o + 1]) / steg; V[o + 2] = (l.z - F[o + 2]) / steg }
+      const vx = V[o], vy = V[o + 1], vz = V[o + 2], fart = hypot(vx, vz)
       F[o] = l.x; F[o + 1] = l.y; F[o + 2] = l.z
-      const x = l.x + vx * fram, z = l.z + vz * fram, mark = bana.hojd(x, z), y = max(mark, l.y + vy * fram), h = HALV[slag], m = mesh[slag]!
+      const x = l.x - vx * bak, z = l.z - vz * bak, mark = bana.hojd(x, z), y = max(mark, l.y - vy * bak), h = HALV[slag], m = mesh[slag]!
       if (slag === 'snogubbe') {
         if (hel[k] && !l.hel) spricker(k, l.x, mark, l.z, vx, vz)
         if (!hel[k] && l.hel) trasig[k] = -1

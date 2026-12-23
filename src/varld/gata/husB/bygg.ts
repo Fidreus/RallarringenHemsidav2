@@ -36,6 +36,8 @@ export class Rit {
   /** Lockläkt och tegelkupor av geometri. Bakgrunden nöjer sig med materialets. */
   lakt: 'alla' | 'fram' | 'inga'; kupor: 'alla' | 'fram' | 'inga'
   dorrstil: Dorrstil = 'rektangel'
+  /** Fodren går som bräder från takfot till sockel, som på längorna vid infarten. */
+  helfoder = false
   /** Glesare kupor och nockpannor, för hus en bit från gatan. */
   grov = false
   constructor(private readonly till: Lager, readonly ram: Ram, readonly niva: number, readonly grad: Grad, readonly k: Kulor, fro: number) {
@@ -102,8 +104,10 @@ export class Rit {
     const d = f.delar[v.del], w = this.vaggram(v), gavel = d.slag === 'sadel' && !d.valmad && (v.sida[0] === 'x') === (d.langs === 'x')
     let bitar = v.bitar
     for (const h of v.hal) { const omr = this.hal(h); bitar = bitar.flatMap((b) => utanfor(b, omr)) }
-    this.panelyta(w, bitar, d.anv === 'uterum' ? this.k.foder : this.k.fasad, { takfot: gavel ? undefined : d.fot - 0.1, panel: d.anv === 'uterum' ? 0 : 1 })
-    if (d.anv !== 'uterum' && (this.lakt === 'alla' || (this.lakt === 'fram' && v.sida === 'z1'))) this.laktar(w, v.bitar, v.hal, gavel ? undefined : d.fot - 0.1)
+    // Uterummet med plåttak på nr 5 är en vit glasvägg, det på nr 36 har husets panel runt rutorna
+    const snick = d.anv === 'uterum' && d.slag === 'pulpet' && v.hal.reduce((q, h) => q + h.b, 0) > (v.s1 - v.s0) * 0.6
+    this.panelyta(w, bitar, snick ? this.k.foder : this.k.fasad, { takfot: gavel ? undefined : d.fot - 0.1, panel: snick ? 0 : 1 })
+    if (!snick && (this.lakt === 'alla' || (this.lakt === 'fram' && v.sida === 'z1'))) this.laktar(w, v.bitar, v.hal, gavel ? undefined : d.fot - 0.1)
     if (gavel && d.anv !== 'uterum') this.list(w, v.bitar, d.fot + 0.06)
     for (const h of v.hal) this.oppning(w, h, v, d, f)
   }
@@ -225,6 +229,8 @@ export class Rit {
     const rygg = Array.from({ length: seg + 1 }, (_, i) => { const w = -1.45 + (2.9 * i) / seg; return { n: plus([up[0] * Math.cos(w), up[1] * Math.cos(w), up[2] * Math.cos(w)], cr, Math.sin(w)), y: Math.cos(w) * R * 0.95 - 0.02, c: Math.sin(w) * R } })
     const Q = (s: number, r: (typeof rygg)[0], e = 1) => plus(plus(plus(a, d, s), cr, r.c * e), up, (r.y + 0.02) * e - 0.02)
     const rad = (s0: number, s1: number, e: number, e1: number, dd: V4, fg: V3) => { for (let i = 0; i < seg; i++) { const p = rygg[i], q = rygg[i + 1], i0 = t.p.length / 3; t.yta([Q(s0, p, e), Q(s1, p, e1), Q(s1, q, e1), Q(s0, q, e)], enhet(plus(p.n, q.n)), d, Y, fg, dd); [p, p, q, q].forEach((r, j) => t.n.splice((i0 + j) * 3, 3, ...r.n)) } }
+    // Nocktätning: utan den ser man himlen mellan pannorna och takfallet från gatan
+    for (const e of [-1, 1]) t.yta([0, L, L, 0].map((s, i) => plus(plus(plus(a, d, s), cr, e * 0.1), up, i < 2 ? -0.15 : 0.03)), e > 0 ? cr : neg(cr), d, up, ton(this.k.tak, 0.4), [0, 0.2, 0.6, 0.9])
     if (!this.grad) { rad(0, L, 1, 1, [0, 0.42, 0.95, 0.86], c); return }
     // Varje nockpanna är lite bredare i framkanten och ligger över nästa
     const n = Math.max(1, Math.round(L / 0.4)), s = L / n
@@ -254,7 +260,7 @@ export class Rit {
       const y = (z: P2) => p.a * z[0] + p.b * z[1] + p.c, m = T((lo + hi) / 2)
       if (f.delar.some((d) => d !== a && d !== b && m[0] > d.r.x0 && m[0] < d.r.x1 && m[1] > d.r.z0 && m[1] < d.r.z1 && takY(d, m[0], m[1]) > y(m) + 0.02)) continue
       const n: P2 = [A / g, B / g], w = 0.055, e = 0.02, K = (z: P2, s: number): V3 => { const c: P2 = [z[0] + n[0] * s * w, z[1] + n[1] * s * w]; return this.W([c[0], Math.max(y(c), q.a * c[0] + q.b * c[1] + q.c) + e, c[1]]) }, E = T(lo), F = T(hi), up = Y, c = ton(this.k.tak, 0.16)
-      for (const s of [-1, 1]) this.l.vagg.yta([K(E, 0), K(F, 0), K(F, s), K(E, s)], up, this.D([r[0], 0, r[1]]), this.D([n[0], 0, n[1]]), c, [0, 0.6, 0.6, 0.7])
+      for (const s of [-1, 1]) this.l.vagg.yta([K(E, 0), K(F, 0), K(F, s), K(E, s)], up, this.D([r[0], 0, r[1]]), this.D([n[0], 0, n[1]]), c, [0, 0.6, 0.12, 1]) // djupt mellan pannorna: speglar nästan ingen himmel
     }
   }
 
@@ -346,11 +352,46 @@ export class Rit {
     // Fodren delar på utrymmet där två öppningar sitter tätt
     const plats = (h: number) => Math.max(0.02, v.hal.reduce((m, q) => { const a = (q.s - o.s) * w.h * h; return q !== o && a > 0 && q.y < o.y + o.h && o.y < q.y + q.h ? Math.min(m, (a - (q.b + o.b) / 2) / 2) : m }, F))
     const op: Op = { vagg: '', slag: o.slag, form: o.form, b: o.b, h: o.h, luft: o.luft, sprojs: o.sprojs, p: w.P(o.s, o.y), n: w.N, F, Fv: plats(-1), Fh: plats(1) }
+    if (this.helfoder && !(d.slag === 'sadel' && !d.valmad && (v.sida[0] === 'x') === (d.langs === 'x'))) for (const h of [-1, 1]) {
+      const a = h * w.h, B = plats(h), s0 = o.s + a * (o.b / 2), s1 = o.s + a * (o.b / 2 + B), [e0, e1] = s0 < s1 ? [s0, s1] : [s1, s0], topp = d.fot - 0.12
+      if (B < 0.05) continue
+      if (o.y - F > SOCKEL + 0.1) this.brada(w, e0, e1, SOCKEL - 0.04, o.y - F + 0.01, 0.026, k.foder)
+      if (topp > o.y + o.h + F + 0.05) this.brada(w, e0, e1, o.y + o.h + F - 0.01, topp, 0.026, k.foder)
+    }
     const golv = o.y < 0.3, rum: Rum = { ljus: forrad ? 0 : uterum ? this.hemma * 0.5 : this.ljus(), gardin: golv || smal ? (r() < 0.4 ? 0.3 : 0) : r() < 0.8 ? 0.35 + r() * 0.65 : 0, fro: r() }
     const foder = o.foder ? farg(o.foder) : k.foder, bage = o.karm ? farg(o.karm) : k.bage
     if (o.slag === 'port') return port(g, op, { foder, farg: k.port, karm: foder }, 'kassett')
-    if (o.slag === 'dorr') return dorr(g, op, { ...rum, ljus: 0.5 }, { foder, karm: ton(bage, 0.98), farg: o.farg ? farg(o.farg, 0.92) : k.dorr, sockel: farg('#9a9890') }, o === f.entre || (f.hus.typ === 'C' && !forrad) ? this.dorrstil : 'slat', f.nisch?.del !== d.i && !iNisch(f, o))
+    if (o.slag === 'dorr') {
+      const c = o.farg ? farg(o.farg, 0.92) : k.dorr, stil = o.slat ? 'slat' : o === f.entre || (f.hus.typ === 'C' && !forrad) ? this.dorrstil : 'slat', n0 = this.l.vagg.p.length / 3
+      dorr(g, op, { ...rum, ljus: 0.5 }, { foder, karm: ton(bage, 0.98), farg: c, sockel: farg('#9a9890') }, stil, f.nisch?.del !== d.i && !iNisch(f, o))
+      if (stil === 'slat') this.spar(n0, ton(c, 0.55), w.N, o.slat ? 0 : 0.004)
+      return
+    }
+    if (!this.grad && o.gissat && v.sida !== 'z1' && !o.form) return this.enkelt(w, op, rum, foder, bage)
     fonster(g, op, rum, { foder, karm: bage, bleck: ton(k.vind, 0.97), smyg: bage })
+  }
+  /** Fönster på baksidorna i lag: foder, smyg, karm och rutor utan bågarnas djup. */
+  private enkelt(w: Vaggram, o: Op, rum: Rum, foder: V3, bage: V3) {
+    const v = this.l.vagg, gl = this.l.glas, x = o.b / 2, h = o.h, golv = o.p[1] < 0.35, D: V4 = [0, Math.min(1, o.p[1] / 8), 0.95, 0.5], P = (a: number, y: number, z: number) => plus(plus(plus(o.p, w.R, a), Y, y), w.N, z), q = (x0: number, x1: number, y0: number, y1: number, z: number, c: V3, d = D) => v.yta([P(x0, y0, z), P(x1, y0, z), P(x1, y1, z), P(x0, y1, z)], w.N, w.R, Y, c, d)
+    const l = -x - o.Fv, r = x + o.Fh, ner = golv ? 0 : -o.F, zi = -0.045, S: V4 = [0, 0.3, 0.72, 0.55]
+    q(l, -x, ner, h, LIST, foder); q(x, r, ner, h, LIST, foder); q(l - 0.02, r + 0.02, h, h + o.F, LIST + 0.008, foder); if (!golv) q(-x, x, ner, 0, LIST, foder)
+    v.yta([P(l - 0.02, h + o.F, 0), P(r + 0.02, h + o.F, 0), P(r + 0.02, h + o.F, LIST + 0.008), P(l - 0.02, h + o.F, LIST + 0.008)], Y, w.R, w.N, foder, D)
+    v.yta([P(-x, 0, LIST), P(-x, h, LIST), P(-x, h, zi), P(-x, 0, zi)], w.R, w.N, Y, bage, S); v.yta([P(x, 0, LIST), P(x, h, LIST), P(x, h, zi), P(x, 0, zi)], neg(w.R), w.N, Y, bage, S)
+    v.yta([P(-x, 0, LIST + 0.03), P(x, 0, LIST + 0.03), P(x, 0, zi), P(-x, 0, zi)], Y, w.R, w.N, bage, D); v.yta([P(-x, h, LIST), P(x, h, LIST), P(x, h, zi), P(-x, h, zi)], NER, w.R, w.N, bage, S)
+    q(-x, x, 0, h, zi, bage)
+    const n = o.luft ?? 1, b = o.b / n, t = golv ? 0.1 : 0.075, [kol, rad] = o.sprojs ?? [1, 1], y0 = o.slag === 'altandorr' ? 0.44 : t
+    for (let i = 0; i < n; i++) {
+      const a = -x + i * b + t, e = a + b - 2 * t, i0 = gl.p.length / 3, slumpen = this.rnd()
+      for (const [u, y] of [[a, y0], [e, y0], [e, h - t], [a, h - t]]) gl.horn(P(u, y, zi + 0.004), w.N, u + x, y, [rum.ljus, rum.gardin, slumpen], [o.b, h, rum.fro, 0])
+      gl.i.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3)
+      for (let j = 1; j < kol; j++) { const m = a + ((e - a) * j) / kol; q(m - 0.012, m + 0.012, y0, h - t, zi + 0.012, bage) }
+      for (let j = 1; j < rad; j++) { const m = y0 + ((h - t - y0) * j) / rad; q(a, e, m - 0.012, m + 0.012, zi + 0.012, bage) }
+    }
+  }
+  /** Spåren i släta dörrar ligger för nära dörrbladet och flimrar på håll: lyft ut dem, eller ta bort dem på slagdörrar av plåt. */
+  private spar(fran: number, c: V3, n: V3, ut: number) {
+    const v = this.l.vagg
+    for (let i = fran; i < v.p.length / 3; i++) if (c.every((x, j) => Math.abs(x - v.c[i * 3 + j]) < 1e-6)) for (let j = 0; j < 3; j++) v.p[i * 3 + j] += n[j] * (ut || -0.02)
   }
   /** Öppet biluppställningsrum i huset, utan port. */
   private oppetrum(w: Vaggram, o: Oppn, P: V3) {
@@ -362,6 +403,18 @@ export class Rit {
       s([q(-b / 2, H, z0), q(b / 2, H, z0), q(b / 2, H, z1), q(-b / 2, H, z1)], NER, c, 0.55); s([q(-b / 2, 0.03, z0), q(b / 2, 0.03, z0), q(b / 2, 0.03, z1), q(-b / 2, 0.03, z1)], Y, ton(BETONG, 0.6), 0.8, 0)
     }
     s([q(-b / 2, 0, -dj), q(b / 2, 0, -dj), q(b / 2, H, -dj), q(-b / 2, H, -dj)], w.N, c, 0.8)
+  }
+
+  /** Skärmvägg rakt ut från fasaden: panel med snedskuren överliggare och en stolpe ytterst. */
+  skarm(w: Vaggram, s: number, djup: number) {
+    const v = this.l.vagg, c = this.k.foder, H = [2.25, 1.55], P = (ut: number, y: number, e: number) => plus(w.P(s, y, ut), w.R, e), D = (q: V3): V4 => [1, Math.max(0, q[1] / 8), 0.95 * (0.74 + 0.26 * mjuk(0, 0.5, q[1])), 0.78], lut = enhet(plus(w.N, Y, (H[1] - H[0]) / djup)), upp = enhet(kryss(w.R, lut))
+    for (const e of [-1, 1]) {
+      const n = e > 0 ? w.R : neg(w.R)
+      v.yta([P(0, -0.5, e * 0.035), P(djup, -0.5, e * 0.035), P(djup, H[1], e * 0.035), P(0, H[0], e * 0.035)], n, w.N, Y, this.k.fasad, D)
+      v.yta([P(0, H[0] - 0.1, e * 0.055), P(djup, H[1] - 0.1, e * 0.055), P(djup, H[1] + 0.02, e * 0.055), P(0, H[0] + 0.02, e * 0.055)], n, w.N, Y, c, [0, 0.25, 0.95, 0.55])
+    }
+    v.yta([P(0, H[0] + 0.02, -0.055), P(0, H[0] + 0.02, 0.055), P(djup, H[1] + 0.02, 0.055), P(djup, H[1] + 0.02, -0.055)], upp[1] > 0 ? upp : neg(upp), w.R, w.N, c, [0, 0.25, 0.95, 0.55])
+    v.lada(w.P(s, 0, djup), w.R, Y, w.N, [-0.055, 0.055, -0.6, H[1] + 0.04, -0.055, 0.055], c, [0, 0.2, 0.92, 0.55], { utan: 'y' })
   }
 
   /** Vägglykta vid dörren: arm och glas under en skärm, med sken på väggen och marken. */
@@ -390,7 +443,7 @@ export class Rit {
   snoplatta(A: V3, w: number, e: V3, v: V3, n: V3, L: number, tan: number, gavel: [boolean, boolean], in_ = 0) {
     const fin = this.grad > 0, U: number[] = [], nat = this.l.sno, kanter = fin ? [0, 0.02, 0.09, 0.2] : [0, 0.05, 0.2], k0 = gavel[0] ? -0.06 : 0, k1 = gavel[1] ? w + 0.06 : w
     kanter.forEach((k) => U.push(k0 + k))
-    const m = Math.ceil((w - 0.4) / (fin ? 1.1 : 5)); for (let i = 1; i < m; i++) U.push(k0 + 0.2 + ((k1 - k0 - 0.4) * i) / m)
+    const m = Math.ceil((w - 0.4) / (fin ? (this.grov ? 2.4 : 1.1) : 5)); for (let i = 1; i < m; i++) U.push(k0 + 0.2 + ((k1 - k0 - 0.4) * i) / m)
     ;[...kanter].reverse().forEach((k) => U.push(k1 - k))
     const rader = fin ? [-1, 0, 0.05, 0.25, L * 0.5, L - 0.3, L] : [-1, 0, 0.12, L], b = nat.p.length / 3, W0 = this.W(A), sm = (u: number, r: number) => (in_ ? w / 2 + (u - w / 2) * (1 - (2 * in_ * Math.max(0, r)) / (L * w)) : u)
     const run = (d: number) => { const q = Math.min(1, Math.max(0, d / 0.1)); return Math.sqrt(1 - (1 - q) ** 2) }
