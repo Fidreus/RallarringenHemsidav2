@@ -25,6 +25,29 @@ Världen består av delar i `src/varld/<del>/`. Varje del är ren Three.js, bygg
 - Lampor som bara ska ge sken på det närmaste behöver ingen ljuskälla: `Skenytor` i `jul/sken.ts` lägger ljuset på väggen, snön eller bladen i ett enda ritanrop.
 - Har något fast flyttats eller lagts till efter start: `ljus.ritaOmSkuggor()`. Rör sig stora saker hela tiden: `rorelse.skuggor = true` i `miljo.ts` så länge det pågår, då ritas den nära kartan om varje bild.
 
+## Nyår
+
+Nyår är julläget med djupare natt och fyrverkerier: `lage` är fortfarande `'jul'`, och `nyar` är sant bredvid. Sidan visar det av sig själv från 29 december till och med 1 januari, sedan är det jul igen till och med 13 januari. Resten av året går det att välja med `?lage=nyar` eller `#nyar`, eller med Smygtitta på nyår i Om sidan.
+
+- **Klockan** (`varld/nyar/klocka.ts`) är besökarens egen, räknad som svensk tid. Tolvslaget kommer därför samtidigt för alla, och servern behöver inte veta något. `?klocka=2026-12-31T23:59:30` låtsas att sidan öppnades just då.
+- **Tablån** (`varld/nyar/tabla.ts`) är den enda som skjuter: `skjut`, `tarta`, `salut` och `repris`. `avboj` tystar det som någon har i kön. `Varld` stegar den en gång per bild, före alla andra. Himlen, röken, skenet över snön, ljudet, djuren och kameran läser samma lista.
+- **Var** grannarna står och raketerna startar finns i `varld/nyar/platser.ts`. Gokartbanan, buset och kameran håller sig undan därifrån.
+- **Filerna** hämtas första gången någon väljer nyår (omkring 65 kB packat), så dag och jul blir inte tyngre. En del som har något eget till nyår bygger det i `forberedNyar`, ger tillbaka de nya föremålen så att deras shaders byggs medan bilden går, och visar eller gömmer dem i `sattNyar`. Går raketerna eller natthimlen inte att hämta står världen kvar i det gamla läget och `uteblev` i `VarldVal` anropas. Nästa försök börjar om.
+- **Blixtar**: aldrig fler än tre stora ljusa på en sekund. Skenets styrka över snön är begränsad i `sken.ts`, och `prefers-reduced-motion` ger färre och mjukare smällar.
+
+Proven, alla utan webbläsare utom ljudet:
+
+- `node verktyg/tablaprov.mjs` nedräkningen, tolvslaget, datumen, blixtarna, var raketerna startar.
+- `node verktyg/firarprov.mjs` grannarna på gräset. Ingen står nära det som skjuter.
+- `node verktyg/livprov.mjs nyar` hela gatan över tolvslaget, och nissarnas bus.
+- `node verktyg/gaprov.mjs nyar` kameran mot himlen, hos grannarna och bakom nissarna.
+- `node verktyg/spelprov.mjs nyar` nattloppet i gokarten, se [SPEL.md](SPEL.md).
+- `node verktyg/ljudprov.mjs` ljudet från fyrverkerierna.
+
+I `serie.mjs` är läget `nyar`, och `FOTO_TABLA=20` låter tablån gå 20 sekunder före varje bild så att något är i luften. Mitt i tolvslaget:
+
+`FOTO_TABLA=20 node verktyg/serie.mjs mapp "kvalitet=mellan&tid=5&klocka=2026-12-31T23:59:50" 960x540 tolv:nyar:gatan`
+
 ## Studion
 
 `npm run dev`, sedan till exempel:
@@ -41,5 +64,7 @@ Världen består av delar i `src/varld/<del>/`. Varje del är ren Three.js, bygg
 `node verktyg/serie.mjs mapp "kvalitet=hog&tid=5" 960x540 gata:dag:gatan entre:jul:entre` tar flera bilder i en enda sidladdning. Kameran är en av sidans vyer, ett namn i `data/kameror.json` eller tal i husramen. `FOTO_DELAR=1` skriver ut trianglar och ritanrop per del, och för den senaste skuggkartan.
 
 `node verktyg/provkor.mjs` klickar igenom hela gränssnittet och rapporterar konsolfel. `PROV_TOM=1` byter ut de tunga delarna mot tomma, för att snabbt prova bara gränssnittet.
+
+`node verktyg/granser.mjs hog mellan lag` går genom dag, jul och nyår och räknar texturerna i varje shader. Fler än 16 går inte att rita på en vanlig dator.
 
 Verktygen delar på två lås i `.foto/`, så att högst två webbläsare körs samtidigt. `FOTO_ADRESS` väljer en annan server än `http://localhost:5173/` och `FOTO_TID` den längsta väntan i sekunder.

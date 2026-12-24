@@ -101,7 +101,7 @@ async function rita(v: Varld, bilder: number) {
     forra = nu
     if (!n) await alltLaddat() // grannarnas bilar hämtas först när kameran kommer nära
   }
-  return { ms: Math.round((performance.now() - t0) / bilder), ...v.info, delar: kort(bild), skugga: kort(skugga), over: overTaket(bild, skugga, v.kvalitet, v.lage) }
+  return { ms: Math.round((performance.now() - t0) / bilder), ...v.info, delar: kort(bild), skugga: kort(skugga), over: overTaket(bild, skugga, v.kvalitet, visningen(v)) }
 }
 
 export async function fotografera(v: Varld) {

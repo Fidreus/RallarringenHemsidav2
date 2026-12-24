@@ -108,6 +108,8 @@ export async function starta(el: HTMLElement) {
       tathet: foto ? 1 : undefined,
       stallKamera: (k) => stallVy(k, s.vy, s.hus, k.aspect, s.nyar),
       forlopp: (andel, vad) => nr === omgang && satt({ andel, vad }),
+      // Adressen får stå kvar på nyår: den som laddar om sidan får ett nytt försök, också när filerna har bytt namn på servern
+      uteblev: (lage) => nr === omgang && satt({ lage, nyar: false, byter: false, besked: 'Nyår gick inte att hämta. Försök igen om en stund' }),
       forlorad: () => {
         if (nr !== omgang) return
         // Orkade inte grafiken är det bättre att börja lägre nästa gång.
@@ -130,7 +132,7 @@ export async function starta(el: HTMLElement) {
     v.start()
     satt({ fas: 'klar', besked: 'Bilden är klar' })
     // Användaren kan ha bytt läge medan allt laddades.
-    if (visningen(las()) !== visningen(s)) void valjLage(visningen(las()))
+    if (visningen(las()) !== visningen(v)) void valjLage(visningen(las()))
     if (las().vy !== s.vy || las().hus !== s.hus) titta.gaTill(las().vy, las().hus)
     if (adress.livsstart && nr === 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) { livsstart = Date.now() + 5000; window.setTimeout(kollaLivet, 5030) }
     clearInterval(klocka)

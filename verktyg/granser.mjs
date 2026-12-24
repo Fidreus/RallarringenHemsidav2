@@ -18,7 +18,9 @@ for (const kvalitet of nivaer.length ? nivaer : ['hog', 'mellan', 'lag']) {
   s.on('pageerror', (e) => console.log('FEL', String(e).slice(0, 300)))
   await s.goto(`${adress}index.html?prov&ui=0&kvalitet=${kvalitet}&lage=dag`)
   await s.waitForFunction(() => window.__varld)
-  const matt = await s.evaluate(async () => { await window.__varld.sattLage('jul'); await window.__varld.sattLage('jul', true); await new Promise((r) => setTimeout(r, 1500)); return window.__shaders })
+  const matt = await s.evaluate(async () => { await window.__varld.sattLage('jul'); await window.__varld.sattLage('jul', true); await new Promise((r) => setTimeout(r, 1500)); return window.__shaders }), { lage, fel } = await s.evaluate(() => ({ lage: window.__varld.nyar ? 'nyar' : window.__varld.lage, fel: window.__varld.info.fel }))
+  // En del som inte gick att bygga har inga shaders att räkna: då säger ett grönt prov ingenting
+  if (lage !== 'nyar' || fel.length) { over++; console.log(`${kvalitet}: FEL världen står i ${lage}${fel.length ? `, och de här delarna är trasiga: ${fel.join(', ')}` : ''}`) }
   matt.sort((x, y) => y.frag - x.frag)
   const for_ = matt.filter((m) => m.frag > GRANS || m.vert > GRANS)
   over += for_.length

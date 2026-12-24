@@ -1,9 +1,14 @@
 # Rallarringen
 
-3D-värld av gatan Rallarringen i Växjö: gatuvy, julvy, bilspel och fler spel.
+Gatan Rallarringen i Växjö i 3D, på [rallarringen.se](https://rallarringen.se): på dagen, i jul och på nyår, med liv på gatan och ett gokartspel.
 
-Projektet är i förberedelsefasen. Läs [docs/UNDERLAG.md](docs/UNDERLAG.md) för insamlat underlag.
+Sidan väljer årstid själv: jul från första advent till och med 13 januari, och däremellan nyår från 29 december till och med 1 januari, med fyrverkerier och nedräkning till tolvslaget. `?lage=dag`, `?lage=jul` och `?lage=nyar` (eller `#dag`, `#jul`, `#nyar`) visar en viss årstid när som helst. `?klocka=2026-12-31T23:59:30` låtsas att sidan öppnades just då.
 
+`npm ci` och `npm run dev` startar sidan på http://localhost:5173/. `npm run build` kontrollerar typerna och bygger den.
+
+- [docs/BYGGDELAR.md](docs/BYGGDELAR.md): hur världen är byggd, hur nyår fungerar och alla prov.
+- [docs/SPEL.md](docs/SPEL.md): gokartspelet.
+- [docs/GATAN.md](docs/GATAN.md), [docs/HUSEN.md](docs/HUSEN.md) och [docs/UNDERLAG.md](docs/UNDERLAG.md): gatan, husen och underlaget de är mätta ur.
 - `data/hus.json`: hustyp, färg och detaljer per adress. Redigeras för hand.
 - `data/karta.json`: geometri i meter, genererad ur OpenStreetMap.
 - `scripts/bygg-karta.mjs`: bygger om `data/karta.json` och `docs/karta.svg`. Kör den efter ändringar i `hus.json`.
