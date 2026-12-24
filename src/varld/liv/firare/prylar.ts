@@ -30,7 +30,7 @@ function bygg(kval: Kvalitet): BufferGeometry {
     // Kanten runt om är rundad i hörnen. Skivan och det som hänger delar punkter där, och vecken växer neråt. Hörnen hänger längst ner
     const runt = (a: number, ut: [number, number]) => { const o = a * TAU, x = sin(o), z = cos(o), m = pow(pow(abs(x), 9) + pow(abs(z), 9), 1 / 9); ut[0] = x / m * L; ut[1] = z / m * D; return ut }
     const u: [number, number] = [0, 0], n = T.fin ? 96 : 28, ROD: Stil = { ...DUK, farg: [0.4, 0.035, 0.05] }
-    b.rut({ yta: (a, v, ut) => { runt(a, u); pa(u[0] * v, H, u[1] * v, ut) }, a: n, v: T.fin ? 3 : 1, stil: DUK, vikt: st, matt: [1.6, 0.4] })
+    b.rut({ yta: (a, v, ut) => { runt(a, u); pa(u[0] * v, H, u[1] * v, ut) }, a: n, v: T.fin ? 3 : 1, stil: DUK, vikt: st, matt: [1.6, 0.4], vand: true })
     const hang = (a: number, v: number, ut: Vector3) => { runt(a, u); const o = a * TAU, horn = pow(abs(sin(o * 2)), 5), veck = (0.03 + (0.022 * sin(o * 13) + 0.013 * sin(o * 29 + 1) + 0.03 * horn) * mjuk(0, 0.6, v)) * pow(v, 0.7), l = Math.hypot(u[0] / L, u[1] / D); pa(u[0] + (u[0] / L / l) * veck, H - v * (0.4 + 0.11 * horn) - 0.006 * mjuk(0, 0.05, v), u[1] + (u[1] / D / l) * veck, ut) }
     // Banden i kanten är egna bitar, annars blir färgbytet en tunn strimma som glittrar
     for (const [fran, till, rader, rod] of [[0, 0.74, T.fin ? 4 : 1, 0], [0.74, 0.8, 1, 1], [0.8, 0.86, 1, 0], [0.86, 1, 1, 1]] as const) b.rut({ yta: (a, v, ut) => hang(a, lin(fran, till, v), ut), a: n, v: rader, stil: rod ? ROD : (_, a) => ({ ...DUK, farg: [0.6 - 0.05 * sin(a * TAU * 13), 0.57 - 0.05 * sin(a * TAU * 13), 0.52] }), vikt: st, matt: [3.4, 0.45 * (till - fran)], vand: true })

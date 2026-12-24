@@ -190,8 +190,8 @@ export function natFor(u: Utseende, k: Niva, grunder: Map<string, Grund>): Buffe
   for (const [namn, a] of Object.entries(geo.attributes)) ut.setAttribute(namn, namn === 'farg' ? new BufferAttribute(farg, 4, true) : a)
   const alla = geo.index!.array as Uint16Array, med = delar.filter((d) => d.namn === 'kropp' || (u.delar as string[]).includes(d.namn)), index = new Uint16Array(med.reduce((s, d) => s + d.till - d.fran, 0))
   let n = 0
-  for (const d of med) { index.set(alla.subarray(d.fran, d.till), n); n += d.till - d.fran }
-  ut.setIndex(new BufferAttribute(index, 1))
+  for (const d of med) for (let j = d.fran; j < d.till; j += 3) if (alla[j] !== alla[j + 1]) { index[n++] = alla[j]; index[n++] = alla[j + 1]; index[n++] = alla[j + 2] }
+  ut.setIndex(new BufferAttribute(index.slice(0, n), 1))
   ut.boundingSphere = geo.boundingSphere
   return ut
 }
