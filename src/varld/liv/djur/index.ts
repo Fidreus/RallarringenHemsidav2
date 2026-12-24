@@ -74,7 +74,7 @@ export function skapaDjur(ctx: Sammanhang, u: Utseende, fro: number): Djur {
       bakom = r; inne.visible = !!r
       if (r) {
         const { p, n, b, h } = r, u0 = p[0] * n[1] - p[2] * n[0]
-        data.plan!.set(n[0], n[1], p[0] * n[0] + p[2] * n[1], 0); data.kant!.set(u0 - b / 2, u0 + b / 2, p[1], p[1] + h)
+        data.plan!.set(n[0], n[1], p[0] * n[0] + p[2] * n[1], 0); data.kant!.set(u0 - b / 2 + 0.03, u0 + b / 2 - 0.03, p[1], p[1] + h - 0.03) // karmen täcker de sista centimetrarna: utanför den finns en springa
         mesh.layers.disableAll() // barnet syns ändå
       } else mesh.layers.set(0)
     },

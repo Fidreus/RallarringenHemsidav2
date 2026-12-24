@@ -257,7 +257,7 @@ export class Nisse {
     } else if (i === IJUBLA) {
       const g = sin(t * 11 + q * 2)
       p[RP] = -0.1; p[NP] = -0.2; p[NR] = sin(t * 3.1 + q) * 0.12; p[RYA] = sin(t * 5.2 + q) * 0.12
-      for (let k = 0; k < 2; k++) { const s = k ? -1 : 1, h = V + k * 3; p[h] = s * (0.088 + 0.016 * g * s); p[h + 1] = 0.166 - 0.012 * abs(g); p[h + 2] = 0.012 + 0.014 * g; p[AV + k] = 1.3 }
+      for (let k = 0; k < 2; k++) { const s = k ? -1 : 1, h = V + k * 3; p[h] = s * (0.122 + 0.016 * g * s); p[h + 1] = 0.176 - 0.012 * abs(g); p[h + 2] = 0.012 + 0.014 * g; p[AV + k] = 1.3 }
       p[LYFT] = 1.6
     } else {
       // Som en blöt hund: skakar hela sig, vilar, och borstar av axeln

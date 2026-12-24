@@ -347,7 +347,7 @@ export class Nyarsregi {
       // Framför kameran om den är i närheten, annars där de redan är
       const vidKam = lag && n < 42, a = vidKam && syn !== null ? syn + mellan(r, -0.5, 0.5) : r() * TVA, d = vidKam ? mellan(r, 7, 20) : mellan(r, 2.5, 13), x = (vidKam ? k.x : v0.x) + Math.sin(a) * d, z = (vidKam ? k.z : v0.z) + Math.cos(a) * d, bort = v0.avst({ x, z })
       if (bort > (vidKam ? 30 : 20) || this.bus.some((q) => langd(q.x - x, q.z - z) < 14) || !M.duger(x, z, sort, kant) || I.parkering(x, z) || !I.far(v0, { x, z }) || !this.#langt(x, z, 7, l)) continue
-      const p = -bort / 9 + (this.#ses(x, z) ? 2.2 : 0) + (sort === 'snopuff' ? 0 : klamp(F.fritt(x, z) - 1, 0, 0.8)) + r() * 0.8
+      const p = -bort / 9 + (this.#ses(x, z) ? 2.2 : 0) + (sort === 'snopuff' ? 0 : klamp(F.fritt(x, z) - 1, 0, 0.8)) + klamp((mark(x, z) - hojd(x, z)) / 0.3) * (sort === 'snopuff' ? 2.6 : 1.3) + r() * 0.8 // helst där snön är djup, och inte på en skottad gång
       if (p > b0 && R.sokare.nar(v0.x, v0.z, x, z, v0.k.vana.r)) { b0 = p; bast = { x, z } }
     }
     if (!bast) return null

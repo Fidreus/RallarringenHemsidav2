@@ -58,7 +58,7 @@ export class Prylar {
   #s = 1
   constructor(kval: Kvalitet, m: ReturnType<typeof kroppsmaterial>, antal: number) {
     const hog = kval === 'hog'
-    this.#kropp = new Skock(form(kval !== 'lag').klar(), m, 'nisseprylar', hog); this.#sken = new Sken(6, NIVA[kval].ring, 'stubinljus', hog); this.#takt = NIVA[kval].gnistor
+    this.#kropp = new Skock(form(kval !== 'lag').klar(), m, 'nisseprylar', hog); this.#sken = new Sken(6, NIVA[kval].ring, 'stubinljus', hog, true); this.#takt = NIVA[kval].gnistor
     this.#led = new Int8Array(antal).fill(-1); this.#stor = new Float32Array(antal); this.#gick = new Uint8Array(antal)
     const b = this.#kropp.ben
     for (let i = 0; i < N; i++) this.#gom(i)
@@ -120,6 +120,7 @@ export class Prylar {
         // En vit kärna, och en gloria som är svag nog att inte skäras av av snön
         S.satt(o, X, Y, Z, 3.4 * styrka, 2.2 * styrka, 1.1 * styrka, 0, p.stubin > 0 ? 0.042 : 0.026, 0, RUND)
         S.satt(o + 2, X + (kamera.x - X) * d, Y + (kamera.y - Y) * d, Z + (kamera.z - Z) * d, 0.42 * styrka, 0.2 * styrka, 0.066 * styrka, 0, p.stubin > 0 ? 0.2 : 0.13, 0, RUND)
+        S.golv(o, mark(X, Z) - 0.09); S.golv(o + 2, mark(X, Z))
         S.satt(o + 1, X, mark(X, Z) + 0.03, Z, 0.3 * styrka * h * natt, 0.15 * styrka * h * natt, 0.05 * styrka * h * natt, 0, 0.95, 0.95, MARK)
         if (!brinner) { const L = LAMPA * 4; b[L] = X; b[L + 1] = Y; b[L + 2] = Z; b[L + 3] = 0.045 * styrka }
         brinner++
