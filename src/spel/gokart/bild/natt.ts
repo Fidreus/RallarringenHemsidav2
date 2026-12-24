@@ -121,9 +121,10 @@ export async function skapaNattljus(bana: Bana, ctx: Sammanhang, karts: Karts): 
   lykt.frustumCulled = false
   lykt.renderOrder = 7
 
-  // Spotljuset sitter högre än de riktiga lyktorna. Annars stryker det längs vägen och bara det som sticker upp lyser.
-  const spot = new SpotLight(0xffe9cc, 0, 46, 0.48, 0.9, 1)
-  grupp.add(spot, spot.target)
+  // Spotljuset sitter högre än de riktiga lyktorna och avtar långsammare än i verkligheten. Annars stryker det längs vägen, och den som ligger sist
+  // utan någons lyktor bakom sig ser ingenting. Lägsta nivån klarar sig med skenet på snön: ett ljus till kostar på varenda yta.
+  const spot = n ? new SpotLight(0xffe9cc, 0, 55, 0.5, 0.75, 0.4) : null
+  if (spot) grupp.add(spot, spot.target)
 
   const _p = new Vector3()
   const satt = (i: number, x: number, yy: number, z: number, R: number, fx: number, fz: number, st: number, rod: number) => { lA.setXYZW(i, x, yy, z, R); lB.setXYZW(i, fx, fz, st, rod) }
@@ -140,9 +141,10 @@ export async function skapaNattljus(bana: Bana, ctx: Sammanhang, karts: Karts): 
       }
       if (i) continue
       uKart.value.set(o.position.x, o.position.z, fx, fz)
-      spot.position.set(o.position.x + fx * 1.1, o.position.y + 2.1, o.position.z + fz * 1.1)
-      spot.target.position.set(o.position.x + fx * 15, bana.hojd(o.position.x + fx * 15, o.position.z + fz * 15), o.position.z + fz * 15)
-      spot.intensity = tand * 34
+      if (!spot) continue
+      spot.position.set(o.position.x + fx * 1.1, o.position.y + 3, o.position.z + fz * 1.1)
+      spot.target.position.set(o.position.x + fx * 13, bana.hojd(o.position.x + fx * 13, o.position.z + fz * 13), o.position.z + fz * 13)
+      spot.intensity = tand * 10.5 // starkare bländar när ljuset går rakt på en plogvall i kurvan
     }
     lA.needsUpdate = lB.needsUpdate = true
   }
@@ -183,6 +185,6 @@ export async function skapaNattljus(bana: Bana, ctx: Sammanhang, karts: Karts): 
       lyktor(lopp, tand)
       boj(lopp, dt)
     },
-    kasta() { grupp.removeFromParent(); spot.dispose(); for (const s of stad) s.dispose() }
+    kasta() { grupp.removeFromParent(); spot?.dispose(); for (const s of stad) s.dispose() }
   }
 }

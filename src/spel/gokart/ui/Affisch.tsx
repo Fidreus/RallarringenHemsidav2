@@ -49,17 +49,19 @@ const stralar = (n: number, r0: number, r1: number, vrid = 0, falla = 0) => Arra
   const v = ((i + vrid) / n) * Math.PI * 2, l = r1 * (i % 2 ? 0.8 : 1) * (0.94 + 0.12 * ((i * 7) % 5) / 4), c = Math.cos(v), s = Math.sin(v)
   return { d: `M${Math.round(c * r0)} ${Math.round(s * r0)}Q${Math.round(c * l * 0.7)} ${Math.round(s * l * 0.7 - falla * 0.3)} ${Math.round(c * l)} ${Math.round(s * l + falla)}`, x: Math.round(c * (l + 13)), y: Math.round(s * (l + 13) + falla * 1.25) }
 })
-const SMALLAR = [{ x: 122, y: 62, slag: 'guld', s: stralar(18, 14, 55, 0.2, 7), i: stralar(9, 8, 27, 0.5) }, { x: 902, y: 56, slag: 'forare', s: stralar(16, 13, 50, 0.4, 6), i: stralar(8, 7, 24) }, { x: 26, y: 24, slag: 'papper', s: stralar(12, 6, 21, 0.1, 2), i: [] }]
+const SMALLAR = [{ x: 122, y: 62, slag: 'guld', s: stralar(18, 14, 55, 0.2, 7), i: stralar(9, 8, 27, 0.5) }, { x: 902, y: 56, slag: 'forare', s: stralar(16, 13, 50, 0.4, 6), i: stralar(8, 7, 24) }, { x: 26, y: 24, slag: 'papper', s: stralar(12, 6, 21, 0.1, 2), i: [] },
+  // Bara på smala skärmar, där de andra hamnar utanför: i hörnen, ovanför topplistan och pallen
+  { x: 270, y: 46, slag: 'guld', smal: true, s: stralar(14, 8, 28, 0.2, 3), i: [] }, { x: 736, y: 38, slag: 'forare', smal: true, s: stralar(12, 7, 24, 0.4, 3), i: [] }]
 const STJARNOR = Array.from({ length: 46 }, (_, i) => { const x = (i * 379.7 + 61) % 1000, y = ((i * 167.3 + 23) % 236) + 4, r = 0.9 + ((i * 5) % 4) * 0.45; return `M${x.toFixed(0)} ${y.toFixed(0)}m${-r} 0a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z` })
 const Natthimmel = memo(() => (
   <svg className="rr-natt" viewBox="0 0 1000 300" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
     <path className="rr-stjarnor" d={STJARNOR.filter((_, i) => i % 3).join('')} />
     <path className="rr-stjarnor" data-blinkar d={STJARNOR.filter((_, i) => !(i % 3)).join('')} />
     <path className="rr-raketspar" d="M160 300Q152 170 126 76M862 300Q882 170 900 70M44 300Q42 130 28 32" />
-    {SMALLAR.map(({ x, y, slag, s, i }) => (
-      <g key={slag} transform={`translate(${x} ${y})`} data-slag={slag}>
+    {SMALLAR.map(({ x, y, slag, smal, s, i }) => (
+      <g key={x} data-smal={smal} transform={`translate(${x} ${y})`} data-slag={slag}>
         <path d={[...s, ...i].map((q) => q.d).join('')} />
-        {s.map((q) => <circle key={q.d} cx={q.x} cy={q.y} r={slag === 'papper' ? 1.8 : 2.9} />)}
+        {s.map((q) => <circle key={q.d} cx={q.x} cy={q.y} r={slag === 'papper' || smal ? 1.8 : 2.9} />)}
       </g>
     ))}
   </svg>

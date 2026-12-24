@@ -282,7 +282,7 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
       if (flyger && !flygtid) ny = true
       folj(lopp, c, handelser, dt, alfa)
       if (c.mal !== null) {
-        if (himmel && imal < HYLLNING) hyllning(lopp, c, himmel, dt, alfa)
+        if (himmel && (imal < HYLLNING || lugn())) hyllning(lopp, c, himmel, dt, alfa)
         else runda(lopp, c, dt, alfa, himmel ? 1 : 0)
         return satt(jakt, flyg, lugn() ? 1 : mjuk(imal / 1.8))
       }

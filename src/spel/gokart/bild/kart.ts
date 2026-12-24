@@ -184,10 +184,10 @@ function markmaterial(lag: boolean, nyar: boolean) {
     // På lägsta nivån ritas solens skuggkarta sällan om, så där får remsan stå för hela skuggan
     if (lag) skugga = T.max(skugga, T.max(lada(q.sub(l.yz.mul(0.45)), 0.42, 0.62, 0.22), lada(q.sub(l.yz.mul(0.95)), 0.16, 0.16, 0.2)).mul(0.66).mul(T.float(1).sub(uNatt)))
     const fram = q.y.negate().sub(0.86).toVar(), stral = (x: number) => { const t = q.x.sub(x).div(fram.max(0).mul(0.25).add(0.12)); return T.exp(t.mul(t).mul(-1.7)) }
-    const ljus = stral(0.285).add(stral(-0.285)).mul(T.smoothstep(0, 0.55, fram)).mul(nyar ? T.exp(fram.max(0).mul(-0.36)).add(T.exp(fram.max(0).mul(-0.1)).mul(0.3)).mul(T.smoothstep(16.4, 8.0, fram)) : T.exp(fram.max(0).mul(-0.36)).mul(T.smoothstep(7.4, 4.0, fram))).mul(uNatt)
+    const ljus = stral(0.285).add(stral(-0.285)).mul(T.smoothstep(0, 0.55, fram)).mul(nyar ? T.exp(fram.max(0).mul(-0.36)).add(T.exp(fram.max(0).mul(-0.1)).mul(lag ? 0.42 : 0.27)).mul(T.smoothstep(16.4, 8.0, fram)) : T.exp(fram.max(0).mul(-0.36)).mul(T.smoothstep(7.4, 4.0, fram))).mul(uNatt)
     const b = q.sub(T.vec2(0, 1.15)), bak = T.exp(b.mul(b).dot(T.vec2(3.2, 5.5)).negate()).mul(T.smoothstep(0.8, 1.0, q.y)).mul(uNatt.mul(0.045).add(s.x.mul(T.mix(0.05, 0.10, uNatt))))
     const sno = uSno.mul(0.6).add(0.4)
-    return T.vec4(T.vec3(1, 0.80, 0.52).mul(ljus).mul(sno).mul(0.36).add(T.vec3(1, 0.05, 0.03).mul(bak)), skugga.mul(l.x))
+    return T.vec4(T.vec3(1, 0.80, 0.52).mul(ljus).mul(sno).mul(nyar && !lag ? 0.3 : 0.36).add(T.vec3(1, 0.05, 0.03).mul(bak)), skugga.mul(l.x))
   })()
   m.blending = CustomBlending
   m.blendSrc = OneFactor

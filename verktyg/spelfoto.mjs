@@ -283,6 +283,40 @@ async function provkor(s) {
   ok(await i('S.las().skede === "meny" && S.las().arstid === S.v.lage && S.g.lopp === null'), `tillbaka i menyn, nu ${await i('S.v.lage')}`)
   await i('S.starta({ lage: "lopp" })')
   ok(await i('S.g.lopp.val.arstid === S.v.lage'), 'loppet går i den nya årstiden')
+
+  console.log('\nnattlopp på nyår')
+  const natt = () => i('({ skede: S.las().skede, nyar: S.las().nyar, arstid: S.las().arstid, ruta: !!document.querySelector(".rr[data-nyar]"), ljus: !!S.v.scen.getObjectByName("nattljus"), malet: S.tabla.igang.filter((q) => q.nr && q.fran === "malet").length })')
+  const hamtad = () => i('performance.getEntriesByType("resource").some((r) => /gokart\\/bild\\/natt\\.ts/.test(r.name))')
+  await i('S.v.sattLage("jul", false)'); await i('S.vanta(() => S.g.bakom && S.las().arstid === "jul" && !S.las().nyar)')
+  const j = await natt()
+  ok(!j.ljus && !j.ruta && (/lage=nyar/.test(grund) || !(await hamtad())), 'i jul finns inget av nattloppet, och det har inte ens hämtats')
+  await i('S.v.sattLage("jul", true)'); await i('S.vanta(() => S.g.bakom && S.las().nyar)')
+  const ny = await natt()
+  ok(ny.skede === 'meny' && ny.arstid === 'jul' && ny.ljus && (ny.ruta || !val.rutor), 'från jul till nyår: tillbaka i menyn, med ljuset längs banan')
+  const salut = await i(async () => {
+    const { S } = window, t = S.tabla, egen = Object.hasOwn(t, 'salut'), f = t.salut, ut = { saluter: [] }
+    t.salut = function (x, z, kraft, ...a) { ut.saluter.push(kraft); return f.call(this, x, z, kraft, ...a) }
+    await S.starta({ lage: 'lopp' })
+    S.v.stopp()
+    const l = S.g.lopp
+    for (let j = 0; j < 60 * 300 && l.karts[0].mal === null; j++) S.tick()
+    ut.plats = l.karts[0].plats
+    for (let j = 0; j < 60 * 2; j++) S.tick()
+    ut.malet = t.igang.filter((q) => q.nr && q.fran === 'malet').length
+    S.v.steg(1 / 60)
+    S.v.start()
+    S.spel.tillMenyn(); await S.vanta(() => S.g.bakom)
+    S.v.stopp()
+    for (let j = 0; j < 60 * 12; j++) S.tick()
+    ut.efter = t.igang.filter((q) => q.nr && q.fran === 'malet').length
+    S.v.start()
+    if (egen) t.salut = f; else delete t.salut
+    return ut
+  })
+  ok(salut.saluter.length === (salut.plats === 1 ? 1 : 2) && salut.malet > 0 && !salut.efter, `en salut för plats ${salut.plats} och en liten för ledaren (${salut.saluter}), och tyst när man har lämnat loppet`)
+  await i('S.v.sattLage("jul", false)'); await i('S.vanta(() => S.g.bakom && !S.las().nyar)')
+  const jo = await natt()
+  ok(jo.skede === 'meny' && !jo.ljus && !jo.ruta, 'och tillbaka till jul utan att något ligger kvar')
   await stang()
 
   console.log('\nmed tangenterna')
