@@ -25,13 +25,19 @@ export interface Pryl {
   lut: number; yaw: number; snurr: number
   /** Nissen som bär den, -1 = ingen. `ner` går från 0 i handen till 1 på sin plats. */
   bar: number; ner: number
+  /** Tändstickan är framme vid stubinen. */
+  tand: boolean
   /** 0 = inte tänd, sedan hur mycket av stubinen som har brunnit. */
   stubin: number
+  /** 0 = (x, y, z) är där den står, 1 = det är mitten av raketen på väg. */
+  mitt: number
   /** Skottet i tablån som den följer, 0 = inget. */
   nr: number
   farg: V3; farg2: V3
 }
-export const pryl = (): Pryl => ({ slag: 'raket', syns: false, x: 0, y: 0, z: 0, lut: 0, yaw: 0, snurr: 0, bar: -1, ner: 0, stubin: 0, nr: 0, farg: [1, 0.1, 0.05], farg2: [1, 0.6, 0.2] })
+export const pryl = (): Pryl => ({ slag: 'raket', syns: false, x: 0, y: 0, z: 0, lut: 0, yaw: 0, snurr: 0, bar: -1, ner: 0, tand: false, stubin: 0, mitt: 0, nr: 0, farg: [1, 0.1, 0.05], farg2: [1, 0.6, 0.2] })
+/** Raketens mått från pinnens ände: hur långt ner i snön den står, där handen tar, där hylsan börjar, hur lång och tjock den är. Och smällarens. */
+export const RAKET = { ner: 0.055, grepp: 0.17, kropp: 0.29, hylsa: 0.16, radie: 0.027 }, SMALLARE = { langd: 0.12, radie: 0.021 }
 /** Så många ryms: två bus samtidigt, det ena en rad smällare. */
 export const PRYLAR = 20
 /** Smällarna i en rad: hur många, och hur långt det är mellan dem. */
@@ -47,7 +53,7 @@ export interface Bana { vag: number[]; langd: number; sek: number; x: number; z:
 // Var det får ställas: fritt runt om, meter till gatan (minst och mest) och meter till närmaste husvägg
 const KRAV: Record<Bussort, { fritt: number; gata: [number, number]; hus: number; upp: boolean }> = {
   raket: { fritt: 1.15, gata: [0.9, 11], hus: 4.2, upp: true }, hjarta: { fritt: 1.15, gata: [0.9, 11], hus: 4.2, upp: true }, sned: { fritt: 1.1, gata: [0.8, 9], hus: 4, upp: false },
-  rad: { fritt: 0.75, gata: [0.8, 8], hus: 3, upp: false }, snopuff: { fritt: 0.8, gata: [0.6, 2.6], hus: 3, upp: false }
+  rad: { fritt: 0.75, gata: [0.8, 8], hus: 3.4, upp: false }, snopuff: { fritt: 0.8, gata: [0.6, 2.6], hus: 3, upp: false }
 }
 
 export class Busmark {
@@ -82,7 +88,8 @@ export class Busmark {
   }
   /** Är hela raden fri? */
   rad(x: number, z: number, dx: number, dz: number, gata = 0.7) {
-    for (let i = 0; i < RAD.antal; i++) { const a = x + dx * RAD.glugg * i, b = z + dz * RAD.glugg * i; if (this.falt.fritt(a, b) < 0.5 || this.falt.gata(a, b) < gata) return false }
+    for (let i = 0; i < RAD.antal; i++) { const a = x + dx * RAD.glugg * i, b = z + dz * RAD.glugg * i; if (this.falt.fritt(a, b) < 0.5 || this.falt.gata(a, b) < gata || this.gillet(a, b, 5)) return false }
+    if (this.hus(x + dx * RAD.glugg * (RAD.antal - 1), z + dz * RAD.glugg * (RAD.antal - 1)) < 3.4) return false
     return true
   }
 
@@ -94,6 +101,7 @@ export class Busmark {
     const { falt } = this, STEG = 0.4, klart = (a: number, b: number) => {
       if (falt.fritt(a, b) < 0.8 || this.gillet(a, b, 3)) return false
       for (const q of fredade) if (langd(q.x - a, q.z - b) < q.r) return false
+      if (this.hus(a, b) < 1.9) return false
       for (const q of falt.bilar) { const X = a - q.x, Z = b - q.z; if (Math.abs(X * q.s + Z * q.c) < q.l + 1 && Math.abs(X * q.c - Z * q.s) < q.b + 1) return false }
       return true
     }
@@ -120,7 +128,8 @@ export class Busmark {
       return { vag, langd: s, sek: 0.55 + s / 8.5, x: p[p.length - 2], z: p[p.length - 1] }
     }
     return null
-  }  /** Tre varv på stället, som en propp som fräser runt i snön, och så en puff. */
+  }
+  /** Tre varv på stället, som en propp som fräser runt i snön, och så en puff. */
   snurra(x: number, z: number, h: number, r: () => number): Bana {
     const vag: number[] = [], N = 26, at = r() < 0.5 ? 1 : -1, varv = 2.4 + r()
     for (let i = 0; i <= N; i++) { const u = i / N, a = h + at * u * varv * Math.PI * 2, R = 0.62 * mjuk(u * 3) * (1 - 0.5 * u), X = x + Math.sin(a) * R, Z = z + Math.cos(a) * R; vag.push(X, mark(X, Z) + 0.1 + 0.16 * Math.abs(Math.sin(u * 9)), Z) }

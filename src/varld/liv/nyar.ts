@@ -10,7 +10,7 @@ import { FARG, lage, type Tabla } from '../nyar/tabla'
 import type { Slag, Small, V3 } from '../nyar/typer'
 import { slump } from '../slump'
 import { DORR12, KATT12FONSTER, SIGGEFONSTER, VEGASFONSTER, type Kattfonster } from './djur/fonster'
-import { Busmark, LEK, mark, pryl, PRYLAR, RAD, type Bana, type Bussort, type Fredad, type Pryl } from './nissar/bus'
+import { Busmark, LEK, mark, pryl, PRYLAR, RAD, RAKET, SMALLARE, type Bana, type Bussort, type Fredad, type Pryl } from './nissar/bus'
 import type { Inre, Lag, Manus, Punkt, Regi, Varelse } from './regi'
 import { klamp, langd, mot, ur12, UTE12, vinkel } from './vagar'
 
@@ -19,6 +19,8 @@ const TVA = Math.PI * 2, UTE66 = 1.647
 const val = <T>(r: Slump, l: readonly T[]): T => l[Math.min(l.length - 1, Math.floor(r() * l.length))]
 const mellan = (r: Slump, a: number, b: number) => a + (b - a) * r()
 
+/** Så många raketer och smällare kan synas på en gång. */
+export const ANTAL = PRYLAR
 /** Hinder i fältet: hit går varken nissar, djur eller Johnny. */
 export const GILLET: Stolpe[] = [FEST, AVFYRNING].map(({ x, z, r }) => ({ x, z, r, slag: 'annat' }))
 
@@ -30,6 +32,8 @@ export interface Bus {
   vem: Varelse; offer: Varelse | null
   /** Där den ställs, och där den som tänder står medan den gör det. */
   x: number; z: number; sta: Punkt
+  /** Dit högerhanden sträcker sig: raketens pinne, och sedan stubinen. */
+  hand: [number, number, number]
   fas: Fas; t: number; nar: number
   /** Sekunder som stubinen brinner. */
   stubin: number; extra: number
@@ -40,10 +44,11 @@ export interface Bus {
   bana: Bana | null; rak: boolean
   /** Dit alla tittar: raketen, och sedan smällen. */
   syn: { x: number; y: number; z: number }
-  kvar: number
 }
 /** Så nära får den som väntar stå, och så långt bort springer den som längst. */
 const UNDAN: Record<Bussort, [number, number]> = { raket: [4.2, 7], hjarta: [4.2, 6.5], sned: [4.6, 7.5], rad: [3.8, 6.5], snopuff: [3.6, 6] }
+/** Så långt från raketen sitter den som tänder på huk. */
+const NARA = 0.37
 const RAKETER: readonly Slag[] = ['pion', 'krysantemum', 'palm', 'ring', 'knaster', 'pion']
 const RAKETFARG: readonly [V3, V3][] = [[FARG.rod, FARG.guld], [FARG.bla, FARG.silver], [FARG.gron, FARG.vit], [FARG.lila, FARG.guld], [FARG.guld, FARG.rod], [FARG.turkos, FARG.rosa]]
 
@@ -325,7 +330,7 @@ export class Nyarsregi {
     const { x, z } = bast, andra = l.medlemmar.filter((v) => v !== foljd), n = l.medlemmar.length
     let vem = foljd && l.medlemmar.includes(foljd) ? foljd : l.medlemmar[Math.floor(r() * n)], offer: Varelse | null = null
     if (sort === 'snopuff') { if (vem === foljd && r() < 0.5) { offer = vem; vem = val(r, andra) } else offer = val(r, l.medlemmar.filter((v) => v !== vem)) }
-    const b: Bus = { sort, lag: l, vem, offer, x, z, sta: { x, z }, fas: 'dit', t: 0, nar: R.tid, stubin: mellan(r, 3, 3.9) + (sort === 'sned' ? 0.9 : 0), extra: 0, prylar: [], undan: new Map(), rikt: r() * TVA, bana: null, rak: false, syn: { x, y: mark(x, z) + 0.2, z }, kvar: 0 }
+    const b: Bus = { sort, lag: l, vem, offer, x, z, sta: { x, z }, hand: [x, 0, z], fas: 'dit', t: 0, nar: R.tid, stubin: mellan(r, 3, 3.9) + (sort === 'sned' ? 0.9 : 0), extra: 0, prylar: [], undan: new Map(), rikt: r() * TVA, bana: null, rak: false, syn: { x, y: mark(x, z) + 0.2, z } }
     // Raden ligger tvärs över bilden om det går, och raketen som välter måste ha någonstans att ta vägen
     if (sort === 'rad' || sort === 'sned') {
       const a0 = sort === 'rad' ? mot(k.x, k.z, x, z) + (r() < 0.5 ? 1 : -1) * Math.PI / 2 : r() * TVA, fredade = this.#fredade(l)
@@ -342,8 +347,8 @@ export class Nyarsregi {
     for (const v of [vem, ...l.medlemmar.filter((q) => q !== vem && q !== offer)]) { const q = this.#gomstalle(b, v); if (!q) return null; b.undan.set(v, q) }
     // Den som tänder står på den sida dit den ska springa. Smyger den på en kompis kommer den bakifrån
     const u = offer ? b.undan.get(offer)! : b.undan.get(vem)!, a = mot(x, z, u.x, u.z) + (offer ? Math.PI : 0)
-    b.sta = { x: x + Math.sin(a) * 0.46, z: z + Math.cos(a) * 0.46 }
-    if (sort === 'rad') { const s = Math.sign(Math.cos(b.rikt) * (u.x - x) - Math.sin(b.rikt) * (u.z - z)) || 1; b.sta = { x: x + Math.cos(b.rikt) * s * 0.34, z: z - Math.sin(b.rikt) * s * 0.34 } }
+    b.sta = { x: x + Math.sin(a) * NARA, z: z + Math.cos(a) * NARA }
+    if (sort === 'rad') { const s = Math.sign(Math.cos(b.rikt) * (u.x - x) - Math.sin(b.rikt) * (u.z - z)) || 1; b.sta = { x: x + Math.cos(b.rikt) * s * NARA * 0.9, z: z - Math.sin(b.rikt) * s * NARA * 0.9 } }
     if (F.fritt(b.sta.x, b.sta.z) < 0.28) return null
     const farg = sort === 'hjarta' ? ([FARG.rod, FARG.rosa] as const) : val(r, RAKETFARG), i = R.nissar.indexOf(vem)
     for (const p of this.prylar) {
@@ -400,11 +405,12 @@ export class Nyarsregi {
     return true
   }
   #fas(b: Bus, f: Fas) { b.fas = f; b.t = 0 }
-  #slappPrylar(b: Bus) { for (const p of b.prylar) Object.assign(p, pryl()); b.prylar.length = 0; if (b.vem.ror.bar) b.vem.ror.bar = undefined }
+  #slappPrylar(b: Bus) { for (const p of b.prylar) Object.assign(p, pryl()); b.prylar.length = 0; if (b.vem.ror.hand === b.hand) b.vem.ror.bar = b.vem.ror.hand = undefined }
   #rensa() { for (const b of this.bus) this.#slappPrylar(b); this.bus.length = 0 }
   /** Det blev inget: den stoppar ner allt i säcken igen. */
   #avbryt(b: Bus, skal: string) {
     if (b.fas === 'avbrutet') return
+    this.#nasta = Math.min(this.#nasta, this.R.tid + 7) // någon annan får försöka
     this.#fas(b, 'avbrutet'); this.I.notera('bus avbrutet'); this.I.notera(`avbrutet: ${skal}`, b.vem); this.#slappPrylar(b)
     for (const v of b.lag.medlemmar) if (v.bus === b) this.#hem(v)
   }
@@ -463,7 +469,7 @@ export class Nyarsregi {
         yield mellan(r, 0.15, 0.6)
         const a = mot(b.x, b.z, v.x, v.z), q = R.falt.plats(v.x + Math.sin(a) * 2, v.z + Math.cos(a) * 2, 0.36, 1.6, R.lopp ? 1.7 : 0.8)
         v.gor = 'skuttar undan'; v.stilla = 'jubla'
-        if (q && this.#fran(b, q.x, q.z) > 3.6) { I.upptagna.set(v, q); yield* R.ga(v, q.x, q.z, 3, 'spring', a + Math.PI) }
+        if (q && this.#fran(b, q.x, q.z) > 3.6 && R.sokare.nar(v.x, v.z, q.x, q.z, v.k.vana.r)) { I.upptagna.set(v, q); yield* R.ga(v, q.x, q.z, 3, 'spring', a + Math.PI) }
         v.slutyaw = mot(v.x, v.z, b.x, b.z); v.stilla = 'jubla'
       } else { yield b.sort === 'snopuff' ? 0.1 : mellan(r, 0.35, 0.8); v.stilla = 'sta'; v.gor = 'tittar efter raketen' }
       const slut = R.tid + 9
@@ -505,12 +511,18 @@ export class Nyarsregi {
     if (tidig && (A.bus !== b || b.t > 45)) this.#avbryt(b, A.bus !== b ? 'fick annat att göra' : 'tog för lång tid')
     if (b.fas === 'avbrutet') { this.bus.splice(this.bus.indexOf(b), 1); return }
     A.ror.bar = b.fas === 'dit' || (b.fas === 'satter' && b.prylar.some((q) => q.ner < 0.6)) ? p.slag : undefined
+    A.ror.hand = tidig || (b.fas === 'stubin' && b.t < 0.3) ? b.hand : undefined
+    if (tidig) {
+      // Handen följer med ner, och sedan till stubinen
+      const q = b.sort === 'rad' ? b.prylar.at(-1)! : p, ra = q.slag === 'raket', h = b.hand, u = b.fas === 'tander' ? klamp(b.t / 0.3) : 0, dx = A.x - q.x, dz = A.z - q.z, l = langd(dx, dz) || 1
+      h[0] = q.x + (dx / l) * 0.03; h[2] = q.z + (dz / l) * 0.03; h[1] = q.y + (ra ? RAKET.grepp - RAKET.ner + (RAKET.kropp - RAKET.grepp - 0.06) * u : SMALLARE.radie + 0.05)
+    }
     if (b.fas === 'satter') {
       if (b.sort === 'rad') { const s = Math.sin(b.rikt), c = Math.cos(b.rikt), u = ((A.x - b.x) * s + (A.z - b.z) * c) / RAD.glugg + 0.35; b.prylar.forEach((q, i) => { if (i <= u + 1) q.syns = true; if (i <= u) q.ner = Math.min(1, q.ner + dt / 0.35) }) } else p.ner = Math.min(1, p.ner + dt / 0.65)
-    } else if (b.fas === 'tander') for (const q of b.prylar) { q.syns = true; q.ner = 1; q.bar = -1 }
+    } else if (b.fas === 'tander') for (const q of b.prylar) { q.syns = true; q.ner = 1; q.bar = -1; q.tand = q === b.prylar.at(-1) && b.t > 0.25 }
     else if (b.fas === 'stubin') {
       const sist = b.prylar.at(-1)!, u = b.t / (b.stubin + b.extra)
-      sist.stubin = Math.max(0.01, Math.min(1, u))
+      sist.stubin = Math.max(0.01, Math.min(1, u)); sist.tand = false
       if (b.sort === 'sned' && u > 0.52 && !b.rak) {
         if (!b.bana) { b.bana = this.mark.sned(b.x, b.z, b.rikt, this.#fredade(null), r); if (!b.bana) b.rak = true; else p.yaw = mot(b.x, b.z, b.bana.vag[9], b.bana.vag[11]) }
         // Den sjunker ner i snön på ena sidan, först sakta
@@ -522,7 +534,7 @@ export class Nyarsregi {
       // Kom någon för nära får den vänta, och till slut slocknar den
       if (!this.#sakert(b, true)) { if ((b.extra += 0.35) > 5) { sist.stubin = 0; this.#avbryt(b, 'stubinen slocknade') } return }
       this.#fas(b, 'flyger')
-      if (b.sort === 'rad') { b.kvar = b.prylar.length; b.stubin = 0; return }
+      if (b.sort === 'rad') { b.stubin = 0; return }
       const y = p.y + 0.3
       if (b.sort === 'snopuff') p.nr = T.skjut({ slag: 'snopuff', fran: 'nisse', x: p.x, z: p.z, y: p.y + 0.05, stig: 0.03, storlek: 2.1 })
       else if (b.bana) p.nr = T.skjut({ slag: 'snopuff', fran: 'nisse', x: p.x, z: p.z, y: b.bana.vag[1], vag: b.bana.vag, stig: b.bana.sek, farg: p.farg, farg2: p.farg2, storlek: 1.7 })
@@ -538,23 +550,28 @@ export class Nyarsregi {
       const dx = b.syn.x - x, dy = b.syn.y - y, dz = b.syn.z - z, h = langd(dx, dz)
       if (b.bana || !p.snurr) { if (h + Math.abs(dy) > 1e-4 && t > dt * 1.5) { p.yaw = Math.atan2(dx, dz); p.lut = Math.atan2(h, dy) } } else p.lut *= 1 - Math.min(1, dt * 6)
       p.x = b.syn.x; p.y = b.syn.y; p.z = b.syn.z; p.snurr += dt * 11
-      if (!b.bana && b.syn.y - q.y > 20) p.syns = false
+      p.mitt = Math.min(1, p.mitt + dt / 0.18)
+      if (!b.bana && b.syn.y - q.y > 16) p.syns = false
     } else if (b.fas === 'jubel' && (b.t > 11 || !b.lag.medlemmar.some((v) => v.bus === b))) this.bus.splice(this.bus.indexOf(b), 1)
   }
   /** Raden smattrar bakifrån: varje smällare hoppar till innan den går. */
   #smattra(b: Bus, dt: number) {
-    const { T, I } = this, r = this.#r, p = b.prylar[b.kvar - 1], forra = b.stubin
-    if (!p) { this.#slappPrylar(b); this.#fas(b, 'jubel'); I.notera('smällare i rad'); return }
+    const { T, I } = this, r = this.#r, p = b.prylar.at(-1), forra = b.stubin
+    // Springer någon förbi väntar nästa tills det är fritt, och går det för lång tid var den blöt
+    const vantar = !!p && !(forra > 0) && b.stubin + dt / 0.27 > 0 && !this.#sakert(b, true)
+    if (!p || (vantar && b.t > 12)) { this.#slappPrylar(b); this.#fas(b, 'jubel'); I.notera('smällare i rad'); return }
+    if (vantar) return
     b.stubin += dt / 0.27
     p.stubin = Math.max(0.5, Math.min(1, b.stubin))
+    if (b.stubin <= 0) return
     // Hoppet: en halv meter upp och lite åt sidan, med en volt
-    if (!forra) { p.yaw = r() * TVA; b.extra = mellan(r, 0.25, 0.6) }
+    if (!(forra > 0)) { p.yaw = r() * TVA; b.extra = mellan(r, 0.25, 0.6) }
     const u = klamp(b.stubin), y0 = mark(p.x, p.z)
     p.y = y0 + Math.sin(u * 2.4) * b.extra; p.x += Math.sin(p.yaw) * dt * 0.9; p.z += Math.cos(p.yaw) * dt * 0.9; p.lut += dt * 17
     b.syn.x = p.x; b.syn.y = p.y; b.syn.z = p.z
     if (b.stubin < 1) return
     T.skjut({ slag: 'smallare', fran: 'nisse', x: p.x, z: p.z, y: p.y, stig: 0.02 })
-    Object.assign(p, pryl()); b.kvar--; b.stubin = -r() * 0.7
+    Object.assign(p, pryl()); b.prylar.pop(); b.stubin = -r() * 0.7
   }
   /** Är banan fortfarande fri, när den ska gå iväg? */
   #fritt(b: Bana) { const l = this.#fredade(null); for (let i = 3; i < b.vag.length; i += 3) for (const q of l) if (langd(q.x - b.vag[i], q.z - b.vag[i + 2]) < q.r - 0.4) return false; return true }

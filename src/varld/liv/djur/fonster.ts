@@ -7,7 +7,7 @@ export interface Ruta { p: readonly [number, number, number]; n: readonly [numbe
 export interface Kattfonster { x: number; y: number; z: number; /** Ut genom rutan. */ yaw: number; ruta: Ruta | null }
 
 /** Köksfönstret på 66 har riktigt glas och en riktig fönsterbänk. Där står krukor, och mellan dem är det ledigt. */
-export const VEGASFONSTER: Kattfonster = (() => { const [x, z] = ur66(1.575, 2.72 - 0.225); return { x, y: 0.846, z, yaw: 1.647, ruta: null } })()
+export const VEGASFONSTER: Kattfonster = (() => { const [x, z] = ur66(2.51, 2.72 - 0.225); return { x, y: 0.846, z, yaw: 1.647, ruta: null } })()
 
 /** Fönstret på 12 vars mitt är närmast X i husets ram, och hur långt åt sidan katten sitter: adventsljusstaken står i mitten. */
 function vid12(X: number, at: number): Kattfonster {
@@ -18,5 +18,5 @@ function vid12(X: number, at: number): Kattfonster {
 }
 /** Den ene bredvid ljusstaken, den andre under stjärnan. */
 export const KATT12FONSTER = vid12(-2.7, 0.255), SIGGEFONSTER = vid12(2.8, -0.1)
-/** Dörren på 12: där framför stannar Sigge, och där innanför är han hemma. */
-export const DORR12 = { X: 0, ute: 0.62, inne: -0.42, golv: 0.645 }
+/** Dörren på 12: där framför stannar Sigge, dörrbladet med kattluckan, och där innanför är han hemma. */
+export const DORR12 = { X: 0, ute: 0.62, blad: -0.043, inne: -0.42, golv: 0.645 }

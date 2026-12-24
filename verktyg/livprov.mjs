@@ -121,7 +121,7 @@ function provaNyar() {
     const upp = P.y - hojd(P.x, P.z)
     if (upp < -0.05) felet('skott under marken', `${q.slag} ${upp.toFixed(2)} m ${vid(P)}`)
     if (forst || upp < 6) {
-      matta('hus', tillHus(P.x, P.z), q.vag ? 0.75 : 2.9, P, q); matta('hinder', fritt(P.x, P.z), q.vag ? 0.45 : q.slag === 'smallare' ? 0.15 : 0.7, P, q)
+      matta('hus', tillHus(P.x, P.z), q.vag ? 1.7 : 2.9, P, q); matta('hinder', fritt(P.x, P.z), q.vag ? 0.45 : q.slag === 'smallare' ? 0.15 : 0.7, P, q)
       for (const v of R.alla) if (v.syns && !v.inne) { const d = Math.hypot(v.x - P.x, v.z - P.z, v.y === null ? 0 : v.y - P.y); matta(v.hang ? 'nisse' : v.k.ogon > 1 ? 'folk' : 'djur', d, v.hang ? (q.slag === 'snopuff' && !q.vag ? 1.2 : q.vag ? 1.1 : 2.2) : 2.8, P, q) }
       for (const b of R.bilar) if (b.syns) matta('bil', lada(b, P.x, P.z), b.v > 0.3 ? 3 : 0.8, P, q)
       if (kam.y < 8) matta('kamera', Math.hypot(kam.x - P.x, kam.y - P.y, kam.z - P.z), 2.6, P, q)

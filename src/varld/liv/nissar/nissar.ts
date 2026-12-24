@@ -16,7 +16,7 @@ const NIVA: Record<Kvalitet, { nara: number; langt: number; byt: number; flest: 
 
 const h = (x: number, z: number) => hojd(x, z) + snodjup(x, z)
 
-export function skapaNissar(ctx: Sammanhang, antal: number): Flock & { fas(i: number, u: number): void; readonly nissar: readonly Nisse[] } {
+export function skapaNissar(ctx: Sammanhang, antal: number): Flock & { fas(i: number, u: number): void; readonly nissar: readonly Nisse[]; readonly material: ReturnType<typeof kroppsmaterial> } {
   const N = NIVA[ctx.kvalitet], hog = ctx.kvalitet === 'hog', grupp = new Group(), m = kroppsmaterial(ctx.kvalitet), nissar = Array.from({ length: Math.min(antal, FLEST) }, (_, i) => new Nisse(i))
   const nara = new Skock(nissform(N.nara).klar(), m, 'nissar', hog), langt = N.langt ? new Skock(nissform(N.langt).klar(), m, 'nissar-langt', hog) : null, sken = new Sken(nissar.length * 3, N.bitar, 'nissljus', hog)
   grupp.name = 'nissar'
@@ -27,7 +27,7 @@ export function skapaNissar(ctx: Sammanhang, antal: number): Flock & { fas(i: nu
   const lut = [0, 0, 0]
   sken.mesh.onBeforeRender = (_r, _s, k) => { kamera = k as Camera }
   return {
-    grupp, nissar,
+    grupp, nissar, material: m,
     satt(i, x, y, z, yaw, r: Readonly<Rorelse>, syns) { nissar[i]?.satt(x, y, z, yaw, r, syns) },
     uppdatera(dt, tid) {
       const e = kamera?.matrixWorld.elements, P = kamera?.projectionMatrix.elements, vid = P ? Math.hypot(1 / P[0], 1 / P[5]) : 9, natt = uNatt.value, sno = uSno.value

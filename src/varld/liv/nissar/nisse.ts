@@ -257,7 +257,7 @@ export class Nisse {
     } else if (i === IJUBLA) {
       const g = sin(t * 11 + q * 2)
       p[RP] = -0.1; p[NP] = -0.2; p[NR] = sin(t * 3.1 + q) * 0.12; p[RYA] = sin(t * 5.2 + q) * 0.12
-      for (let k = 0; k < 2; k++) { const s = k ? -1 : 1, h = V + k * 3; p[h] = s * (0.034 + 0.018 * g * s); p[h + 1] = 0.166 - 0.014 * abs(g); p[h + 2] = 0.03 + 0.012 * g; p[AV + k] = 1.3 }
+      for (let k = 0; k < 2; k++) { const s = k ? -1 : 1, h = V + k * 3; p[h] = s * (0.088 + 0.016 * g * s); p[h + 1] = 0.166 - 0.012 * abs(g); p[h + 2] = 0.012 + 0.014 * g; p[AV + k] = 1.3 }
       p[LYFT] = 1.6
     } else {
       // Som en blöt hund: skakar hela sig, vilar, och borstar av axeln
@@ -470,7 +470,7 @@ export class Nisse {
     const G = this.glod
     if (G[3] > 0.001) { const a = G[3] / (G[3] + ut[o + 3] * 0.35), l = ut[o + 3]; for (let n = 0; n < 3; n++) ut[o + n] = bland(ut[o + n], G[n], l ? a : 1); ut[o + 3] = bland(l, G[3], a) }
     const q = (r + REGLAGE) * 4
-    ut[q] = 0; ut[q + 1] = 0.34 + this.sno * 0.66; ut[q + 2] = 0.05; ut[q + 3] = this.sno
+    ut[q] = 0; ut[q + 1] = 0.34 + this.sno * 0.66; ut[q + 2] = 0.05; ut[q + 3] = this.sno * 0.7
   }
 }
 
