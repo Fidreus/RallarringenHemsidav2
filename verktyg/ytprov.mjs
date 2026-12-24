@@ -262,10 +262,14 @@ if (gor('tolv')) {
   await s.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) })
   ok(await blir('running'), 'ljud: kommer inte tillbaka med fliken')
   await s.evaluate(() => { window.__varld.sattUpplevelse = () => {} }) // låtsasvärlden duger inte att köra i, bara menyn behövs
+  // Gokarten mitt i nedräkningen: den avbryts, och är inte igång när man kommer tillbaka
+  await s.getByRole('button', { name: 'Tolvslaget', exact: true }).click(); await visar(s, '^9$')
   await s.getByRole('button', { name: 'Kör gokart' }).click(); await s.waitForSelector('.gor', { state: 'detached' })
   ok(await blir('suspended'), 'ljud: låter när gokarten är öppen')
+  ok(!(await s.evaluate(() => window.__tabla.arRepris)) && !(await s.locator('.himlaskrift').isVisible()), 'gokarten: nedräkningen fortsätter i menyn')
   await s.getByRole('button', { name: /gatan/i }).first().click(); await s.waitForSelector('.gor')
   ok(await blir('running'), 'ljud: kommer inte tillbaka efter gokarten')
+  ok(await s.getByRole('button', { name: 'Tolvslaget', exact: true }).isVisible(), 'gokarten: knappen Tolvslaget kommer inte tillbaka')
   await s.locator('.vaxel label', { hasText: 'Dag' }).click()
   ok(await blir('suspended'), 'ljud: låter på dagen')
   await s.locator('.vaxel label', { hasText: 'Nyår' }).click()
