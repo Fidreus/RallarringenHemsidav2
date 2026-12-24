@@ -435,7 +435,13 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 /* I helskärm ligger raden över bilden och behöver egen botten. En aning genomskinlig: Chromium klipper annars duken fel under en helt tät yta. */
 .ram[data-helskarm] .rad { background: color-mix(in srgb, var(--panel) 97%, transparent); position: absolute; inset: auto 0 0; padding-inline: 20px; padding-bottom: max(6px, env(safe-area-inset-bottom)); transform: translateY(101%); transition: transform 0.35s ease; }
 /* "Avsluta helskärm" är längre, och med tre val i växeln behövs kanterna */
-@media (max-height: 480px) and (min-width: 600px) and (max-width: 720px) { .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) { padding-inline: 8px; } }
+@media (max-height: 480px) and (min-width: 600px) and (max-width: 720px) {
+  .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) { padding-inline: 8px; column-gap: 7px; }
+  .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) .vaxel span { min-width: 36px; padding-inline: 6px; }
+  .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) .gor { gap: 4px; }
+  .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) .gor .knapp { padding-inline: 5px; }
+  .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) .verktyg { column-gap: 9px; }
+}
 /* Smal telefon: kanterna behövs, annars blir vyerna tre rader och guiden får inte plats. På de smalaste blir valet av bildkvalitet bara en pil, och det finns i Om sidan */
 @media (max-width: 380px) { .ram[data-helskarm] .rad { padding-inline: 10px; } }
 @media (max-width: 340px) { .ram[data-helskarm] .rad .kvalitet { display: none; } .ram[data-helskarm] .verktyg { justify-content: flex-end; } }

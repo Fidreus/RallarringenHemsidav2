@@ -99,7 +99,7 @@ const utanText = async (s, n) => {
 }
 const fokus = (s) => s.evaluate(() => document.activeElement?.ariaLabel || document.activeElement?.textContent.trim().slice(0, 20))
 
-const SKARMAR = [[1920, 1080, 0], [1440, 900, 0], [1280, 720, 0], [1024, 768, 0], [768, 1024, 1], [844, 390, 1], [667, 375, 1], [390, 844, 1], [360, 740, 1], [360, 640, 1], [320, 568, 1]]
+const SKARMAR = [[1920, 1080, 0], [1440, 900, 0], [1280, 720, 0], [1024, 768, 0], [768, 1024, 1], [844, 390, 1], [667, 375, 1], [640, 360, 1], [390, 844, 1], [360, 740, 1], [360, 640, 1], [320, 568, 1]]
 if (gor('rutor') || gor('nyar')) for (const [w, h, finger, vag, namn] of [...(gor('rutor') ? SKARMAR.map((m) => [...m, '', '']) : []), ...(gor('nyar') ? [[2560, 1440, 0], [2241, 1200, 0], [1251, 800, 0], [1250, 800, 0], [960, 540, 0], [931, 700, 0], [930, 700, 0], [721, 900, 1], ...SKARMAR].map((m) => [...m, '?lage=nyar&klocka=2026-12-31T23:10:00', ' nyår']) : [])]) {
   const s = await oppna({ vag, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h}${namn}`, tryck = (namn) => s.getByRole('button', { name: namn })[finger ? 'tap' : 'click']()
   await tryck('Så styr du'); await s.waitForTimeout(100) // under julen öppnas guiden inte av sig själv
