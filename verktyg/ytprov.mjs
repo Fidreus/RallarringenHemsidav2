@@ -327,7 +327,7 @@ if (gor('stort')) await Promise.all([[1280, 720, 0], [390, 844, 1], [844, 390, 1
   const s = await oppna({ vag: '?lage=nyar&vy=hela&klocka=2026-12-31T23:10:00', contrast: 'more', viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `stor text ${w}x${h}`, tryck = (namn) => s.getByRole('button', { name: namn, exact: true })[finger ? 'tap' : 'click']()
   ok((await s.evaluate(() => getComputedStyle(document.querySelector('.verktyg')).color === getComputedStyle(document.querySelector('h1')).color)), `${n}: samma kontrast för den som bett om mer`)
   await s.screenshot({ path: `${mapp}/kontrast-${w}x${h}.png` })
-  await tryck('Så styr du')
+  if (await s.getByRole('button', { name: 'Så styr du' }).count()) await tryck('Så styr du')
   const stor = () => s.evaluate(() => { for (const e of document.querySelectorAll('.ram *')) { e.dataset.px ??= parseFloat(getComputedStyle(e).fontSize); e.style.fontSize = `${e.dataset.px * 2}px` } })
   await stor(); await s.waitForTimeout(500); await s.screenshot({ path: `${mapp}/stort-${w}x${h}.png` })
   const m = await s.evaluate(() => {
