@@ -102,6 +102,18 @@ export const iKrona = (x: number, y: number, z: number) => TRADEN.some((t) => {
   const over = y - hojd(x, z)
   return over > t.hojd * (t.slag === 'tuja' ? 0 : 0.3) - 0.3 && over < t.hojd + 0.4
 })
+const BUSKARNA = TOMTER.flatMap((t) => t.buskar)
+/** Går siktlinjen genom en buske eller en trädstam? Här räknas buskarnas riktiga höjd, med snön på: framför ett fönster ser man ofta över dem. */
+export function vaxtSkymmer(x: number, y: number, z: number, x1: number, y1: number, z1: number) {
+  const dx = x1 - x, dz = z1 - z, l2 = dx * dx + dz * dz || 1, nara = (px: number, pz: number, r: number, topp: number) => {
+    const t = klam(((px - x) * dx + (pz - z) * dz) / l2, 0, 1), bort = Math.hypot(x + dx * t - px, z + dz * t - pz)
+    if (bort > r) return false
+    // Lägst där linjen går in i eller ut ur busken
+    const halv = Math.sqrt((r * r - bort * bort) / l2), over = (u: number) => y + (y1 - y) * klam(u, 0, 1) - hojd(px, pz)
+    return Math.min(over(t - halv), over(t + halv)) < topp
+  }
+  return BUSKARNA.some((b) => nara(b.x, b.z, b.radie, b.hojd + 0.15)) || TRADEN.some((t) => nara(t.x, t.z, 0.25, t.hojd))
+}
 /** Så högt över marken måste man vara för att flyga fritt här, meter. */
 export function friHojd(x: number, z: number) {
   let over = 1.5

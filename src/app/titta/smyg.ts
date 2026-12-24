@@ -9,7 +9,7 @@ import { AVFYRNING } from '../../varld/nyar/platser'
 import { tabla } from '../../varld/nyar/tabla'
 import { narmasteGata, type Gang } from './ga'
 import { Himmelsblick, MINUT } from './himmel'
-import { friHojd, iKrona, takSkymmer, underTak } from './hinder'
+import { friHojd, iKrona, takSkymmer, underTak, vaxtSkymmer } from './hinder'
 
 /** Sekunder: kortaste och längsta stopp, och hur länge något får skymma. */
 const KORTAST = 7, LANGST = [11, 18] as const, SKYMD = 1.2
@@ -35,7 +35,7 @@ const HIMLEN = [13, 19] as const, VILA = 26
 /** Grannarna: kameran börjar så att hela sällskapet syns, och sjunker sedan så här många meter medan blicken lyfts mot himlen bakom dem. */
 const SJUNK = 1.7, LYFT = 0.17
 /** En katt innanför ett fönster syns bara framifrån: så långt från riktningen ut, radianer, och från de här avstånden och höjderna över den. */
-const FRAMFOR = 0.8, FONSTER = [[4.2, 0.5], [3.4, 0.4], [5.2, 0.8], [2.5, 0.35]] as const
+const FRAMFOR = 0.8, FONSTER = [[4.2, 0.5], [3.4, 0.4], [5.2, 0.8], [4, 1.2], [3.2, 1.1], [2.5, 0.35]] as const
 /** En nisse som tänder något: kameran backar så mycket och ser högre, så att även en raket på sned kommer med. */
 const BUS = { bak: 1.55, upp: 0.13, fov: 8 }
 
@@ -116,7 +116,8 @@ export class Smyg {
   #intresse = (f: Foljbar) => f.intresse?.() ?? 0.4
   /** Fri sikt förbi hus, häckar, granar och de andra bilarna på gatan? */
   #ser(alla: readonly Foljbar[], f: Foljbar, px: number, py: number, pz: number, x: number, y: number, z: number) {
-    if (this.gang.fri(px, py, pz, x, y, z, true) < 1 || takSkymmer(px, py, pz, x, y, z)) return false
+    const ruta = f.utat?.() != null
+    if (this.gang.fri(px, py, pz, x, y, z, !ruta) < 1 || takSkymmer(px, py, pz, x, y, z) || (ruta && vaxtSkymmer(px, py, pz, x, y, z))) return false
     for (const annan of alla) {
       const { id, hojd: hog } = annan
       if (id === f.id || !(id in LANGD) || !annan.finns()) continue
@@ -204,7 +205,7 @@ export class Smyg {
         if (firar && !this.#duger(alla, f, this.#ut(f, v, r, hh - SJUNK, c, p))) continue
         if (!this.#duger(alla, f, this.#ut(f, v, r, hh, c, p))) continue
         if (utat !== null) {
-          const s = Math.random() * 0.3 - Math.abs(varv(v - utat)) * 0.5 - Math.abs(r - FONSTER[0][0]) * 0.2 - Math.hypot(c.x - k.position.x, c.z - k.position.z) * 0.02
+          const s = Math.random() * 0.2 - Math.abs(varv(v - utat)) * 1.1 - Math.abs(r - FONSTER[0][0]) * 0.2 - hh * 0.3 - /* hellre rakt framifrån, över busken, än från sidan */ Math.hypot(c.x - k.position.x, c.z - k.position.z) * 0.02
           if (s > bast) { bast = s; this.#v = v; this.#r = r; this.#h = hh }
           continue
         }
@@ -382,7 +383,7 @@ export class Smyg {
   }
   /** Är platsen dit kameran är på väg upptagen eller skymd går den runt till närmaste fria sida. Finns ingen står den kvar tills det blivit för länge. */
   #vidare(alla: readonly Foljbar[], f: Foljbar, nu: Vector3) {
-    const q = new Vector3(), utat = this.#utat, dit = (v: number, r = this.#rnu) => (utat === null || Math.abs(varv(v - utat)) < FRAMFOR + 0.05) && this.#duger(alla, f, this.#ut(f, v, r, this.#h - (f.id === 'firare' ? SJUNK : 0), q)) && this.gang.fri(nu.x, nu.y, nu.z, q.x, q.y, q.z, true) === 1
+    const q = new Vector3(), utat = this.#utat, dit = (v: number, r = this.#rnu) => (utat === null || Math.abs(varv(v - utat)) < FRAMFOR + 0.05) && this.#duger(alla, f, this.#ut(f, v, r, this.#h - (f.id === 'firare' ? SJUNK : 0), q)) && this.gang.fri(nu.x, nu.y, nu.z, q.x, q.y, q.z, utat === null) === 1
     if (this.#busar(alla, f)) this.#trangt = !dit(this.#v, this.#r * BUS.bak)
     const o = this.#oga(f)
     this.#skymd = this.#ser(alla, f, o.x, o.y, o.z, nu.x, nu.y, nu.z) ? 0 : this.#skymd + (underTak(nu, 0.1) ? 0.7 : 0.25)
