@@ -143,11 +143,19 @@ export class Himmelsblick {
 }
 
 /** Så många grader högre ser åkturerna på nyår än i jul, så att himlen kommer med medan man läser. */
-export const LYFT = { hela: 9, langs: 6, taken: 9, granen: 4 } as const
+export const LYFT = { hela: 9, langs: 6, taken: 10, granen: 4 } as const
+/** Och så mycket får de som mest luta nedåt då, grader: annars försvinner himlen ur bilden där jul och dag tittar rakt ner på taken. */
+const LAGST = { hela: -13, langs: -18, taken: -18, granen: -18 } as const
 /** Åkturen över hela gatan är det första man ser på nyår. Då börjar den en bit in på slingan (del av varvet), närmare husen men utanför det som smäller, och ser några grader bredare. */
 export const NYSTART = { hela: 0.06, langs: 0, taken: 0, granen: 0 } as const, NYFOV = { hela: 5, langs: 0, taken: 0, granen: 0 } as const
 /** Under åkturerna är det också raketer i bilden, men inte lika tätt. */
 export const TURLUGN = 2.4
+/** Åkturens blick på nyår: lyft, och aldrig brant ner. `del` = så mycket av det som gäller än, 0 till 1. */
+export function turblick(id: keyof typeof LYFT, fran: Vector3, mot: Vector3, del = 1) {
+  if (!del) return mot
+  const v = Math.atan2(mot.y - fran.y, Math.hypot(mot.x - fran.x, mot.z - fran.z)) / G, l = LAGST[id], vill = l + 3 * Math.log1p(Math.exp((v + LYFT[id] - l) / 3))
+  return lyftBlick(fran, mot, (vill - v) * del)
+}
 /** Lyfter blicken så många grader, med kameran kvar där den står. */
 export function lyftBlick(fran: Vector3, mot: Vector3, grader: number) {
   if (!grader) return mot

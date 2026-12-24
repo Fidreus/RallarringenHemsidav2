@@ -64,7 +64,9 @@ export class Busblick {
   #vill(f: Foljbar) {
     const b = this.bus
     if (!b || f.buset?.() !== b || b.fas === 'avbrutet' || (b.fas === 'jubel' && b.t > (b.sort === 'snopuff' ? 9 : PLATS))) return 0
-    return b.fas === 'dit' && !this.#dar ? Math.max(this.vikt, 1 - MathUtils.smoothstep(Math.hypot(f.plats.x - b.x, f.plats.z - b.z), NARA[1], NARA[0])) : 1
+    const l = Math.hypot(f.plats.x - b.x, f.plats.z - b.z)
+    // Är det en kompis som tänder långt bort stannar blicken hos den som visas: dit är det för långt, och ofta ett hus emellan
+    return b.fas === 'dit' && !this.#dar ? Math.max(this.vikt, 1 - MathUtils.smoothstep(l, NARA[1], NARA[0])) : this.#dar || this.vikt > 0.02 || l < 12 ? 1 : 0
   }
   #punkten(f: Foljbar) {
     const { punkt: p, bus: b, vikt: u } = this, o = f.plats

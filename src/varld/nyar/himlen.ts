@@ -2,15 +2,19 @@
  * Himlen som något kameran kan titta på: "Fyrverkerierna" i listan Följ någon, och i Livet på gatan.
  * Platsen är en lugn punkt i himlen där det smäller mest just nu eller strax kommer att göra det: tablån vet målet redan när raketen går iväg.
  */
+import { hojd } from '../gata/hojd'
 import type { Foljbar } from '../liv/typer'
 import { slump } from '../slump'
 import { AVFYRNING } from './platser'
 import { tabla, type Tabla } from './tabla'
 import type { Igang, Slag } from './typer'
 
-/** Den som just nu tittar på himlen, åt vilket håll, och hur långt åt sidorna bilden når, radianer. Kameran skriver varje bild, och efter `kvar` sekunder utan att den hörts av tittar ingen längre. `lugnt` = så många gånger längre får det vara tomt, för den som mest tittar på gatan. */
-export const utkik = { kvar: 0, x: 0, z: 0, yaw: 0, halv: 0.8, lugnt: 1 }
-export function tittarUpp(x: number, z: number, yaw: number, halv: number, lugnt = 1) { utkik.kvar = 0.5; utkik.lugnt = lugnt; utkik.x = x; utkik.z = z; utkik.yaw = yaw; utkik.halv = halv }
+/** Den som just nu tittar på himlen, åt vilket håll, och hur långt åt sidorna bilden når, radianer. Kameran skriver varje bild, och efter `kvar` sekunder utan att den hörts av tittar ingen längre. `lugnt` = så många gånger längre får det vara tomt, för den som mest tittar på gatan.
+ * `y` = kamerans höjd och `topp` = vinkeln upp till bildens överkant, för den som tittar från ovan och ser lite himmel. */
+export const utkik = { kvar: 0, x: 0, z: 0, yaw: 0, halv: 0.8, lugnt: 1, y: 0, topp: Infinity }
+export function tittarUpp(x: number, z: number, yaw: number, halv: number, lugnt = 1, y = 0, topp = Infinity) {
+  utkik.kvar = 0.5; utkik.lugnt = lugnt; utkik.y = y; utkik.topp = topp; utkik.x = x; utkik.z = z; utkik.yaw = yaw; utkik.halv = halv
+}
 
 /** Hit tittar man när ingenting är på gång: över gräset i mitten. */
 const HEM: { x: number; y: number; z: number } = { x: AVFYRNING.x, y: 52, z: AVFYRNING.z }
@@ -36,7 +40,7 @@ export function skapaHimlen(pa: () => boolean, t: Tabla = tabla): Foljbar & { up
     const nagon = utkik.kvar > 0, dx = q.mx - (nagon ? utkik.x : HEM.x), dz = q.mz - (nagon ? utkik.z : HEM.z), fram = nagon ? Math.cos(Math.atan2(dx, dz) - utkik.yaw) : 1
     // Långt bort ser det litet ut: det som smäller andra sidan stan drar inte blicken från det som är nära
     const p = v * Math.min(1.3, q.storlek / 17) * Math.min(1, NAROM / Math.hypot(dx, dz)) ** 2
-    if (fram > Math.cos(utkik.halv * 0.9)) iBild += p
+    if (fram > Math.cos(utkik.halv * 0.9) && Math.atan2(q.my - utkik.y, Math.hypot(dx, dz)) < utkik.topp) iBild += p
     return p * (fram < 0.2 ? 0.05 : 1)
   }
   const vikt = new Float32Array(t.igang.length)
@@ -76,10 +80,13 @@ export function skapaHimlen(pa: () => boolean, t: Tabla = tabla): Foljbar & { up
     tomt = 0; vantar = TOMT[0] + r() * (TOMT[1] - TOMT[0])
     const ut = Math.min(0.45, utkik.halv * 0.6), v = utkik.yaw + (r() * 2 - 1) * ut, n = r() < 0.4 ? 1 : 2 + Math.floor(r() * 3), slag = (['pion', 'krysantemum', 'palm', 'ring', 'knaster', 'vide', 'krysantemum'] as const)[Math.floor(r() * 7)]
     let d = 85 + r() * 75
+    // Ser den bara en remsa himmel måste det smälla längre bort och lägre för att hamna i den
+    const smalt = utkik.topp < 1, stupa = smalt ? Math.tan(Math.max(0.03, utkik.topp * 0.7)) : 0
+    if (smalt) d = Math.max(d, Math.min(230, Math.max(0, 36 - utkik.y) / stupa))
     // Aldrig från de egna tomterna: samma avstånd från mitten som tablåns grannkvarter
     while (Math.hypot(utkik.x + Math.sin(v) * d + 8, utkik.z + Math.cos(v) * d + 8) < 70) d += 10
     const x = utkik.x + Math.sin(v) * d, z = utkik.z + Math.cos(v) * d
-    for (let i = 0; i < n; i++) t.skjut({ slag, x: x + (r() - 0.5) * 6, z: z + (r() - 0.5) * 6, mx: x + (r() - 0.5) * 75 * ut, mz: z + (r() - 0.5) * 75 * ut }, i ? i * (0.9 + r() * 1.4) : 0)
+    for (let i = 0; i < n; i++) t.skjut({ slag, x: x + (r() - 0.5) * 6, z: z + (r() - 0.5) * 6, mx: x + (r() - 0.5) * 75 * ut, mz: z + (r() - 0.5) * 75 * ut, ...(smalt ? { my: hojd(x, z) + Math.min(46 + r() * 20, Math.max(28, utkik.y + d * stupa)) } : {}) }, i ? i * (0.9 + r() * 1.4) : 0)
   }
   return {
     id: 'himlen', namn: 'Fyrverkerierna', plats, hojd: 30, finns: pa,

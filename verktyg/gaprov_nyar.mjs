@@ -129,6 +129,24 @@ export default async function nyarsprov({ server, ny, ok, g, husytor, inne, kart
     q.t.stoppa()
   }
 
+  // Åkturerna: den över hela gatan är det första man ser, och då ska det smälla i bilden direkt och sedan då och då, men inte utan uppehåll
+  for (const vy of ['hela', 'langs', 'taken', 'granen']) for (const form of vy === 'hela' ? [B / H, 0.5] : [B / H]) {
+    stall('2026-12-31T21:30:00')
+    const q = await ny(vy), liv = varld(q)
+    q.kam.aspect = form; q.kam.updateProjectionMatrix()
+    const raknade = new Set(tabla.smallar.map((k) => k.nr))
+    let sedda = 0, forst = null, tomt = 0, langst = 0
+    kor(q, liv, 90, (t) => {
+      tomt += dt
+      for (const k of tabla.smallar) if (!raknade.has(k.nr)) { raknade.add(k.nr); if (iBild(q, k.x, k.y, k.z)) { sedda++; forst ??= t; tomt = 0 } }
+      langst = Math.max(langst, tomt)
+    })
+    visa(`åkturen ${vy} (${form.toFixed(2)}): ${sedda} smällar i bild på 90 s, den första efter ${forst?.toFixed(1)} s, som längst ${langst.toFixed(0)} s emellan`)
+    ok(forst !== null && forst < (vy === 'hela' ? 6 : 15), `åkturen ${vy}, form ${form.toFixed(2)}: det dröjer ${forst?.toFixed(0)} s innan något smäller i bild`)
+    ok(sedda >= 8 && langst < 25, `åkturen ${vy}, form ${form.toFixed(2)}: ${sedda} smällar i bild på 90 s, som längst ${langst.toFixed(0)} s emellan`)
+    q.t.stoppa()
+  }
+
   // Tolvslaget ------------------------------------------------------------------------------------------------------------------
   const TOLV = '2026-12-31T23:59:40'
   for (const vy of ['hela', 'livet', 'langs', 'taken', 'granen']) for (const form of vy === 'hela' ? [B / H, 0.5] : [B / H]) {
