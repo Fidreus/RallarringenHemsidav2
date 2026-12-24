@@ -14,6 +14,8 @@ export type Hallning = 'ga' | 'spring' | 'sta' | 'sitt' | 'ligg' | 'tvatta' | 's
   | 'skotta' | 'skottatak' | 'fika' | 'cykla' | 'kora' | 'klattra'
   // Nissar: hoppar upp och hänger i fönsterblecket för att kunna titta in
   | 'hanga'
+  // Nissar på nyår: tänder något i snön, hukar sig med händerna för öronen, hoppar av glädje, skakar av sig snö
+  | 'tanda' | 'huka' | 'jubla' | 'skaka'
 
 /** Vad regin ber om, varje bild. */
 export interface Rorelse {
@@ -28,6 +30,11 @@ export interface Rorelse {
   takt?: number
   /** Bara 'spana', och bara nissar: fönstret sitter för högt, så den hoppar så här många meter då och då för att se in. */
   hopp?: number
+  /** Bara nissar på nyår: det den bär i höger hand, och hur mycket snö den har på sig, 0 till 1. */
+  bar?: 'raket' | 'smallare'
+  sno?: number
+  /** Bara 'tanda': dit högerhanden ska, i världen. */
+  hand?: readonly [x: number, y: number, z: number] | null
   /** Bara 'hanga': underkantens höjd över marken, avståndet till väggen och hur långt i rörelsen den har kommit. Regin för klockan. */
   fonster?: Hang
   /** Bara 'skottatak' och 'klattra': lutning = takets fall framåt i radianer (stegens lutning från lodlinjen), kant = meter framåt till takfoten, fall = meter ner från takfoten till marken. */

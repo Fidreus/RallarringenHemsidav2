@@ -16,7 +16,7 @@ const NIVA: Record<Kvalitet, { nara: number; langt: number; byt: number; flest: 
 
 const h = (x: number, z: number) => hojd(x, z) + snodjup(x, z)
 
-export function skapaNissar(ctx: Sammanhang, antal: number): Flock & { fas(i: number, u: number): void } {
+export function skapaNissar(ctx: Sammanhang, antal: number): Flock & { fas(i: number, u: number): void; readonly nissar: readonly Nisse[] } {
   const N = NIVA[ctx.kvalitet], hog = ctx.kvalitet === 'hog', grupp = new Group(), m = kroppsmaterial(ctx.kvalitet), nissar = Array.from({ length: Math.min(antal, FLEST) }, (_, i) => new Nisse(i))
   const nara = new Skock(nissform(N.nara).klar(), m, 'nissar', hog), langt = N.langt ? new Skock(nissform(N.langt).klar(), m, 'nissar-langt', hog) : null, sken = new Sken(nissar.length * 3, N.bitar, 'nissljus', hog)
   grupp.name = 'nissar'
@@ -27,7 +27,7 @@ export function skapaNissar(ctx: Sammanhang, antal: number): Flock & { fas(i: nu
   const lut = [0, 0, 0]
   sken.mesh.onBeforeRender = (_r, _s, k) => { kamera = k as Camera }
   return {
-    grupp,
+    grupp, nissar,
     satt(i, x, y, z, yaw, r: Readonly<Rorelse>, syns) { nissar[i]?.satt(x, y, z, yaw, r, syns) },
     uppdatera(dt, tid) {
       const e = kamera?.matrixWorld.elements, P = kamera?.projectionMatrix.elements, vid = P ? Math.hypot(1 / P[0], 1 / P[5]) : 9, natt = uNatt.value, sno = uSno.value
@@ -55,7 +55,7 @@ export function skapaNissar(ctx: Sammanhang, antal: number): Flock & { fas(i: nu
         const gl = e ? 0.15 / Math.max(0.6, d) : 0, gx = e ? (e[12] - L[0]) * gl : 0, gy = e ? (e[13] - L[1]) * gl : 0, gz = e ? (e[14] - L[2]) * gl : 0
         sken.satt(i * 3 + 2, L[0] + gx, L[1] + gy, L[2] + gz, VARM[0] * 0.42 * g * far, VARM[1] * 0.38 * g * far, VARM[2] * 0.3 * g * far, 0, g ? (n.nere ? 0.15 : 0.25) : 0, 0.25, RUND)
         if (sno > 0.5 && d < 45) for (let k = 0; k < 2; k++) if (n.ned[k]) spar(n, k, d)
-        if (sno > 0.5 && d < 25) { if (n.tag) rasar(n); if (n.duns) duns(n) }
+        if (sno > 0.5 && d < 25) { if (n.tag) rasar(n); if (n.duns) duns(n); if (n.skakar > 0.2 && n.sno > 0.04) skakar(n) }
       }
       // Står många nära kameran får de bortre av dem den enkla formen
       grans = a > N.flest ? Math.max(3, grans * 0.96) : a < N.flest ? Math.min(N.byt, grans * 1.01) : grans
@@ -82,10 +82,20 @@ export function skapaNissar(ctx: Sammanhang, antal: number): Flock & { fas(i: nu
   /** Ett litet moln runt fötterna när den landar, och två djupa spår. */
   function duns(n: Nisse) {
     const ljus = 0.55 - 0.33 * uNatt.value, sx = Math.sin(n.yaw), sz = Math.cos(n.yaw), s = n.s
-    for (let k = -1; k < 2; k += 2) sken.ny(n.mx + sz * 0.056 * k * s + sx * 0.04, n.y + 0.008, n.mz - sx * 0.056 * k * s + sz * 0.04, 0, 0, 0, 24, 0.012, 0.016, 0.026, 0.38, 0.04 * s, 0.08 * s, MARK, n.yaw)
-    for (let q = 0; q < (hog ? 12 : 8); q++) {
-      const a = (q / (hog ? 12 : 8)) * Math.PI * 2 + uTid.value, v = 0.5 + 0.22 * Math.sin(q * 5.1 + uTid.value * 9), x = Math.cos(a), z = Math.sin(a)
+    if (n.duns === 1) for (let k = -1; k < 2; k += 2) sken.ny(n.mx + sz * 0.056 * k * s + sx * 0.04, n.y + 0.008, n.mz - sx * 0.056 * k * s + sz * 0.04, 0, 0, 0, 24, 0.012, 0.016, 0.026, 0.38, 0.04 * s, 0.08 * s, MARK, n.yaw)
+    const bitar = Math.ceil((hog ? 12 : 8) * n.duns)
+    for (let q = 0; q < bitar; q++) {
+      const a = (q / bitar) * Math.PI * 2 + uTid.value, v = 0.5 + 0.22 * Math.sin(q * 5.1 + uTid.value * 9), x = Math.cos(a), z = Math.sin(a)
       sken.ny(n.mx + x * 0.07, n.y + 0.02, n.mz + z * 0.07, x * v, 0.5 + 0.25 * Math.sin(q * 7.7), z * v, 0.45 + 0.08 * Math.sin(q * 3.3), ljus * 0.7, ljus * 0.8, ljus, 0.42, 0.01, 0.04 + 0.014 * Math.sin(q * 2.9), FLINGA, a)
+    }
+  }
+  /** Snön som yr åt alla håll när den skakar sig. */
+  function skakar(n: Nisse) {
+    const ljus = 0.55 - 0.33 * uNatt.value, s = n.s
+    for (let q = 0; q < (hog ? 3 : 2); q++) {
+      if (Math.abs(Math.sin(uTid.value * 91.3 + q * 7.7)) > n.sno * 1.6 + 0.1) continue
+      const a = Math.sin((uTid.value + q * 2.3) * 127.1) * Math.PI, b = Math.cos((uTid.value + q * 1.1) * 311.7) * 0.5 + 0.5, v = 0.7 + b * 0.7, y = (0.3 + b * 0.4) * s
+      sken.ny(n.mx + Math.sin(a) * 0.09, n.y + y, n.mz + Math.cos(a) * 0.09, Math.sin(a) * v, 0.35 + b * 0.5, Math.cos(a) * v, 0.55 + b * 0.25, ljus * 0.7, ljus * 0.8, ljus, 0.6, 0.012, 0.03 + b * 0.022, FLINGA, a)
     }
   }
   /** Fotspår och lite snö som sparkas upp. */

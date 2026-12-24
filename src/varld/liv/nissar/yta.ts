@@ -47,7 +47,7 @@ export function kroppsmaterial(kvalitet: Kvalitet) {
   }
   // Ljus som smiter runt kanten på ull och päls
   const kant = T.float(1).sub(N.dot(V).abs()).pow(3).mul(ludd)
-  const sno = T.smoothstep(0.45, 0.95, N.y.add(fin ? T.mx_noise_float(vP.mul(9)).mul(0.5) : T.float(0))).mul(uSno).mul(vR.y)
+  const sno = T.smoothstep(0.45, 0.95, N.y.add(fin ? T.mx_noise_float(vP.mul(9)).mul(0.5) : T.float(0)).add(vR.w)).mul(uSno).mul(vR.y)
   const grund = T.mix(farg.mul(ton).mul(kant.mul(0.9).add(1)), T.vec3(SNOFARG.r, SNOFARG.g, SNOFARG.b), sno).toVar()
   m.colorNode = grund
   m.normalNode = T.transformNormalToView(n).normalize()

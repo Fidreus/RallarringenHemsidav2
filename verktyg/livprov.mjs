@@ -1,10 +1,11 @@
 // Provar livet på gatan utan webbläsare: kör regin en timme låtsastid och kontrollerar att ingen går genom väggar, blir påkörd eller fastnar.
-//   node verktyg/livprov.mjs [dag|jul] [sekunder] [lag|mellan|hog] [bilder per sekund]
+//   node verktyg/livprov.mjs [dag|jul|nyar] [sekunder] [lag|mellan|hog] [bilder per sekund]
+// Nyår börjar tjugo i tolv på nyårsafton, så att tolvslaget kommer mitt i, och efter en stund begärs en repris. Där provas också buset: hur ofta, alla sorter, och att inget skott kommer nära hus, folk, djur, bilar eller kameran.
 // Slumpen är densamma varje gång, men en annan bildtakt ger en annan timme: prova gärna 24, 30, 47 och 60.
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
-const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..'), lage = process.argv[2] ?? 'jul', sek = Number(process.argv[3] ?? 3600), kval = process.argv[4] ?? 'mellan', DT = 1 / Number(process.argv[5] ?? 30)
+const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..'), vad = process.argv[2] ?? 'jul', nyar = vad === 'nyar', lage = nyar ? 'jul' : vad, sek = Number(process.argv[3] ?? 3600), kval = process.argv[4] ?? 'mellan', DT = 1 / Number(process.argv[5] ?? 30)
 // Egen cache: annars rensas den för en utvecklingsserver som är igång
 const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: `${rot}/node_modules/.vite-livprov` })
 const { Regi } = await server.ssrLoadModule('/src/varld/liv/regi.ts'), { vaggarOchStolpar } = await server.ssrLoadModule('/src/varld/gata/vaggar.ts'), { vinkel } = await server.ssrLoadModule('/src/varld/liv/vagar.ts')
@@ -14,7 +15,11 @@ const felet = (slag, text) => { const f = fel.get(slag) ?? fel.set(slag, { n: 0,
 globalThis.self ??= globalThis; globalThis.window ??= globalThis
 const F = await server.ssrLoadModule('/src/varld/liv/fordon/index.ts'), { KORANDE } = await server.ssrLoadModule('/src/varld/bilar/platser.ts'), { fordonsmatt } = await server.ssrLoadModule('/src/varld/bilar/matt.ts'), ctx = { lage, kvalitet: 'lag' }, matt = { v70: F.skapaV70(ctx).matt, lastare: F.skapaLastare(ctx).matt, ladcykel: F.skapaLadcykel(ctx).matt, besok: [...Array.from({ length: { lag: 2, mellan: 3, hog: 4 }[kval] }, (_, i) => F.skapaBesoksbil(ctx, i).matt), ...KORANDE[kval].map((g) => fordonsmatt(g.modell))] }
 let t0 = performance.now()
-const R = new Regi(lage, kval, matt), byggt = performance.now() - t0
+const N = nyar ? await server.ssrLoadModule('/src/varld/liv/nyar.ts') : null, TB = nyar ? await server.ssrLoadModule('/src/varld/nyar/tabla.ts') : null, { FEST, AVFYRNING } = await server.ssrLoadModule('/src/varld/nyar/platser.ts'), { skapaFalt } = await server.ssrLoadModule('/src/varld/liv/vagar.ts')
+let nu = Date.UTC(2026, 11, 31, 22, 40) // svensk tid 23.40
+const tabla = nyar ? new TB.Tabla(20270101, () => nu) : null
+t0 = performance.now()
+const R = nyar ? new Regi(lage, kval, matt, skapaFalt(lage, N.GILLET), (r, i) => new N.Nyarsregi(r, i, tabla)) : new Regi(lage, kval, matt), byggt = performance.now() - t0
 const klocka = () => `${Math.floor(R.tid / 60)}:${String(Math.floor(R.tid % 60)).padStart(2, '0')}`, vid = (o) => `${klocka()} vid ${o.x.toFixed(1)},${o.z.toFixed(1)}`
 
 // Väggar och stolpar i rutor om 4 m, räknade på nytt ur grunddata: regins eget fält får inte rätta sig självt
@@ -100,6 +105,38 @@ function provaSpar(b) {
   if (d > 0.15) felet('hjulen spårar inte', `${(d * 100).toFixed(0)} cm ${vid(b)}`)
 }
 
+// --- Nyår: varje skott från nissarna följs från tändningen till smällen, med egna mått ----------------------------------------------------
+const bus = { nr: 0, skott: new Map(), smallar: [], minst: { hus: 99, folk: 99, djur: 99, nisse: 99, bil: 99, kamera: 99, hinder: 99 }, vid: {}, langst: 0, repris: 0, still: 0, inne: null }, P = { x: 0, y: 0, z: 0 }
+const husvagg = vaggar.filter((w) => w.slag === 'hus'), stilla2 = () => nyar && (tabla.skede === 'nedrakning' || tabla.skede === 'tolvslag')
+const tillHus = (x, z) => { let d = 99; for (const w of husvagg) { const ex = w.b[0] - w.a[0], ez = w.b[1] - w.a[1], u = Math.min(1, Math.max(0, ((x - w.a[0]) * ex + (z - w.a[1]) * ez) / (ex * ex + ez * ez || 1))); d = Math.min(d, Math.hypot(x - w.a[0] - ex * u, z - w.a[1] - ez * u)) } return husytor.some((h) => inne(h, x, z)) ? -1 : d }
+function provaNyar() {
+  const matta = (vad, d, krav, o, q) => { if (d < bus.minst[vad]) { bus.minst[vad] = d; bus.vid[vad] = `${q.slag} ${vid(o)}` } if (d < krav) felet(`skott för nära ${vad}`, `${q.slag}${q.vag ? ' på sned' : ''} ${d.toFixed(2)} m ${vid(o)}`) }
+  for (const q of tabla.igang) {
+    if (!q.nr || q.fran !== 'nisse') continue
+    const t = tabla.tid - q.start
+    if (t > q.stig + DT) continue
+    const forst = !bus.skott.has(q.nr)
+    if (forst) { bus.skott.set(q.nr, q.slag); if (q.slag !== 'smallare' || R.tid - (bus.smallar.at(-1) ?? -99) > 4) { const g = R.tid - (bus.smallar.at(-1) ?? 0); if (!bus.varStill && R.tid > 60) bus.langst = Math.max(bus.langst, g); bus.smallar.push(R.tid); bus.varStill = false } }
+    TB.lage(q, Math.min(t, q.stig), P)
+    const upp = P.y - hojd(P.x, P.z)
+    if (upp < -0.05) felet('skott under marken', `${q.slag} ${upp.toFixed(2)} m ${vid(P)}`)
+    if (forst || upp < 6) {
+      matta('hus', tillHus(P.x, P.z), q.vag ? 0.75 : 2.9, P, q); matta('hinder', fritt(P.x, P.z), q.vag ? 0.45 : q.slag === 'smallare' ? 0.15 : 0.7, P, q)
+      for (const v of R.alla) if (v.syns && !v.inne) { const d = Math.hypot(v.x - P.x, v.z - P.z, v.y === null ? 0 : v.y - P.y); matta(v.hang ? 'nisse' : v.k.ogon > 1 ? 'folk' : 'djur', d, v.hang ? (q.slag === 'snopuff' && !q.vag ? 1.2 : q.vag ? 1.1 : 2.2) : 2.8, P, q) }
+      for (const b of R.bilar) if (b.syns) matta('bil', lada(b, P.x, P.z), b.v > 0.3 ? 3 : 0.8, P, q)
+      if (kam.y < 8) matta('kamera', Math.hypot(kam.x - P.x, kam.y - P.y, kam.z - P.z), 2.6, P, q)
+      if (Math.hypot(P.x - FEST.x, P.z - FEST.z) < FEST.r + 2 || Math.hypot(P.x - AVFYRNING.x, P.z - AVFYRNING.z) < AVFYRNING.r + 2) felet('skott vid gillet', `${q.slag} ${vid(P)}`)
+    }
+  }
+  for (const v of R.alla) if (v.syns && !v.inne && v.y === null) for (const f of [FEST, AVFYRNING]) if (Math.hypot(v.x - f.x, v.z - f.z) < f.r) felet('på gillets plats', `${v.namn} ${vid(v)}`)
+  for (const v of [R.vegas, R.katt12]) if (!v.inne || !v.syns || v.y === null) felet('katten är inte inne', `${v.namn} ${vid(v)}`)
+  if (R.sigge.inne) bus.inne ??= R.tid; else if (R.tid > 60) felet('sigge är ute', vid(R.sigge))
+  if (stilla2()) {
+    bus.varStill = true; bus.still += DT
+    if (bus.still > 5) { for (const b of R.bilar) if (b.syns && b.v > 0.1) felet('kör vid tolvslaget', `${b.namn} ${b.v.toFixed(1)} m/s ${vid(b)}`); if (R.skottare.ror.hallning === 'skottatak') felet('skottar taket vid tolvslaget', klocka()) }
+  } else bus.still = 0
+}
+
 // Kameran går runt som en besökare: högt upp, nere på gatan, och bredvid nissarna
 const kam = { x: 104, y: 58, z: -168 }, forra = new Map(), stilla = new Map(), minst = { bilbil: 9, bildjur: 9, varandra: 9, vagg: 9, bilvagg: 9 }, forsta = {}, sagda = new Map(), kort = {}
 const missar = new Map()
@@ -108,6 +145,7 @@ let tid = 0, varst = 0, steg = 0, over = 0
 for (; R.tid < sek; steg++) {
   const m = Math.floor(R.tid / 60) % 6
   if (m < 2) { kam.x = 104 - R.tid % 120; kam.y = 45; kam.z = -120 + R.tid % 120 } else if (m === 2 || !jul) { kam.x = -46; kam.y = 1.7; kam.z = 10 } else if (R.tid % 60 < DT * 1.5) { const n = R.nissar[Math.floor(R.tid / 60) % R.nissar.length]; kam.x = n.x + 2; kam.y = 1.4; kam.z = n.z + 2 }
+  if (nyar) { nu += DT * 1000; if (!bus.repris && R.tid > sek * 0.82) { bus.repris = R.tid; tabla.repris() } tabla.stega(DT) }
   const a = performance.now()
   R.stega(DT, kam)
   const b = performance.now() - a
@@ -130,8 +168,9 @@ for (; R.tid < sek; steg++) {
     for (const q of R.bilar) if (q.syns) { const e = lada(q, v.x, v.z) - v.k.r * 0.6; if (q.v > 0.3) { if (e < minst.bildjur) { minst.bildjur = e; kort.bildjur = `${v.namn} (${v.gor}) och ${q.namn} ${q.v.toFixed(1)} m/s ${vid(v)}` } if (e < 0.05) felet('påkörd', `${v.namn} (${v.gor}) av ${q.namn} ${q.v.toFixed(1)} m/s ${vid(v)}`) } else if (e < -0.12) felet('i bilen', `${v.namn} i ${q.namn} ${e.toFixed(2)} ${vid(v)}`) }
     // Fastnat: ska någonstans men kommer ingenstans
     const s = stilla.get(v) ?? stilla.set(v, { x: v.x, z: v.z, t: R.tid }).get(v)
-    if (v.framme || v.vantar || Math.hypot(v.x - s.x, v.z - s.z) > 0.4) { s.x = v.x; s.z = v.z; s.t = R.tid } else if (R.tid - s.t > 12) { felet('fastnat', `${v.namn} ${vid(v)} (${v.gor}) på väg till ${v.malPunkt.x.toFixed(1)},${v.malPunkt.z.toFixed(1)}`); s.t = R.tid }
+    if (v.framme || v.vantar || v.paus > R.tid || Math.hypot(v.x - s.x, v.z - s.z) > 0.4) { s.x = v.x; s.z = v.z; s.t = R.tid } else if (R.tid - s.t > 12) { felet('fastnat', `${v.namn} ${vid(v)} (${v.gor}) på väg till ${v.malPunkt.x.toFixed(1)},${v.malPunkt.z.toFixed(1)}`); s.t = R.tid }
   }
+  if (nyar) provaNyar()
   let rullar = 0
   for (const b of R.bilar) {
     if (!b.syns) { forra.delete(b); stilla.delete(b); if (b === R.lastare) lagt.length = 0; continue }
@@ -149,10 +188,14 @@ for (; R.tid < sek; steg++) {
       provaSpar(b)
     }
     const s = stilla.get(b) ?? stilla.set(b, { t: R.tid }).get(b)
-    if (!b.igang || b.v > 0.05) s.t = R.tid; else if (R.tid - s.t > (b.stoppadAv === R.lastare || b.stoppadAv?.namn === 'lastare' ? 45 : 60)) { felet('bilen står still', `${b.namn} ${vid(b)} för ${b.stoppadAv?.namn ?? 'ingen'}. ${R.bilar.filter((q) => q.syns && q.igang && q !== b).map((q) => `${q.namn} vid ${q.x.toFixed(1)},${q.z.toFixed(1)} ${q.backar ? 'backar' : 'kör'} ${q.v.toFixed(1)} m/s för ${q.stoppadAv?.namn ?? 'ingen'}, sidan ${q.sidan.ut}`)}`); s.t = R.tid }
+    if (!b.igang || b.v > 0.05 || stilla2()) s.t = R.tid; else if (R.tid - s.t > (b.stoppadAv === R.lastare || b.stoppadAv?.namn === 'lastare' ? 45 : 60)) { felet('bilen står still', `${b.namn} ${vid(b)} för ${b.stoppadAv?.namn ?? 'ingen'}. ${R.bilar.filter((q) => q.syns && q.igang && q !== b).map((q) => `${q.namn} vid ${q.x.toFixed(1)},${q.z.toFixed(1)} ${q.backar ? 'backar' : 'kör'} ${q.v.toFixed(1)} m/s för ${q.stoppadAv?.namn ?? 'ingen'}, sidan ${q.sidan.ut}`)}`); s.t = R.tid }
   }
   if (rullar > 2) felet('för många bilar i rörelse', klocka())
-  if (R.tid < 60) {
+  if (nyar && R.tid < 60) {
+    if (steg < 3) { forsta.sigge = Math.hypot(R.sigge.x + 24.9, R.sigge.z - 17.2) < 0.5 && !R.sigge.inne; forsta.vegas = !!R.vegas.inne; forsta.lastare = R.lastare.syns && !R.lastare.igang && R.forare.syns && R.forare.gor === 'fika' && R.forare.avst(R.lastare) < 9 && lada(R.lastare, R.forare.x, R.forare.z) > 0.3 }
+    if (R.skottare.gor === 'uppfarten') forsta.skottare ??= R.tid
+    if (tabla.igang.some((q) => q.nr && q.fran === 'nisse')) forsta.nissar ??= R.tid
+  } else if (R.tid < 60) {
     if (steg < 3) { forsta.sigge = Math.hypot(R.sigge.x + 24.9, R.sigge.z - 17.2) < 0.5 && R.falt.gata(R.sigge.x, R.sigge.z) < -2.4; forsta.vegas = R.vegas.syns && Math.hypot(R.vegas.x + 47, R.vegas.z - 32) < 1.5 }
     if (R.tid < 40 && R.lastare.syns && R.lastare.x > -112) forsta.lastare ??= R.tid
     if (R.skottare.gor === 'uppfarten') forsta.skottare ??= R.tid
@@ -160,20 +203,32 @@ for (; R.tid < sek; steg++) {
   }
 }
 const n = R.rakning, h = sek / 3600, krav = (namn, minst) => { if ((n[namn] ?? 0) < minst * h) felet('för sällan', `${namn}: ${n[namn] ?? 0}, ska vara minst ${Math.ceil(minst * h)}`) }
-for (const [k, m] of [['sigge på vägen', 20], ['sigge stoppar', 5], ['sigge hälsar på', 6], ['sigge hemma', 3], ['katt12 på trappan', 8], ['katt12 smyger', 6], ['vegas vaktar', 15], ['vegas går rundan', 2], ['vegas utflykter', 12], ['v70 hem', 3], ['lastaren fikat', 3], ['lådcykeln en runda', 3], ['besöksbil', 18], ['besök parkerar', 2]]) krav(k, m)
-if (jul) for (const [k, m] of [['lastaren plogat uppfarten', 3], ['nisse hänger', kval === 'lag' ? 80 : 120], ['nisse antecknar vad den såg', kval === 'lag' ? 60 : 90], ['nisse framme', 200], ['nisse gömmer sig', 20], ['nisse antecknar', 100], ['nisse vinkar', 40], ['7 uppfarten', 8], ['7 taket', 8]]) krav(k, m)
-if ((n['vegas till 64'] ?? 0) * 2 < (n['vegas utflykter'] ?? 0)) felet('vegas', `bara ${n['vegas till 64']} av ${n['vegas utflykter']} utflykter till 64`)
+if (nyar) {
+  for (const [k, m] of [['bus', 60], ['bus raket', 9], ['bus sned', 9], ['bus rad', 9], ['bus snopuff', 9], ['bus hjarta', 4], ['raket rakt upp', 8], ['raket på sned', 7], ['smällare i rad', 7], ['smällare i drivan', 7], ['hjärtraket', 3], ['nisse full av snö', 7], ['nisse jublar', 60], ['nisse framme', 60], ['nisse hänger', 30], ['nisse tittar upp', 15], ['vegas följer en smäll', 60], ['katt12 följer en smäll', 60], ['johnny tittar upp', 40], ['7 tittar upp', 8], ['7 uppfarten', 5], ['lastaren fikat', 1], ['besöksbil', 3]]) krav(k, m)
+  if (n['sigge i fönstret'] !== 1) felet('sigge kommer hem', `${n['sigge i fönstret'] ?? 0} gånger`)
+  if (sek >= 3000 && (n['nisse firar tolvslaget'] ?? 0) < R.nissar.length * 2) felet('tolvslaget', `bara ${n['nisse firar tolvslaget'] ?? 0} nissar firade`)
+  if (bus.langst > 75) felet('för långt mellan busen', `${bus.langst.toFixed(0)} s`)
+  if ((n['bus avbrutet'] ?? 0) > (n.bus ?? 0) * 0.2) felet('för många avbrutna bus', `${n['bus avbrutet']} av ${n.bus}`)
+} else for (const [k, m] of [['sigge på vägen', 20], ['sigge stoppar', 5], ['sigge hälsar på', 6], ['sigge hemma', 3], ['katt12 på trappan', 8], ['katt12 smyger', 6], ['vegas vaktar', 15], ['vegas går rundan', 2], ['vegas utflykter', 12], ['v70 hem', 3], ['lastaren fikat', 3], ['lådcykeln en runda', 3], ['besöksbil', 18], ['besök parkerar', 2]]) krav(k, m)
+if (jul && !nyar) for (const [k, m] of [['lastaren plogat uppfarten', 3], ['nisse hänger', kval === 'lag' ? 80 : 120], ['nisse antecknar vad den såg', kval === 'lag' ? 60 : 90], ['nisse framme', 200], ['nisse gömmer sig', 20], ['nisse antecknar', 100], ['nisse vinkar', 40], ['7 uppfarten', 8], ['7 taket', 8]]) krav(k, m)
+if (!nyar && (n['vegas till 64'] ?? 0) * 2 < (n['vegas utflykter'] ?? 0)) felet('vegas', `bara ${n['vegas till 64']} av ${n['vegas utflykter']} utflykter till 64`)
 for (const k of ['sigge', 'vegas', 'lastare', ...(jul ? ['skottare', 'nissar'] : [])]) if (!forsta[k]) felet('första minuten', `${k} saknas`)
 if (sek >= 600) { // Ett lopp mitt i allt: ingen på gatan, och sedan tillbaka
   R.sattLopp(true)
-  for (let i = 0; i < 90 / DT; i++) { R.stega(DT, kam); if (R.bilar.some((b) => b.syns)) felet('lopp', 'en bil är kvar'); for (const v of R.alla) if (v.syns && v.y === null && R.falt.gata(v.x, v.z) < 1.4) felet('lopp', `${v.namn} ${R.falt.gata(v.x, v.z).toFixed(1)} m från gatan ${vid(v)}`) }
+  for (let i = 0; i < 90 / DT; i++) { if (nyar) { nu += DT * 1000; tabla.stega(DT) } R.stega(DT, kam); if (nyar) { for (const q of tabla.igang) if (q.nr && q.fran === 'nisse' && !bus.skott.has(q.nr)) { bus.skott.set(q.nr, q.slag); if (R.falt.gata(q.x, q.z) < 3) felet('bus på banan', `${q.slag} ${vid(q)}`) } } if (R.bilar.some((b) => b.syns)) felet('lopp', 'en bil är kvar'); for (const v of R.alla) if (v.syns && v.y === null && R.falt.gata(v.x, v.z) < 1.4) felet('lopp', `${v.namn} ${R.falt.gata(v.x, v.z).toFixed(1)} m från gatan ${vid(v)}`) }
   R.sattLopp(false)
   for (let i = 0; i < 30 / DT; i++) R.stega(DT * (i % 7 ? 1 : 7), kam)
 }
-console.log(`${lage}, ${kval}: ${(sek / 60).toFixed(0)} min på ${((performance.now() - t0) / 1000).toFixed(0)} s. Bygget ${byggt.toFixed(0)} ms. Regin ${(tid / steg).toFixed(3)} ms per bild i snitt, längst ${varst.toFixed(1)} ms, ${over} av ${steg} över 4 ms. ${R.sokare.sokningar} sökningar, ${(R.sokare.rutor / Math.max(1, R.sokare.sokningar)).toFixed(0)} rutor var.`)
+console.log(`${vad}, ${kval}: ${(sek / 60).toFixed(0)} min på ${((performance.now() - t0) / 1000).toFixed(0)} s. Bygget ${byggt.toFixed(0)} ms. Regin ${(tid / steg).toFixed(3)} ms per bild i snitt, längst ${varst.toFixed(1)} ms, ${over} av ${steg} över 4 ms. ${R.sokare.sokningar} sökningar, ${(R.sokare.rutor / Math.max(1, R.sokare.sokningar)).toFixed(0)} rutor var.`)
 console.log(`Minsta avstånd: ${Object.entries(minst).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}\n  ${Object.values(kort).join('\n  ')}`)
 if (jul) console.log(`I fönstren: ${hangt.alla} hopp (${(hangt.alla / Math.max(1, sek / 60)).toFixed(1)} i minuten, ${hangt.missar} missade första gången, ${hangt.avbrutna} avbrutna) i ${hangt.fonster.size} olika fönster på ${hangt.hus.size} hus, blecket ${hangt.lagst.toFixed(2)} till ${hangt.hogst.toFixed(2)} m upp`)
 console.log(`Hjullastaren: ledvinkeln högst ${(tungt.ledvinkel * 57.3).toFixed(1)} grader, hjulen spårar på ${(tungt.spar * 100).toFixed(1)} cm när (${tungt.sparvid ?? ''}), närmast en vägg ${tungt.vagg.toFixed(2)} m ${tungt.var}`)
+if (nyar) {
+  const g = bus.smallar.slice(1).map((t, i) => t - bus.smallar[i]).sort((a, b) => a - b), slag = {}
+  for (const s of bus.skott.values()) slag[s] = (slag[s] ?? 0) + 1
+  console.log(`Buset: ${bus.smallar.length} gånger, i mitten ${g[g.length >> 1]?.toFixed(0)} s emellan, tio procent under ${g[Math.floor(g.length * 0.1)]?.toFixed(0)} s och tio över ${g[Math.floor(g.length * 0.9)]?.toFixed(0)} s, längst ${bus.langst.toFixed(0)} s. Sigge inne efter ${bus.inne?.toFixed(1)} s. ${Object.entries(slag).map(([k, v]) => `${k} ${v}`).join(', ')}`)
+  console.log(`Skotten närmast: ${Object.entries(bus.minst).map(([k, v]) => `${k} ${v.toFixed(2)} (${bus.vid[k] ?? ''})`).join(', ')}`)
+}
 console.log('Första minuten:', JSON.stringify(forsta))
 console.log(Object.entries(n).map(([k, v]) => `${k} ${v}`).sort().join(', '))
 if (missar.size) console.log('Missar: ' + [...missar].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, n]) => `${k} x${n}`).join('; '))
