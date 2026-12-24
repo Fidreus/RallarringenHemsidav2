@@ -36,8 +36,8 @@ export function lasHash() {
 }
 const hash = lasHash(), nr = tal('hus')
 
-/** Läget som sidan börjar i: jul från första advent till tjugondag Knut, och nyår från 29 december till och med 1 januari. Räknat i index.html, så att laddningsbilden har rätt färg direkt. */
-const sasong: Visning = VISNINGAR.find((v) => v === document.documentElement.dataset.sasong) ?? 'dag'
+/** Läget som sidan börjar i: jul från första advent till tjugondag Knut, och nyår från 29 december till och med 1 januari. Räknas i index.html, så att laddningsbilden har rätt färg direkt. */
+let sasong: Visning = VISNINGAR.find((v) => v === document.documentElement.dataset.sasong) ?? 'dag'
 const { lage, nyar } = urVisning(ettAv<Visning>('lage', VISNINGAR, hash.visning ?? sasong))
 const vy = ettAv<VyId>('vy', VYER.map((v) => v.id), 'hela')
 /** Vyn man möts av. Under julen är det "Livet på gatan", efter en kort titt över hela gatan (livsstart, se styr.ts). */
@@ -45,6 +45,14 @@ const standardvy = (l: Lage): VyId => (l === 'jul' && sasong !== 'dag' ? 'livet'
 /** Den som smygtittat på nyår i förväg har kvar valet resten av besöket, också om sidan laddas om. */
 const SMYG = 'rallarringen-nyar'
 const smygtittat = () => { try { return sessionStorage.getItem(SMYG) === '1' } catch { return false } }
+/** En flik kan ligga öppen i flera dagar. Har helgen bytt sedan sist ger det här det nya läget, annars null. */
+export function nySasong(): Visning | null {
+  const nu = (window as unknown as { __sasong?(nu: number): Visning }).__sasong?.(klocka.nu()) ?? sasong
+  if (nu === sasong) return null
+  sasong = nu
+  adress.nyarIgang = nu === 'nyar' || smygtittat()
+  return nu
+}
 export function visaNyarsvalet() {
   if (adress.nyarIgang) return
   adress.nyarIgang = true

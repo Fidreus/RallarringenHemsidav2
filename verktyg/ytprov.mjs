@@ -1,5 +1,5 @@
-// Provar gränssnittet i elva skärmstorlekar med en enfärgad bild i stället för 3D-världen. Klart på en halv minut.
-// node verktyg/ytprov.mjs [mapp för bilder] [rutor|nyar|tolv|start|blink]     Standard: .foto/yta och allt. Delarna kan köras samtidigt i var sin mapp.
+// Provar gränssnittet i elva skärmstorlekar med en enfärgad bild i stället för 3D-världen. Klart på några minuter.
+// node verktyg/ytprov.mjs [mapp för bilder] [rutor|nyar|tolv|datum|stort|start|blink]     Standard: .foto/yta och allt. Flera delar skrivs med komma emellan. Delarna kan köras samtidigt i var sin mapp.
 // Letar efter rutor som krockar, text som kapas, saker utanför skärmen och knappar som är för små för ett finger,
 // och kontrollerar att tangentbord, pilar och skärmläsartext gör det de säger.
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -7,11 +7,12 @@ import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
+import { taLas } from './las.mjs'
 const require = createRequire(import.meta.url), rot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 let pw
 try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
 const mapp = resolve(process.argv[2] ?? `${rot}/.foto/yta`), ut = `${mapp}/bygge`
-const bara = process.argv[3], gor = (del) => !bara || bara === del
+const bara = process.argv[3]?.split(','), gor = (del) => !bara || bara.includes(del)
 mkdirSync(mapp, { recursive: true })
 
 /** Det av Varld som sidan använder, utan något att rita. */
@@ -21,7 +22,7 @@ window.__tabla = tabla
 export const harWebGL2 = () => true
 export class Varld {
   scen = new Scene(); kamera = new PerspectiveCamera(45, 1, 0.1, 600); duk = document.createElement('canvas'); takt = 60; fel = []; u = null
-  liv = { tomte: null, foljbara: [['sigge', 'Sigge', 'Sigge har satt sig mitt på vägen'], ['vegas', 'Vegas', 'Vegas kollar läget på 64:an'], ['skottare', 'Han på 7', 'Skottar taket'], ['lastare', 'Johnny i hjullastaren', 'Johnny tar kaffepaus på 64'], ['nisse', 'En nisse', 'Kikar in genom ett fönster'], ['v70', 'V70:n', 'På väg hem']].map(([id, namn, gor], i) => ({ id, namn, plats: { x: -43 - i * 0.6, y: 0.2, z: i * 14 - 30, yaw: 0 }, hojd: 0.6, finns: () => true, gor: () => gor, intresse: () => 0.5 })) }
+  liv = { tomte: null, foljbara: [['sigge', 'Sigge', 'Sigge har satt sig mitt på vägen'], ['vegas', 'Vegas', 'Vegas kollar läget på 64:an'], ['katt12', 'Katten på 12', 'Sitter i fönstret'], ['skottare', 'Skottaren på 7', 'Skottar taket'], ['lastare', 'Johnny i hjullastaren', 'Johnny tar kaffepaus på 64'], ['nisse', 'En nisse', 'Kikar in genom ett fönster'], ['v70', 'V70:n på 62', 'På väg hem'], ['ladcykel', 'Lådcykeln', 'Rullar hem'], ['firare', 'Grannarna på gräset', 'Skålar'], ['himlen', 'Fyrverkerierna', 'Lyser upp himlen']].map(([id, namn, gor], i) => ({ id, namn, plats: { x: -43 - i * 0.6, y: 0.2, z: i * 10 - 30, yaw: 0 }, hojd: 0.6, finns: () => true, gor: () => gor, intresse: () => 0.5 })) }
   static async skapa(val) {
     const v = new Varld(); v.lage = val.lage; v.nyar = !!val.nyar; v.kvalitet = val.kvalitet; window.__varld = v
     v.duk.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;background:' + (val.lage === 'jul' ? '#1c2a40' : '#7f8f6c')
@@ -37,6 +38,7 @@ export class Varld {
   async varm() {}
   kasta() { this.duk.remove() }
 }`
+const slapp = await taLas() // delar lås med de andra verktygen: högst två webbläsare samtidigt. Bygger först när det är dess tur, så att det är den senaste koden som provas
 await build({
   root: rot, logLevel: 'error', build: { outDir: ut, emptyOutDir: true, minify: false },
   plugins: [{ name: 'latsasvarld', enforce: 'pre', resolveId: (s) => (/varld\/varld$/.test(s) ? `${rot}/src/varld/latsasvarld.js` : null), load: (id) => (id.endsWith('/latsasvarld.js') ? VARLD : null) }]
@@ -46,7 +48,7 @@ const SLAG = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2:
 const las = await pw.chromium.launch(), fel = []
 let prov = 0
 const ok = (villkor, text) => { prov++; if (!villkor) { fel.push(text); console.log('FEL', text) } }
-async function oppna({ vag = '', dag, spion, ...o }) {
+async function oppna({ vag = '', dag, spion, ram, ...o }) {
   const s = await (await las.newContext({ locale: 'sv-SE', ...o })).newPage()
   if (dag) await s.clock.setSystemTime(new Date(dag))
   if (spion) await s.addInitScript(spion)
@@ -54,9 +56,11 @@ async function oppna({ vag = '', dag, spion, ...o }) {
   s.on('pageerror', (e) => ok(false, `kod: ${e.message}`))
   await s.route('**/*', (r) => {
     const p = new URL(r.request().url()).pathname, f = p === '/' ? '/index.html' : p
-    try { return r.fulfill({ contentType: SLAG[f.split('.').pop()] ?? 'application/octet-stream', body: readFileSync(ut + f) }) } catch { return r.fulfill({ status: 404 }) }
+    if (ram && p === '/ram') return r.fulfill({ contentType: 'text/html', body: `<!doctype html><style>iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0 }</style><iframe sandbox="allow-scripts" src="/"></iframe>` })
+    try { return r.fulfill({ contentType: SLAG[f.split('.').pop()] ?? 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: readFileSync(ut + f) }) } catch { return r.fulfill({ status: 404 }) }
   })
-  await s.goto('http://prov.local/' + vag)
+  await s.goto('http://prov.local/' + (ram ? 'ram' : vag))
+  if (ram) { const f = s.frameLocator('iframe'); await f.locator('.vantan[data-klar]').waitFor({ state: 'attached' }); return s }
   await s.waitForSelector('.vantan[data-klar]', { state: 'attached' })
   await s.evaluate(() => document.fonts.ready)
   await s.waitForTimeout(1200)
@@ -75,12 +79,12 @@ const matt = (s) => s.evaluate(() => {
   }
 })
 const krockar = (a, b) => a && b && Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1
-async function granska(s, namn) {
+async function granska(s, namn, langt) {
   const m = await matt(s), q = m.rutor
   for (const [a, b] of [['.guide', '.kors'], ['.guide-knapp', '.kors'], ['.guide', '.bygger'], ['.guide-knapp', '.bygger'], ['.kors', '.bygger'], ['.guide', '.rad'], ['.kors', '.rad'], ['.foljlista', '.guide'], ['.foljlista', '.guide-knapp'], ['.foljlista', '.rad'], ['.guide-knapp', '.rad'],
     ['.nyklocka', '.guide'], ['.nyklocka', '.guide-knapp'], ['.nyklocka', '.kors'], ['.nyklocka', '.festen'], ['.nyklocka', '.bygger'], ['.festen', '.guide'], ['.festen', '.guide-knapp'], ['.festen', '.kors'], ['.festen', '.foljlista'],
     ...['h1', '.vaxel', '.festen', '.gor', '.vyer', '.verktyg'].flatMap((a, i, l) => l.slice(i + 1).map((b) => [a, b]))]) ok(!krockar(q[a], q[b]), `${namn}: ${a} ligger på ${b}`)
-  for (const [vad, l] of Object.entries({ 'för låg': m.sma, kapad: m.kapat, 'utanför skärmen': m.ute })) ok(!l.length, `${namn}: ${vad}: ${l.join(', ')}`)
+  for (const [vad, l] of Object.entries({ 'för låg': m.sma, kapad: langt ? [] : m.kapat, 'utanför skärmen': m.ute })) ok(!l.length, `${namn}: ${vad}: ${l.join(', ')}`)
   await s.screenshot({ path: `${mapp}/${namn.replaceAll(' ', '-')}.png` })
 }
 const laget = (s) => s.evaluate(() => ({ lage: document.documentElement.dataset.lage, gar: !!document.querySelector('.kors'), x: window.__varld.kamera.position.x, y: window.__varld.kamera.position.y, z: window.__varld.kamera.position.z, sagt: document.querySelector('[aria-live], [role=status]')?.textContent ?? '' }))
@@ -95,7 +99,7 @@ const utanText = async (s, n) => {
 const fokus = (s) => s.evaluate(() => document.activeElement?.ariaLabel || document.activeElement?.textContent.trim().slice(0, 20))
 
 const SKARMAR = [[1920, 1080, 0], [1440, 900, 0], [1280, 720, 0], [1024, 768, 0], [768, 1024, 1], [844, 390, 1], [667, 375, 1], [390, 844, 1], [360, 740, 1], [360, 640, 1], [320, 568, 1]]
-if (gor('rutor') || gor('nyar')) for (const [w, h, finger, vag, namn] of [...(gor('rutor') ? SKARMAR.map((m) => [...m, '', '']) : []), ...(gor('nyar') ? [[2560, 1440, 0], ...SKARMAR].map((m) => [...m, '?lage=nyar&klocka=2026-12-31T23:10:00', ' nyår']) : [])]) {
+if (gor('rutor') || gor('nyar')) for (const [w, h, finger, vag, namn] of [...(gor('rutor') ? SKARMAR.map((m) => [...m, '', '']) : []), ...(gor('nyar') ? [[2560, 1440, 0], [2241, 1200, 0], [1251, 800, 0], [1250, 800, 0], [960, 540, 0], [931, 700, 0], [930, 700, 0], [721, 900, 1], ...SKARMAR].map((m) => [...m, '?lage=nyar&klocka=2026-12-31T23:10:00', ' nyår']) : [])]) {
   const s = await oppna({ vag, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h}${namn}`, tryck = (namn) => s.getByRole('button', { name: namn })[finger ? 'tap' : 'click']()
   await tryck('Så styr du'); await s.waitForTimeout(100) // under julen öppnas guiden inte av sig själv
   await granska(s, `${n} titta`)
@@ -132,6 +136,9 @@ if (gor('rutor') || gor('nyar')) for (const [w, h, finger, vag, namn] of [...(go
   await tryck('Vegas'); await s.waitForTimeout(300)
   ok((await s.locator('.vyer [data-pa]').textContent()) === 'Följer Vegas' && !(await s.locator('.foljlista').count()), `${n}: följer inte Vegas`)
   await utanText(s, `${n}: Följ Vegas`)
+  // Det längsta namnet: knappen får kortas av, men inget får hamna utanför eller på något annat
+  await tryck('Följer Vegas'); await tryck('Johnny i hjullastaren'); await s.waitForTimeout(300)
+  await granska(s, `${n} långt namn`, true)
   await s.context().close()
 }
 if (gor('rutor')) {
@@ -165,15 +172,13 @@ if (gor('nyar')) for (const lage of ['dag', 'jul']) for (const [w, h, finger] of
   await granska(s, n)
   await s.context().close()
 }
-// Helskärm: raden ligger över bilden och är högre på nyår. Guiden, pilarna och listan ska hålla sig ovanför den
-if (gor('nyar')) for (const lage of ['jul', 'nyar']) for (const [w, h, finger] of [[2560, 1440, 0], [2000, 1100, 0], [1160, 800, 0], ...SKARMAR]) {
-  // I jul når pilarna in på raden på en stående telefon, och gjorde det redan före nyår. Rättas det kan raden här bort
-  if (lage === 'jul' && w < 400) continue
+// Helskärm: raden ligger över bilden. Guiden, pilarna och listan ska hålla sig ovanför den
+if (gor('nyar')) for (const lage of ['dag', 'jul', 'nyar']) for (const [w, h, finger] of [[2560, 1440, 0], [2000, 1100, 0], [1160, 800, 0], [960, 540, 0], ...SKARMAR]) {
   const s = await oppna({ vag: `?lage=${lage}&vy=hela&klocka=2026-12-31T23:10:00`, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h} ${lage} helskärm`, tryck = (namn) => s.getByRole('button', { name: namn, exact: true })[finger ? 'tap' : 'click']()
   await tryck('Helskärm'); await s.waitForSelector('.ram[data-helskarm][data-framme]'); await s.waitForTimeout(500)
   if (await s.getByRole('button', { name: 'Så styr du' }).count()) await tryck('Så styr du')
   await s.waitForTimeout(100); await granska(s, n)
-  if (lage === 'nyar') { await tryck('Följ någon'); await s.waitForSelector('.foljlista'); await granska(s, `${n} lista`); await s.keyboard.press('Escape'); await s.waitForSelector('.foljlista', { state: 'detached' }); await s.locator('.ram').hover({ position: { x: 5, y: 60 } }); await s.waitForTimeout(400) }
+  if (lage !== 'dag') { await tryck('Följ någon'); await s.waitForSelector('.foljlista'); await granska(s, `${n} lista`); await s.keyboard.press('Escape'); await s.waitForSelector('.foljlista', { state: 'detached' }); await s.locator('.ram').hover({ position: { x: 5, y: 60 } }); await s.waitForTimeout(400) }
   await tryck('Gå på gatan'); await s.waitForTimeout(700); await granska(s, `${n} går`)
   await s.context().close()
 }
@@ -211,8 +216,20 @@ if (gor('tolv')) await Promise.all([[1280, 720, 0], [390, 844, 1], [844, 390, 1]
   ok(!(await s.locator('.himlaskrift').isVisible()), `${n}: önskan står kvar`)
   const b = await s.evaluate(() => window.__besked)
   ok(b.filter((t) => /kvar|räkna|Gott/.test(t)).length === 3 && !b.some((t) => /^\d/.test(t)), `${n}: skärmläsaren fick ${b.join(' | ')}`)
-  await tryck('Avbryt tolvslaget'); await s.waitForTimeout(200)
+  await tryck('Avbryt tolvslaget'); await s.waitForTimeout(600)
   ok((await s.locator('.tolv').textContent()) === 'Tolvslaget' && !(await s.evaluate(() => window.__tabla.arRepris)), `${n}: går inte att avbryta`)
+  // Ett dubbelklick är ett tryck, både när man börjar och när man avbryter
+  if (!finger) {
+    await s.getByRole('button', { name: 'Tolvslaget', exact: true }).dblclick(); await s.waitForTimeout(600)
+    ok(await s.evaluate(() => window.__tabla.arRepris), `${n}: ett dubbelklick på Tolvslaget avbryter det direkt`)
+    await s.getByRole('button', { name: 'Avbryt tolvslaget' }).dblclick(); await s.waitForTimeout(600)
+    ok(!(await s.evaluate(() => window.__tabla.arRepris)), `${n}: ett dubbelklick på Avbryt börjar om`)
+  }
+  // Om sidan över nedräkningen: den går vidare bakom, och knappen är kvar efteråt
+  await tryck('Tolvslaget'); await tryck('Om sidan'); await s.waitForTimeout(700)
+  await s.getByRole('button', { name: 'Stäng', exact: true })[finger ? 'tap' : 'click'](); await s.locator('.om').waitFor({ state: 'detached' })
+  ok(await s.getByRole('button', { name: 'Avbryt tolvslaget' }).isVisible(), `${n}: Om sidan avbryter nedräkningen`)
+  await tryck('Avbryt tolvslaget'); await s.waitForTimeout(600)
   // Byter man till dag eller jul medan det räknas ner är det slut
   await tryck('Tolvslaget'); await visar(s, '^9$')
   await s.locator('.vaxel label', { hasText: 'Jul' })[finger ? 'tap' : 'click'](); await s.waitForTimeout(300)
@@ -253,8 +270,16 @@ if (gor('tolv')) {
   ok(await blir('suspended'), 'ljud: låter på dagen')
   await s.locator('.vaxel label', { hasText: 'Nyår' }).click()
   ok((await blir('running')) && (await knapp.getAttribute('aria-pressed')) === 'true', 'ljud: valet glöms när man byter fram och tillbaka')
+  // Fram och tillbaka på ett ögonblick: insomningen från det förra får inte stänga av det nya
+  await s.locator('.vaxel label', { hasText: 'Jul' }).click(); await s.locator('.vaxel label', { hasText: 'Nyår' }).click(); await s.waitForTimeout(700)
+  ok((await ljudet(s)).lage === 'running', 'ljud: tystnar när man byter till jul och tillbaka direkt')
+  // Telefonen ringer: ljudet stannar utan att sidan göms, och vaknar vid nästa tryck
+  await s.evaluate(() => window.__ljud.kallor[0].suspend()); await blir('suspended'); await s.mouse.click(400, 200)
+  ok(await blir('running'), 'ljud: vaknar inte av ett tryck efter ett avbrott')
   await knapp.click()
   ok((await blir('suspended')) && (await knapp.getAttribute('aria-pressed')) === 'false', 'ljud: går inte att slå av')
+  await s.waitForTimeout(500); await knapp.dblclick(); await s.waitForTimeout(700)
+  ok((await ljudet(s)).lage === 'running' && (await knapp.getAttribute('aria-pressed')) === 'true', 'ljud: ett dubbelklick slår av det igen')
   await s.context().close()
 }
 if (gor('tolv')) {
@@ -275,7 +300,8 @@ if (gor('tolv')) {
   ok((await val()) === 'Dag,Jul', `smygtitt: växeln har ${await val()} från början`)
   await s.getByRole('button', { name: 'Om sidan' }).click(); await s.waitForTimeout(200)
   await s.locator('.om').evaluate((e) => { e.scrollTop = 0 }); await s.screenshot({ path: `${mapp}/om-smygtitt.png` })
-  await s.getByRole('button', { name: 'Smygtitta på nyår' }).click(); await s.waitForSelector('.festen'); await s.waitForTimeout(600)
+  await s.getByRole('button', { name: 'Smygtitta på nyår' }).press('Enter'); await s.waitForSelector('.festen'); await s.waitForTimeout(600)
+  ok((await fokus(s)) === 'Om sidan', `smygtitt: fokus hamnar på ${await fokus(s)}`)
   ok((await s.evaluate(() => document.documentElement.hasAttribute('data-nyar'))) && !(await s.locator('.om').count()) && (await val()) === 'Dag,Jul,Nyår', 'smygtitt: nyår visas inte')
   ok((await s.evaluate(() => window.__tabla.mangd)) === 0.5, 'smygtitt: den som vill ha lugnare får lika många raketer')
   await s.getByRole('button', { name: 'Om sidan' }).click(); await s.waitForTimeout(200); await s.screenshot({ path: `${mapp}/om-nyar.png` }); await s.keyboard.press('Escape')
@@ -283,6 +309,73 @@ if (gor('tolv')) {
   ok((await val()) === 'Dag,Jul,Nyår' && !(await s.locator('.festen').count()), 'smygtitt: nyår försvinner ur växeln')
   await s.reload(); await s.waitForSelector('.vantan[data-klar]', { state: 'attached' })
   ok((await val()) === 'Dag,Jul,Nyår' && (await s.evaluate(() => document.documentElement.dataset.lage)) === 'dag', 'smygtitt: nyår försvinner när sidan laddas om')
+  await s.context().close()
+}
+// Dubbelt så stor text, som i telefonens inställningar: allt ska gå att nå, och bilden ska synas. Och starkare kontrast
+if (gor('stort')) await Promise.all([[1280, 720, 0], [390, 844, 1], [844, 390, 1]].map(async ([w, h, finger]) => {
+  const s = await oppna({ vag: '?lage=nyar&vy=hela&klocka=2026-12-31T23:10:00', contrast: 'more', viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `stor text ${w}x${h}`, tryck = (namn) => s.getByRole('button', { name: namn, exact: true })[finger ? 'tap' : 'click']()
+  ok((await s.evaluate(() => getComputedStyle(document.querySelector('.verktyg')).color === getComputedStyle(document.querySelector('h1')).color)), `${n}: samma kontrast för den som bett om mer`)
+  await s.screenshot({ path: `${mapp}/kontrast-${w}x${h}.png` })
+  await tryck('Så styr du')
+  const stor = () => s.evaluate(() => { for (const e of document.querySelectorAll('.ram *')) { e.dataset.px ??= parseFloat(getComputedStyle(e).fontSize); e.style.fontSize = `${e.dataset.px * 2}px` } })
+  await stor(); await s.waitForTimeout(500); await s.screenshot({ path: `${mapp}/stort-${w}x${h}.png` })
+  const m = await s.evaluate(() => {
+    const syns = (e, i) => { e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, t = document.elementFromPoint(x, y); return x > 0 && x < innerWidth && y > 0 && y < innerHeight && !!t && (e.contains(t) || t.contains(e)) }
+    return { gomda: [...document.querySelectorAll('.rad button, .rad label, .guide .stang')].filter((e) => e.checkVisibility() && !syns(e)).map((e) => e.ariaLabel || e.textContent), bild: document.querySelector('.bild').clientHeight / innerHeight }
+  })
+  ok(!m.gomda.length, `${n}: går inte att nå: ${m.gomda.join(', ')}`)
+  ok(m.bild > 0.2, `${n}: bilden får bara ${Math.round(m.bild * 100)} % av höjden`)
+  await s.context().close()
+}))
+// Datumen gäller i Växjö, var besökaren än är. Samma ögonblick prövas från tre håll
+const VAXEL = { dag: 'Dag,Jul', jul: 'Dag,Jul', nyar: 'Dag,Jul,Nyår' }
+const syns = (s) => s.evaluate(() => { const r = document.documentElement; return { visas: 'nyar' in r.dataset ? 'nyar' : r.dataset.lage, vald: document.querySelector('.vaxel input:checked').value, val: [...document.querySelectorAll('.vaxel label')].map((l) => l.textContent).join() } })
+if (gor('datum')) {
+  const tolv = Date.UTC(2026, 11, 31, 23)
+  await Promise.all(['Europe/Stockholm', 'Asia/Tokyo', 'America/Los_Angeles'].map(async (timezoneId) => {
+    const s = await oppna({ dag: '2026-11-28T23:58:00+01:00', timezoneId, viewport: { width: 800, height: 600 } })
+    for (const [dag, vantat] of [['2026-11-28T23:58:00', 'dag'], ['2026-11-29T00:00:05', 'jul'], ['2026-12-28T23:58:00', 'jul'], ['2026-12-29T00:00:05', 'nyar'], ['2026-12-31T23:59:50', 'nyar'], ['2027-01-01T00:00:30', 'nyar'], ['2027-01-01T23:58:00', 'nyar'], ['2027-01-02T00:00:05', 'jul'], ['2027-01-13T23:58:00', 'jul'], ['2027-01-14T00:00:05', 'dag'], ['2027-07-01T12:00:00', 'dag'], ['2027-12-28T23:58:00', 'jul'], ['2027-12-29T00:00:05', 'nyar'], ['2028-01-01T00:00:30', 'nyar']]) {
+      await s.clock.setSystemTime(new Date(`${dag}+01:00`)); await s.reload(); await s.waitForSelector('.vantan[data-klar]', { state: 'attached' })
+      const v = await syns(s), n = `datum ${timezoneId} ${dag}`
+      ok(v.visas === vantat && v.vald === vantat && v.val === VAXEL[vantat], `${n}: ${JSON.stringify(v)} i stället för ${vantat}`)
+      if (dag === '2026-12-31T23:59:50') {
+        ok(await visar(s, '^[1-9]$'), `${n}: räknar inte ner`)
+        const vid = await s.evaluate(() => Date.now() + window.__tabla.kvar * 1000)
+        ok(Math.abs(vid - tolv) < 150, `${n}: tolvslaget kommer ${((vid - tolv) / 1000).toFixed(2)} s fel`)
+        ok(await visar(s, '^Gott nytt år 2027$'), `${n}: ingen önskan`)
+      }
+      if (/01-01T00:00:30/.test(dag)) ok((await s.waitForFunction(() => window.__tabla.tid > 0.2).then(() => s.evaluate(() => `${window.__tabla.skede} ${window.__tabla.ar}`))) === `tolvslag ${dag.slice(0, 4)}`, `${n}: fel skede`)
+    }
+    await s.context().close()
+  }))
+  // Länkarna, mitt i mars: det man bett om visas, och inget annat
+  await Promise.all([['#nyar', 'nyar'], ['#jul', 'jul'], ['#Nyar', 'nyar'], ['?lage=nyar', 'nyar'], ['?lage=jul', 'jul'], ['?lage=dag#nyar', 'dag'], ['?lage=paskafton', 'dag'], ['?klocka=2026-12-31T20:00:00', 'nyar'], ['?klocka=2026-12-31T20%3A00%3A00', 'nyar'], ['?klocka=2026-12-24T20:00:00#dag', 'dag']].map(async ([vag, vantat]) => {
+    const s = await oppna({ vag, dag: '2027-03-10T12:00:00+01:00', timezoneId: 'Europe/Stockholm', viewport: { width: 800, height: 600 } }), v = await syns(s)
+    ok(v.visas === vantat && v.vald === vantat && (vantat !== 'nyar' || v.val === VAXEL.nyar), `mars ${vag}: ${JSON.stringify(v)} i stället för ${vantat}`)
+    if (vag === '#nyar') {
+      // Vidare till dagen och tillbaka: valet följer med i adressen
+      await s.locator('.vaxel label', { hasText: 'Dag' }).click(); await s.waitForTimeout(200)
+      ok(new URL(s.url()).search === '?lage=dag' && !new URL(s.url()).hash && (await syns(s)).val === VAXEL.nyar, `mars #nyar, sedan dag: ${s.url()}`)
+    }
+    await s.context().close()
+  }))
+  // En flik som ligger öppen när helgen byter följer med, men inte för den som själv valt
+  await Promise.all([['2026-12-28T23:59:55', '', 'jul', 'nyar', 'Dag,Jul,Nyår'], ['2026-12-28T23:59:55', '?lage=jul', 'jul', 'jul', 'Dag,Jul,Nyår'], ['2027-01-01T23:59:55', '', 'nyar', 'jul', 'Dag,Jul'], ['2027-01-01T23:59:55', '?lage=nyar', 'nyar', 'nyar', 'Dag,Jul,Nyår'], ['2027-01-13T23:59:55', '', 'jul', 'dag', 'Dag,Jul']].map(async ([dag, vag, fore, efter, val]) => {
+    const s = await oppna({ vag, dag: `${dag}+01:00`, viewport: { width: 800, height: 600 } }), n = `öppen flik ${dag} ${vag}`
+    ok((await syns(s)).visas === fore, `${n}: börjar i ${(await syns(s)).visas}`)
+    await s.waitForTimeout(7000)
+    const v = await syns(s)
+    ok(v.visas === efter && v.vald === efter && v.val === val && new URL(s.url()).search === vag, `${n}: ${JSON.stringify(v)} ${s.url()}`)
+    await s.context().close()
+  }))
+  // Inbäddad i en ram utan tillgång till någon lagring: smygtitten går ändå, och går att ångra i växeln
+  const s = await oppna({ ram: true, dag: '2027-03-10T12:00:00+01:00', viewport: { width: 1000, height: 700 } }), f = s.frameLocator('iframe')
+  ok(await s.frames()[1].evaluate(() => { try { return !sessionStorage } catch { return true } }), 'ram: lagringen är inte spärrad, så provet provar inget')
+  await f.getByRole('button', { name: 'Om sidan' }).click(); await f.getByRole('button', { name: 'Smygtitta på nyår' }).click()
+  await f.locator('.festen').waitFor(); await f.getByRole('button', { name: 'Tolvslaget', exact: true }).click()
+  await f.locator('.tolv[data-pa]').waitFor(); await s.waitForTimeout(600)
+  await f.locator('.vaxel label', { hasText: 'Dag' }).click(); await f.locator('.festen').waitFor({ state: 'detached' })
+  ok((await f.locator('.vaxel label').allTextContents()).join() === VAXEL.nyar, 'ram: nyår försvinner ur växeln')
   await s.context().close()
 }
 // Under julen går kameran över till "Livet på gatan" av sig själv, men inte för den som valt något annat
@@ -317,6 +410,6 @@ if (gor('blink')) for (const [n, vag, o] of [['blink-dag', '?lage=dag', { viewpo
   }
   await s.context().close()
 }
-await las.close()
+await las.close(); slapp()
 console.log(fel.length ? `${fel.length} av ${prov} prov fel.` : `Inga fel. ${prov} prov. Bilderna ligger i ${mapp}.`)
 process.exit(fel.length ? 1 : 0)

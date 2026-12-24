@@ -29,7 +29,16 @@ const FEL: Partial<Record<Fas, { text: string; knapp?: string }>> = {
 
 /** I helskärm göms raden tills användaren rör sig. */
 function useHelskarm() {
-  const [pa, sattPa] = useState(false), [framme, sattFramme] = useState(true)
+  const [pa, sattPa] = useState(false), [framme, sattFramme] = useState(true), rad = useRef<HTMLElement>(null)
+  // Raden ligger då över bilden. Guiden, pilarna och listan håller sig ovanför den, hur många rader den än har (--radhojd i stil.css)
+  useEffect(() => {
+    const e = rad.current!, ram = e.parentElement!, o = new ResizeObserver(() => {
+      ram.style.setProperty('--radhojd', `${e.offsetHeight}px`)
+      ram.toggleAttribute('data-hograd', e.scrollHeight > innerHeight * 0.7) // med mycket stor text går raden att rulla, i stället för att bilden försvinner
+    })
+    o.observe(e)
+    return () => o.disconnect()
+  }, [])
   useEffect(() => {
     const andra = () => sattPa(!!document.fullscreenElement)
     document.addEventListener('fullscreenchange', andra)
@@ -45,7 +54,7 @@ function useHelskarm() {
     return () => { clearTimeout(t); h.forEach((n) => window.removeEventListener(n, visa)) }
   }, [pa])
   const vaxla = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})
-  return { pa, framme, vaxla }
+  return { pa, framme, vaxla, rad }
 }
 
 /** "Kör gokart" blinkar till som ett par strålkastare då och då, tills man har öppnat spelet en gång. */
@@ -136,7 +145,7 @@ export function App() {
         <p className="dold" role="status">{besked}</p>
       </main>
 
-      <header className="rad">
+      <header ref={skarm.rad} className="rad">
         <h1>Rallarringen</h1>
         <fieldset className="vaxel" role="radiogroup" aria-label={adress.nyarIgang || nyar ? 'Dag, jul eller nyår' : 'Dag eller jul'}>
           {(['dag', 'jul', ...(adress.nyarIgang || nyar ? ['nyar'] : [])] as Visning[]).map((l) => (
@@ -170,7 +179,7 @@ export function App() {
           <button type="button" onClick={() => sattOm(true)}>Om sidan</button>
         </div>}
       </header>
-      {om && <Om stang={() => sattOm(false)} nyar={() => { sattOm(false); void valjLage('nyar') }} />}
+      {om && <Om stang={() => sattOm(false)} nyar={() => void valjLage('nyar')} />}
     </div>
   )
 }

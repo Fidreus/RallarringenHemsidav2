@@ -2,7 +2,7 @@
 import type { Varld } from '../varld/varld'
 import { spel, useSpel } from '../spel/gokart/lager'
 import type { Kvalitet } from '../varld/typer'
-import { adress, lasHash, urVisning, visaNyarsvalet, visningen, skrivAdress, type FoljId, type Kvalitetsval, type Visning } from './adress'
+import { adress, lasHash, nySasong, urVisning, visaNyarsvalet, visningen, skrivAdress, type FoljId, type Kvalitetsval, type Visning } from './adress'
 import { gissaNiva } from './gissa'
 import { las, satt } from './lager'
 import type { Knapp, Titta } from './titta/titta'
@@ -59,9 +59,18 @@ const nyTitta = () => {
 const namnet = (id: FoljId) => varld?.liv?.foljbara.find((f) => f.id === id)?.namn ?? ''
 /** Vad var och en gör just nu, till listan "Följ någon". Syns bara där: när kameran följer någon ska det inte stå något om det. */
 export const vadGor = (id: FoljId) => varld?.liv?.foljbara.find((f) => f.id === id)?.gor?.() ?? ''
+/** Byter helgen medan sidan är öppen följer den med, så att den som har en flik kvar från i går också får sin nedräkning. Den som själv valt läge får bara valet i växeln. */
+function foljSasongen() {
+  if (useSpel.getState().oppet || las().byter || las().repris) return // efteråt
+  const ny = nySasong()
+  if (!ny) return
+  if (!adress.lageValt && visningen(las()) !== ny) void bytLage(ny)
+  else satt({}) // växeln ritas om
+}
 /** Vilka som går att följa ändras med årstiden. */
 function kollaLivet() {
   if (!varld || las().fas !== 'klar') return
+  foljSasongen()
   // Tomten går alltid att ropa på i jul, även när han inte syns. På nyår har han åkt hem
   const liv = (varld.liv?.foljbara ?? []).filter((f) => (f.id === 'tomte' ? !las().nyar && las().lage === 'jul' && !!varld!.liv!.tomte : f.finns())).map(({ id, namn }) => ({ id, namn })), nu = las().liv
   if (liv.length !== nu.length || liv.some((f, i) => f.id !== nu[i].id)) satt({ liv })
@@ -160,10 +169,13 @@ export function forsokIgen() {
 }
 
 const NU: Record<Visning, string> = { dag: 'Nu är det dag', jul: 'Nu är det jul', nyar: 'Nu är det nyår' }
-export async function valjLage(vad: Visning) {
-  const { vy } = las(), { lage, nyar } = urVisning(vad), finns = !vy || vyerFor(lage).some((v) => v.id === vy)
+export function valjLage(vad: Visning) {
   adress.lageValt = true
-  if (nyar) visaNyarsvalet()
+  if (vad === 'nyar') visaNyarsvalet()
+  return bytLage(vad)
+}
+async function bytLage(vad: Visning) {
+  const { vy } = las(), { lage, nyar } = urVisning(vad), finns = !vy || vyerFor(lage).some((v) => v.id === vy)
   satt({ lage, nyar, vy: finns ? vy : 'hela', byter: !!varld })
   spara()
   if (!varld) return
@@ -183,8 +195,13 @@ export function valjVy(vy: VyId) {
 /** Där kameran är, så att ljudet hörs därifrån. */
 export const kameran = () => varld?.kamera ?? null
 
+/** Den som dubbelklickar menar ett tryck. Utan det här slås det som just börjat av igen. */
+const ettTryck = () => { let sist = -1e4; return () => { const nu = performance.now(), nytt = nu - sist > 450; if (nytt) sist = nu; return nytt } }
+const tolvtryck = ettTryck(), ljudtryck = ettTryck()
+
 /** Räknar ner och visar tolvslaget nu, eller avbryter det. Himlen syns bäst i en vy som rör sig själv: där vänder sig kameran uppåt när det räknas ner (titta/). */
 export async function tolvslaget() {
+  if (!tolvtryck()) return
   const { tabla } = await import('../varld/nyar/tabla'), s = las()
   if (!s.nyar || s.fas !== 'klar') return
   if (tabla.arRepris) { tabla.stoppaRepris(); return satt({ repris: false, besked: 'Tolvslaget är avbrutet' }) }
@@ -199,6 +216,7 @@ let ljudkalla: AudioContext | null = null
 export const ljudkallan = () => ljudkalla
 /** Webbläsaren släpper bara fram ljud som börjar i ett tryck. Därför skapas källan redan här, och ljuden hämtas efteråt (nyar/smallar.ts). */
 export function vaxlaLjud() {
+  if (!ljudtryck()) return
   const pa = !las().ljud
   if (pa) try {
     ljudkalla ??= new (window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)({ latencyHint: 'playback' })

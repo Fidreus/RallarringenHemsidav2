@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { adress } from './adress'
 import { Kvalitet } from './Kvalitet'
 import { useLager } from './lager'
+import { klocka, narmasteTolvslag } from '../varld/nyar/klocka'
 import { matvarden } from './styr'
 
 const lank = (href: string, text: string) => <a href={href} target="_blank" rel="noreferrer">{text}</a>
@@ -39,7 +40,7 @@ export function Om({ stang, nyar }: { stang(): void; /** Visar nyår, också nä
         <p>Från den 29 december till och med nyårsdagen är natten djupare och himlen full av raketer. Grannarna är ute med tomtebloss, och nissarna är kvar och busar. På nyårsafton räknas det ner till tolvslaget, som kommer samtidigt för alla som tittar.</p>
         {visas
           ? <p>Med knappen Tolvslaget ser du det när du vill. Smällarna är tysta tills du slår på ljudet.</p>
-          : <button type="button" className="knapp smyg" onClick={nyar}>{adress.nyarIgang ? 'Visa nyår' : 'Smygtitta på nyår'}</button>}
+          : <button type="button" className="knapp smyg" onClick={() => { ruta.current?.close(); nyar() }}>{adress.nyarIgang || klocka.nu() > narmasteTolvslag(klocka.nu()) ? 'Visa nyår' : 'Smygtitta på nyår'}</button>}
 
         <h3>Så rör du dig</h3>
         <dl>
