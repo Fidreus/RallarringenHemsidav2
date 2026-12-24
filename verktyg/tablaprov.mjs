@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: `${rot}/node_modules/.vite-tablaprov` })
-const { Tabla, FLEST, PROGRAM, REPRIS, program, lage, smaller, hojd } = { ...(await server.ssrLoadModule('/src/varld/nyar/tabla.ts')), ...(await server.ssrLoadModule('/src/varld/gata/hojd.ts')) }, { Sken } = await server.ssrLoadModule('/src/varld/nyar/sken.ts'), { packa, axeln, RADER } = await server.ssrLoadModule('/src/varld/nyar/former.ts'), { TRADGARDAR, RUNTOM, LANGTBORT } = await server.ssrLoadModule('/src/varld/nyar/ramper.ts'), { AVFYRNING, FEST } = await server.ssrLoadModule('/src/varld/nyar/platser.ts'), { arNyar, narmasteTolvslag, nyttAr } = await server.ssrLoadModule('/src/varld/nyar/klocka.ts')
+const { Tabla, FLEST, PROGRAM, REPRIS, program, lage, smaller, hojd } = { ...(await server.ssrLoadModule('/src/varld/nyar/tabla.ts')), ...(await server.ssrLoadModule('/src/varld/gata/hojd.ts')) }, { Sken, SMALLHOJD } = await server.ssrLoadModule('/src/varld/nyar/sken.ts'), { packa, axeln, RADER } = await server.ssrLoadModule('/src/varld/nyar/former.ts'), { TRADGARDAR, RUNTOM, LANGTBORT } = await server.ssrLoadModule('/src/varld/nyar/ramper.ts'), { AVFYRNING, FEST } = await server.ssrLoadModule('/src/varld/nyar/platser.ts'), { arNyar, narmasteTolvslag, nyttAr } = await server.ssrLoadModule('/src/varld/nyar/klocka.ts'), { slump } = await server.ssrLoadModule('/src/varld/slump.ts')
 const fel = [], ska = (vad, ok) => { if (!ok) fel.push(vad) }, cet = (s) => Date.parse(`${s}+01:00`)
 /** Kör en tablå med egen klocka. `se` anropas efter varje steg. */
 function kor(start, sek, dt = 1 / 30, se = () => {}, fore = () => {}) {
@@ -68,6 +68,25 @@ for (const dt of [1 / 60, 1 / 24, 0.25]) {
   const { rakna } = kor('2026-12-30T20:00:00', 1200, dt, (t) => { if (t.smallar.length) sist = Math.max(sist, t.smallar.at(-1).tid); langst = Math.max(langst, t.tid - sist) })
   ska(`${(rakna.small / 20).toFixed(1)} smällar i minuten vid ${dt.toFixed(3)} s per bild`, rakna.small / 20 > 3 && rakna.small / 20 < 14)
   ska(`tyst i ${langst.toFixed(0)} s`, langst < 60)
+}
+// Varje skott som ska smälla smäller exakt en gång, hur fort eller ojämnt bilderna än kommer
+{
+  const hack = slump(7), takter = [24, 30, 60, 90, 120, 144].map((n) => [`${n} bilder i sekunden`, () => 1 / n])
+  for (const [vad, steg] of [...takter, ['ojämn takt', () => (hack() < 0.03 ? 0.25 : 0.004 + hack() * hack() * 0.06)], ['ett steg i sekunden', () => 1]]) {
+    let nu = cet('2026-12-31T23:59:50')
+    const t = new Tabla(5, () => nu), vantat = new Map(), smallt = new Map(), skjut = t.skjut.bind(t), r = slump(3)
+    t.skjut = (b, om) => { const nr = skjut(b, om); if (nr) { const q = t.igang.find((q) => q.nr === nr); if (smaller(q.slag)) vantat.set(nr, q.start + q.stig) } return nr }
+    for (let s = 0, sist = 0, tyst = false; s < PROGRAM + 40;) {
+      const dt = steg()
+      s += dt; nu += dt * 1000; t.stega(dt)
+      // Nissarnas smällare också, med stubiner i jämna tal: de landar mitt på gränsen mellan två bilder
+      if (!tyst && s - sist > 0.5) { sist = s; t.skjut({ slag: r() < 0.5 ? 'smallare' : 'snopuff', x: 3, z: 3, fran: 'nisse', stig: [0.5, 1, 1.5, 2][Math.floor(r() * 4)] }) }
+      if (s > PROGRAM + 20) { tyst = true; t.mangd = 0 }
+      for (const q of t.smallar) if (q.tid === t.tid) smallt.set(q.nr, [...(smallt.get(q.nr) ?? []), q.tid - dt])
+    }
+    const kvar = new Set(t.igang.map((q) => q.nr)), missade = [...vantat].filter(([nr]) => !smallt.has(nr) && !kvar.has(nr)).length, dubbla = [...smallt.values()].filter((l) => l.length > 1).length, fore = [...smallt].filter(([nr, [fran]]) => fran > vantat.get(nr) + 1e-6).length
+    ska(`${vad}: ${missade} av ${vantat.size} skott smällde aldrig, ${dubbla} smällde flera gånger och ${fore} för sent`, vantat.size > 300 && !missade && !dubbla && !fore)
+  }
 }
 // Programmet är likadant för alla, och inget smäller nere bland husen
 {
@@ -137,7 +156,7 @@ for (const dt of [1 / 60, 1 / 24, 0.25]) {
   kor('2026-12-30T20:00:00', 12, 1 / 60, (t, s) => {
     if (s > 1 && Math.floor(s * 9) !== Math.floor((s - 1 / 60) * 9)) t.skjut({ slag: 'smallare', x: 2, z: 0, fran: 'nisse', stig: 0.3 })
     sken.stega(t, 0, 0)
-    const l = sken.lampor.at(-1), y = Math.min(1, 0.05 + (0.27 * 0.35 / 1.5 ** 3) * l.g)
+    const l = sken.lampor.at(-1), y = Math.min(1, 0.05 + (0.27 * SMALLHOJD / 1.5 ** 3) * l.g)
     if (b.upp) { b.hogst = Math.max(b.hogst, y); if (y < b.hogst - 0.1) { b.upp = false; b.lagst = y; b.blixtar.push(t.tid); while (b.blixtar[0] < t.tid - 1) b.blixtar.shift(); b.flest = Math.max(b.flest, b.blixtar.length) } }
     else { b.lagst = Math.min(b.lagst, y); if (y > b.lagst + 0.1) { b.upp = true; b.hogst = y } }
   }, (t) => { t.mangd = 0 })

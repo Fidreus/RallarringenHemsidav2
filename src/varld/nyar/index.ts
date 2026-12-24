@@ -26,7 +26,12 @@ export function skapaNyar(ctx: Sammanhang): Del {
   const satt = (nu: boolean) => { pa = grupp.visible = nu; if (nu) tabla.mangd = lugn ? 0.5 : 1; else uBlixt.value.setRGB(0, 0, 0) }
   satt(pa)
   return {
-    grupp, sattNyar: satt,
+    grupp,
+    sattNyar(nu) {
+      satt(nu)
+      // Tablån står still medan det är jul. Det som var i luften ska inte hänga kvar där när någon kommer tillbaka en stund senare
+      if (!nu) { for (const q of tabla.igang) q.nr = 0; rok.tom() }
+    },
     uppdatera(_dt, _tid, kamera: Camera) {
       if (!pa) return
       tabla.tak = TAK[ctx.kvalitet] // varje bild: när kvaliteten byts finns den gamla och den nya samtidigt en stund

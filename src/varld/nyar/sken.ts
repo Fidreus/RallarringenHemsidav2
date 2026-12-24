@@ -13,6 +13,10 @@ export interface Lampa { x: number; y: number; z: number; r: number; g: number; 
 /** Ljusstyrka när en smäll på 18 meter lyser som mest. Snön rakt under en smäll på 60 meters höjd blir då klart färgad. */
 const FULL = 2500
 const STARK: Record<Slag, number> = { pion: 1, krysantemum: 1.1, palm: 0.95, vide: 1.05, ring: 0.8, knaster: 0.95, hjarta: 0.75, komet: 0, fontan: 0, smallare: 0, snopuff: 0 }
+/** Så högt över snön skenet från en smällare sitter, i meter. Tätt över snön blir det en vit fläck i stället för ett sken. */
+export const SMALLHOJD = 0.9
+/** En del av ljuset är vitt: krutet i smällen och hettan i stjärnorna. Snön färgas, men målas inte. */
+const VITT = [1, 0.92, 0.8] as const, VITT_DEL = 0.2
 /** Så många snabba blixtar ryms på en sekund. */
 const SNABBA = 2
 /** Det som smäller i andra delar av staden syns men lyser inte upp gatan, och får inte dra bort en lampa härifrån. */
@@ -80,9 +84,9 @@ export class Sken {
       const u = t.tid - q.start - q.stig, I = FULL * STARK[q.slag] * (q.storlek / 18) ** 2 * this.#kurva(q, u, m.snabb) * (this.lugn ? 0.6 : 1), l = L[m.plats], w = I + 1e-3, k = w / (S[m.plats] += w)
       if (I <= 0) return
       // Färgen går mot den andra på slutet, som stjärnorna själva
-      const f = 0.5 * mjuk(0.35, 0.8, u / q.langd), y = Math.max(6, q.my - 1.6 * u)
+      const f = 0.5 * mjuk(0.35, 0.8, u / q.langd), y = Math.max(6, q.my - 1.6 * u), ton = (n: 0 | 1 | 2) => I * ((q.farg[n] + (q.farg2[n] - q.farg[n]) * f) * (1 - VITT_DEL) + VITT[n] * VITT_DEL)
       l.x += (q.mx - l.x) * k; l.y += (y - l.y) * k; l.z += (q.mz - l.z) * k
-      l.r += I * (q.farg[0] + (q.farg2[0] - q.farg[0]) * f); l.g += I * (q.farg[1] + (q.farg2[1] - q.farg[1]) * f); l.b += I * (q.farg[2] + (q.farg2[2] - q.farg[2]) * f)
+      l.r += ton(0); l.g += ton(1); l.b += ton(2)
     })
     const allt = S.reduce((a, b) => a + b, 0)
     this.damp += (1 / (1 + allt / (3.2 * FULL)) - this.damp) * (1 - Math.exp(-6 * Math.max(0, t.tid - this.#forra)))
@@ -111,8 +115,8 @@ export class Sken {
     }
     const u = t - q.stig
     if (q.slag === 'smallare' || q.slag === 'snopuff') {
-      p.x = q.mx; p.y = q.my + 0.35; p.z = q.mz
-      return u < 0 ? 0 : (q.slag === 'smallare' ? 16 : 1.5) * (this.lugn ? 0.4 : 1) * mjuk(0, 0.035, u) * Math.exp(-u / 0.085)
+      p.x = q.mx; p.y = q.my + SMALLHOJD; p.z = q.mz
+      return u < 0 ? 0 : (q.slag === 'smallare' ? 5 : 1.5) * (this.lugn ? 0.4 : 1) * mjuk(0, 0.035, u) * Math.exp(-u / 0.085)
     }
     if ((t > 1.1 && !q.vag) || u > 0) return 0
     lage(q, t, p)

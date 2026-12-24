@@ -122,6 +122,8 @@ export function skapaRok(kval: Kvalitet, lampor: readonly Lampa[]) {
       geo.instanceCount = Math.max(1, n * K)
       mesh.visible = n > 0
     },
+    /** All rök är borta. */
+    tom() { ring.length = nasta = 0 },
     kasta() { geo.dispose(); m.dispose(); bild.dispose() }
   }
 }
