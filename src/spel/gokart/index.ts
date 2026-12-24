@@ -42,6 +42,8 @@ interface Scen { lage: Lage; nyar: boolean; kvalitet: Kvalitet; bana: Bana | nul
 const MEST = 0.25 //      sekunder per bild som mest. Går bilden trögare än så saktar spelet in i stället för att hoppa
 /** Kommer ingen ny bild på så många sekunder tystnar motorn, och sedan blir det paus. Gäller mot datorns egen takt, så att en långsam dator ändå får köra. */
 const TYST = 0.7, STOPP = 2.5
+/** På nyår väntar resultatet tills saluten har brunnit ut, sekunder efter den egna målgången. Annars täcker arket den, och på en telefon stannar hela världen. */
+const SALUT = 6
 const ANPASSAR = 'Bilden anpassas till din dator. Det tar en liten stund.', KLART = 'Nu är bilden klar. Fortsätt när du vill.'
 const INGA: readonly Handelse[] = [], TOMMA: Record<number, Styrning> = {}
 
@@ -117,7 +119,13 @@ export class Gokart implements Upplevelse {
         ljud.klick('kor')
         return this.#stall(val, this.val.dator === true, forlopp)
       },
-      paus: () => { ljud.paus(true); rorelse.skuggor = false },
+      paus: () => {
+        ljud.paus(true)
+        rorelse.skuggor = false
+        if (!this.#natt) return
+        this.#natt.vila()
+        ljud.smallar(tabla, 0) // på en telefon kommer inga fler bilder som kan sänka det
+      },
       fortsatt: () => { this.#vakna(); ljud.paus(false) },
       tillMenyn: () => this.#visaMeny(),
       avsluta: () => {
@@ -398,7 +406,7 @@ export class Gokart implements Upplevelse {
       else if (e.typ === 'gnista') this.#styrdon.skaka(0.12 * e.niva, 60)
     }
     visaMatare(l, h, dt)
-    if (l.fas !== 'slut') return
+    if (l.fas !== 'slut' || (this.#natt && jag.mal !== null && l.tid - jag.mal < SALUT)) return
     visaResultat(l)
     ljud.tyst()
     ljud.paus(true)
