@@ -49,7 +49,8 @@ export function skapaLjus(ctx: Sammanhang, scen: Scene, r: WebGPURenderer): Ljus
     const nya = [a.skapaStjarnor(ctx.kvalitet), b.skapaFonsterljus(scen)]
     for (const o of nya) { o.visible = natt; grupp.add(o) }
     return nya
-  }))
+  }).catch((e) => { nattens = null; throw e })) // gick filen inte att hämta provas den igen nästa gång
+  const medNatt = (gor: (o: Mesh) => void) => void nattens?.then((nya) => nya.forEach(gor), () => {})
   return {
     grupp,
     sattLage(lage) { nu = lage; himmel.sattLage(lage); satt(lage); ritaOmLampor() },
@@ -59,7 +60,7 @@ export function skapaLjus(ctx: Sammanhang, scen: Scene, r: WebGPURenderer): Ljus
       himmel.sattNyar(pa)
       satt(nu)
       sattMiljo({ midnatt: pa ? 1 : 0 })
-      void nattens?.then((nya) => nya.forEach((o) => { o.visible = pa }))
+      medNatt((o) => { o.visible = pa })
     },
     uppdatera(_dt, _tid, kamera: Camera) {
       skuggor.uppdatera(kamera)
@@ -67,6 +68,6 @@ export function skapaLjus(ctx: Sammanhang, scen: Scene, r: WebGPURenderer): Ljus
     },
     ritaOmSkuggor(genast) { skuggor.ritaOm(genast); ritaOmLampor() },
     skuggaLampor(hus) { if (ctx.kvalitet === 'hog') { lampor = skuggaLampor(hus); ritaOmLampor() } else skymLampor(hus) },
-    kasta() { skuggor.kasta(); himmel.kasta(); sol.dispose(); void nattens?.then((nya) => nya.forEach((o) => { o.geometry.dispose(); (o.material as Material).dispose() })) }
+    kasta() { skuggor.kasta(); himmel.kasta(); sol.dispose(); medNatt((o) => { o.geometry.dispose(); (o.material as Material).dispose() }) }
   }
 }

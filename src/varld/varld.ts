@@ -232,7 +232,7 @@ export class Varld {
     if (!galler()) return
     this.tider.filer = Math.round(performance.now() - t)
     del.filer = 1
-    if (this.nyar) await ljus.forberedNyar?.() // letar upp fönstren i husen, så de måste stå här
+    if (this.nyar) try { await ljus.forberedNyar?.() } catch (e) { this.#notera('ljus', e) } // letar upp fönstren i husen, så de måste stå här
     t = performance.now()
     await this.#varmUpp((a) => { del.shaders = a; vad = a < 0.35 ? 'Tänder ljuset' : a < 0.7 ? 'Målar fasaden' : 'Putsar bilarna'; visa() })
     if (!galler()) return
