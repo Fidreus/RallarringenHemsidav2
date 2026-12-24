@@ -51,7 +51,8 @@ export class Skenytor {
     this.i.push(bas, bas + 1, bas + 2, bas, bas + 2, bas + 3)
   }
 
-  mesh() {
+  /** ljus = lampornas ljus på vit snö i djup natt. Lägre där riktiga ljuskällor redan lyser på samma yta. */
+  mesh(ljus: readonly [number, number, number] = LAMPLJUS) {
     const g = new BufferGeometry()
     g.setAttribute('position', new Float32BufferAttribute(this.p, 3)); g.setAttribute('kort', new Float32BufferAttribute(this.k, 3)); g.setAttribute('sken', new Float32BufferAttribute(this.s, 4)); g.setAttribute('normal', new Float32BufferAttribute(this.r, 3))
     g.setIndex(this.i); g.computeBoundingSphere()
@@ -61,7 +62,7 @@ export class Skenytor {
     const ut = attribute('normal', 'vec3'), mot = modelWorldMatrix.mul(vec4(ut, 0)).xyz.dot(cameraPosition.sub(w.xyz).normalize()), syns = varying(mix(float(1), smoothstep(0.1, 0.75, mot), ut.dot(ut)))
     m.vertexNode = cameraProjectionMatrix.mul(vec4(vy.xyz.mul(float(1).sub(k.z.div(max(vy.xyz.length(), 0.3)).min(0.7))).add(vec3(k.xy, 0)), 1))
     const r2 = s.zw.dot(s.zw), kant = float(1).sub(r2).max(0)
-    m.colorNode = lampandel(VARMT, LAMPLJUS).mul(s.x.mul(kant.mul(kant)).div(r2.mul(9).add(1))).mul(syns).mul(uNatt)
+    m.colorNode = lampandel(VARMT, ljus).mul(s.x.mul(kant.mul(kant)).div(r2.mul(9).add(1))).mul(syns).mul(uNatt)
     m.opacityNode = s.y.mul(uNatt)
     const mesh = new Mesh(g, m)
     mesh.renderOrder = 2

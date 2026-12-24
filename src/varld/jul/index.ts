@@ -154,7 +154,7 @@ export async function skapaJul(ctx: Sammanhang): Promise<Del> {
 
   await paus()
   // Allt ovan står plant (se GRANPLATS i mark/hojd.ts). Bara skenet på snön når ut dit marken lutar.
-  const skenet = sken.mesh()
+  const skenet = sken.mesh([0.048, 0.032, 0.0165]) // l1 och l2 nedan lyser på samma snö
   lyft(new Group().add(skenet), niva, { lutning: false })
   const lamplista = [...nara, ...fjarran, ...bort]
   g.add(...skapaLampor({ nara, fjarran, bort: bort.filter((l) => l.l) }, rnd, ctx.kvalitet), skenet)
