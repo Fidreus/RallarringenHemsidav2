@@ -2,6 +2,7 @@
 // node verktyg/spelfoto.mjs <mapp> "kvalitet=lag&lage=dag" 640x360 [val] <ögonblick>[:<bilder>] ...
 //   val: fro=5 forare=rav spel=lopp|tid|fri svar=lugn|lagom|vild max=120 (sekunder) kol=3 (karta.png) rutor=0 (utan mätare) pek=1 (som en telefon, med pekskärm)
 //   ögonblick: se V nedan, eller t12.5 (sekunder efter startskottet). De tas i den ordning de händer. meny, paus och resultat visar rutorna.
+//             m2.5 = sekunder efter att spelaren gått i mål. lage=nyar ger nattloppet, med tablåns fyrverkerier i takt med loppet
 //   bilder = hur många som ritas innan fotot tas: 2 räcker på lag och mellan, hög behöver ungefär 8 för sin utjämning
 // Alla bilder läggs också ihop på en karta, <mapp>/karta.png.
 // node verktyg/spelfoto.mjs --prov ["kvalitet=lag"]   provar bildtakter, paus, byte av årstid, läckor, att livet på gatan får besked och att gatan är som förut efteråt
@@ -26,10 +27,12 @@ const slapp = await taLas()
 /** I sidan: laddar spelet, visar rutorna om sidan inte gör det själv, och lägger allt som behövs i window.S. */
 async function ladda(val) {
   const v = window.__varld, till = (f) => import(/* @vite-ignore */ f), text = async (f) => (await fetch(f)).text()
-  const [{ Gokart }, lager, { STEG }] = await Promise.all([till('/src/spel/gokart/index.ts'), till('/src/spel/gokart/lager.ts'), till('/src/spel/gokart/typer.ts')])
-  const S = (window.S = { v, lager, STEG, Gokart, spel: lager.spel, las: lager.lasSpel, vanta: async (f, sek = 200) => { for (let i = 0; i < sek * 20; i++) { if (f()) return true; await new Promise((r) => setTimeout(r, 50)) } throw new Error('Väntade för länge på ' + f) } })
+  const [{ Gokart }, lager, { STEG }, { tabla }] = await Promise.all([till('/src/spel/gokart/index.ts'), till('/src/spel/gokart/lager.ts'), till('/src/spel/gokart/typer.ts'), till('/src/varld/nyar/tabla.ts')])
+  const S = (window.S = { v, lager, STEG, Gokart, tabla, spel: lager.spel, las: lager.lasSpel, vanta: async (f, sek = 200) => { for (let i = 0; i < sek * 20; i++) { if (f()) return true; await new Promise((r) => setTimeout(r, 50)) } throw new Error('Väntade för länge på ' + f) } })
+  // Ett steg utan bild. Världen stegar tablån själv när den ritar (v.steg), men här står den stilla
+  S.tick = () => { if (v.nyar) tabla.stega(1 / 60); S.g.uppdatera(1 / 60) }
   S.oppna = async (o = {}) => {
-    S.spel.oppna(v.lage)
+    S.spel.oppna(v.lage, v.nyar)
     S.g = new Gokart({ lamna: () => v.sattUpplevelse(null), ...o })
     v.sattUpplevelse(S.g)
     // Sidan hämtar rutorna själv, men den stund det tar är olika. Två uppsättningar rutor ovanpå varandra ger konstiga bilder
@@ -94,9 +97,9 @@ try {
       await s.waitForTimeout(3000)
       // Skeletten räknas om en gång per bildruta, så utan en ny ritas kartarna kvar där de var
       await s.evaluate('S.v.stopp(); new Promise(requestAnimationFrame)')
-      await s.evaluate('for (let i = 0; i < 240; i++) S.g.uppdatera(1 / 60); S.v.steg(1 / 60); S.v.steg(1 / 60)')
+      await s.evaluate('for (let i = 0; i < 240; i++) S.tick(); S.v.steg(1 / 60); S.v.steg(1 / 60)')
       await ta('meny')
-      await s.evaluate('for (let i = 0; i < 600; i++) S.g.uppdatera(1 / 60); S.v.steg(1 / 60); S.v.steg(1 / 60)')
+      await s.evaluate('for (let i = 0; i < 600; i++) S.tick(); S.v.steg(1 / 60); S.v.steg(1 / 60)')
       await ta('meny2')
       await s.evaluate('S.v.start()')
     }
@@ -110,8 +113,8 @@ try {
         let h = []
         const vanlig = l.handelser
         l.handelser = () => (h = [...vanlig.call(l)])
-        try { S.g.uppdatera(1 / 60) } finally { l.handelser = vanlig }
-        for (const n of namn) if (/^t[\d.]+$/.test(n) ? l.tid >= Number(n.slice(1)) : W[n]?.(l, k, h)) return n
+        try { S.tick() } finally { l.handelser = vanlig }
+        for (const n of namn) if (/^t[\d.]+$/.test(n) ? l.tid >= Number(n.slice(1)) : /^m[\d.]+$/.test(n) ? k.mal !== null && l.tid - k.mal >= Number(n.slice(1)) : W[n]?.(l, k, h)) return n
       }
       return null
     }, { namn, V, max })
@@ -123,14 +126,14 @@ try {
       if (!n) break
       const i = await s.evaluate(({ n, bilder }) => {
         const S = window.S, l = S.g.lopp, k = l.karts[0], t = performance.now()
-        if (/bakat|spoke/.test(n)) { S.g.bakat = true; for (let i = 0; i < 5; i++) S.g.uppdatera(1 / 60) }
+        if (/bakat|spoke/.test(n)) { S.g.bakat = true; for (let i = 0; i < 5; i++) S.tick() }
         for (let i = 0; i < bilder; i++) S.v.steg(1 / 60)
         S.g.bakat = null
         const i = S.v.info, r = (x) => Math.round(x * 10) / 10
         return { bild: n, t: r(l.tid), s: r(k.s), sida: r(k.sida), plats: k.plats, fart: r(k.fart), ms: Math.round((performance.now() - t) / bilder), trianglar: i.trianglar, anrop: i.anrop, kam: S.v.kamera.position.toArray().map(r), fel: i.fel }
       }, { n, bilder: kvar.get(n) })
       if (n === 'paus') {
-        await s.evaluate('S.spel.paus(); for (let i = 0; i < 90; i++) S.g.uppdatera(1 / 60); S.v.steg(1 / 60); S.v.steg(1 / 60)') // motivet ska hinna glida undan
+        await s.evaluate('S.spel.paus(); for (let i = 0; i < 90; i++) S.tick(); S.v.steg(1 / 60); S.v.steg(1 / 60)') // motivet ska hinna glida undan
         await s.waitForTimeout(1500)
         await stilla()
       }
@@ -141,7 +144,7 @@ try {
     }
     if (kvar.size) console.log(`hände aldrig inom ${val.max} s: ${[...kvar.keys()].join(', ')}`)
     if (lista.some((o) => o.namn === 'resultat')) {
-      const skede = await s.evaluate('(() => { for (let i = 0; i < 60 * 300 && S.las().skede === "kor"; i++) S.g.uppdatera(1 / 60); for (let i = 0; i < 90; i++) S.g.uppdatera(1 / 60); S.v.steg(1 / 60); S.v.steg(1 / 60); return S.las().skede })()')
+      const skede = await s.evaluate('(() => { for (let i = 0; i < 60 * 300 && S.las().skede === "kor"; i++) S.tick(); for (let i = 0; i < 90; i++) S.tick(); S.v.steg(1 / 60); S.v.steg(1 / 60); return S.las().skede })()')
       if (skede !== 'resultat') console.log('FEL loppet tog aldrig slut, skedet är', skede)
       await s.waitForTimeout(3000); await stilla()
       await ta('resultat')
@@ -280,6 +283,40 @@ async function provkor(s) {
   ok(await i('S.las().skede === "meny" && S.las().arstid === S.v.lage && S.g.lopp === null'), `tillbaka i menyn, nu ${await i('S.v.lage')}`)
   await i('S.starta({ lage: "lopp" })')
   ok(await i('S.g.lopp.val.arstid === S.v.lage'), 'loppet går i den nya årstiden')
+
+  console.log('\nnattlopp på nyår')
+  const natt = () => i('({ skede: S.las().skede, nyar: S.las().nyar, arstid: S.las().arstid, ruta: !!document.querySelector(".rr[data-nyar]"), ljus: !!S.v.scen.getObjectByName("nattljus"), malet: S.tabla.igang.filter((q) => q.nr && q.fran === "malet").length })')
+  const hamtad = () => i('performance.getEntriesByType("resource").some((r) => /gokart\\/bild\\/natt\\.ts/.test(r.name))')
+  await i('S.v.sattLage("jul", false)'); await i('S.vanta(() => S.g.bakom && S.las().arstid === "jul" && !S.las().nyar)')
+  const j = await natt()
+  ok(!j.ljus && !j.ruta && (/lage=nyar/.test(grund) || !(await hamtad())), 'i jul finns inget av nattloppet, och det har inte ens hämtats')
+  await i('S.v.sattLage("jul", true)'); await i('S.vanta(() => S.g.bakom && S.las().nyar)')
+  const ny = await natt()
+  ok(ny.skede === 'meny' && ny.arstid === 'jul' && ny.ljus && (ny.ruta || !val.rutor), 'från jul till nyår: tillbaka i menyn, med ljuset längs banan')
+  const salut = await i(async () => {
+    const { S } = window, t = S.tabla, egen = Object.hasOwn(t, 'salut'), f = t.salut, ut = { saluter: [] }
+    t.salut = function (x, z, kraft, ...a) { ut.saluter.push(kraft); return f.call(this, x, z, kraft, ...a) }
+    await S.starta({ lage: 'lopp' })
+    S.v.stopp()
+    const l = S.g.lopp
+    for (let j = 0; j < 60 * 300 && l.karts[0].mal === null; j++) S.tick()
+    ut.plats = l.karts[0].plats
+    for (let j = 0; j < 60 * 2; j++) S.tick()
+    ut.malet = t.igang.filter((q) => q.nr && q.fran === 'malet').length
+    S.v.steg(1 / 60)
+    S.v.start()
+    S.spel.tillMenyn(); await S.vanta(() => S.g.bakom)
+    S.v.stopp()
+    for (let j = 0; j < 60 * 12; j++) S.tick()
+    ut.efter = t.igang.filter((q) => q.nr && q.fran === 'malet').length
+    S.v.start()
+    if (egen) t.salut = f; else delete t.salut
+    return ut
+  })
+  ok(salut.saluter.length === (salut.plats === 1 ? 1 : 2) && salut.malet > 0 && !salut.efter, `en salut för plats ${salut.plats}${salut.plats === 1 ? '' : ' och en liten för ledaren'} (${salut.saluter}), och tyst när man har lämnat loppet`)
+  await i('S.v.sattLage("jul", false)'); await i('S.vanta(() => S.g.bakom && !S.las().nyar)')
+  const jo = await natt()
+  ok(jo.skede === 'meny' && !jo.ljus && !jo.ruta, 'och tillbaka till jul utan att något ligger kvar')
   await stang()
 
   console.log('\nmed tangenterna')

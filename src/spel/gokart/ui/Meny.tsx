@@ -36,11 +36,11 @@ function hittills({ lage, svarighet }: Val, r: Arsrekord) {
 }
 
 export function Meny() {
-  const { val, arstid, fel } = useSpel(), r = useSpel((s) => s.rekord[s.arstid])
+  const { val, arstid, nyar, fel } = useSpel(), r = useSpel((s) => s.rekord[s.arstid])
   const [ruta, sattRuta] = useState<'hjalp' | 'topp' | 'fran-topp' | null>(null)
   if (ruta === 'hjalp') return <Hjalpark stang={() => sattRuta(null)} />
   if (ruta === 'topp') return <Topplista slag={LAGLISTA[val.lage]} stang={() => sattRuta('fran-topp')} />
-  return <Valark {...{ val, arstid, fel, r }} hjalp={() => sattRuta('hjalp')} topp={() => sattRuta('topp')} franTopp={ruta === 'fran-topp'} />
+  return <Valark {...{ val, arstid, nyar, fel, r }} hjalp={() => sattRuta('hjalp')} topp={() => sattRuta('topp')} franTopp={ruta === 'fran-topp'} />
 }
 
 function Hjalpark({ stang }: { stang(): void }) {
@@ -48,7 +48,7 @@ function Hjalpark({ stang }: { stang(): void }) {
   return <section ref={ref} className="rr-ark rr-hjalpark" aria-label="Så kör du"><div className="rr-remsa" /><Knapphjalp klar={stang} /></section>
 }
 
-function Valark({ val, arstid, fel, r, hjalp, topp, franTopp }: { val: Val; arstid: 'dag' | 'jul'; fel: string | null; r: Arsrekord; hjalp(): void; topp(): void; franTopp: boolean }) {
+function Valark({ val, arstid, nyar, fel, r, hjalp, topp, franTopp }: { val: Val; arstid: 'dag' | 'jul'; nyar: boolean; fel: string | null; r: Arsrekord; hjalp(): void; topp(): void; franTopp: boolean }) {
   const ref = useMenystyrning<HTMLFormElement>(spel.avsluta), f = FORARE[val.forare], mitt = egetBasta(val.forare, val, r), mest = egetBasta(val.forare, { ...val, lage: 'lopp' }, r) ?? egetBasta(val.forare, { ...val, lage: 'tid' }, r), ratt = val.hjalpratt && ` ${HJALPOM}`, omLaget = (l: Spellage) => LAGE[l].om + (l === 'fri' ? ` ${GOMDA[arstid]}.` : ''), tavla = <Tavla slag={LAGLISTA[val.lage]} arstid={arstid} />
   // En gång i minuten så länge menyn är uppe: då dyker grannens nya tid upp av sig själv
   useEffect(() => {
@@ -62,7 +62,7 @@ function Valark({ val, arstid, fel, r, hjalp, topp, franTopp }: { val: Val; arst
   return <>
     <form ref={ref} className="rr-ark rr-meny" aria-label="Rallarrallyt" onSubmit={(e) => { e.preventDefault(); spel.starta() }}>
       <div className="rr-topp">
-        <Falt forare={val.forare} arstid={arstid} vanster={<><span>Gokart på gatan</span><b>{arstid === 'jul' ? 'Snö och is' : 'Torr asfalt'}</b></>} hoger={hittills(val, r)}>{tavla}</Falt>
+        <Falt forare={val.forare} arstid={arstid} vanster={<><span>{nyar ? 'Nyår på gatan' : 'Gokart på gatan'}</span><b>{nyar ? 'Nattlopp' : arstid === 'jul' ? 'Snö och is' : 'Torr asfalt'}</b></>} hoger={hittills(val, r)}>{tavla}</Falt>
         <h1 className="rr-titel"><Ordmarke /></h1>
       </div>
       <div className="rr-val">

@@ -6,6 +6,7 @@
  *   kam.skift = 0.4; kam.skjut(dt)                  ett ark täcker vänstra delen: motivet glider åt höger, även i paus
  *   kam.uppdatera(lopp, handelser, dt, alfa)        sätter läge, riktning och bildvinkel
  *   kam.svep(lopp, dt, alfa)                        i menyn: visar loppet som på tv, från luften och framifrån
+ *   kam.himmel = { x, z }                           nyår: rundan efter målgången tittar upp mot fyrverkeriet där
  *
  * Allt räknas i förhållande till karten, så kameran kan svänga mjukt men aldrig bli efter.
  */
@@ -29,7 +30,9 @@ export interface Spelkamera extends Bilddel {
   /** Låter motivet glida mot `skift`. Får den riktiga tiden, eftersom loppets står still i paus. */
   skjut(dt: number): void
   /** Var man hör ifrån, och åt vilket håll höger är. Uppdateras varje bild, ge det till ljudet. */
-  readonly oron: { x: number; z: number; hx: number; hz: number }
+  readonly oron: { x: number; y: number; z: number; hx: number; hz: number }
+  /** Nyår: där saluten smäller. Efter målgången ställer sig kameran lågt bakom karten och ser den mot himlen. null = den vanliga rundan. */
+  himmel: Readonly<{ x: number; z: number }> | null
   /** Hoppar direkt på plats i nästa bild, utan att glida dit. */
   kapa(): void
   svep(lopp: Lopp, dt: number, alfa: number): void
@@ -48,16 +51,17 @@ const LUFT = 0.35 //     så nära en vägg får kameran komma
 /** 2 = för hög att titta över, 1 = kameran lyfter över den, 0 = bryr sig inte. */
 const HOJD: Record<Stolpe['slag'], number> = { trad: 2, bil: 1, buske: 1, annat: 1, lykta: 2, sten: 0, skylt: 1 }
 const GIRMAX = 4.8 //    så fort får kameran vrida sig, radianer per sekund
+const HYLLNING = 13 //   så länge ser den mot saluten på nyår, sekunder
 const ENKLA_STEG = 0.32 // meter mellan proven när vägen bakåt synas
 
 export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
   const k = val.kamera, stilla = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
   const lugn = () => val.lugn ?? stilla?.matches ?? false
-  const oron = { x: 0, z: 0, hx: 1, hz: 0 }, T0 = val.inflygning ?? 5.5, fov0 = k.fov
+  const oron = { x: 0, y: 1.4, z: 0, hx: 1, hz: 0 }, T0 = val.inflygning ?? 5.5, fov0 = k.fov
   let spelare = val.spelare ?? 0, bakat = false, ny = true
   // Det som glider: blickens och kamerans riktning, avstånd, höjd, bildvinkel
   let gir = 0, glid = 0, blick = 0, lyft = 0, avst = 3.4, hojd = 1.5, fov = 60, ky = 0, drag = 0, skak = 0, dopp = 0, doppfart = 0, lut = 0, klocka = 0, kraft = 0, stot = 0, skym = 0, rundskym = 0
-  let forraX = 0, forraZ = 0, flygtid = 0, malvinkel = 0, rundavst = 3, rundfart = 0, imal = 0, vagS = 0, svepvikt = 0, klippt = 0, framifran = false, skift = 0, skiftat = 0
+  let forraX = 0, forraZ = 0, flygtid = 0, malvinkel = 0, rundavst = 3, rundfart = 0, imal = 0, vagS = 0, svepvikt = 0, klippt = 0, framifran = false, skift = 0, skiftat = 0, himmel: Spelkamera['himmel'] = null, uppat = 0
   // Färdig ställning: läge och punkt att titta på. Två stycken, så att den ena kan tona över i den andra.
   const jakt = { x: 0, y: 0, z: 0, mx: 0, my: 0, mz: 0, fov: 60, lut: 0 }, flyg = { ...jakt }
   const p1 = { x: 0, y: 0, z: 0, rikt: 0 }
@@ -72,7 +76,7 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
     if (Math.abs(k.fov - v) > 0.01) { k.fov = v; k.updateProjectionMatrix() }
     k.updateMatrixWorld()
     const e = k.matrixWorld.elements
-    oron.x = k.position.x; oron.z = k.position.z; oron.hx = e[0]; oron.hz = e[2]
+    oron.x = k.position.x; oron.y = k.position.y; oron.z = k.position.z; oron.hx = e[0]; oron.hz = e[2]
   }
 
   /** Avståndet till det närmaste som skymmer i en punkt, minus dess marginal. Under 0 = för nära. `slut` = kamerans egen plats, `over` = kameran är så högt att den ser över bilar och buskar. */
@@ -220,8 +224,9 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
   /**
    * Rundan efter målgången. Börjar där jakten slutade, svänger ut mot sidan och går sedan sakta runt. Mellan häckarna får den inte plats
    * vid sidan: då håller den sig snett bakom eller framför tills gatan öppnar sig, i stället för att hamna rakt ovanpå karten.
+   * `upp` = på nyår, när saluten är slut: samma runda men med himlen i bild, för det smäller på runt om.
    */
-  function runda(lopp: Lopp, c: Kart, dt: number, alfa: number) {
+  function runda(lopp: Lopp, c: Kart, dt: number, alfa: number, upp = 0) {
     const bak = (1 - alfa) * STEG, x = c.x - c.vx * bak, z = c.z - c.vz * bak, st = staende()
     if (!imal) { malvinkel = gir; rundavst = avst; rundskym = skym; rundfart = 0 }
     imal += dt
@@ -235,12 +240,33 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
     rundavst = Math.min(plats, rundavst + (mal - rundavst) * narma(mal < rundavst ? 5 : 1.4, dt))
     rundskym += (skymd(lopp, c, x, z, dx, dz, rundavst, bak, 1.35 + 0.5 * st) - rundskym) * narma(2.6, dt)
     const f = flyg, trangt = 1 - klamp(rundavst / langst)
-    f.x = x + dx * rundavst; f.z = z + dz * rundavst; f.y = Math.max(lopp.bana.hojd(f.x, f.z) + 0.5, ky + 1.35 + 0.5 * st + Math.max(trangt, rundskym))
-    f.mx = x; f.mz = z; f.my = ky + 0.82; f.fov = 47 + 14 * st; f.lut = 0
+    f.x = x + dx * rundavst; f.z = z + dz * rundavst; f.y = Math.max(lopp.bana.hojd(f.x, f.z) + 0.5, ky + blanda(1.35 + 0.5 * st, 1.1 + 0.4 * st, upp) + Math.max(trangt * (1 - 0.4 * upp), rundskym))
+    f.mx = x; f.mz = z; f.my = blanda(ky + 0.82, f.y + rundavst * Math.tan(0.23 + 0.06 * st), upp); f.fov = blanda(47 + 14 * st, 66 + 9 * st, upp); f.lut = 0
+  }
+
+  /**
+   * På nyår: karten lågt i bild och saluten över den. Kameran går inte runt, utan vaggar sakta bakom ryggen på den som jublar. Den som
+   * har en smal bild (stående telefon, eller ett ark till vänster) får se lite högre upp, där smällarna är.
+   */
+  function hyllning(lopp: Lopp, c: Kart, h: { x: number; z: number }, dt: number, alfa: number) {
+    const bak = (1 - alfa) * STEG, x = c.x - c.vx * bak, z = c.z - c.vz * bak, st = staende(), still = lugn(), f = flyg
+    if (!imal) { malvinkel = gir; rundavst = avst; rundskym = skym; uppat = rundfart = 0 }
+    imal += dt
+    const vill = Math.atan2(x - h.x, z - h.z) + (still ? 0 : 0.34 * Math.sin(imal * 0.42)), langst = 4.5 + 1.3 * st
+    malvinkel = still ? vill : malvinkel + klamp(vinkel(vill - malvinkel), -0.55 * dt, 0.55 * dt)
+    const dx = Math.sin(malvinkel), dz = Math.cos(malvinkel), plats = fritt(lopp.bana, x, z, dx, dz, langst, false)
+    rundavst = Math.min(plats, rundavst + (plats - rundavst) * narma(1.6, dt))
+    rundskym += (skymd(lopp, c, x, z, dx, dz, rundavst, bak, 1.1 + 0.4 * st) - rundskym) * narma(2.6, dt)
+    uppat = still ? 1 : mjuk(imal / 2.2)
+    f.x = x + dx * rundavst; f.z = z + dz * rundavst
+    f.y = Math.max(lopp.bana.hojd(f.x, f.z) + 0.5, ky + 1.1 + 0.4 * st + Math.max(0.6 * (1 - klamp(rundavst / langst)), rundskym))
+    f.mx = x; f.mz = z; f.fov = blanda(52, 66, uppat) + 9 * st; f.lut = 0
+    f.my = f.y + rundavst * Math.tan(blanda(-0.06, 0.23 + 0.06 * st, uppat))
   }
 
   return {
     oron,
+    get himmel() { return himmel }, set himmel(v) { himmel = v },
     get spelare() { return spelare }, set spelare(v) { if (v !== spelare) ny = true; spelare = v },
     get bakat() { return bakat }, set bakat(v) { bakat = v },
     get skift() { return skift }, set skift(v) { skift = v },
@@ -256,7 +282,8 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
       if (flyger && !flygtid) ny = true
       folj(lopp, c, handelser, dt, alfa)
       if (c.mal !== null) {
-        runda(lopp, c, dt, alfa)
+        if (himmel && (imal < HYLLNING || lugn())) hyllning(lopp, c, himmel, dt, alfa)
+        else runda(lopp, c, dt, alfa, himmel ? 1 : 0)
         return satt(jakt, flyg, lugn() ? 1 : mjuk(imal / 1.8))
       }
       imal = 0

@@ -32,7 +32,7 @@ export const FORARID = Object.keys(FORARE) as ForarId[]
 /** Startnumret följer föraren: 1 till 6 i samma ordning som i menyn. */
 export const startnummer = (f: ForarId) => FORARID.indexOf(f) + 1
 /** Var saker sitter på karten, i kartens egna mått. */
-export const FASTEN = { avgas: { x: 0.3, y: 0.36, z: 0.95 }, bakhjul: { x: 0.495, z: 0.55 }, framhjul: { x: 0.487, z: -0.55 }, lampor: { x: 0.285, y: 0.135, z: -0.89 }, huvud: 1.3, kopp: 1.72 }
+export const FASTEN = { avgas: { x: 0.3, y: 0.36, z: 0.95 }, bakhjul: { x: 0.495, z: 0.55 }, framhjul: { x: 0.487, z: -0.55 }, lampor: { x: 0.285, y: 0.135, z: -0.89 }, baklyktor: { x: 0.343, y: 0.165, z: 0.89 }, huvud: 1.3, kopp: 1.72 }
 
 export interface KartVal {
   /** Vilken kart spelaren kör. På mellannivån får den fler trianglar än de andra. */
@@ -170,7 +170,7 @@ function spokmaterial() {
 }
 
 /** Remsan under karten: kontaktskugga, och på natten skenet från lamporna. Allt förmultiplicerat, så att ljus och skugga ryms i ett ritanrop. */
-function markmaterial(lag: boolean) {
+function markmaterial(lag: boolean, nyar: boolean) {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })
   const l = T.uniform(new Vector4()).onObjectUpdate(({ object }: { object: Object3D }) => object.userData.mark), s = sken() // l: skuggans styrka, solens skugga i sidled och längs, höjd över marken
   const q = T.attribute('lokal', 'vec2'), lada = (p: Nod, hx: number, hz: number, mjuk: Nod | number) => T.smoothstep(mjuk, 0, T.length(T.max(T.abs(p).sub(T.vec2(hx, hz)), 0)))
@@ -184,10 +184,10 @@ function markmaterial(lag: boolean) {
     // På lägsta nivån ritas solens skuggkarta sällan om, så där får remsan stå för hela skuggan
     if (lag) skugga = T.max(skugga, T.max(lada(q.sub(l.yz.mul(0.45)), 0.42, 0.62, 0.22), lada(q.sub(l.yz.mul(0.95)), 0.16, 0.16, 0.2)).mul(0.66).mul(T.float(1).sub(uNatt)))
     const fram = q.y.negate().sub(0.86).toVar(), stral = (x: number) => { const t = q.x.sub(x).div(fram.max(0).mul(0.25).add(0.12)); return T.exp(t.mul(t).mul(-1.7)) }
-    const ljus = stral(0.285).add(stral(-0.285)).mul(T.smoothstep(0, 0.55, fram)).mul(T.exp(fram.max(0).mul(-0.36))).mul(T.smoothstep(7.4, 4.0, fram)).mul(uNatt)
+    const ljus = stral(0.285).add(stral(-0.285)).mul(T.smoothstep(0, 0.55, fram)).mul(nyar ? T.exp(fram.max(0).mul(-0.36)).add(T.exp(fram.max(0).mul(-0.1)).mul(lag ? 0.42 : 0.27)).mul(T.smoothstep(16.4, 8.0, fram)) : T.exp(fram.max(0).mul(-0.36)).mul(T.smoothstep(7.4, 4.0, fram))).mul(uNatt)
     const b = q.sub(T.vec2(0, 1.15)), bak = T.exp(b.mul(b).dot(T.vec2(3.2, 5.5)).negate()).mul(T.smoothstep(0.8, 1.0, q.y)).mul(uNatt.mul(0.045).add(s.x.mul(T.mix(0.05, 0.10, uNatt))))
     const sno = uSno.mul(0.6).add(0.4)
-    return T.vec4(T.vec3(1, 0.80, 0.52).mul(ljus).mul(sno).mul(0.36).add(T.vec3(1, 0.05, 0.03).mul(bak)), skugga.mul(l.x))
+    return T.vec4(T.vec3(1, 0.80, 0.52).mul(ljus).mul(sno).mul(nyar && !lag ? 0.3 : 0.36).add(T.vec3(1, 0.05, 0.03).mul(bak)), skugga.mul(l.x))
   })()
   m.blending = CustomBlending
   m.blendSrc = OneFactor
@@ -440,16 +440,18 @@ class Figur {
 
 /** Tvärsnitt längs kartens längdaxel: [z, halv bredd]. De första räcker till skuggan, resten är strålkastarnas sken. */
 const SNITT: [number, number][] = [[2.1, 1.35], [1.0, 1.35], [0, 1.35], [-1.05, 1.35], [-1.9, 1.4], [-3.1, 1.6], [-4.8, 2.0], [-6.5, 2.4], [-8.2, 2.8]]
+/** I nattloppet når skenet dubbelt så långt. */
+const SNITT_NYAR: typeof SNITT = [...SNITT, [-10.4, 3.3], [-13.4, 4.0], [-17.4, 4.9]]
 const TVARS = [-1, 0, 1]
 
 class Markremsa {
   readonly mesh: Mesh
   private g = new BufferGeometry()
   private p: Float32Array
-  constructor(m: Material, readonly mark: Vector4, sken: Vector4) {
-    const n = SNITT.length * 3, lokal = new Float32Array(n * 2), index: number[] = []
+  constructor(m: Material, readonly mark: Vector4, sken: Vector4, private snitt: typeof SNITT) {
+    const n = snitt.length * 3, lokal = new Float32Array(n * 2), index: number[] = []
     this.p = new Float32Array(n * 3)
-    SNITT.forEach(([z, b], i) => TVARS.forEach((s, j) => { lokal.set([s * b, z], (i * 3 + j) * 2); if (i && j) { const a = i * 3 + j; index.push(a - 4, a - 1, a - 3, a - 3, a - 1, a) } }))
+    snitt.forEach(([z, b], i) => TVARS.forEach((s, j) => { lokal.set([s * b, z], (i * 3 + j) * 2); if (i && j) { const a = i * 3 + j; index.push(a - 4, a - 1, a - 3, a - 3, a - 1, a) } }))
     const pos = new BufferAttribute(this.p, 3)
     this.g.setAttribute('position', pos)
     this.g.setAttribute('lokal', new BufferAttribute(lokal, 2))
@@ -458,14 +460,14 @@ class Markremsa {
     this.mesh.name = 'skugga och sken'
     this.mesh.renderOrder = 2
     this.mesh.userData = { mark, sken }
-    this.g.boundingSphere = new Sphere(new Vector3(0, 0, -3), 6.2)
+    this.g.boundingSphere = new Sphere(new Vector3(0, 0, -3), snitt === SNITT ? 6.2 : 16)
   }
   stall(o: Object3D, bana: Bana | null, y: number, tand: boolean) {
-    const { p, mesh } = this, c = cos(o.rotation.y), s = sin(o.rotation.y), x0 = o.position.x, z0 = o.position.z, n = tand ? SNITT.length : 4, lyft = 0.016 + uSno.value * 0.045
+    const { p, mesh, snitt } = this, c = cos(o.rotation.y), s = sin(o.rotation.y), x0 = o.position.x, z0 = o.position.z, n = tand ? snitt.length : 4, lyft = 0.016 + uSno.value * 0.045
     mesh.position.set(x0, 0, z0)
     this.g.boundingSphere!.center.set(s * -3, y, c * -3)
     for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) {
-      const lx = TVARS[j] * SNITT[i][1], lz = SNITT[i][0], x = lx * c + lz * s, z = -lx * s + lz * c, k = (i * 3 + j) * 3
+      const lx = TVARS[j] * snitt[i][1], lz = snitt[i][0], x = lx * c + lz * s, z = -lx * s + lz * c, k = (i * 3 + j) * 3
       p[k] = x; p[k + 1] = (bana ? bana.hojd(x0 + x, z0 + z) + snodjup(x0 + x, z0 + z) : 0) + lyft; p[k + 2] = z
     }
     this.g.getAttribute('position').needsUpdate = true
@@ -486,13 +488,13 @@ export async function skapaKarts(forare: ForarId[], ctx: Sammanhang, val: KartVa
   const lag = ctx.kvalitet === 'lag', spelare = val.spelare ?? 0, blandat = ctx.kvalitet === 'mellan' && forare.length > 1
   const [grov, fin] = await Promise.all([lag || blandat ? hamta('lag') : null, lag ? null : hamta('hog')])
   const modell = (i: number) => (lag || (blandat && i !== spelare) ? grov : fin)!
-  const grupp = new Group(), mat = kartmaterial(), markmat = markmaterial(lag), vit = new Color('#f3ece0'), falu = new Color('#a3231b')
+  const grupp = new Group(), mat = kartmaterial(), markmat = markmaterial(lag, !!ctx.nyar), vit = new Color('#f3ece0'), falu = new Color('#a3231b')
   grupp.name = 'gokartar'
   let lage = ctx.lage, spoke: Figur | null = null, spokmat: ReturnType<typeof spokmaterial> | null = null, spokkart: Kart | null = null, forraTid = -1e9, spoktid = 0
   const sol = solriktning(SOL.dag.azimut, SOL.dag.hojd), solut = min(2.2, 1 / max(0.3, Math.tan(Math.asin(sol.y)))), solL = Math.hypot(sol.x, sol.z) || 1
 
   const figurer = forare.map((f, i) => {
-    const fig = new Figur(f, modell(i), mat, null, i + 1), remsa = new Markremsa(markmat, fig.mark, fig.sken)
+    const fig = new Figur(f, modell(i), mat, null, i + 1), remsa = new Markremsa(markmat, fig.mark, fig.sken, ctx.nyar ? SNITT_NYAR : SNITT)
     fig.mesh.castShadow = !lag // den stora skuggkartan ritas sällan om, då skulle skuggan ligga kvar på vägen
     fig.mesh.receiveShadow = true
     fig.sattJul(lage === 'jul')

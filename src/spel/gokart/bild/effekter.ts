@@ -10,7 +10,7 @@ import {
 } from 'three/webgpu'
 import * as TSL from 'three/tsl'
 import { SOL } from '../../../varld/ljus'
-import { uNatt, uVind } from '../../../varld/miljo'
+import { uMidnatt, uNatt, uVind } from '../../../varld/miljo'
 import { solriktning } from '../../../varld/plats'
 import { slump } from '../../../varld/slump'
 import type { Kvalitet, Lage } from '../../../varld/typer'
@@ -152,8 +152,8 @@ const punkt = (d: Nod): Nod => d.mul(2).div(T.cameraProjectionMatrix.mul(T.vec4(
 /** Förkortad väg med luftmotstånd k efter tiden t. */
 const bana = (v: Nod, k: Nod, t: Nod): Nod => v.mul(T.float(1).sub(k.mul(t).negate().exp()).div(k))
 
-/** Himmelsljus och solljus på det som svävar. */
-const HIMMEL: Nod = T.mix(T.vec3(0.42, 0.47, 0.54), T.vec3(0.25, 0.32, 0.5), uNatt)
+/** Himmelsljus och solljus på det som svävar. I nattloppet är det bara kartarnas lyktor som når det. */
+const HIMMEL: Nod = T.mix(T.mix(T.vec3(0.42, 0.47, 0.54), T.vec3(0.25, 0.32, 0.5), uNatt), T.vec3(0.105, 0.1, 0.105), uMidnatt)
 const SOLSKEN: Nod = T.mix(T.vec3(0.95, 0.86, 0.72), T.vec3(0.05, 0.035, 0.03), uNatt)
 
 /** Färdigt gångrat med täckningen. Täckning 0 lägger ljus till det som finns bakom, täckning 1 skymmer det. */

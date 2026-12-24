@@ -230,7 +230,7 @@ export function oppnaSpel() {
   const v = varld, nr = omgang
   if (!v || las().fas !== 'klar' || useSpel.getState().oppet) return
   satt({ spelfel: false })
-  spel.oppna(las().lage)
+  spel.oppna(las().lage, las().nyar)
   spara()
   import('../spel/gokart').then(({ Gokart }) => {
     if (nr !== omgang) return

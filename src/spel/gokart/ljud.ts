@@ -7,11 +7,14 @@
  *   ljud.oron = kamera.oron                    var man hör ifrån
  *   ljud.gas = styrning.gas                    varje bild. Utelämnad gissas gasen ur farten
  *   ljud.uppdatera(lopp, handelser, dt, alfa)  varje bild medan loppet kör
+ *   ljud.smallar(tabla, 1)                     på nyår, varje bild: fyrverkerierna runt om
  *   ljud.paus(true)  ljud.pa = false  ljud.kasta()
  *
  * Det som låter hela tiden (motorer, däck, vind) är noder som lever hela loppet och styrs med mjuka övergångar.
  * Det som låter en gång (smällar, plingar) byggs av korta toner och brus som städar efter sig själva.
  */
+import type { Nyarsljud } from '../../varld/nyar/ljud'
+import type { Tabla } from '../../varld/nyar/tabla'
 import { slump } from '../../varld/slump'
 import type { Lage } from '../../varld/typer'
 import { STEG, TOPPFART, type Bilddel, type Foremal, type ForarId, type Handelse, type Kart, type Lopp, type SakId } from './typer'
@@ -37,7 +40,7 @@ export interface Speljud extends Bilddel {
   pa: boolean
   musik: boolean
   styrka: number
-  oron: { x: number; z: number; hx: number; hz: number } | null
+  oron: { x: number; y?: number; z: number; hx: number; hz: number } | null
   gas: number | null
   /** Slår på eller av slingan i menyn. Den tonar mjukt. */
   meny(pa: boolean): void
@@ -47,6 +50,8 @@ export interface Speljud extends Bilddel {
   klick(slag?: 'val' | 'kor' | 'tillbaka'): void
   /** Tystar det som låter hela tiden, när ett lopp rivs. */
   tyst(): void
+  /** Nyår: smällarna i tablån, med samma knapp som resten av ljudet. `niva` = hur mycket de hörs just nu, 0 till 1. Går vid sidan om `paus`: de ska höras i resultatet. */
+  smallar(t: Tabla, niva: number): void
 }
 
 const klamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
@@ -59,6 +64,7 @@ const ROST: Record<ForarId, readonly [ton: number, ra: number]> = { rav: [1, 1],
 const MOTORER = 4 //    högst så många hörs samtidigt, spelarens egen inräknad
 const HORS = 34 //      meter. Längre bort är de andra tysta
 const SAMTIDIGA = 40 // korta toner som mest. Fler än så blir bara grötigt
+const SMALLAR = 0.5 // fyrverkerierna på nyår: under den egna motorn
 const BAKGRUND = 0.7 // motorer, däck och vind mot allt annat. Det som händer ska höras genom det som bara låter
 
 // Byggstenar ------------------------------------------------------------------------------------------
@@ -219,6 +225,8 @@ export function skapaLjud(val: LjudVal): Speljud {
   let motorer: Motor[] = [], matta!: { skrik: Matta; skrik2: Matta; kras: Matta; rull: Matta; vind: Matta }, laddton!: Bordun, tjut!: Bordun, klippton!: Bordun
   let fasta: AudioNode[] = [], kallor: AudioScheduledSourceNode[] = [], ljudande = 0
   let slinga: { s: AudioBufferSourceNode; g: GainNode } | null = null, slingor: Partial<Record<Lage, Promise<AudioBuffer>>> = {}
+  let nyar: { ljud: Nyarsljud; niva: Reglage; ut: GainNode } | null = null, nyarsklass: Promise<void> | null = null, gorNyar: typeof Nyarsljud | null = null
+  const ora = { x: 0, y: 1.4, z: 0, hx: 1, hz: 0 }
   const senast: Record<Skott, number> = { krock: -9, losdel: -9, landning: -9, gnista: -9, turbo: -9, pip: -9 }
 
   // Grunden --------------------------------------------------------------------------------------------
@@ -669,6 +677,15 @@ export function skapaLjud(val: LjudVal): Speljud {
       else klubba(c, not(76), 0.32, 0, 0.1)
     },
     tyst: tysta,
+    smallar(t, niva) {
+      if (!ctx || kastad) return
+      if (!gorNyar) { nyarsklass ??= import('../../varld/nyar/ljud').then((m) => { gorNyar = m.Nyarsljud }).catch((e) => console.warn('Smällarna gick inte att hämta', e)); return }
+      if (sover()) return
+      if (!nyar) { const g = ctx.createGain(); g.connect(korta); nyar = { ut: g, niva: new Reglage(g.gain, 0), ljud: new gorNyar(ctx as AudioContext, g) } }
+      nyar.niva.till(niva * SMALLAR, nu(), 0.12)
+      if (oron) { ora.x = oron.x; ora.y = oron.y ?? 1.4; ora.z = oron.z; ora.hx = oron.hx; ora.hz = oron.hz }
+      nyar.ljud.stega(t, ora)
+    },
     uppdatera(lopp, handelser, dt) {
       if (!ctx || kastad) return
       if (sover()) { hordes = 0; return }
@@ -699,6 +716,7 @@ export function skapaLjud(val: LjudVal): Speljud {
       clearTimeout(sovtimer)
       document.removeEventListener('visibilitychange', synlig)
       if (!ctx) return
+      if (nyar) { nyar.ljud.tysta(); nyar.ut.disconnect(); nyar = null }
       if (slinga) { slinga.s.stop(); slinga.s.disconnect(); slinga.g.disconnect(); slinga = null }
       for (const m of motorer) m.kasta()
       for (const m of Object.values(matta)) m.kasta()

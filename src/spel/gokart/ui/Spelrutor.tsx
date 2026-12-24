@@ -24,11 +24,11 @@ function Laddar() {
 }
 
 export function Spelrutor() {
-  const skede = useSpel((s) => s.skede), arstid = useSpel((s) => s.arstid), enhet = useSpel((s) => s.enhet), borta = useSpel((s) => s.borta)
+  const skede = useSpel((s) => s.skede), arstid = useSpel((s) => s.arstid), nyar = useSpel((s) => s.nyar), enhet = useSpel((s) => s.enhet), borta = useSpel((s) => s.borta)
   // Har datorns grafik startat om säger sidan själv vad man gör
   if (borta) return null
   return (
-    <div className="rr" data-skede={skede} data-arstid={arstid} data-enhet={enhet}>
+    <div className="rr" data-skede={skede} data-arstid={arstid} data-nyar={nyar || undefined} data-enhet={enhet}>
       {(skede === 'kor' || skede === 'paus') && <Matare />}
       {skede === 'meny' && <Meny />}
       {skede === 'laddar' && <Laddar />}
