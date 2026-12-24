@@ -1,11 +1,13 @@
 // Lampornas ljus på det som redan står i bilden: snön under granen, väggen bakom slingan, bladen runt lamporna i busken.
 import { BufferGeometry, CustomBlending, DstColorFactor, Float32BufferAttribute, Mesh, MeshBasicNodeMaterial, OneMinusSrcAlphaFactor, Vector3, type Node } from 'three/webgpu'
 import { attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, float, max, mix, modelWorldMatrix, positionGeometry, smoothstep, vec3, varying, vec4 } from 'three/tsl'
-import { uNatt } from '../miljo'
+import { lampandel, uNatt } from '../miljo'
 import { v3 } from './bygge'
 
 /** Lampljusets färg delad med skymningens på snö: så mycket ljusare blir varje kanal när en yta lyses upp. */
 const VARMT = [1, 0.54, 0.17] as const
+/** Lampljuset på vit snö, för djup natt. */
+const LAMPLJUS = [0.082, 0.054, 0.028] as const
 /** Så mycket ljus en lampa med styrka 1 ger på en meters håll, i andel av skymningsljuset. */
 export const LAMPA = 0.105
 /** Skymningsljuset i samma mått som en glödande yta: infall gånger detta kan läggas i emissiveNode. */
@@ -59,7 +61,7 @@ export class Skenytor {
     const ut = attribute('normal', 'vec3'), mot = modelWorldMatrix.mul(vec4(ut, 0)).xyz.dot(cameraPosition.sub(w.xyz).normalize()), syns = varying(mix(float(1), smoothstep(0.1, 0.75, mot), ut.dot(ut)))
     m.vertexNode = cameraProjectionMatrix.mul(vec4(vy.xyz.mul(float(1).sub(k.z.div(max(vy.xyz.length(), 0.3)).min(0.7))).add(vec3(k.xy, 0)), 1))
     const r2 = s.zw.dot(s.zw), kant = float(1).sub(r2).max(0)
-    m.colorNode = vec3(...VARMT).mul(s.x.mul(kant.mul(kant)).div(r2.mul(9).add(1))).mul(syns).mul(uNatt)
+    m.colorNode = lampandel(VARMT, LAMPLJUS).mul(s.x.mul(kant.mul(kant)).div(r2.mul(9).add(1))).mul(syns).mul(uNatt)
     m.opacityNode = s.y.mul(uNatt)
     const mesh = new Mesh(g, m)
     mesh.renderOrder = 2

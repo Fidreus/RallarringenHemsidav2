@@ -42,7 +42,7 @@ export interface LjusBild extends Bildkedja {
 }
 
 export function skapaBild(r: WebGPURenderer, scen: Scene, kamera: Camera, ctx: Sammanhang): LjusBild {
-  if (ctx.kvalitet === 'lag') return { rendera: () => r.render(scen, kamera), kompilera: () => r.compileAsync(scen, kamera), borjaOm() {}, sattLage() {}, kasta() {} }
+  if (ctx.kvalitet === 'lag') return { rendera: () => r.render(scen, kamera), kompilera: () => r.compileAsync(scen, kamera), borjaOm() {}, sattLage() {}, sattNyar() {}, kasta() {} }
   const hog = ctx.kvalitet === 'hog', kasta: (() => void)[] = []
   const uTroskel = uniform(1), uGlod = uniform(0.1), uBild = uniform(0), uAo = uniform(1)
   let bild: V4, ljusbild: V4
@@ -115,10 +115,14 @@ export function skapaBild(r: WebGPURenderer, scen: Scene, kamera: Camera, ctx: S
     return c
   })()
 
+  let natt = !!ctx.nyar, nu = ctx.lage
   const satt = (lage: Lage) => {
+    nu = lage
     uTroskel.value = lage === 'dag' ? 3 : 1.1
     uAo.value = lage === 'dag' ? 0.5 : 0.9
     uGlod.value = lage === 'dag' ? 0.05 : 0.4
+    // I mörkret syns glöden mycket mer. Högre tröskel, så att bara lampor och fyrverkerier glöder och inte snön under dem
+    if (natt && lage === 'jul') { uTroskel.value = 1.6; uGlod.value = 0.25 }
   }
   satt(ctx.lage)
 
@@ -149,6 +153,7 @@ export function skapaBild(r: WebGPURenderer, scen: Scene, kamera: Camera, ctx: S
     },
     borjaOm() { bilder = 0 },
     sattLage(lage) { satt(lage); bilder = 0 },
+    sattNyar(pa) { natt = pa; satt(nu); bilder = 0 },
     kompilera: () => farg.compileAsync(r),
     kasta() { uSkuggbrus.value = 0; kasta.forEach((f) => f()); kedja.dispose() }
   }

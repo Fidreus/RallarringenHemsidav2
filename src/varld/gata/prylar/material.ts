@@ -2,9 +2,9 @@
 import { AdditiveBlending, CanvasTexture, CustomBlending, DstColorFactor, LinearFilter, LinearMipmapLinearFilter, MeshBasicNodeMaterial, MeshStandardNodeMaterial, NoColorSpace, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor } from 'three/webgpu'
 import { T, brus, markTextur, type Nod } from '../../mark/brus'
 import { snomaterial } from '../../mark/sno'
-import { SNOFARG, medSno, snomask, uNatt, uSno } from '../../miljo'
+import { SNOFARG, lampandel, medSno, snomask, uNatt, uSno } from '../../miljo'
 import { textur } from '../../texturer'
-import { LYKTFARG as VARMT, polandel } from '../mark/lyktsken'
+import { LYKTFARG as VARMT, LYKTLJUS, polandel } from '../mark/lyktsken'
 
 /** Skylttexternas rutor i kartan: [u0, v0, u1, v1] och bredd genom höjd. */
 export const TEXT = { gatan: { uv: [0, 0.625, 1, 1] as Uv, b: 5.33 }, tavla: { uv: [0, 0.25, 1, 0.625] as Uv, b: 5.33 }, siffra: (n: number) => ({ uv: [n / 10, 0, (n + 1) / 10, 0.25] as Uv, b: 0.8 }) }
@@ -109,7 +109,7 @@ function pol() {
   m.vertexNode = T.cameraProjectionMatrix.mul(T.vec4(v.xyz.mul(T.float(1).sub(T.min(l.mul(0.1), 1.6).div(l.max(0.2)).min(0.5))), 1))
   // Armaturen lyser brett: jämnt ljus närmast under och ett långt mjukt avtagande utåt
   const r2 = s.xy.dot(s.xy), k = T.float(1).sub(r2).max(0)
-  m.colorNode = T.vec3(...VARMT).mul(k.mul(k).div(r2.mul(3.2).add(1))).mul(s.z).mul(uNatt).mul(andel)
+  m.colorNode = lampandel(VARMT, LYKTLJUS).mul(k.mul(k).div(r2.mul(3.2).add(1))).mul(s.z).mul(uNatt).mul(andel)
   m.opacityNode = T.float(0)
   return m
 }

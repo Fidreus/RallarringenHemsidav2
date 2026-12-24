@@ -3,7 +3,7 @@ import { AdditiveBlending, DataTexture, LinearFilter, LinearMipmapLinearFilter, 
 import * as T from 'three/tsl'
 import { pudrat } from '../hus/material'
 import { kupa, PANNA } from '../hus/pannor'
-import { medSno, SNOFARG, uNatt } from '../miljo'
+import { medSno, nattbild, SNOFARG, uNatt } from '../miljo'
 import { speglingsnod } from '../oppningar/material'
 import { byggPanorama, panoramasteg } from '../oppningar/spegling'
 import { slump } from '../slump'
@@ -175,7 +175,7 @@ function glas(spegel: Nod, fin: boolean) {
   m.normalNode = T.transformNormalToView(T.normalize(N.add(hog.mul(f.b.sub(0.5).mul(0.011))).add(uppat.mul(T.fract(f.b.mul(17)).sub(0.5).mul(0.009))))) as Nod
   const fr = (T.dot(T.normalView, T.positionViewDirection) as Nod).abs().oneMinus().max(0).pow(5).mul(1 - F0).add(F0) as Nod
   m.specularColorNode = T.vec3(spegel.a.oneMinus()) as Nod
-  m.emissiveNode = inne.mul(fr.oneMinus()).add(spegel.rgb.mul(spegel.rgb).mul(spegel.a).mul(fr)) as Nod
+  m.emissiveNode = inne.mul(fr.oneMinus()).add(nattbild(spegel.rgb.mul(spegel.rgb) as never).mul(spegel.a).mul(fr)) as Nod
   return m
 }
 

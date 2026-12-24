@@ -1,13 +1,15 @@
 import { Color, type MeshStandardNodeMaterial, type Node } from 'three/webgpu'
 import {
   color, float, materialColor, materialMetalness, materialRoughness, mix, mx_noise_float,
-  normalWorldGeometry, positionWorld, smoothstep, uniform
+  normalWorldGeometry, positionWorld, smoothstep, uniform, vec3
 } from 'three/tsl'
 
 /** Gemensamma reglage som alla material läser. Ändras bara via `sattMiljo`. */
 export const uSno = uniform(0) //  0 = barmark, 1 = snötäckt
 export const uNatt = uniform(0) // 0 = dag, 1 = skymning/natt (lampor och fönster lyser)
 export const uMidnatt = uniform(0) // 0 = skymning, 1 = djup natt på nyår. uNatt är 1 i båda
+/** Fyrverkeriernas ljus över gatan just nu, i samma mått som allmänljuset nedan. Den som ritar dem sätter det varje bild, svart annars. */
+export const uBlixt = uniform(new Color(0, 0, 0))
 export const uTid = uniform(0) //  sekunder, för vind och blinkande ljus
 export const uVind = uniform(0.35)
 
@@ -17,6 +19,20 @@ export function sattMiljo(m: { sno?: number; natt?: number; vind?: number; midna
   if (m.vind !== undefined) uVind.value = m.vind
   if (m.midnatt !== undefined) uMidnatt.value = m.midnatt
 }
+
+type Rgb = readonly [number, number, number]
+/** Allmänljuset på vit snö i skymningen och i djup natt, linjärt. Uppmätt i färdiga bilder: himlen (ljus/himmel.ts) ger det. */
+const SKYMNINGSLJUS: Rgb = [0.083, 0.111, 0.245], NATTLJUS: Rgb = [0.032, 0.038, 0.060]
+const nu = vec3(...NATTLJUS).add(uBlixt as unknown as Node<'vec3'>), nattens = nu.div(vec3(...SKYMNINGSLJUS))
+/** För färger som är färdigbelysta av skymningen (rök, snöflingor, glitter): mörknar lika mycket som allt annat och får färg av fyrverkerierna. 1 när det inte är nyår. */
+export const nattdamp = mix(vec3(1), nattens, uMidnatt) as unknown as Node<'vec3'>
+/**
+ * Lampsken som läggs på genom att ytan görs så och så många gånger ljusare. andel = hur mycket i skymningen, ljus = lampans eget ljus på vit snö.
+ * I djup natt räknas andelen ur ljuset, så att lampan är lika stark fast allt runt om är mörkare, och inte starkare när en raket lyser upp snön.
+ */
+export const lampandel = (andel: Rgb, ljus: Rgb) => mix(vec3(...andel), vec3(...ljus).div(nu), uMidnatt) as unknown as Node<'vec3'>
+/** Som nattdamp för en färdig bild av gatan (det fönstren speglar), men tända fönster i den lyser som förut. */
+export const nattbild = (c: Node<'vec3'>) => c.mul(mix(vec3(1), mix(nattens, vec3(1), smoothstep(0.3, 0.6, c.r)), uMidnatt)) as unknown as Node<'vec3'>
 
 /**
  * Skuggkroppar: nät på det här lagret (`o.layers.set(SKUGGLAGER)`, castShadow = true) syns inte i bilden men ritas i solens skuggkartor.

@@ -43,6 +43,7 @@ async function start() {
   }
   const delar = scener.flatMap((s) => s.del)
   delar.forEach((d) => scen.add(d.grupp))
+  if (nyar) await ljus.forberedNyar?.()
   scener.forEach((s) => s.forbered?.(scen))
   if (scener.every((s) => s.golv !== false)) {
     const g = new Mesh(new CircleGeometry(150, 64), medSno(new MeshStandardNodeMaterial({ color: 0x77786f, roughness: 0.95 })))
