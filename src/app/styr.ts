@@ -2,7 +2,7 @@
 import type { Varld } from '../varld/varld'
 import { spel, useSpel } from '../spel/gokart/lager'
 import type { Kvalitet } from '../varld/typer'
-import { adress, lasHash, urVisning, visningen, skrivAdress, type FoljId, type Kvalitetsval, type Visning } from './adress'
+import { adress, lasHash, urVisning, visaNyarsvalet, visningen, skrivAdress, type FoljId, type Kvalitetsval, type Visning } from './adress'
 import { gissaNiva } from './gissa'
 import { las, satt } from './lager'
 import type { Knapp, Titta } from './titta/titta'
@@ -163,6 +163,7 @@ const NU: Record<Visning, string> = { dag: 'Nu är det dag', jul: 'Nu är det ju
 export async function valjLage(vad: Visning) {
   const { vy } = las(), { lage, nyar } = urVisning(vad), finns = !vy || vyerFor(lage).some((v) => v.id === vy)
   adress.lageValt = true
+  if (nyar) visaNyarsvalet()
   satt({ lage, nyar, vy: finns ? vy : 'hela', byter: !!varld })
   spara()
   if (!varld) return
@@ -175,6 +176,35 @@ export function valjVy(vy: VyId) {
   satt({ vy, hus: null, besked: hittaVy(vy, las().lage).namn })
   spara()
   titta?.gaTill(vy)
+}
+
+// Nyår --------------------------------------------------------------------------------------------
+
+/** Där kameran är, så att ljudet hörs därifrån. */
+export const kameran = () => varld?.kamera ?? null
+
+/** Räknar ner och visar tolvslaget nu, eller avbryter det. Himlen syns bäst i en vy som rör sig själv: där vänder sig kameran uppåt när det räknas ner (titta/). */
+export async function tolvslaget() {
+  const { tabla } = await import('../varld/nyar/tabla'), s = las()
+  if (!s.nyar || s.fas !== 'klar') return
+  if (tabla.arRepris) { tabla.stoppaRepris(); return satt({ repris: false, besked: 'Tolvslaget är avbrutet' }) }
+  if (s.laget !== 'tur' || (s.vy !== 'livet' && s.vy !== 'hela')) valjVy(s.liv.length ? 'livet' : 'hela')
+  // Är det riktiga tolvslaget strax här räcker det att titta upp
+  const snart = tabla.kvar !== null && tabla.kvar > 0 && tabla.kvar < 62
+  if (!snart) tabla.repris()
+  satt({ repris: !snart, besked: 'Snart räknas det ner till tolvslaget' })
+}
+
+let ljudkalla: AudioContext | null = null
+export const ljudkallan = () => ljudkalla
+/** Webbläsaren släpper bara fram ljud som börjar i ett tryck. Därför skapas källan redan här, och ljuden hämtas efteråt (nyar/smallar.ts). */
+export function vaxlaLjud() {
+  const pa = !las().ljud
+  if (pa) try {
+    ljudkalla ??= new (window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)({ latencyHint: 'playback' })
+    void ljudkalla.resume().catch(() => {})
+  } catch { return satt({ besked: 'Den här webbläsaren kan inte spela upp ljudet' }) }
+  satt({ ljud: pa, besked: pa ? 'Ljudet från fyrverkerierna är på' : 'Ljudet från fyrverkerierna är av' })
 }
 
 /** Ner på gatan, eller upp till vyn över hela gatan igen. */
