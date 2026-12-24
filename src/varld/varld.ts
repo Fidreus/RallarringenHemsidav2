@@ -494,10 +494,13 @@ export class Varld {
       }, 1.6)
     })
     this.#sista = p
-    return p.then(() => (p === this.#sista ? undefined : this.#sista!)) // den som blev överhoppad är klar när det sista bytet är det
+    return this.#stilla()
   }
 
-  /** Hämtar raketerna och de som bara är ute på nyår och ställer dem i scenen, dolda. Går raketerna eller natthimlen inte att hämta blir det inget nyår, och nästa försök börjar om. */
+  /** Klar när det sista bytet är det. Den som blev överhoppad ska inte tro att den är framme medan världen är på väg någon annanstans. */
+  async #stilla() { for (let p: Promise<void> | null = null; p !== this.#sista;) await (p = this.#sista) }
+
+  /** Hämtar raketerna och de som bara är ute på nyår och ställer dem i scenen. Går raketerna eller natthimlen inte att hämta blir det inget nyår, och nästa försök börjar om. */
   #hamtaNyar() {
     if (this.#nyarets) return this.#nyarets
     const p = (this.#nyarets = this.#byggNyar().finally(() => { if (this.#nyarets === p) this.#nyarets = null }))
@@ -511,17 +514,18 @@ export class Varld {
       const del = await NYAR.skapa({ lage: 'jul', kvalitet: this.kvalitet, nyar: true })
       if (!galler() || finns()) return del.kasta()
       del.grupp.name ||= NYAR.id
-      del.sattNyar?.(false)
+      del.sattNyar?.(this.nyar) // dold tills bytet, men inte när sidan börjar i nyår
       this.scen.add(del.grupp)
       this.#delar.push({ id: NYAR.id, del })
       this.#kalla.push(del.grupp)
+      this.fel.splice(0, this.fel.length, ...this.fel.filter((f) => f.del !== NYAR.id)) // ett tidigare försök under bygget
     }
     const ovriga = async ({ id, del }: { id: string; del: Del }) => {
-      try { const nya = await del.forberedNyar?.(); if (nya && galler()) this.#kalla.push(...nya) } catch (e) { this.#notera(id, e); if (id === 'ljus') throw e }
+      try { const nya = await del.forberedNyar?.(); if (nya && galler()) this.#kalla.push(...nya) } catch (e) { if (id === 'ljus') throw e; this.#notera(id, e) }
     }
     // Alla på en gång: en i taget blir lång väntan när nätet är segt. Ingen får vara på väg när ett nytt försök börjar
-    const fel = (await Promise.allSettled([raketer().catch((e) => { this.#notera(NYAR.id, e); throw e }), ...delar.map(ovriga)])).find((s) => s.status === 'rejected')
-    if (fel) throw fel.reason
+    const fel = (await Promise.allSettled([raketer(), ...delar.map(ovriga)])).find((s) => s.status === 'rejected')
+    if (fel) { console.error('Nyår gick inte att hämta:', fel.reason); throw fel.reason }
   }
 
   /** Under bygget, när nyår inte gick att hämta: allt som redan står där ställs om till jul. */
