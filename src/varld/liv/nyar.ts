@@ -550,7 +550,7 @@ export class Nyarsregi {
     // Andra som är på väg förbi stannar på avstånd och ser på
     if (b.fas === 'tander' || b.fas === 'stubin') for (const v of this.R.nissar) if (!v.vikt && !v.bus && !v.fard && !v.hang?.igang) { const d = this.#fran(b, v.x, v.z); if (d > 4.6 && d < 8) { v.paus = this.R.tid + 0.6; v.upp.x = b.x; v.upp.y = b.syn.y; v.upp.z = b.z } }
     // Och ingen kliver ut framför en raket som far längs marken
-    if (b.fas === 'flyger' && b.bana) for (const v of this.R.alla) if (!b.lag.medlemmar.includes(v) && v.y === null && !v.fard && !v.inne && v.syns && v.ror.fart > 0.1 && this.#vidBanan(b.bana, v) < 5.5) { v.paus = this.R.tid + 0.4; v.upp.x = p.x; v.upp.y = p.y; v.upp.z = p.z }
+    if (b.fas === 'flyger' && b.bana) for (const v of this.R.alla) if (v !== b.vem && v.y === null && !v.fard && !v.inne && v.syns && v.ror.fart > 0.1 && this.#vidBanan(b.bana, v) < 5.5) { v.paus = this.R.tid + 0.4; v.upp.x = p.x; v.upp.y = p.y; v.upp.z = p.z }
     A.ror.hand = tidig || (b.fas === 'stubin' && b.t < 0.3) ? b.hand : undefined
     if (tidig) {
       // Handen följer med ner, och sedan till stubinen
