@@ -31,7 +31,7 @@ export const nattdamp = mix(vec3(1), blixt.add(ljushet(NATTLJUS)).div(ljushet(SK
  * I djup natt räknas andelen ur ljuset, så att lampan är lika stark fast allt runt om är mörkare. När en raket lyser upp snön blir andelen mindre, annars bränner
  * pölen ut, men bara en del av vägen: raketens ljus når inte alla väggar, och de ska varken slockna eller få motsatt färg.
  */
-export const lampandel = (andel: Rgb, ljus: Rgb) => mix(vec3(...andel), vec3(...ljus).div(vec3(...NATTLJUS).add(blixt.dot(vec3(0.2126, 0.7152, 0.0722)).mul(0.35))), uMidnatt) as unknown as Node<'vec3'>
+export const lampandel = (andel: Rgb, ljus: Rgb | Node<'vec3'>) => mix(vec3(...andel), (Array.isArray(ljus) ? vec3(...(ljus as Rgb)) : ljus as Node<'vec3'>).div(vec3(...NATTLJUS).add(blixt.dot(vec3(0.2126, 0.7152, 0.0722)).mul(0.35))), uMidnatt) as unknown as Node<'vec3'>
 /** Som nattdamp för en färdig bild av gatan (det fönstren speglar), men tända fönster i den lyser som förut. */
 export const nattbild = (c: Node<'vec3'>) => c.mul(mix(vec3(1), mix(nattens, vec3(1), smoothstep(0.3, 0.6, c.r)), uMidnatt)) as unknown as Node<'vec3'>
 
