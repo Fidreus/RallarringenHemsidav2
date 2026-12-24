@@ -11,7 +11,7 @@ import { axeln } from './former'
 import { skapaRok } from './rok'
 import { Sken } from './sken'
 import { skapaStjarnor } from './stjarnor'
-import { FLEST, tabla } from './tabla'
+import { tabla } from './tabla'
 
 /** Lampor för det som smäller i luften (en till lyser upp det närmaste runt fontäner och smällare), och hur många skott som ryms samtidigt. Renderaren har åtta punktljus, och julen använder två. */
 const STORA: Record<Kvalitet, number> = { lag: 2, mellan: 2, hog: 3 }, TAK: Record<Kvalitet, number> = { lag: 30, mellan: 36, hog: 36 }
@@ -23,12 +23,13 @@ export function skapaNyar(ctx: Sammanhang): Del {
   const ljus = sken.lampor.map(() => { const l = new PointLight(0xffffff, 0, 0, 2); l.visible = false; return l })
   grupp.add(rok.mesh, stjarnor.mesh, ...ljus)
   let pa = !!ctx.nyar, kx = 0, kz = 0
-  const satt = (nu: boolean) => { pa = grupp.visible = nu; if (nu) { tabla.tak = TAK[ctx.kvalitet]; tabla.mangd = lugn ? 0.5 : 1 } else uBlixt.value.setRGB(0, 0, 0) }
+  const satt = (nu: boolean) => { pa = grupp.visible = nu; if (nu) tabla.mangd = lugn ? 0.5 : 1; else uBlixt.value.setRGB(0, 0, 0) }
   satt(pa)
   return {
     grupp, sattNyar: satt,
     uppdatera(_dt, _tid, kamera: Camera) {
       if (!pa) return
+      tabla.tak = TAK[ctx.kvalitet] // varje bild: när kvaliteten byts finns den gamla och den nya samtidigt en stund
       const e = kamera.matrixWorld.elements
       kx = e[12]; kz = e[14]
       sken.stega(tabla, kx, kz)
@@ -44,6 +45,6 @@ export function skapaNyar(ctx: Sammanhang): Del {
       stjarnor.uppdatera(tabla.igang, tabla.tid, (i) => { const q = tabla.igang[i]; return axeln(q, kx - q.mx, kz - q.mz) })
       rok.uppdatera(tabla)
     },
-    kasta() { satt(false); tabla.tak = FLEST; stjarnor.kasta(); rok.kasta(); ljus.forEach((l) => l.dispose()) }
+    kasta() { satt(false); stjarnor.kasta(); rok.kasta(); ljus.forEach((l) => l.dispose()) }
   }
 }

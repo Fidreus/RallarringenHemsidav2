@@ -76,10 +76,10 @@ export function skapaStjarnor(kval: Kvalitet, lugn: boolean) {
         bredd.assign(T.select(styrka.greaterThan(0), bredd, f(0.07))) // stubinen på en smällare
         fram.assign(T.max(fram, T.step(styrka, 0).mul(0.3)))
       }).ElseIf(form.lessThan(3.5), () => {
-        const tand = T.smoothstep(0, lugn ? 0.12 : 0.03, tau)
+        const tand = T.smoothstep(0, lugn ? 0.12 : 0.05, tau)
         p.assign(P0.xyz.sub(T.vec3(0, T.mix(tau.mul(1.6), f(-0.12), liten), 0))); fram.assign(liten.mul(0.55))
-        const blixt = T.exp(tau.mul(T.mix(f(-9), f(-20), liten))).mul(tand).mul(P5.y.mul(0.8).min(6)).mul(uDamp), sken = T.smoothstep(0, 0.2, tau).mul(T.exp(tau.div(langd).mul(-1.6))).mul(T.smoothstep(langd, langd.mul(0.6), tau)).mul(kval === 'lag' ? 0.09 : 0.045).mul(liten.oneMinus()).mul(uDamp)
-        bredd.assign(T.mix(T.mix(storlek.mul(0.42), storlek.mul(0.6).max(0.4), liten), T.mix(storlek.mul(1.7), storlek.mul(1.9), liten), i)); glans.assign(T.mix(blixt.mul(lugn ? 0.3 : 1), T.mix(sken, blixt.mul(0.05), liten), i))
+        const blixt = T.exp(tau.mul(T.mix(f(-9), f(-20), liten))).mul(tand).mul(P5.y.mul(0.8).min(4.5)).mul(uDamp), sken = T.smoothstep(0, 0.2, tau).mul(T.exp(tau.div(langd).mul(-1.6))).mul(T.smoothstep(langd, langd.mul(0.6), tau)).mul(kval === 'lag' ? 0.09 : 0.045).mul(liten.oneMinus()).mul(uDamp)
+        bredd.assign(T.mix(T.mix(storlek.mul(0.36), storlek.mul(0.6).max(0.4), liten), T.mix(storlek.mul(1.7), storlek.mul(1.9), liten), i)); glans.assign(T.mix(blixt.mul(lugn ? 0.3 : 1), T.mix(sken, blixt.mul(0.05), liten), i))
         farg.assign(T.mix(T.mix(VITT, P2.xyz, 0.35), P2.xyz, i))
       })
     }).ElseIf(mark.greaterThan(0.5), () => {
@@ -131,7 +131,8 @@ export function skapaStjarnor(kval: Kvalitet, lugn: boolean) {
       const mjukt = r(8).sub(0.5).mul(0.24), byt = (v: Nod): Nod => T.mix(P2.xyz, P3.xyz, T.max(inre, T.smoothstep(0.42, 0.66, v.add(mjukt)).mul(P6.w)))
       const huvud = T.exp(a.div(-0.045)).mul(T.step(tau, liv)).mul(P5.y).mul(T.smoothstep(1, 0.72, alder)).mul(alder.mul(-0.45).add(1)), sv = P5.z.mul(T.exp(a.div(svans).mul(-2.3))).mul(T.smoothstep(1.02, 0.7, vid)), tand = T.exp(tau.mul(-5.5)).toVar()
       farg.assign(T.mix(T.mix(byt(vid), GULD, P5.w.pow(3).mul(0.8).mul(T.smoothstep(0.02, 0.12, a))), VITT, tand.mul(0.75)))
-      glans.assign(huvud.add(sv).mul(tand.mul(1.6).add(1)).mul(syns).mul(uDamp.sqrt()).mul(T.mix(f(1), f(0.8), inre))); glitter.assign(P5.w.mul(T.smoothstep(0, 0.1, a))); cell.assign(s.mul(24).add(r2.mul(4000)))
+      // De första hundradelarna ligger alla stjärnor på samma punkt och skulle tillsammans bländas till en vit sol: ljuset växer med bollen
+      glans.assign(huvud.add(sv).mul(tand.mul(1.6).add(1)).mul(T.smoothstep(0, 0.2, tau).mul(0.93).add(0.07)).mul(syns).mul(uDamp.sqrt()).mul(T.mix(f(1), f(0.8), inre))); glitter.assign(P5.w.mul(T.smoothstep(0, 0.1, a))); cell.assign(s.mul(24).add(r2.mul(4000)))
       bredd.assign(P5.x.mul(a.div(svans).mul(P5.w).mul(0.8).add(1)))
       // De som ligger kvar i snön efter en smällare studsar inte genom marken
       p.y.assign(T.select(liten.greaterThan(0.5), p.y.max(P0.y.add(0.02)), p.y))
