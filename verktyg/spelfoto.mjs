@@ -313,7 +313,7 @@ async function provkor(s) {
     if (egen) t.salut = f; else delete t.salut
     return ut
   })
-  ok(salut.saluter.length === (salut.plats === 1 ? 1 : 2) && salut.malet > 0 && !salut.efter, `en salut för plats ${salut.plats} och en liten för ledaren (${salut.saluter}), och tyst när man har lämnat loppet`)
+  ok(salut.saluter.length === (salut.plats === 1 ? 1 : 2) && salut.malet > 0 && !salut.efter, `en salut för plats ${salut.plats}${salut.plats === 1 ? '' : ' och en liten för ledaren'} (${salut.saluter}), och tyst när man har lämnat loppet`)
   await i('S.v.sattLage("jul", false)'); await i('S.vanta(() => S.g.bakom && !S.las().nyar)')
   const jo = await natt()
   ok(jo.skede === 'meny' && !jo.ljus && !jo.ruta, 'och tillbaka till jul utan att något ligger kvar')
