@@ -21,7 +21,7 @@ export const UTSIKTER: readonly Utsikt[] = [
 ]
 /** Tolvslaget. Det börjar nära grannarna på gräset medan alla räknar ner, och när det smäller backar kameran sakta uppåt längs gatan tills hela himlen är med. */
 const TOLV = {
-  nara: { fran: [-26.3, 3.2, 12.5] as P3, yaw: 194, over: 0.3 }, bort: { fran: [-25.6, 8.2, 35.2] as P3, yaw: 187, over: 0.245 },
+  nara: { fran: [-26.3, 3.2, 12.5] as P3, yaw: 194, over: 0.3 }, bort: { fran: [-25.6, 7.3, 32] as P3, yaw: 188, over: 0.245 },
   /** Sekunder från tolvslaget när den börjar backa, och hur länge. */
   fran: -2.5, sek: 12
 }
@@ -123,7 +123,7 @@ export class Himmelsblick {
     const x = MathUtils.lerp(a.fran[0], b.fran[0], u), z = MathUtils.lerp(a.fran[2], b.fran[2], u)
     this.fran.set(x, hojd(x, z) + MathUtils.lerp(a.fran[1], b.fran[1], u) + 0.008 * sen, z)
     this.yaw = MathUtils.lerp(a.yaw, b.yaw, u) * G + (this.stilla ? 0 : 0.03 * Math.sin(this.#t * 0.09))
-    this.fov = MathUtils.lerp(hog ? 70 : 58, hog ? 82 : 70, u)
+    this.fov = MathUtils.lerp(hog ? 70 : 58, hog ? 84 : 73, u)
     this.lut = lutning(this.fov, MathUtils.lerp(a.over, b.over, u))
     tittarUpp(this.fran.x, this.fran.z, this.yaw, halva(this.fov, k))
   }
