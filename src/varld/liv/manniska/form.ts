@@ -15,7 +15,7 @@ export const lin = (a: number, b: number, t: number) => a + (b - a) * t
 /** Vad ytan är för slag. Shadern läser numret, se yta.ts. */
 export const TYP = { slat: 0, hud: 1, nylon: 2, vav: 3, stickat: 4, lader: 5, reflex: 6, metall: 7, sno: 8, pals: 9, varsel: 10 } as const
 
-export interface Stil { farg: Farg; ra: number; typ: number; metall?: number; /** 0..1, hur skrynkligt tyget är */ veck?: number }
+export interface Stil { farg: Farg; ra: number; typ: number; metall?: number; /** 0..1, hur skrynkligt tyget är */ veck?: number; /** Vilket plagg det är, för den som färgar om nätet efteråt (firare/garderob.ts). */ fack?: number }
 
 /** Kurva genom punkter [x, y, x, y ...] med mjuka övergångar (monoton hermite, så att den inte skjuter över). */
 export function kurva(...k: number[]) {
@@ -95,6 +95,9 @@ export interface Rut {
 const _p = new Vector3(), _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _n = new Vector3()
 export class Bygge {
   p: number[] = []; n: number[] = []; f: number[] = []; d: number[] = []; y: number[] = []; b: number[] = []; w: number[] = []; i: number[] = []
+  /** Plagget per hörn (Stil.fack), och var i indexlistan varje del börjar: den som klär flera personer i samma nät väljer bland delarna. */
+  k: number[] = []; readonly delar: { namn: string; fran: number }[] = [{ namn: 'kropp', fran: 0 }]
+  del(namn: string) { this.delar.push({ namn, fran: this.i.length }) }
 
   rut(r: Rut) {
     const vs = typeof r.v === 'number' ? Array.from({ length: r.v + 1 }, (_, k) => k / (r.v as number)) : r.v, start = this.p.length / 3, kol = r.a + 1, e = 0.4 / r.a, ben = [0, 0, 0, 0], vikt = [0, 0, 0, 0]
@@ -119,7 +122,7 @@ export class Bygge {
       this.p.push(_p.x, _p.y, _p.z); this.n.push(_n.x, _n.y, _n.z)
       this.f.push(sqrt(s.farg[0]), sqrt(s.farg[1]), sqrt(s.farg[2]), s.ra)
       this.d.push(s.metall ?? 0, ao, s.typ / 255, s.veck ?? 0.4)
-      this.y.push(a * r.matt[0], v * r.matt[1])
+      this.y.push(a * r.matt[0], v * r.matt[1]); this.k.push(s.fack ?? 0)
       this.b.push(...ben); this.w.push(vikt[0] / sum, vikt[1] / sum, vikt[2] / sum, vikt[3] / sum)
     }
     for (let j = 0; j < vs.length - 1; j++) for (let k = 0; k < r.a; k++) {
@@ -131,7 +134,7 @@ export class Bygge {
   private lika(a: number, b: number) { const p = this.p; return abs(p[a * 3] - p[b * 3]) + abs(p[a * 3 + 1] - p[b * 3 + 1]) + abs(p[a * 3 + 2] - p[b * 3 + 2]) < 1e-6 }
 
   /** Ett rör längs en kurva (skaft, handtag, snodd). */
-  snore(m: (v: number) => P3, radie: (v: number) => number, a: number, v: number, stil: Stil, vikt: Vikt, val: { platt?: number; upp?: P3; ao?: number | ((a: number, v: number) => number); langd?: number; lock?: boolean; form?: (a: number, v: number) => number } = {}) {
+  snore(m: (v: number) => P3, radie: (v: number) => number, a: number, v: number, stil: Stil | ((p: Vector3, a: number, v: number) => Stil), vikt: Vikt, val: { platt?: number; upp?: P3; ao?: number | ((a: number, v: number) => number); langd?: number; lock?: boolean; form?: (a: number, v: number) => number } = {}) {
     const u = new Vector3(...(val.upp ?? [0, 1, 0])), t = new Vector3(), x = new Vector3(), y = new Vector3(), q = val.platt ?? 1
     const yta = (aa: number, vv: number, ut: Vector3) => {
       const s = val.lock ? klamp((vv - 0.08) / 0.84) : vv, e = 0.01, p = m(s), f = m(max(0, s - e)), g = m(min(1, s + e)), r = radie(s) * (val.lock ? sqrt(klamp(1 - pow(1 - min(vv, 1 - vv) / 0.08, 2), 0, 1) * +(min(vv, 1 - vv) < 0.08) + +(min(vv, 1 - vv) >= 0.08)) : 1)

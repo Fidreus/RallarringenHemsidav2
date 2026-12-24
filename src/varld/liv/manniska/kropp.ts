@@ -81,7 +81,7 @@ const benvikt = (s: number): Vikt => {
 
 // Kläder ---------------------------------------------------------------------------------------------
 
-interface Garderob {
+export interface Garderob {
   langd: number //  meter, med kängor men utan mössa
   tjock: number //  jackans och byxornas omfång
   jacka: Stil; nedtill?: Stil; tack: boolean; huva: boolean; detalj: Stil; reflex: boolean; vast?: Stil
@@ -90,13 +90,18 @@ interface Garderob {
   halsduk?: Stil; upp?: number // hur högt halsduken går
   handske: Stil; kanga: Stil; har: Farg; skagg?: number // skäggstubb, 0..1
   skyffel?: boolean; mugg?: boolean; ben?: boolean
+  hud?: Stil
+  /** Fler delar på samma kropp: hår, kjol, festhatt. De som firar nyår har sina i firare/garderob.ts. */
+  mer?(b: Bygge, v: Verkstad): void
 }
-const ny = (r: number, g: number, b: number, veck = 0.5, ra = 0.42): Stil => ({ farg: [r, g, b], ra, typ: TYP.nylon, veck })
-const vav = (r: number, g: number, b: number, veck = 0.6): Stil => ({ farg: [r, g, b], ra: 0.86, typ: TYP.vav, veck })
-const stick = (r: number, g: number, b: number): Stil => ({ farg: [r, g, b], ra: 0.95, typ: TYP.stickat, veck: 0.2 })
-const lad = (r: number, g: number, b: number, ra = 0.6): Stil => ({ farg: [r, g, b], ra, typ: TYP.lader, veck: 0.4 })
-const slat = (r: number, g: number, b: number, ra = 0.5, metall = 0): Stil => ({ farg: [r, g, b], ra, typ: TYP.slat, metall })
-const REFLEX: Stil = { farg: [0.62, 0.65, 0.68], ra: 0.35, typ: TYP.reflex, veck: 0.3 }, KAFFE = slat(0.035, 0.014, 0.006, 0.08), SULA = slat(0.022, 0.022, 0.024, 0.85), SVART = slat(0.02, 0.021, 0.024, 0.5), ALU: Stil = { farg: [0.72, 0.74, 0.77], ra: 0.36, typ: TYP.metall, metall: 1 }, TRA = slat(0.42, 0.25, 0.12, 0.55), STAL: Stil = { farg: [0.6, 0.61, 0.62], ra: 0.3, typ: TYP.metall, metall: 1 }
+/** Det som `mer` behöver: tätheten, jackans yta (vinkel, meter från nederkanten) och hur den följer benen. */
+export interface Verkstad { G: Garderob; T: Tathet; jyta(a: number, v: number, ut: Vector3, extra?: number): Vector3; jackvikt: Vikt; langd: number }
+export const ny = (r: number, g: number, b: number, veck = 0.5, ra = 0.42): Stil => ({ farg: [r, g, b], ra, typ: TYP.nylon, veck })
+export const vav = (r: number, g: number, b: number, veck = 0.6): Stil => ({ farg: [r, g, b], ra: 0.86, typ: TYP.vav, veck })
+export const stick = (r: number, g: number, b: number): Stil => ({ farg: [r, g, b], ra: 0.95, typ: TYP.stickat, veck: 0.2 })
+export const lad = (r: number, g: number, b: number, ra = 0.6): Stil => ({ farg: [r, g, b], ra, typ: TYP.lader, veck: 0.4 })
+export const slat = (r: number, g: number, b: number, ra = 0.5, metall = 0): Stil => ({ farg: [r, g, b], ra, typ: TYP.slat, metall })
+export const REFLEX: Stil = { farg: [0.62, 0.65, 0.68], ra: 0.35, typ: TYP.reflex, veck: 0.3 }, KAFFE = slat(0.035, 0.014, 0.006, 0.08), SULA = slat(0.022, 0.022, 0.024, 0.85), SVART = slat(0.02, 0.021, 0.024, 0.5), ALU: Stil = { farg: [0.72, 0.74, 0.77], ra: 0.36, typ: TYP.metall, metall: 1 }, TRA = slat(0.42, 0.25, 0.12, 0.55), STAL: Stil = { farg: [0.6, 0.61, 0.62], ra: 0.3, typ: TYP.metall, metall: 1 }
 
 const GARDEROB: Record<Roll, Garderob> = {
   skottare: { langd: 1.79, skagg: 0.6, tjock: 1, jacka: ny(0.46, 0.022, 0.02), tack: true, huva: true, detalj: slat(0.03, 0.03, 0.034, 0.6), reflex: false, byxa: ny(0.03, 0.034, 0.042, 0.7, 0.62), benreflex: true, mossa: 'mossa', mossfarg: stick(0.055, 0.075, 0.12), mossdetalj: stick(0.5, 0.48, 0.44), halsduk: stick(0.09, 0.1, 0.115), upp: -0.012, handske: lad(0.05, 0.045, 0.042), kanga: lad(0.055, 0.04, 0.03), har: [0.09, 0.055, 0.03], skyffel: true, mugg: true, ben: true },
@@ -121,7 +126,7 @@ export const skalaFor = (roll: Roll) => GARDEROB[roll].langd / 1.78
 export const harSkyffel = (roll: Roll) => !!GARDEROB[roll].skyffel
 
 /** Hur tätt nätet är. Den glesa formen används långt bort. */
-interface Tathet { runt: number; per: number; liten: number; fin: boolean; smatt: boolean }
+export interface Tathet { runt: number; per: number; liten: number; fin: boolean; smatt: boolean }
 const TATHET: Record<Kvalitet | 'fjarran', Tathet> = { hog: { runt: 28, per: 4, liten: 8, fin: true, smatt: true }, mellan: { runt: 18, per: 3, liten: 6, fin: true, smatt: true }, lag: { runt: 12, per: 1.5, liten: 4, fin: false, smatt: true }, fjarran: { runt: 8, per: 0.8, liten: 3, fin: false, smatt: false } }
 
 const X: P3 = [1, 0, 0], Y: P3 = [0, 1, 0], Z: P3 = [0, 0, 1]
@@ -137,9 +142,10 @@ function smalt(r: Ror, grannar: readonly Ror[], k: number) {
   }
 }
 
-export function byggManniska(roll: Roll, kvalitet: Kvalitet | 'fjarran', sommar = false) {
+/** `roll` = en av rollerna på gatan, eller egna kläder. */
+export function byggManniska(roll: Roll | Garderob, kvalitet: Kvalitet | 'fjarran', sommar = false) {
   const jackvikt = jackvikten(roll !== 'forare') // föraren har inga ben, bara överkroppen syns
-  const G: Garderob = sommar ? { ...GARDEROB[roll], ...SOMMAR[roll] } : GARDEROB[roll], T = TATHET[kvalitet], b = new Bygge(), tj = G.tjock, fro = roll.length * 3.1 + roll.charCodeAt(0)
+  const namn = typeof roll === 'string' ? roll : 'egna', G: Garderob = typeof roll !== 'string' ? roll : sommar ? { ...GARDEROB[roll], ...SOMMAR[roll] } : GARDEROB[roll], T = TATHET[kvalitet], b = new Bygge(), tj = G.tjock, fro = namn.length * 3.1 + namn.charCodeAt(0)
   const steg = (l: number, per = T.per) => max(3, Math.round((l / 0.068) * per))
 
   // Bålen: jackan från nederkant till krage
@@ -281,6 +287,7 @@ export function byggManniska(roll: Roll, kvalitet: Kvalitet | 'fjarran', sommar 
 
   huvud(b, G, T, fro)
 
+  b.del('halsduk')
   if (G.halsduk) {
     // Halsduken: två varv som ligger om lott, och en ände som hänger ner på bröstet
     const upp = G.upp ?? 0, hv: Vikt = (p, i, w) => { const t = mjuk(1.47, 1.55, p.y); fast(B.brost, 0.62 * (1 - t), B.hals, 0.38 + 0.42 * t, B.huvud, 0.2 * t)(p, i, w) }
@@ -291,6 +298,7 @@ export function byggManniska(roll: Roll, kvalitet: Kvalitet | 'fjarran', sommar 
       if (T.fin) for (let k = 0; k < 7; k++) b.rut({ yta: (a, v, ut) => { jyta(0.42 + (k - 3) * 0.075 + (a - 0.5) * 0.045, lin(0.362, 0.325, v), ut, 0.018) }, a: 1, v: 1, stil: G.halsduk, vikt: fast(B.brost, 0.25, B.halsduk, 0.75), matt: [0.01, 0.04], oppen: true, vand: true })
     }
   }
+  b.del('huva')
   if (G.huva && T.smatt) { // Huvan ligger nerfälld: en påse mot ryggen och en rullad kant runt nacken
     const hv = fast(B.brost, 0.75, B.huva, 0.25)
     b.rut({ yta: (a, v, ut) => { const k = pow(max(0, sin(a * PI)), 0.55), w = lin(0.705, 0.47 + 0.09 * pow(abs(a * 2 - 1), 2), v); jyta(lin(0.29, 0.71, a) * TAU, w, ut, -0.004 + k * (0.042 * pow(max(0, sin(lin(0.42, 1, v) * PI)), 0.55) + 0.004 * sin(v * 17 + a * 5))) }, a: T.fin ? 12 : 6, v: T.fin ? 8 : 4, stil: G.jacka, vikt: hv, matt: [0.4, 0.22], oppen: true, vand: true })
@@ -298,7 +306,9 @@ export function byggManniska(roll: Roll, kvalitet: Kvalitet | 'fjarran', sommar 
   }
 
   if (G.skyffel) skyffel(b, T)
+  b.del('mugg')
   if (G.mugg) mugg(b, T)
+  G.mer?.(b, { G, T, jyta, jackvikt, langd })
   return b
 }
 const floorv = (v: number) => Math.floor(v)
@@ -311,7 +321,7 @@ const hR = kurva(0, 0.02, 0.02, 0.03, 0.05, 0.06, 0.09, 0.089, 0.13, 0.102, 0.16
 const g2 = (x: number, y: number, a: number, c: number) => exp(-(x * x) / (a * a) - (y * y) / (c * c))
 
 /** Skallens yta vid höjden y över hakan och vinkeln a från näsan. Näsa, ögonhålor, kindben, läppar och haka är mjuka knölar på en oval. */
-function skalle(a: number, y: number, ut: Vector3, extra = 0) {
+export function skalle(a: number, y: number, ut: Vector3, extra = 0) {
   const s = sin(a), c = cos(a), r = oval(s, c, hB(y), (c > 0 ? hF : hR)(y), 2.12) + extra
   let x = s * r, z = c * r
   if (c > 0) {
@@ -336,7 +346,7 @@ function skalle(a: number, y: number, ut: Vector3, extra = 0) {
 const kurvaNasa = kurva(0.055, 0, 0.066, 0.001, 0.0715, 0.013, 0.078, 0.0215, 0.084, 0.0215, 0.1, 0.0145, 0.118, 0.007, 0.13, 0.003, 0.145, 0)
 
 function huvud(b: Bygge, G: Garderob, T: Tathet, fro: number) {
-  const pa = fast(B.huvud, 1), hud: Stil = { farg: [0.6, 0.36, 0.26], ra: 0.52, typ: TYP.hud, veck: G.skagg ?? 0 }, har: Stil = { farg: G.har, ra: 0.72, typ: TYP.pals }
+  const pa = fast(B.huvud, 1), hud: Stil = G.hud ?? { farg: [0.6, 0.36, 0.26], ra: 0.52, typ: TYP.hud, veck: G.skagg ?? 0 }, har: Stil = { farg: G.har, ra: 0.72, typ: TYP.pals, fack: G.hud ? 8 : 0 }
   // Tätast i ansiktet, glest under mössan
   const hogt = T.runt > 24, n = T.fin ? (hogt ? 42 : 28) : T.smatt ? 18 : 9, k = T.fin ? 0.78 : 0.55
   const vink = (a: number) => { const u = a * 2 - 1; return PI * (k * pow(abs(u), 1.9) * sign(u) + (1 - k) * u) }
@@ -344,16 +354,23 @@ function huvud(b: Bygge, G: Garderob, T: Tathet, fro: number) {
   const harkant = (p: Vector3) => { const y = p.y - HAKA[1], z = p.z - HAKA[2]; return z < 0.012 + 0.012 * brus(p.y * 60, 4) - 0.05 * mjuk(0.1, 0.05, y) && y > 0.045 }
   b.rut({ yta: (a, v, ut) => { skalle(vink(a), v * 0.235, ut) }, a: n, v: rader.map((r) => r / 0.235), stil: (p) => (harkant(p) ? har : hud), vikt: pa, matt: [0.5, 0.235] })
   b.rut({ yta: (a, v, ut) => { const q = a * TAU; ut.set(sin(q) * 0.054, lin(1.47, 1.585, v), cos(q) * 0.055 - 0.022 + 0.012 * v) }, a: max(8, T.liten + 4), v: 2, stil: hud, vikt: fast(B.hals, 0.6, B.huvud, 0.4), matt: [0.35, 0.1], ao: 0.5 })
+  b.del('mossa')
+  mossan(b, G, T, fro)
+}
 
-  const varv = T.runt
-  // Ett skal utanpå skallen från en nederkant som beror på vinkeln
-  const skal = (kant: (a: number) => number, ut0: number, topp: number, bula: (a: number, t: number) => number) => (a: number, v: number, ut: Vector3) => {
-    const q = a * TAU, y0 = kant(q), t = 1 - pow(1 - v, 1.6), y = lin(y0, 0.2349, t), over = topp * mjuk(0.35, 1, t)
-    const ex = (ut0 + bula(q, t)) * sqrt(klamp((1 - v) * 7)) // går ihop i en punkt högst upp
-    skalle(q, y, ut, ex)
-    ut.y += over + ut0 * mjuk(0.7, 1, t)
-    if (cos(q) > 0) { const z0 = HAKA[2] + cos(q) * (oval(sin(q), cos(q), hB(y), hF(y), 2.12) + ex); ut.z = z0 } // näsa och bryn syns inte genom mössan
-  }
+/** Ett skal utanpå skallen från en nederkant som beror på vinkeln. */
+export const skal = (kant: (a: number) => number, ut0: number, topp: number, bula: (a: number, t: number) => number) => (a: number, v: number, ut: Vector3) => {
+  const q = a * TAU, y0 = kant(q), t = 1 - pow(1 - v, 1.6), y = lin(y0, 0.2349, t), over = topp * mjuk(0.35, 1, t)
+  const ex = (ut0 + bula(q, t)) * sqrt(klamp((1 - v) * 7)) // går ihop i en punkt högst upp
+  skalle(q, y, ut, ex)
+  ut.y += over + ut0 * mjuk(0.7, 1, t)
+  if (cos(q) > 0) { const z0 = HAKA[2] + cos(q) * (oval(sin(q), cos(q), hB(y), hF(y), 2.12) + ex); ut.z = z0 } // näsa och bryn syns inte genom mössan
+}
+/** Skallens omkrets utan ansiktets former, meter från mitten. */
+export const skallrund = (q: number, y: number) => oval(sin(q), cos(q), hB(y), (cos(q) > 0 ? hF : hR)(y), 2.12)
+
+function mossan(b: Bygge, G: Garderob, T: Tathet, fro: number) {
+  const pa = fast(B.huvud, 1), varv = T.runt, hogt = T.runt > 24
   const mosskant = (a: number) => lin(0.078, 0.1465, mjuk(-0.25, 0.8, cos(a))) + 0.006 * mjuk(-0.6, -1, cos(a))
   if (G.mossa === 'mossa' || G.mossa === 'tofs') {
     const lost = G.mossa === 'tofs' ? 0.016 : 0.006
@@ -361,6 +378,7 @@ function huvud(b: Bygge, G: Garderob, T: Tathet, fro: number) {
     // Uppviket: en tjock kant med tydlig ribba
     const uv = (v: number) => (v < 0.12 ? lin(-0.0095, 0.0065, v / 0.12) : v > 0.88 ? lin(0.0065, 0, (v - 0.88) / 0.12) : 0.0065)
     b.rut({ yta: (a, v, ut) => { const q = a * TAU, y = mosskant(q) - 0.002 + 0.048 * v; skalle(q, y, ut, 0.0095 + uv(v)); if (cos(q) > 0) ut.z = HAKA[2] + cos(q) * (oval(sin(q), cos(q), hB(y), hF(y), 2.12) + 0.0095 + uv(v)) }, a: varv, v: T.fin ? [0, 0.12, 0.5, 0.88, 1] : [0, 0.12, 0.88, 1], stil: G.mossdetalj === G.mossfarg ? G.mossfarg : G.mossa === 'tofs' ? G.mossfarg : G.mossfarg, vikt: pa, matt: [0.6, 0.05] })
+    b.del('tofs')
     if (G.mossa === 'tofs' && T.smatt) b.rut({ yta: (a, v, ut) => { const q = a * TAU, l = v * PI, r = 0.034 * (1 + 0.14 * varvbrus(q, 5, 0, v * 9, 3)); ut.set(HAKA[0] + sin(q) * sin(l) * r, HAKA[1] + 0.235 + 0.05 - cos(l) * r, HAKA[2] - 0.004 + cos(q) * sin(l) * r) }, a: T.liten + 5, v: T.fin ? 8 : 5, stil: { ...G.mossdetalj, typ: TYP.pals }, vikt: pa, matt: [0.2, 0.1] })
   } else if (G.mossa === 'keps') {
     // Kepsen: en slät kulle och en välvd skärm över pannan

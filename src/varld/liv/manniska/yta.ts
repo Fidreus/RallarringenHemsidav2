@@ -14,7 +14,8 @@ const T = TSL as any // eslint-disable-line -- samma som i mark/brus.ts: läsbar
 type Nod = any // eslint-disable-line
 
 /** Per människa: x = blinkar, y och z = blicken åt vänster och uppåt, w = frö. */
-const liv = () => T.uniform(new Vector4()).onObjectUpdate(({ object }: { object: Object3D }) => object.userData.liv)
+// Slaget sägs rent ut: userData är ett vanligt objekt, och byggs materialet om efter första bilden går det annars inte att se att det är fyra tal
+const liv = () => T.uniform(new Vector4(), 'vec4').onObjectUpdate(({ object }: { object: Object3D }) => object.userData.liv)
 const varm = (v: Nod): Nod => T.varying(v)
 const klocka = (x: Nod, y: Nod, a: number, b: number): Nod => T.exp(x.mul(x).div(-a * a).sub(y.mul(y).div(b * b)))
 
@@ -117,7 +118,7 @@ export const BIT = { fot: 0, kropp: 1, puff: 2, damm: 3, klump: 4, glid: 5 } as 
  */
 export function svavmaterial(kvalitet: Kvalitet) {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: DoubleSide })
-  const per = (nyckel: string): Nod => T.uniform(new Vector4()).onObjectUpdate(({ object }: { object: Object3D }) => object.userData[nyckel])
+  const per = (nyckel: string): Nod => T.uniform(new Vector4(), 'vec4').onObjectUpdate(({ object }: { object: Object3D }) => object.userData[nyckel])
   const mark = [per('fotV'), per('fotH'), per('kropp')], tid = T.uniform(0).onObjectUpdate(({ object }: { object: Object3D }) => object.userData.tid), stil = per('skugga') // fötternas skugga: x, y, z, styrka. stil: solens riktning i x och z, lutning i x och z
   const A = T.attribute('iA', 'vec4'), Bi = T.attribute('iB', 'vec4'), C = T.attribute('iC', 'vec4'), D = T.attribute('iD', 'vec4'), g = T.positionGeometry
   const slag = (i: number): Nod => T.step(T.abs(C.z.sub(i)), 0.5), fot = slag(BIT.fot), kropp = slag(BIT.kropp), klump = slag(BIT.klump), glid = slag(BIT.glid), platt = fot.add(kropp)
