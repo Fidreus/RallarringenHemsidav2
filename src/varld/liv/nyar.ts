@@ -10,7 +10,7 @@ import { FARG, lage, type Tabla } from '../nyar/tabla'
 import type { Slag, Small, V3 } from '../nyar/typer'
 import { slump } from '../slump'
 import { DORR12, KATT12FONSTER, SIGGEFONSTER, VEGASFONSTER, type Kattfonster } from './djur/fonster'
-import { Busmark, LEK, mark, pryl, PRYLAR, RAD, RAKET, SMALLARE, type Bana, type Bussort, type Fredad, type Pryl } from './nissar/bus'
+import { Busmark, GANGBREDD, GANGEN, LEK, mark, pryl, PRYLAR, RAD, RAKET, SMALLARE, type Bana, type Bussort, type Fredad, type Pryl } from './nissar/bus'
 import { HANGER } from './nissar/hang'
 import type { Inre, Lag, Manus, Punkt, Regi, Varelse } from './regi'
 import { klamp, langd, mot, ur12, UTE12, vinkel } from './vagar'
@@ -22,8 +22,8 @@ const mellan = (r: Slump, a: number, b: number) => a + (b - a) * r()
 
 /** Så många raketer och smällare kan synas på en gång. */
 export const ANTAL = PRYLAR
-/** Hinder i fältet: hit går varken nissar, djur eller Johnny. */
-export const GILLET: Stolpe[] = [FEST, AVFYRNING].map(({ x, z, r }) => ({ x, z, r, slag: 'annat' }))
+/** Hinder i fältet: hit går varken nissar, djur eller Johnny. Vägen dit grannen går för att tända hör till: han väjer inte för någon. */
+export const GILLET: Stolpe[] = [...[FEST, AVFYRNING].map(({ x, z, r }) => ({ x, z, r, slag: 'annat' as const })), ...GANGEN.map(({ x, z }) => ({ x, z, r: GANGBREDD, slag: 'lykta' as const }))] // en lykta gömmer sig ingen bakom
 
 /** På väg dit, sätter ner den, tänder, stubinen brinner, den far iväg (eller smattrar), och så jublet. */
 export type Fas = 'dit' | 'satter' | 'tander' | 'stubin' | 'flyger' | 'jubel' | 'avbrutet'
@@ -67,12 +67,14 @@ export class Nyarsregi {
   #lek: Bussort[] = [...LEK]
   #nasta = 0
   #plan: { b: Bus; langt: number } | null = null //  det som ska börja så snart vägen dit är räknad
+  #omvag: { lag: Lag; x: number; z: number; till: number }[] = [] //  platser som såg nära ut men låg en lång väg bort: utan minnet väljs samma trädgård gång på gång
+  #letar: { varv: Generator<void, boolean, void>; bara: Lag | null } | null = null //  en plats söks, några försök per bild så att ingen bild blir lång
   #sist = 0 //  när det senast gick iväg något
   #foljt: Lag | null = null //  laget som kameran följer, och när det senast busade
   #egen = 0
   #forsok = 0
   #extra = 0
-  #hort = 0 //  numret på den senaste smällen som någon har hört
+  #hort = 0 //  tablåns tid när någon lyssnade senast. Numren duger inte: en raket med lång väg upp smäller efter den som sköts senare
   #dt = 0
   #lopp = false
   #firar = false
@@ -88,8 +90,9 @@ export class Nyarsregi {
 
   borja() {
     const { R, I, T } = this, { sigge, katt12, vegas } = R, kord = this.#lopp // ett lopp är just slut
-    this.#rensa(); this.#nasta = 7; this.#sist = this.#egen = this.#forsok = this.#extra = 0; this.#firar = false; this.small = null; this.#hort = T.smallar.at(-1)?.nr ?? 0; this.#r = slump(3112); this.#lek = [...LEK]; this.#lopp = R.lopp
-    for (const v of R.nissar) v.ror.bar = v.ror.sno = undefined
+    this.#rensa(); this.#nasta = 7; this.#sist = this.#egen = this.#forsok = this.#extra = 0; this.#firar = false; this.small = null; this.#hort = T.tid; this.#r = slump(3112); this.#lek = [...LEK]; this.#lopp = R.lopp
+    for (const v of R.nissar) { v.ror.bar = v.ror.sno = undefined; v.stilla = 'sta'; v.gor = '' }
+    for (const v of R.alla) v.hoger = v.vantVid = 0 // regins klocka börjar om på noll, och det här är tider på den
     // Sigge sitter kvar på vägen tills det smäller, men efter ett lopp med fyrverkerier är han hemma. De andra två är redan inne
     if (kord) { this.#inne(sigge, SIGGEFONSTER); R.satt(sigge, this.#iFonstret(sigge), 0) } else { sigge.stilla = sigge.ror.hallning = 'sitt'; R.satt(sigge, this.#siggeUte(), 0) }
     this.#inne(katt12, KATT12FONSTER); R.satt(katt12, this.#iFonstret(katt12), 0)
@@ -109,6 +112,8 @@ export class Nyarsregi {
     for (const b of this.bus) if (this.#pagar(b) && (!bast || b.nar > bast.nar)) bast = b
     return bast && (bast.fas === 'jubel' && bast.offer ? bast.offer : bast.vem)
   }
+  /** Laget som kameran följer ska strax busa: då hoppar ingen upp i ett nytt fönster, annars hänger det alltid någon där och de blir aldrig samlade. */
+  samlas(l: Lag) { return l === this.#foljt && this.#brattom(l) }
   /** Är just den mitt i något som man vill se slutet på? */
   mitti(v: Varelse) { return this.bus.some((b) => v.bus === b && this.#pagar(b)) }
   busMed(v: Varelse) { return this.bus.find((b) => v.bus === b) ?? null }
@@ -128,7 +133,7 @@ export class Nyarsregi {
     for (const v of R.nissar) if (v.ror.sno) v.ror.sno = Math.max(0, v.ror.sno - dt / (v.ror.hallning === 'skaka' ? 2.6 : 12))
     // Den som följer en nisse ska få se något: är det länge sedan sist samlas just det laget, även den som hänger i ett fönster
     const f = R.foljs === 'nisse' && !R.lopp && !this.still ? (R.lag.find((l) => l.medlemmar.includes(R.foljdNisse()!)) ?? null) : null, egna = !!f && this.bus.some((b) => b.lag === f)
-    if (f !== this.#foljt || egna) { this.#foljt = f; this.#egen = R.tid }
+    if (f !== this.#foljt || (egna && !this.bus.some((b) => b.lag === f && b.fas === 'avbrutet'))) { this.#foljt = f; this.#egen = R.tid }
     const dags = !!f && !this.#plan && R.tid - this.#egen > 12 && T.mangd > 0 && this.lugnt(18)
     if (dags) for (const v of f!.medlemmar) if (v.hang?.igang && v.hang.fas === HANGER && v.hang.t > (this.#brattom(f!) ? 0.8 : 2.5)) v.hang.slapp()
     // Drog det ut på tiden får någon annan börja under tiden
@@ -138,13 +143,24 @@ export class Nyarsregi {
       const { b, langt } = this.#plan
       this.#plan = null
       // En stängd trädgård kan göra tio meter till femtio: då väljer de något närmare
-      if (langt > (this.#brattom(b.lag) && b.lag !== f ? 24 : b.lag === f || langd(b.x - R.kamera.x, b.z - R.kamera.z) < 24 ? 42 : 32) || !this.lugnt(18) || !this.#redo(b.lag) || !this.#borjar(b)) { this.#nasta = R.tid + 0.1; I.notera('bus valt om'); return }
+      if (langt > (this.#sent(b.lag) ? 58 : this.#brattom(b.lag) && b.lag !== f ? 24 : b.lag === f || langd(b.x - R.kamera.x, b.z - R.kamera.z) < 24 ? 42 : 32) || !this.lugnt(18) || !this.#redo(b.lag) || !this.#borjar(b)) { this.#nasta = R.tid + 0.1; I.notera('bus valt om'); if (langt > 24) { this.#omvag.push({ lag: b.lag, x: b.x, z: b.z, till: R.tid + 40 }); if (this.#omvag.length > 12) this.#omvag.shift() } return }
       this.#nasta = R.tid + mellan(this.#r, 19, 36) / Math.min(1, T.mangd)
       return
     }
-    if (dags && this.bus.length < 2 && R.tid > this.#forsok) { this.#forsok = R.tid + 0.3; if (this.#nytt(f)) return }
+    if (this.#letar) {
+      const { varv, bara } = this.#letar
+      for (let n = Math.max(1, Math.round(dt * 60)) * (bara && this.#brattom(bara) ? 3 : 1); n--;) {
+        const s = varv.next()
+        if (!s.done) continue
+        this.#letar = null
+        if (!s.value) { if (bara) this.#forsok = R.tid + 0.3; else this.#nasta = R.tid + 0.9 }
+        break
+      }
+      return
+    }
+    if (dags && this.bus.length < 2 && R.tid > this.#forsok) { this.#letar = { varv: this.#nytt(f), bara: f }; return }
     if (R.tid < this.#nasta || this.bus.length > (f && !egna ? 0 : 1) || T.mangd <= 0 || !this.lugnt(18)) return
-    if (!this.#nytt()) this.#nasta = R.tid + 0.9
+    this.#letar = { varv: this.#nytt(), bara: null }
   }
 
   // --- Smällarna runt om ----------------------------------------------------------------------------------------------------------------
@@ -152,8 +168,7 @@ export class Nyarsregi {
   #lyssna() {
     const { R, T, I } = this
     for (const s of T.smallar) {
-      if (s.nr <= this.#hort) continue
-      this.#hort = s.nr
+      if (s.tid <= this.#hort) continue
       if (s.styrka > 0.3) this.small = s
       if (R.sigge.gor === 'vagen' && R.sigge.syns && !R.lopp && R.tid > 2.5 && (s.styrka > 0.3 || R.sigge.avst(s) < 45)) R.satt(R.sigge, this.#siggeHem(s), 2)
       if (s.styrka < 0.3 || this.still) continue
@@ -164,6 +179,7 @@ export class Nyarsregi {
         if (v.slump() < 0.3) { v.omkring = R.tid + 14; this.#stanna(v, mellan(v.slump, 1.4, 3)); I.notera('nisse tittar upp') }
       }
     }
+    this.#hort = T.tid
   }
   /** Stannar upp och ser mot den senaste smällen. Manuset väntar så länge. */
   #stanna(v: Varelse, sek: number) {
@@ -286,6 +302,7 @@ export class Nyarsregi {
   // --- Nissarna vid tolvslaget ------------------------------------------------------------------------------------------------------------
   *#tolvslaget(v: Varelse): Manus {
     const { R, T, I } = this, r = v.slump, upp = () => { const s = this.small; return s ? { x: s.x, y: s.y, z: s.z } : { x: AVFYRNING.x, y: 40, z: AVFYRNING.z } }
+    v.stilla = 'sta' // höll den för öronen när det började räcker det nu
     yield mellan(r, 0, 1)
     // En bit ut från väggen, så att himlen syns
     let p: Punkt | null = null
@@ -319,7 +336,7 @@ export class Nyarsregi {
   // --- Buset ----------------------------------------------------------------------------------------------------------------------------
   #redo(l: Lag) { const nu = l === this.#foljt && this.#brattom(l); return l.medlemmar.every((v) => v.syns && !v.bus && v.vikt === (this.R.lopp ? 1 : 0) && !v.fard && !v.hang?.igang && (nu || v.gor !== 'siktar')) }
   /** Väljer ett lag, en sort och en plats. Helst där kameran är, så att någon ser det. */
-  #nytt(bara: Lag | null = null): boolean {
+  *#nytt(bara: Lag | null = null): Generator<void, boolean, void> {
     const { R } = this, k = R.kamera, r = this.#r, sl = langd(k.sx ?? 0, k.sz ?? 0), h = k.y - hojd(k.x, k.z), fram = sl > 0.05 ? klamp(h * 1.3, 8, 60) / sl : 0, sx = k.x + (k.sx ?? 0) * fram, sz = k.z + (k.sz ?? 0) * fram
     const lediga = R.lag.filter((l) => (!bara || l === bara) && l.medlemmar.length > 1 && this.#redo(l))
     if (!lediga.length) return false
@@ -328,11 +345,12 @@ export class Nyarsregi {
     if (foljd ? langt.get(lediga[0]) !== -1 || lediga.length : r() < 0.8) lediga.sort((a, b) => langt.get(a)! - langt.get(b)!)
     else lediga.reverse()
     for (const l of lediga.slice(0, 2)) for (let n = 0; n < 2; n++) {
-      const i = R.lopp ? this.#lek.findIndex((s) => s === 'raket' || s === 'hjarta') : 0, [sort] = this.#lek.splice(Math.max(0, i), 1), b = this.#ordna(l, sort, foljd)
+      const i = R.lopp ? this.#lek.findIndex((s) => s === 'raket' || s === 'hjarta') : 0, [sort] = this.#lek.splice(Math.max(0, i), 1), b = yield* this.#ordna(l, sort, foljd)
       this.#lek.push(sort)
       if (!b) { if (!R.lopp && !bara) { this.#lek.pop(); this.#lek.splice(3, 0, sort) } continue } // det som inte fick plats här kommer snart igen, men de andra får försöka först
       const plan = (this.#plan = { b, langt: -1 }), { x: ax, z: az } = b.vem
-      R.sokare.fraga({ ax, az, bx: b.sta.x, bz: b.sta.z, vana: b.vem.k.vana, svar: (w) => { plan.langt = w ? vaglangd(w, ax, az) : 99 } })
+      const { vana } = b.vem.k
+      R.sokare.fraga({ ax, az, bx: b.sta.x, bz: b.sta.z, vana: R.lopp ? { ...vana, hinder: 2 } : vana, svar: (w) => { plan.langt = w ? vaglangd(w, ax, az) : 99 } })
       return true
     }
     return false
@@ -350,20 +368,24 @@ export class Nyarsregi {
     const { R } = this, k = R.kamera
     for (const v of R.alla) if (v.syns && !v.inne && !utom?.medlemmar.includes(v) && langd(v.x - x, v.z - z) < (v.hang ? 3.4 : m) + v.ror.fart * 0.4) return false
     for (const b of R.bilar) if (b.syns && langd(b.x - x, b.z - z) < (b.igang ? (m > 6 ? 24 : m > 5 ? 16 : 11) : b.matt.langd / 2 + 3)) return false
-    // Kameran som följer en nisse ligger knappt fyra meter bort (app/titta/folj.ts): den får se på nära håll, men inte stå över raketen
-    return k.y - hojd(x, z) > 9 || langd(k.x - x, k.z - z) > (R.foljs === 'nisse' ? 2.9 : Math.min(m, 5))
+    // Kameran som följer en nisse ligger knappt fyra meter bort (app/titta/folj.ts): den får se på nära håll, men inte stå över raketen. Den som har gått fram för att titta ska inte stoppa buset
+    return k.y - hojd(x, z) > 9 || langd(k.x - x, k.z - z) > (R.foljs === 'nisse' ? 2.9 : m > 6 ? 5 : 3.1)
   }
   /** Kan kameran se den punkten? Bara när den är nere på gatan. */
   #ses(x: number, z: number) { const k = this.R.kamera, d = langd(k.x - x, k.z - z); return d < 40 && k.y - hojd(k.x, k.z) < 7 && this.R.falt.rakt(k.x, k.z, x, z, 0) }
   /** Var det länge sedan något hände? Då duger det som ligger nära, så att det inte går åt en halv minut till att gå dit. */
-  #brattom(l: Lag) { return this.R.tid - (l === this.#foljt ? this.#egen : this.#sist) > 26 }
-  #ordna(l: Lag, sort: Bussort, foljd: Varelse | null): Bus | null {
-    const { R, I, mark: M } = this, r = this.#r, k = R.kamera, v0 = l.medlemmar[0], F = R.falt, kant = R.lopp ? 3.2 : 0, lag = k.y - hojd(k.x, k.z) < 25 && v0.avst(k) < 48, langst = this.#brattom(l) && r() < 0.6 ? 13 : 30, syn = langd(k.sx ?? 0, k.sz ?? 0) > 0.05 ? Math.atan2(k.sx!, k.sz!) : null
+  #brattom(l: Lag) { return l === this.#foljt ? this.R.tid - this.#egen > 20 : this.R.tid - this.#sist > 26 }
+  /** Laget som kameran följer har letat i tio sekunder utan att hitta något: då får det gå längre. */
+  #sent(l: Lag) { return l === this.#foljt && this.R.tid - this.#egen > 30 }
+  *#ordna(l: Lag, sort: Bussort, foljd: Varelse | null): Generator<void, Bus | null, void> {
+    const { R, I, mark: M } = this, r = this.#r, k = R.kamera, v0 = l.medlemmar[0], F = R.falt, kant = R.lopp ? 3.2 : 0, lag = k.y - hojd(k.x, k.z) < 25 && v0.avst(k) < 48, sent = this.#sent(l), langst = sent ? 40 : this.#brattom(l) && r() < 0.6 ? 13 : 30, syn = langd(k.sx ?? 0, k.sz ?? 0) > 0.05 ? Math.atan2(k.sx!, k.sz!) : null
     let bast: Punkt | null = null, b0 = -1e9
+    const omvag = this.#omvag.filter((q) => q.lag === l && q.till > R.tid && v0.avst(q) < 45)
     for (let n = 0; n < (foljd ? 130 : 70); n++) {
+      if (n % 10 === 9) yield
       // Framför kameran om den är i närheten, annars där de redan är
-      const vidKam = lag && n < 42, a = vidKam && syn !== null ? syn + mellan(r, -0.5, 0.5) : r() * TVA, d = vidKam ? mellan(r, 7, 20) : mellan(r, 2.5, foljd ? 24 : 13), x = (vidKam ? k.x : v0.x) + Math.sin(a) * d, z = (vidKam ? k.z : v0.z) + Math.cos(a) * d, bort = v0.avst({ x, z })
-      if (bort > Math.min(langst, vidKam || foljd ? 30 : 20) || this.bus.some((q) => langd(q.x - x, q.z - z) < 14) || !M.duger(x, z, sort, kant) || I.parkering(x, z) || !I.far(v0, { x, z }) || !this.#langt(x, z, 7, l)) continue
+      const vidKam = lag && n < 42, a = vidKam && syn !== null ? syn + mellan(r, -0.5, 0.5) : r() * TVA, d = vidKam ? mellan(r, 7, 20) : mellan(r, 2.5, sent ? 38 : foljd ? 24 : 13), x = (vidKam ? k.x : v0.x) + Math.sin(a) * d, z = (vidKam ? k.z : v0.z) + Math.cos(a) * d, bort = v0.avst({ x, z })
+      if (bort > (sent ? langst : Math.min(langst, vidKam || foljd ? 30 : 20)) || omvag.some((q) => langd(q.x - x, q.z - z) < 5) || this.bus.some((q) => langd(q.x - x, q.z - z) < 14) || !M.duger(x, z, sort, kant) || I.parkering(x, z) || !I.far(v0, { x, z }) || !this.#langt(x, z, 7, l)) continue
       const p = -bort / 9 + (this.#ses(x, z) ? 2.2 : 0) + (sort === 'snopuff' ? 0 : klamp(F.fritt(x, z) - 1, 0, 0.8)) + klamp((mark(x, z) - hojd(x, z)) / 0.3) * 2.8 + r() * 0.8 // helst där snön är djup, och inte på en skottad gång
       if (p > b0 && R.sokare.nar(v0.x, v0.z, x, z, v0.k.vana.r)) { b0 = p; bast = { x, z } }
     }
@@ -376,16 +398,17 @@ export class Nyarsregi {
     if (sort === 'rad' || sort === 'sned') {
       const a0 = sort === 'rad' ? mot(k.x, k.z, x, z) + (r() < 0.5 ? 1 : -1) * Math.PI / 2 : r() * TVA, fredade = this.#fredade(l)
       let ok = false
-      for (let i = 0; i < 12 && !ok; i++) { b.rikt = a0 + (i & 1 ? 1 : -1) * ((i + 1) >> 1) * 0.5; ok = sort === 'rad' ? M.rad(x, z, Math.sin(b.rikt), Math.cos(b.rikt), Math.max(0.7, kant)) : !!M.sned(x, z, b.rikt, fredade, r, 2) }
+      for (let i = 0; i < 12 && !ok; i++) { yield; b.rikt = a0 + (i & 1 ? 1 : -1) * ((i + 1) >> 1) * 0.5; ok = sort === 'rad' ? M.rad(x, z, Math.sin(b.rikt), Math.cos(b.rikt), Math.max(0.7, kant)) : !!M.sned(x, z, b.rikt, fredade, r, 2) }
       if (!ok) return null
     }
     if (offer) {
+      yield
       let q: Punkt | null = null, s = -9
       for (let i = 0; i < 20; i++) { const a = (i / 20) * TVA, d = mellan(r, 1.65, 1.95), X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d, w = (this.#ses(X, Z) ? 1 : 0) + r(); if (w > s && F.fritt(X, Z) > 0.4 && F.gata(X, Z) > 0.75 && R.sokare.nar(offer.x, offer.z, X, Z, offer.k.vana.r)) { s = w; q = { x: X, z: Z } } }
       if (!q) return null
       b.undan.set(offer, q)
     }
-    for (const v of [vem, ...l.medlemmar.filter((q) => q !== vem && q !== offer)]) { const q = this.#gomstalle(b, v); if (!q) return null; b.undan.set(v, q) }
+    for (const v of [vem, ...l.medlemmar.filter((q) => q !== vem && q !== offer)]) { yield; const q = this.#gomstalle(b, v); if (!q) return null; b.undan.set(v, q) }
     // Den som tänder står på den sida dit den ska springa. Smyger den på en kompis kommer den bakifrån
     const u = offer ? b.undan.get(offer)! : b.undan.get(vem)!, a = mot(x, z, u.x, u.z) + (offer ? Math.PI : 0)
     b.sta = { x: x + Math.sin(a) * NARA, z: z + Math.cos(a) * NARA }
@@ -415,7 +438,7 @@ export class Nyarsregi {
   }
   /** Bakom en häck, ett träd eller en snögubbe om det finns någon, annars bara långt nog bort. Var och en på sin plats. */
   #gomstalle(b: Bus, v: Varelse): Punkt | null {
-    const { R, I } = this, r = this.#r, F = R.falt, [minst, mest] = UNDAN[b.sort], k = R.kamera, kant = R.lopp ? 1.7 : 0.8
+    const { R, I } = this, r = this.#r, F = R.falt, [minst, mest] = UNDAN[b.sort], k = R.kamera, kant = R.lopp ? 1.7 : 0.8, foljd = R.foljs === 'nisse' && R.foljdNisse() === v
     let bast: Punkt | null = null, b0 = -1e9
     const prova = (x: number, z: number, p: number) => {
       const d = this.#fran(b, x, z)
@@ -423,15 +446,19 @@ export class Nyarsregi {
       if (langd(k.x - x, k.z - z) < 2.4 && k.y - hojd(x, z) < 4) return
       for (const q of b.undan.values()) if (langd(q.x - x, q.z - z) < 1.15) return
       for (const [o, q] of I.upptagna) if (!b.lag.medlemmar.includes(o) && langd(q.x - x, q.z - z) < 0.8) return
-      const s = p - d / 9 - langd(v.x - x, v.z - z) / 16 + r() * 0.9 + (this.#ses(x, z) ? 0.7 : 0) - (b.sort === 'sned' && Math.cos(mot(b.x, b.z, x, z) - b.rikt) > 0.1 ? 5 : 0)
+      const s = p - d / 9 - langd(v.x - x, v.z - z) / 16 + r() * 0.9 + (this.#ses(x, z) ? 0.7 : 0) - (b.sort === 'sned' && Math.cos(mot(b.x, b.z, x, z) - b.rikt) > 0.1 ? 5 : 0) - (foljd && this.#kameran(b, v, { x, z }) ? 4 : 0)
       if (s > b0 && R.sokare.nar(v.x, v.z, x, z, v.k.vana.r)) { b0 = s; bast = { x, z } }
     }
+    // Går det att springa runt med ett par raka bitar? Annars står den bakom staketet i en annan trädgård, och dit är det långt
+    const fritt = (...l: number[]) => { for (let i = 2; i < l.length; i += 2) if (!F.rakt(l[i - 2], l[i - 1], l[i], l[i + 1], 0.2)) return false; return true }
     for (const g of I.gommor) {
       const hack = g.x !== g.bx || g.z !== g.bz
       if (hack && v === b.vem) continue // runt en häck är det för långt när stubinen brinner
       if (Math.min(Math.abs(g.x - b.x), Math.abs(g.bx - b.x)) > 14 || g.r > 1.6) continue
-      const ex = g.bx - g.x, ez = g.bz - g.z, l2 = ex * ex + ez * ez, u = hack ? klamp(((b.x - g.x) * ex + (b.z - g.z) * ez) / l2 + mellan(r, -0.1, 0.1), 0.08, 0.92) : 0, cx = g.x + ex * u, cz = g.z + ez * u, a = mot(b.x, b.z, cx, cz)
-      if (langd(cx - b.x, cz - b.z) < mest) prova(cx + Math.sin(a) * (g.r + 0.38), cz + Math.cos(a) * (g.r + 0.38), 1.1)
+      const ex = g.bx - g.x, ez = g.bz - g.z, l2 = ex * ex + ez * ez, u = hack ? klamp(((b.x - g.x) * ex + (b.z - g.z) * ez) / l2 + mellan(r, -0.1, 0.1), 0.08, 0.92) : 0, cx = g.x + ex * u, cz = g.z + ez * u, a = mot(b.x, b.z, cx, cz), s = Math.sin(a), c = Math.cos(a), R1 = g.r + 0.38, x = cx + s * R1, z = cz + c * R1
+      if (langd(cx - b.x, cz - b.z) >= mest) continue
+      if (hack ? !fritt(v.x, v.z, x, z) : ![1, -1].some((q) => fritt(b.x, b.z, cx + c * q * R1, cz - s * q * R1, x + c * q * R1, z - s * q * R1, x, z))) continue
+      prova(x, z, 1.1)
     }
     for (let i = 0; i < 26; i++) { const a = (i / 26) * TVA + r() * 0.2, d = mellan(r, minst + 0.1, mest), x = b.x + Math.sin(a) * d, z = b.z + Math.cos(a) * d; if (F.rakt(b.x, b.z, x, z, 0.2)) prova(x, z, 0) }
     return bast
@@ -458,11 +485,12 @@ export class Nyarsregi {
   }
   #fas(b: Bus, f: Fas) { b.fas = f; b.t = 0 }
   #slappPrylar(b: Bus) { for (const p of b.prylar) Object.assign(p, pryl()); b.prylar.length = 0; if (b.vem.ror.hand === b.hand) b.vem.ror.bar = b.vem.ror.hand = undefined }
-  #rensa() { this.#plan = null; for (const b of this.bus) this.#slappPrylar(b); this.bus.length = 0 }
+  #rensa() { this.#plan = this.#letar = null; this.#omvag.length = 0; for (const b of this.bus) this.#slappPrylar(b); this.bus.length = 0 }
   /** Det blev inget: den stoppar ner allt i säcken igen. */
   #avbryt(b: Bus, skal: string) {
     if (b.fas === 'avbrutet') return
     this.#nasta = Math.min(this.#nasta, this.R.tid + 2.5) // någon annan får försöka
+    if (b.lag === this.#foljt) this.#egen = this.R.tid - 30 // och den som följs har redan väntat länge nog
     this.#fas(b, 'avbrutet'); this.I.notera('bus avbrutet'); this.I.notera(`avbrutet: ${skal}`, b.vem); this.#slappPrylar(b)
     for (const v of b.lag.medlemmar) if (v.bus === b) this.#hem(v)
   }
@@ -480,18 +508,21 @@ export class Nyarsregi {
     yield 0.2
     const titta = (d: number) => ({ x: v.x + Math.sin(stav + d) * 8, y: hojd(v.x, v.z) + 0.75, z: v.z + Math.cos(stav + d) * 8 })
     for (const d of r() < 0.5 ? [1.2, -1.2] : [-1.2, 1.2]) yield* R.gor(v, 'spana', mellan(r, 0.75, 1.15), titta(d))
-    if (!this.#sakert(b)) { const slut = R.tid + 12; yield () => this.#sakert(b) || R.tid > slut; if (!this.#sakert(b)) return this.#avbryt(b, 'någon för nära') }
+    if (b.sort === 'rad' && !this.#sakert(b) && this.#vandRaden(b)) { v.slutyaw = b.rikt; yield 0.3 }
+    if (!this.#sakert(b)) { const slut = R.tid + (b.lag === this.#foljt ? 6 : 12); yield () => this.#sakert(b) || R.tid > slut; if (!this.#sakert(b)) return this.#avbryt(b, 'någon för nära') }
     if (b.sort === 'rad') {
       // En smällare i taget längs raden
       const l = (RAD.antal - 1) * RAD.glugg
       v.gor = 'lägger smällare'; this.#fas(b, 'satter')
-      yield* R.ga(v, s.x + Math.sin(b.rikt) * l, s.z + Math.cos(b.rikt) * l, 0.8, 'smyg', b.rikt)
+      yield* R.ga(v, b.sta.x + Math.sin(b.rikt) * l, b.sta.z + Math.cos(b.rikt) * l, 0.8, 'smyg', b.rikt)
     }
     const sist = b.prylar.at(-1)!
     v.gor = 'tänder'; v.stilla = 'tanda'; v.mal = { x: sist.x, y: sist.y + 0.12, z: sist.z }; v.slutyaw = mot(v.x, v.z, sist.x, sist.z)
     yield 0.5
     if (b.sort !== 'rad') { this.#fas(b, 'satter'); yield 0.85 }
     this.#fas(b, 'tander')
+    // Kameran följer med när den springer undan: då ska den inte hamna över det som smäller
+    if (R.foljs === 'nisse' && R.foljdNisse() === v && this.#kameran(b, v, b.undan.get(v)!)) { const q = this.#gomstalle(b, v); if (q) { b.undan.set(v, q); I.upptagna.set(v, q) } }
     yield mellan(r, 0.9, 1.4)
     this.#fas(b, 'stubin'); I.notera('nisse tänder')
     yield 0.22
@@ -501,21 +532,44 @@ export class Nyarsregi {
     if (v.missade && b.fas === 'stubin' && this.#fran(b, v.x, v.z) < 2.8) return this.#avbryt(b, 'kom inte undan')
     yield* this.#vantar(b, v)
   }
+  /** Raden låg fritt när den valdes, men sedan har någon ställt sig där, oftast kameran. Nissen står kvar och lägger den åt ett annat håll. */
+  #vandRaden(b: Bus): boolean {
+    const { R, mark: M } = this, { x, z, rikt, sta, vem: v } = b, k = R.kamera, a = mot(k.x, k.z, v.x, v.z), l = (RAD.antal - 1) * RAD.glugg, kant = R.lopp ? 3.2 : 0
+    for (const d of [0.5, -0.5, 0.35, -0.35, 0.2, -0.2, 0, 0.65, -0.65]) for (const at of [1, -1]) {
+      b.rikt = a + d * Math.PI
+      const s = Math.sin(b.rikt), c = Math.cos(b.rikt)
+      b.x = v.x - c * at * NARA * 0.9; b.z = v.z + s * at * NARA * 0.9; b.sta = { x: v.x, z: v.z }
+      const u = b.undan.get(v)!
+      if (!M.duger(b.x, b.z, 'rad', kant) || !M.rad(b.x, b.z, s, c, Math.max(0.7, kant)) || !R.falt.rakt(v.x, v.z, v.x + s * l, v.z + c * l, 0.3) || this.#fran(b, u.x, u.z) < 3.2 || !this.#sakert(b)) continue
+      b.prylar.forEach((p, i) => { p.x = b.x + s * RAD.glugg * i; p.z = b.z + c * RAD.glugg * i; p.y = mark(p.x, p.z) })
+      b.syn.x = b.x; b.syn.z = b.z; b.syn.y = mark(b.x, b.z) + 0.2
+      return true
+    }
+    Object.assign(b, { x, z, rikt, sta })
+    return false
+  }
+  /** Ligger det som smäller i vägen för kameran när nissen står på p? Den följer med på samma sida, fyra till sju meter bort. */
+  #kameran(b: Bus, v: Varelse, p: Punkt) {
+    const k = this.R.kamera, d = langd(k.x - v.x, k.z - v.z) || 1, cx = (k.x - v.x) / d, cz = (k.z - v.z) / d, t = klamp((b.x - p.x) * cx + (b.z - p.z) * cz, 3.4, 7.4)
+    return this.#fran(b, p.x + cx * t, p.z + cz * t) < 3.6
+  }
   /** De andra i laget ställer sig på behörigt avstånd och har svårt att hålla sig. */
   *#kompis(b: Bus, v: Varelse): Manus {
     const { R } = this, r = v.slump, u = b.undan.get(v)!
     v.gor = 'smyger'
     yield mellan(r, 0.1, 0.9)
     yield* R.ga(v, u.x, u.z, mellan(r, 2.3, 3), v.avst(u) > 4 ? 'spring' : 'smyg', mot(u.x, u.z, b.x, b.z))
-    v.gor = 'väntar på smällen'
+    if (b.fas === 'dit' || b.fas === 'satter' || b.fas === 'tander') v.gor = 'väntar på smällen'
     while (b.fas === 'dit' || b.fas === 'satter' || b.fas === 'tander') { v.slutyaw = mot(v.x, v.z, b.vem.x, b.vem.z); yield* R.gor(v, r() < 0.55 ? 'spana' : r() < 0.4 ? 'vinka' : 'sta', mellan(r, 0.7, 1.5), { x: b.vem.x, y: hojd(b.vem.x, b.vem.z) + 0.5, z: b.vem.z }) }
     yield* this.#vantar(b, v)
   }
   /** Hukar sig med händerna för öronen tills den har gått iväg, följer den med blicken, och hoppar av glädje när det smäller. */
   *#vantar(b: Bus, v: Varelse): Manus {
     const { R, I } = this, r = v.slump, T = R.tid + 14
-    v.slutyaw = mot(v.x, v.z, b.x, b.z); v.mal = b.syn; v.gor = 'håller för öronen'; v.stilla = 'huka'
-    yield () => b.fas !== 'stubin' || R.tid > T
+    // Den som inte hann fram förrän det var över har inget att huka sig för
+    if (b.fas === 'jubel' && b.t > 3) return this.#hem(v)
+    v.slutyaw = mot(v.x, v.z, b.x, b.z); v.mal = b.syn
+    if (b.fas === 'stubin') { v.gor = 'håller för öronen'; v.stilla = 'huka'; yield () => b.fas !== 'stubin' || R.tid > T }
     if (b.fas !== 'avbrutet') {
       if (b.sort === 'rad') {
         // Det smattrar närmare och närmare: skutta undan lite till

@@ -15,7 +15,7 @@ import { FLINGA, GLITTER, MARK, RUND, Sken, Skock, type kroppsmaterial } from '.
 /** Två raketer och två rader med smällare ryms samtidigt. */
 const RAKETER = 2, SMALLARNA = 15, N = RAKETER + SMALLARNA
 /** Gnistor i sekunden, och så många bitar i luften. */
-const NIVA: Record<Kvalitet, { gnistor: number; ring: number }> = { hog: { gnistor: 110, ring: 280 }, mellan: { gnistor: 75, ring: 200 }, lag: { gnistor: 30, ring: 80 } }
+const NIVA: Record<Kvalitet, { gnistor: number; ring: number }> = { hog: { gnistor: 110, ring: 440 }, mellan: { gnistor: 75, ring: 300 }, lag: { gnistor: 30, ring: 120 } }
 const { sin, cos, PI, max, min, sqrt } = Math
 /** Stubinen: från hylsan ut i luften, och tillbaka när den brinner upp. */
 const RSTUB: readonly P3[] = [[0.02, RAKET.kropp, 0], [0.024, RAKET.kropp - 0.03, 0.006], [0.036, RAKET.kropp - 0.055, 0.016], [0.044, RAKET.kropp - 0.066, 0.03]]
@@ -114,20 +114,23 @@ export class Prylar {
       // Tändstickans låga, och sedan stubinen som fräser
       const [sx, sy, sz] = spets(p, p.stubin)
       K.punkt(q, sx, sy, sz, pt)
-      const f = 0.78 + 0.16 * sin(uTid.value * 23.7 + i * 3) * sin(uTid.value * 41) + 0.12 * (r() - 0.5), styrka = (p.stubin > 0 ? 1.25 : 0.8) * f, X = pt[0], Y = pt[1], Z = pt[2]
+      const f = 0.78 + 0.16 * sin(uTid.value * 23.7 + i * 3) * sin(uTid.value * 41) + 0.12 * (r() - 0.5), far = ra && p.nr > 0, sned = far && p.lut > 0.6, styrka = (far ? 1.9 : p.stubin > 0 ? 1.25 : 0.8) * f, X = pt[0], Y = pt[1], Z = pt[2]
       if (brinner < 2) {
-        const o = brinner * 3, d = 0.07 / max(0.5, sqrt((kamera.x - X) ** 2 + (kamera.y - Y) ** 2 + (kamera.z - Z) ** 2)), h = max(0, 1 - (Y - mark(X, Z)) / 0.9)
+        const o = brinner * 3, d = 0.07 / max(0.5, sqrt((kamera.x - X) ** 2 + (kamera.y - Y) ** 2 + (kamera.z - Z) ** 2)), over = max(0, Y - mark(X, Z)), h = far ? max(0, 1 - over / 5) / (1 + over * over * 1.4) : max(0, 1 - over / 0.9)
         // En vit kärna, och en gloria som är svag nog att inte skäras av av snön
-        S.satt(o, X, Y, Z, 3.4 * styrka, 2.2 * styrka, 1.1 * styrka, 0, p.stubin > 0 ? 0.042 : 0.026, 0, RUND)
-        S.satt(o + 2, X + (kamera.x - X) * d, Y + (kamera.y - Y) * d, Z + (kamera.z - Z) * d, 0.42 * styrka, 0.2 * styrka, 0.066 * styrka, 0, p.stubin > 0 ? 0.2 : 0.13, 0, RUND)
+        S.satt(o, X, Y, Z, 3.4 * styrka, 2.2 * styrka, 1.1 * styrka, 0, far ? 0.06 : p.stubin > 0 ? 0.042 : 0.026, 0, RUND)
+        S.satt(o + 2, X + (kamera.x - X) * d, Y + (kamera.y - Y) * d, Z + (kamera.z - Z) * d, 0.42 * styrka, 0.2 * styrka, 0.066 * styrka, 0, far ? 0.42 : p.stubin > 0 ? 0.2 : 0.13, 0, RUND)
         S.golv(o, mark(X, Z) - 0.09); S.golv(o + 2, mark(X, Z))
-        S.satt(o + 1, X, mark(X, Z) + 0.03, Z, 0.3 * styrka * h * natt, 0.15 * styrka * h * natt, 0.05 * styrka * h * natt, 0, 0.95, 0.95, MARK)
+        // Pölen på snön: starkast rakt under lågan, och bredare när hela raketen brinner
+        { const R = far ? 3.4 : 1.7, w = 0.8 * styrka * h * natt; S.satt(o + 1, X, mark(X, Z) + 0.03, Z, w, w * 0.52, w * 0.19, 0, R, R, MARK) }
         if (!brinner) { const L = LAMPA * 4; b[L] = X; b[L + 1] = Y; b[L + 2] = Z; b[L + 3] = 0.045 * styrka }
         brinner++
       }
       for (const n of nissar) { const d = n.syns ? (n.mx - X) ** 2 + (n.mz - Z) ** 2 : 9; if (d < 0.5 && 0.1 * styrka > n.glod[3]) { n.glod[0] = X; n.glod[1] = Y; n.glod[2] = Z; n.glod[3] = 0.1 * styrka * (1 - d * 1.6) } }
       if (!(p.stubin > 0)) continue
-      this.#gnista += dt * this.#takt
+      // På sned längs marken sprutar gnistorna bakåt, så att man ser vart den tog vägen
+      this.#gnista += dt * this.#takt * (sned ? 3 : 1)
+      if (sned) for (; this.#gnista > 1; this.#gnista--) { const a = r() * PI * 2, v = r() * 0.55, u = r(), k = 1.6 + r() * 1.6, bak = 0.9 + r() * 2.6; S.ny(X + D[0] * u * 0.25, Y + D[1] * u * 0.25, Z + D[2] * u * 0.25, sin(a) * v - D[0] * bak, 0.1 + r() * 0.8, cos(a) * v - D[2] * bak, 0.35 + r() * 0.6, 2.4 * k, 1.2 * k, 0.4 * k, 0, 0.026, 0.008, GLITTER, r() * 6) }
       for (; this.#gnista > 1; this.#gnista--) { const a = r() * PI * 2, v = 0.25 + r() * 0.75, k = 1.2 + r(); S.ny(X, Y, Z, sin(a) * v, 0.1 + r() * 0.9, cos(a) * v, 0.2 + r() * 0.36, 2.2 * k, 1.15 * k, 0.38 * k, 0, 0.017, 0.006, GLITTER, r() * 6) }
       this.#rok += dt * 7
       for (; this.#rok > 1; this.#rok--) S.ny(X, Y + 0.02, Z, 0.12 + (r() - 0.5) * 0.12, 0.3 + r() * 0.15, 0.05 + (r() - 0.5) * 0.12, 1.3 + r() * 0.7, 0.03, 0.028, 0.028, 0.2, 0.025, 0.17 + r() * 0.08, RUND, r())

@@ -98,7 +98,7 @@ export class Sken {
   #ny = 0
   #slut = -1
   #antal = 0
-  /** `golv` = glöden som sitter fast tonar ut mot marken (se `golv` nedan), så att snön inte skär av den i en rak kant. */
+  /** `golv` = glöden som sitter fast tonar ut mot marken (se `golv` nedan), så att snön inte skär av den i en rak kant, och pölen under den avtar som från en låga strax över snön. */
   constructor(readonly fasta: number, readonly ring: number, namn: string, hog: boolean, golv = false) {
     const n = fasta + ring
     this.#d = new Float32Array(n * FALT)
@@ -174,7 +174,8 @@ function skensmaterial(hog: boolean, golv: boolean) {
   // Nära marken får skuggfläcken inte skära genom gupp
   m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4
   const vq = T.varying(q.xy), r2 = vq.dot(vq).oneMinus().max(0).toVar(), skarp = T.varying(T.vec2(glitter, T.step(slag, 0.5)))
-  const form = T.mix(T.mix(r2.mul(r2), r2.pow(3.4), skarp.y), r2.pow(5).mul(1.6), skarp.x).min(1).toVar()
+  const pol2 = golv ? vq.dot(vq).mul(13).add(1).pow(-1.5).mul(r2.mul(2.5).min(1)) : r2.mul(r2)
+  const form = T.mix(T.mix(pol2, r2.pow(3.4), skarp.y), r2.pow(5).mul(1.6), skarp.x).min(1).toVar()
   const blink = T.mix(1, t.mul(T.fract(fas).mul(9).add(5)).add(fas.mul(5)).sin().mul(0.5).add(0.5).pow(3).mul(1.7).add(0.12), glitter)
   const ton = T.varying(T.mix(T.mix(l.oneMinus().pow(1.4).mul(T.smoothstep(0, 0.04, l)), T.smoothstep(1, 0.6, l), mark), 1, fast).mul(tunn.mul(tunn)))
   const slackt = golv ? skymd.oneMinus().mul(T.mix(1, T.smoothstep(0, 0.09, T.varying(lage.y.sub(b.y))), T.varying(fast.mul(mark.oneMinus())))) : skymd.oneMinus()

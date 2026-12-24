@@ -120,7 +120,7 @@ export class Fest {
   #arende: Arende | null = null
   #lopp = false
   #tur: Person
-  #nastaSkal = 0; #nastaBloss = 0; #nastaArende = 0; #talare = 0; #nastaTal = 0; #plats = 0; #smallnr = 0; #forra = ''; #efterTolv = 0
+  #nastaSkal = 0; #nastaBloss = 0; #nastaArende = 0; #talare = 0; #nastaTal = 0; #plats = 0; #hort = 0; #forra = ''; #efterTolv = 0
 
   constructor(antal: number, private tabla: Tabla, fro = 4711) {
     this.#r = slump(fro)
@@ -142,14 +142,16 @@ export class Fest {
     for (const p of this.folk) { this.#hem(p); p.bloss = 0; p.g.fill(0); const s = this.#s[p.nr]; s.sky = null; s.till = s.tand = s.peka = s.klappa = s.oron = s.skratt = 0 }
     for (const l of this.lador) { l.syns = false; l.tand = -1; l.fran = l.till = 0 }
     this.#nastaBloss = this.tid + 0.6; this.#nastaSkal = this.tid + 14 + this.#r() * 6; this.#nastaArende = this.tid + 32 + this.#r() * 12; this.#nastaTal = this.tid
-    this.#smallnr = this.tabla.smallar.at(-1)?.nr ?? 0
+    this.#hort = this.tabla.tid
   }
   /** I ett lopp går ingen någonstans: den som är ute står på sin plats igen. */
   lopp(pagar: boolean) {
     this.#lopp = pagar
-    if (pagar && this.#arende) { if (this.#arende.lada.tand < 0) this.#arende.lada.syns = false; this.#hem(this.#arende.vem); this.#arende = null }
+    if (pagar) this.#avblas()
     this.#nastaArende = Math.max(this.#nastaArende, this.tid + 25)
   }
+  /** Den som är ute står på sin plats igen, på en gång. */
+  #avblas() { const a = this.#arende; if (!a) return; if (a.lada.tand < 0) a.lada.syns = false; this.#hem(a.vem); this.#arende = null }
   #hem(p: Person) { p.x = p.hem.x; p.z = p.hem.z; p.yaw = p.hem.yaw; p.fart = p.svang = 0; p.gang = 'sta' }
   /** Skjuter någon av lådorna just nu, eller brinner stubinen? */
   get skjuter() { for (const l of this.lador) if (l.tand >= 0 && this.tid < l.till) return l; return null }
@@ -161,6 +163,10 @@ export class Fest {
       if (kvar !== null && kvar < 0) this.#efterTolv = tid + kvar
       // Den som kommer mitt i programmet får inte kramarna en gång till
       if (sk === 'tolvslag' && tid - this.#efterTolv < 3) { this.#moment = { slag: 'kram', t: tid + 3.6, langd: 6.4 }; this.#nastaSkal = tid + 11.5; this.#nastaBloss = tid + 19 }
+      // Sov sidan förbi nedräkningen? Då ska han som tänder inte springa hem mitt i det stora fyrverkeriet
+      if (sk === 'tolvslag' && this.#forra !== 'nedrakning') this.#avblas()
+      // En repris tömmer kön: lådan som just fick eld skjuter aldrig
+      if (T.arRepris) for (const l of this.lador) if (l.tand >= 0 && tid < l.fran) { l.tand = -1; l.till = tid }
       if (sk === 'nedrakning') { this.#moment = null; this.#nastaSkal = tid + 30; for (const p of folk) if (p.slag === 'vuxen') this.#slack(p) }
       this.#forra = sk
     }
@@ -196,7 +202,7 @@ export class Fest {
   #ljud() {
     const { tabla: T, tid, folk } = this, r = this.#r
     for (const q of T.smallar) {
-      if (q.nr <= this.#smallnr) continue
+      if (q.tid <= this.#hort) continue // tiden och inte numret: en raket med lång väg upp smäller efter den som sköts senare
       const d = Math.hypot(q.x - FEST.x, q.z - FEST.z), nara = q.y < 12 && d < 40
       if (d > 330 || (q.styrka < 0.3 && !nara)) continue
       for (const p of folk) {
@@ -208,7 +214,7 @@ export class Fest {
         if (p.slag === 'barn' && (nara || d < 90) && r() < 0.35) s.oron = tid + 2.4
       }
     }
-    this.#smallnr = Math.max(this.#smallnr, T.smallar.at(-1)?.nr ?? 0)
+    this.#hort = T.tid
   }
   /** En raket på väg upp som den kan följa med blicken. */
   #valj(p: Person, s: Sinne) {
