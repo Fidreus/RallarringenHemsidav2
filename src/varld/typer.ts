@@ -7,12 +7,18 @@ export type Kvalitet = 'lag' | 'mellan' | 'hog'
 export interface Sammanhang {
   lage: Lage
   kvalitet: Kvalitet
+  /** Nyår: julläget med djupare natt och fyrverkerier. Bara i jul. */
+  nyar?: boolean
 }
 
 /** En del av världen. Allt i `grupp` är i meter, y upp. */
 export interface Del {
   grupp: Object3D
   sattLage?(lage: Lage): void
+  /** Bygger det som bara finns på nyår, första gången det behövs. Ger det nya, som ska vara dolt: världen bygger dess shaders innan det visas. */
+  forberedNyar?(): Promise<Object3D[] | void>
+  /** Nyår av eller på. Anropas efter sattLage om båda ändras, och bara när det ändras. */
+  sattNyar?(pa: boolean): void
   /** dt = sekunder sedan förra bilden, tid = sekunder sedan start. */
   uppdatera?(dt: number, tid: number, kamera: Camera): void
   kasta(): void

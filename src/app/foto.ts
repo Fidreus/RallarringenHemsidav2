@@ -2,11 +2,12 @@
 import { Quaternion, Vector3 } from 'three/webgpu'
 import kameror from '../../data/kameror.json'
 import { sattMiljo } from '../varld/miljo'
+import { klocka } from '../varld/nyar/klocka'
+import { tabla } from '../varld/nyar/tabla'
 import { tillVarld } from '../varld/plats'
 import { alltLaddat } from '../varld/texturer'
 import type { Varld } from '../varld/varld'
-import type { Lage } from '../varld/typer'
-import { adress } from './adress'
+import { adress, urVisning, visningen, type Visning } from './adress'
 import { overTaket, type Rakning } from './budget'
 import { satt } from './lager'
 import { husvy } from './titta/hus'
@@ -17,7 +18,7 @@ export type Foto = {
   fel?: string
   info?: unknown
   /** För verktyg/serie.mjs: tar en bild till utan att ladda om. */
-  ta?: (o: { kam?: string; lage?: Lage; bilder?: number; sno?: number; natt?: number }) => Promise<unknown>
+  ta?: (o: { kam?: string; lage?: Visning; tabla?: number; bilder?: number; sno?: number; natt?: number }) => Promise<unknown>
 }
 
 const bildruta = () => new Promise((r) => requestAnimationFrame(r))
@@ -81,6 +82,12 @@ function stallEllerAk(v: Varld, namn: string) {
   akning = (t) => { k.position.lerpVectors(fran.p, till.p, t); k.quaternion.slerpQuaternions(fran.q, till.q, t) }
 }
 
+/** Låter tablån på nyår gå en stund i förväg, riktiga klockan med, så att det finns något i luften när bilden tas. */
+function spola(v: Varld, sek: number | null | undefined) {
+  if (!sek || !v.nyar) return
+  for (let t = 0; t < sek; t += 1 / 30) { klocka.skift += 1000 / 30; tabla.stega(1 / 30) }
+}
+
 async function rita(v: Varld, bilder: number) {
   const t0 = performance.now()
   let forra = t0
@@ -104,16 +111,19 @@ export async function fotografera(v: Varld) {
   sattMiljo({ sno: adress.sno ?? undefined, natt: adress.natt ?? undefined })
   satt({ fas: 'klar' })
   if (adress.tid !== null) v.tid = adress.tid
+  spola(v, adress.tabla)
   foto.info = await rita(v, adress.bilder)
   foto.ta = async (o) => {
-    if (o.lage && o.lage !== v.lage) {
-      await v.sattLage(o.lage)
+    if (o.lage && o.lage !== visningen(v)) {
+      const { lage, nyar } = urVisning(o.lage)
+      await v.sattLage(lage, nyar)
       v.steg(4) // förbi den mjuka övergången
-      satt({ lage: o.lage })
+      satt({ lage, nyar })
     }
     if (o.kam) stallEllerAk(v, o.kam)
     sattMiljo({ sno: o.sno, natt: o.natt })
     if (adress.tid !== null) v.tid = adress.tid
+    spola(v, o.tabla)
     return rita(v, o.bilder ?? adress.bilder)
   }
   foto.klar = true

@@ -48,11 +48,14 @@ const disVid = (rikt: V3, avst: F) => {
 
 export interface Himmel {
   sattLage(lage: Lage): void
+  /** Djup natt i stället för skymning. */
+  sattNyar(pa: boolean): void
   solRiktning: Vector3
   kasta(): void
 }
 
-export function skapaHimmel(scen: Scene, r: WebGPURenderer, startlage: Lage): Himmel {
+export function skapaHimmel(scen: Scene, r: WebGPURenderer, startlage: Lage, nyar = false): Himmel {
+  let natt = nyar
   const ladda = (lage: Lage) => {
     const t = new Texture()
     hamtaBild(t, `himlar/${lage}.jpg`, { klar: () => fanga() })
@@ -152,6 +155,7 @@ export function skapaHimmel(scen: Scene, r: WebGPURenderer, startlage: Lage): Hi
 
   const solRiktning = new Vector3()
   const sattLage = (lage: Lage) => {
+    void natt
     const v = VARDEN[lage]
     uSkymning.value = lage === 'jul' ? 1 : 0
     solRiktning.copy(solriktning(SOL[lage].azimut, SOL[lage].hojd))
@@ -165,6 +169,7 @@ export function skapaHimmel(scen: Scene, r: WebGPURenderer, startlage: Lage): Hi
   scen.environmentIntensity = 1
   return {
     sattLage, solRiktning,
+    sattNyar(pa) { natt = pa; fanga() },
     kasta() {
       slut = true
       Object.values(bilder).forEach((t) => t.dispose())

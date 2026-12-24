@@ -25,7 +25,7 @@ export function skapaLjus(ctx: Sammanhang, scen: Scene, r: WebGPURenderer): Ljus
   sattBildton(r)
   const grupp = new Group(), sol = new DirectionalLight()
   grupp.add(sol, sol.target)
-  const skuggor = skapaSkuggor(sol, r, ctx.kvalitet), himmel = skapaHimmel(scen, r, ctx.lage)
+  const skuggor = skapaSkuggor(sol, r, ctx.kvalitet), himmel = skapaHimmel(scen, r, ctx.lage, !!ctx.nyar)
   let nu = ctx.lage, lampor = () => {}
   const ritaOmLampor = () => { if (nu === 'jul') lampor() } // på dagen är de släckta
   const satt = (lage: Lage) => {
@@ -37,9 +37,11 @@ export function skapaLjus(ctx: Sammanhang, scen: Scene, r: WebGPURenderer): Ljus
     sattMiljo(lage === 'dag' ? { sno: 0, natt: 0 } : { sno: 1, natt: 1 })
   }
   satt(ctx.lage)
+  sattMiljo({ midnatt: ctx.nyar ? 1 : 0 })
   return {
     grupp,
     sattLage(lage) { nu = lage; himmel.sattLage(lage); satt(lage); ritaOmLampor() },
+    sattNyar(pa) { sattMiljo({ midnatt: pa ? 1 : 0 }); himmel.sattNyar(pa) },
     uppdatera(_dt, _tid, kamera: Camera) { skuggor.uppdatera(kamera) },
     ritaOmSkuggor(genast) { skuggor.ritaOm(genast); ritaOmLampor() },
     skuggaLampor(hus) { if (ctx.kvalitet === 'hog') { lampor = skuggaLampor(hus); ritaOmLampor() } else skymLampor(hus) },

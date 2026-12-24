@@ -9,10 +9,12 @@ import { KORANDE, type Grannbil } from '../bilar/platser'
 import { hojd } from '../gata/hojd'
 import { former, tillRam } from '../gata/husB/form'
 import { lasSnodjup, snodjup } from '../../spel/gokart/bild/snodjup'
+import { skapaHimlen } from '../nyar/himlen'
 import type { Kvalitet, Lage, Sammanhang } from '../typer'
 import { uNatt } from '../miljo'
 import { HANGER, HOPPAR } from './nissar/hang'
 import { NISSAR, Regi, SNOAT, STEGE7, TAK7, takhojd7, type Varelse } from './regi'
+import type { Firare } from './firare'
 import type { Bil } from './trafik'
 import type { Figur, Flock, Foljbar, Fordon, Liv, Rorelse, Tomte } from './typer'
 import { husram, husut } from './vagar'
@@ -128,7 +130,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   // Grannarnas bilar kommer när filerna är hämtade: livet väntar inte på dem, men regin behöver måtten redan nu
   const egna = besok.length, alltid = egna ? hamtas.length : 0
   matt.besok?.push(...KORANDE[kval].slice(0, alltid).map((g) => fordonsmatt(g.modell)))
-  let kastad = false
+  let kastad = false, nyar = !!ctx.nyar, firare: Firare | null = null
   let lage: Lage = ctx.lage, regi = new Regi(lage, kval, matt), gangare: Gangare[] = [], vagnar: Vagn[] = [], besoksvagnar: Vagn[] = []
   const figurer: (Figur | Fordon)[] = [], lagg = <T extends Figur | Fordon>(f: T | null) => { if (f) { grupp.add(f.grupp); figurer.push(f) } }
   for (const f of [sigge, katt12, vegas, v70, lastare, cykel, ...besok, skottare, forare, cyklist]) lagg(f)
@@ -241,6 +243,22 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   })
   till(cykel, { id: 'ladcykel', namn: 'Lådcykeln', plats: P.ladcykel, hojd: 1.5, finns: () => regi.ladcykel.syns, gor: () => (vantar(regi.ladcykel) ? 'Lådcykeln väntar på Sigge' : regi.ladcykel.igang ? 'Lådcykeln tar en runda på gatan' : 'Lådcykeln står på 62'), intresse: () => (regi.ladcykel.igang ? 0.6 : 0.05) })
 
+  // Nyår: himlen går att titta på, och grannarna är ute på gräset. De byggs första gången det behövs
+  const himlen = skapaHimlen(() => nyar)
+  foljbara.push(himlen)
+  const byggFirare = async () => {
+    if (firare) return
+    const f = await import('./firare').then((m) => m.skapaFirare(ctx)).catch(ned('grannarna på gräset'))
+    if (!f) return
+    if (kastad || firare) return f.kasta()
+    firare = f
+    f.grupp.visible = nyar
+    grupp.add(f.grupp)
+    foljbara.splice(foljbara.indexOf(himlen), 0, { ...f.foljbar, get plats() { return f.foljbar.plats }, get hojd() { return f.foljbar.hojd }, finns: () => nyar && f.foljbar.finns() })
+    f.borja()
+  }
+  if (nyar) await byggFirare()
+
   // --- Lägesbyte och varje bild ------------------------------------------------------------------------------------------------------------
   const vem = new Vector3(), oga = { x: 0, y: 0, z: 0, sx: 0, sz: 0 }
   /** En regi per läge: att räkna fältet tar en tiondels sekund, så den som växlar fram och tillbaka får den gamla. */
@@ -313,7 +331,9 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
 
   return {
     grupp, foljbara, tomte,
-    lopp(pagar) { lopp = pagar; regi.sattLopp(pagar); if (pagar) grannar?.allaHem() },
+    async forberedNyar() { const fanns = !!firare; await byggFirare(); return firare && !fanns ? [firare.grupp] : [] },
+    sattNyar(pa) { nyar = pa; if (firare) { firare.grupp.visible = pa; if (pa) firare.borja() } },
+    lopp(pagar) { lopp = pagar; firare?.lopp(pagar); regi.sattLopp(pagar); if (pagar) grannar?.allaHem() },
     foljer(id) { regi.foljs = id },
     sattLage(nytt) {
       if (nytt === lage) return
@@ -336,12 +356,13 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
       // Den som åker runt i området ska få se tomten, och inte bara ha tur
       if (tomte && jul() && !lopp && regi.aker.t > 12 && tid > nastaTomte) { nastaTomte = tid + 100; tomte.kom() }
       rita(Math.min(dt, 0.25), tid, vem)
+      if (nyar) { himlen.uppdatera(dt); firare?.uppdatera(dt, tid, vem) }
     },
     kasta() {
       kastad = true
       grannar?.allaHem()
       for (const f of figurer) f.kasta()
-      flock?.kasta(); tomte?.kasta(); stege?.kasta(); takfalt?.kasta()
+      firare?.kasta(); flock?.kasta(); tomte?.kasta(); stege?.kasta(); takfalt?.kasta()
       flock = tomte = null
       grupp.removeFromParent()
     }

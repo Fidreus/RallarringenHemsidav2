@@ -1,6 +1,7 @@
 /**
  * Studio: visar en enskild modul i riktigt ljus. Används med verktyg/foto.mjs.
  * studio.html?modul=hus&lage=dag&kvalitet=hog&kam=ref-dronare&bilder=6&bild=1&tid=0
+ * lage=nyar är julläget med djup natt och tablån igång; tabla=SEK låter den gå så länge innan bilden tas, och klocka=2026-12-31T23:59:50 ställer klockan.
  * modul kan vara flera, åtskilda med komma, även gata/husA och liv/djur. sno=0..1 och natt=0..1 åsidosätter läget.
  * kam = namn i data/kameror.json, hus40 (från gatan) eller bak40 (från baksidan), eller x,y,z,målX,målY,målZ,fov i VÄRLDEN. Med ram=66 tolkas talen i husramen.
  */
@@ -10,16 +11,18 @@ import kameror from '../../data/kameror.json'
 import { HUSA, HUSB, hojd, iVarlden, type P2 } from '../varld/gata/data'
 import { skapaBild, skapaLjus } from '../varld/ljus'
 import { medSno, sattMiljo, uTid } from '../varld/miljo'
+import { klocka } from '../varld/nyar/klocka'
+import { tabla } from '../varld/nyar/tabla'
 import { tillVarld } from '../varld/plats'
 import { alltLaddat } from '../varld/texturer'
 import type { Kvalitet, Lage, Sammanhang, StudioScen } from '../varld/typer'
 
 const q = new URLSearchParams(location.search)
-const foto: { klar: boolean; fel?: string; info?: unknown; ta?(o: { lage: string; kam: string; bilder?: number }): Promise<object> } = ((window as never as { __foto: object }).__foto = { klar: false }) as never
+const foto: { klar: boolean; fel?: string; info?: unknown; ta?(o: { lage: string; kam: string; bilder?: number; tabla?: number }): Promise<object> } = ((window as never as { __foto: object }).__foto = { klar: false }) as never
 const moduler = import.meta.glob<{ default: (ctx: Sammanhang) => StudioScen | Promise<StudioScen> }>(['../varld/*/studio.ts', '../varld/gata/*/studio.ts', '../varld/liv/*/studio.ts'])
 
 async function start() {
-  const ctx: Sammanhang = { lage: (q.get('lage') as Lage) ?? 'dag', kvalitet: (q.get('kvalitet') as Kvalitet) ?? 'hog' }
+  const nyar = q.get('lage') === 'nyar', ctx: Sammanhang = { lage: nyar ? 'jul' : ((q.get('lage') as Lage) ?? 'dag'), nyar, kvalitet: (q.get('kvalitet') as Kvalitet) ?? 'hog' }
   const r = new WebGPURenderer({ antialias: q.get('bild') !== '1', forceWebGL: !q.has('webgpu') })
   await r.init()
   r.lighting = new DynamicLighting({ maxPointLights: 8, maxSpotLights: 8 }) // som i varld.ts
@@ -89,6 +92,7 @@ async function start() {
       forra = nu
       t += dt
       uTid.value = t
+      if (ctx.nyar) tabla.stega(dt)
       ;[ljus, ...delar].forEach((d) => d.uppdatera?.(dt, t, kamera))
       kedja.rendera()
       if (++n !== antal) return
@@ -97,13 +101,18 @@ async function start() {
       klar({ ms: Math.round((performance.now() - t0) / n), trianglar: i.render.triangles, anrop: i.render.drawCalls, geometrier: i.memory.geometries, texturer: i.memory.textures })
     })
   })
+  // Tablån på nyår går en stund i förväg, riktiga klockan med
+  const spola = (sek: number) => { for (let s = 0; ctx.nyar && s < sek; s += 1 / 30) { klocka.skift += 1000 / 30; tabla.stega(1 / 30) } }
+  spola(Number(q.get('tabla') ?? 0))
   foto.info = await rita(Number(q.get('bilder') ?? 3))
   // Fler bilder i samma sidladdning, för verktyg/serie.mjs med FOTO_SIDA=studio.html
   foto.ta = async (o) => {
-    const lage = o.lage as Lage
+    const vill = o.lage === 'nyar', lage = (vill ? 'jul' : o.lage) as Lage
     sattMiljo({ sno: lage === 'jul' ? 1 : 0, natt: lage === 'jul' ? 1 : 0 })
     ljus.sattLage?.(lage)
     delar.forEach((d) => d.sattLage?.(lage))
+    if (vill !== !!ctx.nyar) { ctx.nyar = vill; [ljus, ...delar].forEach((d) => d.sattNyar?.(vill)) }
+    spola(o.tabla ?? 0)
     stall(o.kam)
     return rita(Math.max(2, o.bilder ?? 3))
   }

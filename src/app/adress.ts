@@ -2,11 +2,17 @@
 import gatukarta from '../../data/gatukarta.json'
 import type { Kvalitet, Lage } from '../varld/typer'
 import type { Foljbar } from '../varld/liv/typer'
+import { arNyar, klocka } from '../varld/nyar/klocka'
 import { hittaVy, VYER, type VyId } from './titta/vyer'
 
 export type Kvalitetsval = Kvalitet | 'auto'
 export type FoljId = Foljbar['id']
-const FOLJ: FoljId[] = ['sigge', 'vegas', 'katt12', 'nisse', 'tomte', 'skottare', 'lastare', 'v70', 'ladcykel']
+/** Det besökaren väljer mellan. Nyår är julläget med djupare natt och fyrverkerier (varld/nyar). */
+export type Visning = Lage | 'nyar'
+export const visningen = (v: { lage: Lage; nyar: boolean }): Visning => (v.nyar ? 'nyar' : v.lage)
+export const urVisning = (v: Visning): { lage: Lage; nyar: boolean } => (v === 'nyar' ? { lage: 'jul', nyar: true } : { lage: v, nyar: false })
+const VISNINGAR: Visning[] = ['nyar', 'jul', 'dag']
+const FOLJ: FoljId[] = ['sigge', 'vegas', 'katt12', 'nisse', 'tomte', 'skottare', 'lastare', 'v70', 'ladcykel', 'firare', 'himlen']
 /** Hjullastaren var en traktor förut: gamla länkar leder rätt ändå. */
 const hittaFolj = (o: string | null) => FOLJ.find((f) => f === (o === 'traktor' ? 'lastare' : o)) ?? null
 const q = new URLSearchParams(location.search)
@@ -22,7 +28,7 @@ export function lasHash() {
   const ord = location.hash.slice(1).toLowerCase().split('-').filter(Boolean)
   return {
     ord,
-    lage: ord.includes('jul') ? 'jul' as const : ord.includes('dag') ? 'dag' as const : null,
+    visning: VISNINGAR.find((v) => ord.includes(v)) ?? null,
     hus: hittaHus(Number(/^nr(\d+)$/.exec(ord.find((o) => o.startsWith('nr')) ?? '')?.[1] ?? 0)),
     spel: ord.includes('gokart'),
     folj: ord.map(hittaFolj).find((f) => f) ?? null
@@ -30,16 +36,19 @@ export function lasHash() {
 }
 const hash = lasHash(), nr = tal('hus')
 
-/** Läget som sidan börjar i: jul från första advent till tjugondag Knut. Räknat i index.html, så att laddningsbilden har rätt färg direkt. */
-const sasong: Lage = document.documentElement.dataset.sasong === 'jul' ? 'jul' : 'dag'
-const lage = ettAv<Lage>('lage', ['dag', 'jul'], hash.lage ?? sasong)
+/** Läget som sidan börjar i: jul från första advent till tjugondag Knut, och nyår från 29 december till och med 1 januari. Räknat i index.html, så att laddningsbilden har rätt färg direkt. */
+const sasong: Visning = VISNINGAR.find((v) => v === document.documentElement.dataset.sasong) ?? 'dag'
+const { lage, nyar } = urVisning(ettAv<Visning>('lage', VISNINGAR, hash.visning ?? sasong))
 const vy = ettAv<VyId>('vy', VYER.map((v) => v.id), 'hela')
 /** Vyn man möts av. Under julen är det "Livet på gatan", efter en kort titt över hela gatan (livsstart, se styr.ts). */
-const standardvy = (l: Lage): VyId => (l === 'jul' && sasong === 'jul' ? 'livet' : 'hela')
+const standardvy = (l: Lage): VyId => (l === 'jul' && sasong !== 'dag' ? 'livet' : 'hela')
 export const adress = {
   lage,
+  nyar,
+  /** Nyår går att välja under nyårshelgen, och för den som bett om det. */
+  nyarIgang: nyar || arNyar(klocka.nu()),
   /** Någon har bett om just den årstiden. Då står den kvar i adressen, så att en delad länk visar samma sak också när säsongen byts. */
-  lageValt: q.has('lage') || !!hash.lage,
+  lageValt: q.has('lage') || !!hash.visning,
   /** Husnumret som kameran står framför. */
   hus: nr === null ? hash.hus : hittaHus(nr),
   /** Öppnar gokartspelet när världen är klar. */
@@ -48,7 +57,7 @@ export const adress = {
   /** Någon på gatan som kameran följer (varld/liv). */
   folj: hittaFolj(q.get('folj')) ?? hash.folj,
   /** Ingen har bett om något särskilt, så kameran går över till "Livet på gatan" av sig själv. */
-  livsstart: standardvy(lage) === 'livet' && !['vy', 'hus', 'folj', 'spel', 'kam', 'foto'].some((n) => q.has(n)) && !hash.ord.some((o) => !['jul', 'dag'].includes(o)),
+  livsstart: standardvy(lage) === 'livet' && !['vy', 'hus', 'folj', 'spel', 'kam', 'foto'].some((n) => q.has(n)) && !hash.ord.some((o) => !VISNINGAR.includes(o as Visning)),
   kvalitet: ettAv<Kvalitetsval>('kvalitet', ['auto', 'lag', 'mellan', 'hog'], 'auto'),
   webgpu: q.has('webgpu'),
   /** För verktyg/foto.mjs. */
@@ -61,14 +70,16 @@ export const adress = {
   bilder: tal('bilder') ?? 3,
   tid: tal('tid'),
   sno: tal('sno'),
-  natt: tal('natt')
+  natt: tal('natt'),
+  /** Så många sekunder av tablån på nyår som ska ha gått när bilden tas. */
+  tabla: tal('tabla')
 }
 
-export function skrivAdress(v: { lage: Lage; vy: VyId | null; hus: number | null; folj: FoljId | null; kvalitet: Kvalitetsval; spel: boolean }) {
+export function skrivAdress(v: { lage: Lage; nyar: boolean; vy: VyId | null; hus: number | null; folj: FoljId | null; kvalitet: Kvalitetsval; spel: boolean }) {
   if (adress.foto) return
   const n = new URLSearchParams(location.search)
   const satt = (namn: string, varde: string | null, standard: string) => (varde === null || varde === standard ? n.delete(namn) : n.set(namn, varde))
-  satt('lage', v.lage, adress.lageValt ? '' : sasong)
+  satt('lage', visningen(v), adress.lageValt ? '' : sasong)
   satt('vy', v.vy, standardvy(v.lage))
   satt('spel', v.spel ? 'gokart' : null, '')
   satt('folj', v.folj, '')

@@ -99,7 +99,7 @@ export interface Tomte {
 
 /** Något som kameran kan följa. */
 export interface Foljbar {
-  id: 'sigge' | 'katt12' | 'vegas' | 'nisse' | 'tomte' | 'lastare' | 'skottare' | 'v70' | 'ladcykel'
+  id: 'sigge' | 'katt12' | 'vegas' | 'nisse' | 'tomte' | 'lastare' | 'skottare' | 'v70' | 'ladcykel' | 'firare' | 'himlen'
   namn: string
   /** Mitten av kroppen i världen, och dit den är vänd. Samma objekt varje gång, uppdateras varje bild. */
   readonly plats: { x: number; y: number; z: number; yaw: number }
@@ -115,6 +115,8 @@ export interface Foljbar {
   upptagen?(): boolean
   /** Står den vid ett fönster som den snart hoppar upp i: punkten där den kommer att hänga. Kameran ställer sig så att den syns där också. */
   vidFonster?(): Readonly<{ x: number; y: number; z: number }> | null
+  /** Syns den bara från ett håll, som en katt innanför ett fönster: riktningen ut från väggen i radianer (yaw), annars null. Kameran ställer sig framför. */
+  utat?(): number | null
 }
 
 export interface Liv extends Del {

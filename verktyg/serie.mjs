@@ -3,6 +3,7 @@
 // kam: en vy (gatan, entre, uppfarten, ovan, granen), ref-dronare, ref-kvall eller x,y,z,mot x,y,z,bildvinkel i husramen. a>b åker från den ena till den andra.
 // FOTO_SIDA=studio.html visar bara en del i taget: grund blir då t.ex. "modul=gata/husA&kvalitet=lag", och kam får även vara hus40, bak40, foto4 eller film-f067 (se studio.ts).
 // FOTO_ADRESS väljer en annan server än port 5173, FOTO_TID längsta väntan i sekunder. FOTO_DELAR=1 skriver ut trianglar och ritanrop per del.
+// lage är dag, jul eller nyar. På nyår låter FOTO_TABLA=SEK tablån (varld/nyar) gå så många sekunder före varje bild, så att något är i luften.
 // Skriver ut det som går över budgeten i src/app/budget.ts.
 // Varje bild sparas direkt som <mapp>/<namn>.png. Delar lås med foto.mjs: högst två webbläsare samtidigt.
 import { createRequire } from 'node:module'
@@ -31,7 +32,7 @@ try {
   if (fel) throw new Error(fel)
   console.log(`laddad på ${(Date.now() - t) / 1000} s`)
   for (const o of lista) {
-    const t1 = Date.now(), i = await s.evaluate((o) => window.__foto.ta(o), o)
+    const t1 = Date.now(), i = await s.evaluate((o) => window.__foto.ta(o), { ...o, tabla: Number(process.env.FOTO_TABLA) || undefined })
     await s.screenshot({ path: `${mapp}/${o.namn}.png` })
     console.log(JSON.stringify({ bild: `${mapp}/${o.namn}.png`, sek: (Date.now() - t1) / 1000, ms: i.ms, trianglar: i.trianglar, anrop: i.anrop, program: i.program, bildminneMB: i.bildminne, fel: i.fel }))
     if (process.env.FOTO_DELAR) console.log(`  per del (trianglar/ritanrop): ${i.delar}\n  senaste skuggkartan: ${i.skugga || 'ingen'}`)

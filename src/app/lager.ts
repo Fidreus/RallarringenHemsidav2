@@ -10,6 +10,8 @@ export interface Lager {
   andel: number
   vad: string
   lage: Lage
+  /** Nyår: bara tillsammans med jul. */
+  nyar: boolean
   /** null = kameran står framför ett hus (`hus`), eller så har användaren själv flyttat den. */
   vy: VyId | null
   /** Huset som valts på kartan. */
@@ -35,7 +37,7 @@ export interface Lager {
   besked: string
 }
 export const useLager = create<Lager>(() => ({
-  fas: 'laddar', andel: 0, vad: 'Startar', lage: adress.lage, vy: adress.hus || adress.folj ? null : adress.vy, hus: adress.hus, liv: [], folj: null, laget: 'tur', nedtryckt: new Set(), kvalitet: adress.kvalitet, niva: null, byter: false, bygger: false, spelfel: false, besked: ''
+  fas: 'laddar', andel: 0, vad: 'Startar', lage: adress.lage, nyar: adress.nyar, vy: adress.hus || adress.folj ? null : adress.vy, hus: adress.hus, liv: [], folj: null, laget: 'tur', nedtryckt: new Set(), kvalitet: adress.kvalitet, niva: null, byter: false, bygger: false, spelfel: false, besked: ''
 }))
 export const satt = useLager.setState
 export const las = useLager.getState

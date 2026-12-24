@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { spel, useSpel } from '../spel/gokart/lager'
-import type { Lage } from '../varld/typer'
-import { adress } from './adress'
+import { adress, visningen, type Visning } from './adress'
 import { useBakat } from './bakat'
 import { Foljlista } from './Foljlista'
 import { Gatukarta } from './Gatukarta'
@@ -16,6 +15,8 @@ import { vyerFor } from './titta/vyer'
 
 /** Telefon, på höjden eller tvären: kartan och listorna täcker hela bilden. */
 const smal = () => matchMedia('(max-width: 720px), (max-height: 480px)').matches
+
+const NAMN: Record<Visning, string> = { dag: 'Dag', jul: 'Jul', nyar: 'Nyår' }
 
 const FEL: Partial<Record<Fas, { text: string; knapp?: string }>> = {
   saknas: { text: 'Den här webbläsaren kan inte visa bilden. Uppdatera den, eller prova Chrome, Edge, Firefox eller Safari.', knapp: 'Försök igen' },
@@ -60,7 +61,7 @@ function useBlink(pa: boolean) {
 
 export function App() {
   const bild = useRef<HTMLDivElement>(null)
-  const { fas, andel, vad, lage, vy, hus, liv, folj, laget, byter, bygger, besked, spelfel } = useLager()
+  const { fas, andel, vad, lage, nyar, vy, hus, liv, folj, laget, byter, bygger, besked, spelfel } = useLager()
   const spelar = useSpel((s) => s.oppet), skede = useSpel((s) => s.skede)
   const [om, sattOm] = useState(false), [karta, sattKarta] = useState(false), [lista, sattLista] = useState(false)
   const skarm = useHelskarm(), harKort = useRef(false)
@@ -76,9 +77,11 @@ export function App() {
     return () => { removeEventListener('hashchange', foljHash); stoppa() }
   }, [])
   useEffect(() => {
-    document.documentElement.dataset.lage = lage
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', lage === 'jul' ? '#101a2a' : '#d2ccc0')
-  }, [lage])
+    const rot = document.documentElement
+    rot.dataset.lage = lage
+    rot.toggleAttribute('data-nyar', nyar)
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', nyar ? '#080d18' : lage === 'jul' ? '#101a2a' : '#d2ccc0')
+  }, [lage, nyar])
 
   useEffect(() => { if (spelar) { sattKarta(false); sattLista(false) } }, [spelar])
   useEffect(() => { if (!liv.length) sattLista(false) }, [liv])
@@ -98,7 +101,7 @@ export function App() {
   return (
     <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || undefined} data-spel={spelar ? (skede === 'meny' ? 'meny' : 'kor') : undefined}>
       <main className="bild">
-        <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spelar ? 'Gokartspelet Rallarrallyt' : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${lage === 'jul' ? 'i juletid' : 'på dagen'}. ${laget === 'gar' ? 'Pil upp och ner går, pil åt sidan vrider. Escape tar dig upp över gatan igen.' : 'Piltangenterna tar dig ner på gatan. Zooma med plus och minus.'}`} />
+        <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spelar ? 'Gokartspelet Rallarrallyt' : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${nyar ? 'på nyår' : lage === 'jul' ? 'i juletid' : 'på dagen'}. ${laget === 'gar' ? 'Pil upp och ner går, pil åt sidan vrider. Escape tar dig upp över gatan igen.' : 'Piltangenterna tar dig ner på gatan. Zooma med plus och minus.'}`} />
         {spelar && fas === 'klar' && <Spelram />}
         {spelfel && !spelar && fas === 'klar' && (
           <div className="fel spelfel" role="alert">
@@ -131,11 +134,11 @@ export function App() {
 
       <header className="rad">
         <h1>Rallarringen</h1>
-        <fieldset className="vaxel" role="radiogroup" aria-label="Dag eller jul">
-          {(['dag', 'jul'] as Lage[]).map((l) => (
+        <fieldset className="vaxel" role="radiogroup" aria-label={adress.nyarIgang || nyar ? 'Dag, jul eller nyår' : 'Dag eller jul'}>
+          {(['dag', 'jul', ...(adress.nyarIgang || nyar ? ['nyar'] : [])] as Visning[]).map((l) => (
             <label key={l}>
-              <input type="radio" name="lage" value={l} checked={lage === l} onClick={(e) => slapp(e.currentTarget)} onChange={(e) => { void valjLage(l); slapp(e.target) }} />
-              <span>{l === 'dag' ? 'Dag' : 'Jul'}</span>
+              <input type="radio" name="lage" value={l} checked={visningen({ lage, nyar }) === l} onClick={(e) => slapp(e.currentTarget)} onChange={(e) => { void valjLage(l); slapp(e.target) }} />
+              <span>{NAMN[l]}</span>
             </label>
           ))}
         </fieldset>

@@ -14,7 +14,8 @@ import { skapaBild, skapaLjus } from './ljus'
 import { skapaLiv } from './liv'
 import type { Liv } from './liv/typer'
 import { skapaMark } from './mark'
-import { sattMiljo, uNatt, uSno, uTid } from './miljo'
+import { sattMiljo, uMidnatt, uNatt, uSno, uTid } from './miljo'
+import { tabla } from './nyar/tabla'
 import { skapaOppningar } from './oppningar'
 import { alltLaddat, foljFiler, halvaTexturer, julenVantar, talamod } from './texturer'
 import type { Del, Kvalitet, Lage, Sammanhang } from './typer'
@@ -35,6 +36,7 @@ export interface VarldVal {
   /** Elementet som duken läggs i. Duken fyller det alltid. */
   behallare: HTMLElement
   lage: Lage
+  nyar?: boolean
   kvalitet: Kvalitet
   /** Låter världen sänka bildens täthet och kvalitet om den går trögt. */
   automatik?: boolean
@@ -65,6 +67,8 @@ const DELAR: { id: string; vad: string; skapa(ctx: Sammanhang): Del | Promise<De
   // Sist av allt: de som rör sig ställs på marken, och den ska finnas
   { id: 'liv', vad: 'Släpper ut katterna', skapa: skapaLiv }
 ]
+/** Bara på nyår, och hämtas först då. */
+const NYAR = { id: 'nyar', vad: 'Ställer fram raketerna', skapa: async (ctx: Sammanhang) => (await import('./nyar')).skapaNyar(ctx) }
 
 /** Högsta täthet per nivå, och så många bildpunkter som mest: annars blir en stor skärm mycket tyngre än en liten. */
 const TATHET: Record<Kvalitet, number> = { lag: 1, mellan: 1.5, hog: 2 }
@@ -97,6 +101,7 @@ export class Varld {
   /** Hur lång tid bygget tog, ms per steg. */
   readonly tider: Record<string, number> = {}
   lage: Lage
+  nyar: boolean
   kvalitet: Kvalitet
   /** Sant medan något pågår som inte får avbrytas, till exempel ett lopp. Då sänker automatiken bara tätheten. */
   lasNiva = false
@@ -111,7 +116,7 @@ export class Varld {
   #slojan = document.createElement('canvas') // ögonblicksbild som tonas bort vid lägesbyte
   #ko: Promise<void> = Promise.resolve()
   #storlek = new ResizeObserver(() => this.#anpassa())
-  #miljo: { t: number; fran: [number, number]; till: [number, number] } | null = null
+  #miljo: { t: number; fran: [number, number, number]; till: [number, number, number] } | null = null
   #redo = false // renderaren är igång
   #gar = false
   #borta = false
@@ -134,6 +139,7 @@ export class Varld {
   private constructor(val: VarldVal) {
     this.#val = val
     this.lage = val.lage
+    this.nyar = val.lage === 'jul' && !!val.nyar
     this.kvalitet = val.kvalitet
     this.#r = new WebGPURenderer({ samples: KANTPROV[val.kvalitet], forceWebGL: !val.webgpu, powerPreference: 'high-performance' })
   }
@@ -181,7 +187,7 @@ export class Varld {
   // Bygga och riva --------------------------------------------------------------------------------
 
   async #bygg() {
-    const { forlopp } = this.#val, ctx: Sammanhang = { lage: this.lage, kvalitet: this.kvalitet }, nr = ++this.#bygge
+    const { forlopp } = this.#val, ctx: Sammanhang = { lage: this.lage, kvalitet: this.kvalitet, nyar: this.nyar }, nr = ++this.#bygge, DELARNA = this.nyar ? [...DELAR, NYAR] : DELAR
     const galler = () => !this.#kastad && nr === this.#bygge
     // Andelar av väntan: delarna 35 %, filerna 35 %, shaders 30 %.
     const del = { bygg: 0, filer: 0, shaders: 0 }
@@ -196,7 +202,7 @@ export class Varld {
     this.#delar = [{ id: 'ljus', del: ljus }]
     const pagar: Promise<void>[] = []
     let klara = 0
-    for (const d of DELAR) {
+    for (const d of DELARNA) {
       vad = d.vad
       visa()
       await andrum()
@@ -207,11 +213,12 @@ export class Varld {
         this.tider[d.id] = Math.round(performance.now() - t)
         nytt.grupp.name ||= d.id
         if (ctx.lage !== this.lage) nytt.sattLage?.(this.lage)
+        if (!!ctx.nyar !== this.nyar) nytt.sattNyar?.(this.nyar)
         this.scen.add(nytt.grupp)
         this.#delar.push({ id: d.id, del: nytt })
         if (d.id === 'hus') ljus.skuggaLampor(nytt.grupp)
         ljus.ritaOmSkuggor()
-      }).catch((e) => this.#notera(d.id, e)).then(() => { del.bygg = ++klara / DELAR.length; visa() }))
+      }).catch((e) => this.#notera(d.id, e)).then(() => { del.bygg = ++klara / DELARNA.length; visa() }))
     }
     // En del vars filer aldrig kommer fram får inte stoppa de andra. Den ställs på plats om den dyker upp senare.
     await talamod(Promise.all(pagar))
@@ -399,6 +406,7 @@ export class Varld {
   steg(dt: number) {
     this.#tid += dt
     uTid.value = this.#tid
+    if (this.nyar) tabla.stega(dt) // först, så att djuren hör smällen i samma bild som den syns
     // De som bor på gatan först: kameran som följer någon måste veta var den är i den här bilden, annars skakar den
     for (const d of this.#delar) if (d.id === 'liv') this.#ror(d, dt)
     this.#upplevelse?.uppdatera(dt, this.#tid)
@@ -408,7 +416,7 @@ export class Varld {
       // Mörkret först, snön lite långsammare efter.
       m.t += dt
       const a = mjuk(Math.min(1, m.t / 1.8)), b = mjuk(Math.min(1, m.t / 3.2))
-      sattMiljo({ natt: m.fran[0] + (m.till[0] - m.fran[0]) * a, sno: m.fran[1] + (m.till[1] - m.fran[1]) * b })
+      sattMiljo({ natt: m.fran[0] + (m.till[0] - m.fran[0]) * a, midnatt: m.fran[2] + (m.till[2] - m.fran[2]) * a, sno: m.fran[1] + (m.till[1] - m.fran[1]) * b })
       if (b === 1) this.#miljo = null
     }
     this.#skymd?.uppdatera(this.kamera)
@@ -443,22 +451,43 @@ export class Varld {
 
   // Lägen och kvalitet ----------------------------------------------------------------------------
 
-  /** Byter mellan dag och jul. Den gamla bilden tonar över i den nya, sedan tänds lamporna och snön lägger sig. */
-  sattLage(lage: Lage) {
+  /** Byter mellan dag, jul och nyår. Den gamla bilden tonar över i den nya, sedan tänds lamporna och snön lägger sig. */
+  sattLage(lage: Lage, nyar = false) {
+    nyar &&= lage === 'jul'
     return this.#iTur(async () => {
-      if (this.lage === lage) return
-      await this.#varmResten() // bilden går under tiden
+      if (this.lage === lage && this.nyar === nyar) return
+      if (this.lage !== lage) await this.#varmResten() // bilden går under tiden
+      if (nyar) await this.#forberedNyar()
       if (this.#kastad) return
       await this.#tona(async () => {
-        const fran: [number, number] = [uNatt.value, uSno.value]
+        const fran: [number, number, number] = [uNatt.value, uSno.value, uMidnatt.value], byt = this.lage !== lage, bytNyar = this.nyar !== nyar
         this.lage = lage
-        for (const { id, del } of this.#delar) { try { del.sattLage?.(lage) } catch (e) { this.#notera(id, e) } }
-        this.#kedja?.sattLage(lage)
-        const till: [number, number] = [uNatt.value, uSno.value]
+        this.nyar = nyar
+        for (const { id, del } of this.#delar) { try { if (byt) del.sattLage?.(lage); if (bytNyar) del.sattNyar?.(nyar) } catch (e) { this.#notera(id, e) } }
+        if (byt) this.#kedja?.sattLage(lage)
+        const till: [number, number, number] = [uNatt.value, uSno.value, uMidnatt.value]
         await alltLaddat()
         this.#miljo = { t: 0, fran, till }
       }, 1.6)
     })
+  }
+
+  /** Hämtar raketerna och de som bara är ute på nyår, och bygger deras shaders medan bilden går. */
+  async #forberedNyar() {
+    const nr = this.#bygge, nya: Object3D[] = []
+    if (!this.#delar.some((d) => d.id === NYAR.id)) {
+      try {
+        const del = await NYAR.skapa({ lage: 'jul', kvalitet: this.kvalitet, nyar: true })
+        if (this.#kastad || nr !== this.#bygge) return del.kasta()
+        del.grupp.name ||= NYAR.id
+        del.sattNyar?.(false)
+        this.scen.add(del.grupp)
+        this.#delar.push({ id: NYAR.id, del })
+        nya.push(del.grupp)
+      } catch (e) { this.#notera(NYAR.id, e) }
+    }
+    for (const { id, del } of this.#delar) { try { nya.push(...((await del.forberedNyar?.()) ?? [])) } catch (e) { this.#notera(id, e) } }
+    if (nya.length && nr === this.#bygge) await this.varm(nya)
   }
 
   /** Bygger om alla delar på en annan nivå. */

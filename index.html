@@ -3,23 +3,27 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="Villagatan Rallarringen i Växjö i 3D, på dagen och i juletid. Hitta ditt hus eller kör gokart runt gatan." />
+    <meta name="description" content="Villagatan Rallarringen i Växjö i 3D, på dagen, i juletid och på nyår. Hitta ditt hus eller kör gokart runt gatan." />
     <meta name="theme-color" content="#d2ccc0" />
     <title>Rallarringen</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23d2ccc0'/%3E%3Cpath d='M3 17 16 6l13 11' fill='none' stroke='%2397321f' stroke-width='4'/%3E%3Cpath d='M9 28V17h14v11' fill='none' stroke='%231b2632' stroke-width='3'/%3E%3C/svg%3E" />
     <style>
       html { background: #d2ccc0; color: #1b2632; }
       html[data-lage='jul'] { background: #131f31; color: #f4e9d2; }
+      html[data-nyar] { background: #0a101d; }
       noscript { display: block; padding: 24px; font: 16px/1.5 system-ui, sans-serif; }
     </style>
     <script>
-      // Jul från första advent till tjugondag Knut, om inget annat står i adressen
+      // Jul från första advent till tjugondag Knut och nyår från 29 december till och med 1 januari (samma som arNyar i varld/nyar/klocka.ts), om inget annat står i adressen
       (function () {
-        var nu = new Date(), a = new Date(nu.getFullYear(), 11, 24), rot = document.documentElement.dataset
+        var prov = /[?&]klocka=([\d:T-]+)/.exec(location.search), nu = prov ? new Date(prov[1]) : new Date(), a = new Date(nu.getFullYear(), 11, 24), rot = document.documentElement.dataset
         a.setDate(24 - a.getDay() - 21)
-        rot.sasong = nu >= a || (nu.getMonth() === 0 && nu.getDate() < 14) ? 'jul' : 'dag'
-        var val = /[?&]lage=(jul|dag)\b/.exec(location.search) || /^#(?:.*-)?(jul|dag)\b/.exec(location.hash)
-        rot.lage = val ? val[1] : rot.sasong
+        var man = nu.getMonth(), dag = nu.getDate()
+        rot.sasong = (man === 11 && dag > 28) || (man === 0 && dag === 1) ? 'nyar' : nu >= a || (man === 0 && dag < 14) ? 'jul' : 'dag'
+        var val = /[?&]lage=(jul|dag|nyar)\b/.exec(location.search) || /^#(?:.*-)?(jul|dag|nyar)\b/.exec(location.hash)
+        val = val ? val[1] : rot.sasong
+        rot.lage = val === 'dag' ? 'dag' : 'jul'
+        if (val === 'nyar') rot.nyar = ''
       })()
     </script>
   </head>

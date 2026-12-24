@@ -1,8 +1,8 @@
 /** Kopplar ihop världen och gränssnittet. Laddas först när sidans ram redan syns. */
 import type { Varld } from '../varld/varld'
 import { spel, useSpel } from '../spel/gokart/lager'
-import type { Kvalitet, Lage } from '../varld/typer'
-import { adress, lasHash, skrivAdress, type FoljId, type Kvalitetsval } from './adress'
+import type { Kvalitet } from '../varld/typer'
+import { adress, lasHash, urVisning, visningen, skrivAdress, type FoljId, type Kvalitetsval, type Visning } from './adress'
 import { gissaNiva } from './gissa'
 import { las, satt } from './lager'
 import type { Knapp, Titta } from './titta/titta'
@@ -94,7 +94,7 @@ export async function starta(el: HTMLElement) {
     const kvalitet = s.kvalitet !== 'auto' ? s.kvalitet : foto ? 'hog' : gissaKvalitet()
     satt({ niva: kvalitet })
     const v = await Varld.skapa({
-      behallare: el, lage: s.lage, kvalitet, webgpu: adress.webgpu,
+      behallare: el, lage: s.lage, nyar: s.nyar, kvalitet, webgpu: adress.webgpu,
       automatik: s.kvalitet === 'auto' && !foto,
       tathet: foto ? 1 : undefined,
       stallKamera: (k) => stallVy(k, s.vy, s.hus, k.aspect),
@@ -121,7 +121,7 @@ export async function starta(el: HTMLElement) {
     v.start()
     satt({ fas: 'klar', besked: 'Bilden är klar' })
     // Användaren kan ha bytt läge medan allt laddades.
-    if (las().lage !== s.lage) void valjLage(las().lage)
+    if (visningen(las()) !== visningen(s)) void valjLage(visningen(las()))
     if (las().vy !== s.vy || las().hus !== s.hus) titta.gaTill(las().vy, las().hus)
     if (adress.livsstart && nr === 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) { livsstart = Date.now() + 5000; window.setTimeout(kollaLivet, 5030) }
     clearInterval(klocka)
@@ -159,14 +159,15 @@ export function forsokIgen() {
   if (el) void starta(el).catch(() => {})
 }
 
-export async function valjLage(lage: Lage) {
-  const { vy } = las(), finns = !vy || vyerFor(lage).some((v) => v.id === vy)
+const NU: Record<Visning, string> = { dag: 'Nu är det dag', jul: 'Nu är det jul', nyar: 'Nu är det nyår' }
+export async function valjLage(vad: Visning) {
+  const { vy } = las(), { lage, nyar } = urVisning(vad), finns = !vy || vyerFor(lage).some((v) => v.id === vy)
   adress.lageValt = true
-  satt({ lage, vy: finns ? vy : 'hela', byter: !!varld })
+  satt({ lage, nyar, vy: finns ? vy : 'hela', byter: !!varld })
   spara()
   if (!varld) return
   if (!finns) titta?.gaTill('hela')
-  try { await varld.sattLage(lage) } finally { if (las().lage === lage) satt({ byter: false, besked: lage === 'jul' ? 'Nu är det jul' : 'Nu är det dag' }) }
+  try { await varld.sattLage(lage, nyar) } finally { if (visningen(las()) === vad) satt({ byter: false, besked: NU[vad] }) }
 }
 
 export function valjVy(vy: VyId) {
@@ -239,14 +240,14 @@ export async function valjKvalitet(kvalitet: Kvalitetsval) {
 
 /** Någon bytte #-delen på en sida som redan är öppen. */
 export function foljHash() {
-  const { lage, hus, folj: vem, spel: kor } = lasHash()
-  if (lage && lage !== las().lage) void valjLage(lage)
+  const { visning, hus, folj: vem, spel: kor } = lasHash()
+  if (visning && visning !== visningen(las())) void valjLage(visning)
   if (hus) valjHus(hus)
   else if (vem) folj(vem)
   if (kor) oppnaSpel()
 }
 
 export function spara() {
-  const { lage, vy, hus, folj, kvalitet } = las()
-  skrivAdress({ lage, vy, hus, folj, kvalitet, spel: useSpel.getState().oppet })
+  const { lage, nyar, vy, hus, folj, kvalitet } = las()
+  skrivAdress({ lage, nyar, vy, hus, folj, kvalitet, spel: useSpel.getState().oppet })
 }
