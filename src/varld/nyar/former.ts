@@ -69,7 +69,7 @@ export function packa(q: Igang, axel: V3, lage: (s: Igang, t: number, ut: { x: n
   // Raketmotorn brinner ut en bit före smällen, och den sista biten går den i mörker. Kometen lyser hela vägen
   const brinn = komet ? q.stig : q.stig * 0.72, p = { x: 0, y: 0, z: 0 }
   const extra = [
-    [brinn, komet ? Math.max(1.2, q.langd * 2) : Math.min(1.2, q.stig * 0.42), komet ? 0.5 : 0.75, mark ? 0 : komet ? 1.3 : 1], // hur länge den brinner, gnistans liv, hur gnistorna sprids, styrka
+    [brinn, komet ? Math.max(1.2, q.langd * 2) : Math.min(1.2, q.stig * 0.42), komet ? 0.5 : 0.75, mark && !q.vag ? 0 : komet ? 1.3 : 1], // hur länge den brinner, gnistans liv, hur gnistorna sprids, styrka
     q.slag === 'fontan' ? [1, 0, 0, 0] : [0, 0, 0, 0]
   ].flat()
   for (let k = 0; k < PUNKTER; k++) { lage(q, (q.stig * k) / (PUNKTER - 1), p); s4(8 + k, p.x, p.y, p.z, extra[k]) }

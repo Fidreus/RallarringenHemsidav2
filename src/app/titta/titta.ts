@@ -95,6 +95,8 @@ export class Titta implements Upplevelse {
   #av = new AbortController()
   #lugn = matchMedia('(prefers-reduced-motion: reduce)')
   #form = 0
+  /** Läget som platsen framför huset räknades för. */
+  #nyar = false
   /** 1 = i ögonhöjd, 0 = kameran hålls utanför hus och över häckar. */
   #ogon = 0
   /** Räknar vybyten, så att ett som väntar på världen inte görs när besökaren hunnit göra något annat. */
@@ -127,6 +129,7 @@ export class Titta implements Upplevelse {
     s.minPolarAngle = 0.25
     s.maxPolarAngle = Math.PI / 2 + UPPAT.annars
     this.#form = k.aspect
+    this.#nyar = v.nyar
     this.#upp = v.nyar ? 1 : 0
     this.#granser(0)
     this.#satt(this.#plats())
@@ -246,6 +249,12 @@ export class Titta implements Upplevelse {
         if (this.#flykt) this.#flykt.b = p
         else if (this.#laget === 'tur') { if (!this.#smyg?.vem) { k.fov = p.fov; k.updateProjectionMatrix() } } else this.#satt(p)
       }
+    }
+    if (this.#v.nyar !== this.#nyar) {
+      // Nyår kom eller gick medan ett hus visas: några av dem ses då från ett annat håll (hus.ts)
+      const forr = this.#hus && husvy(this.#hus, k.aspect, this.#nyar), nu = this.#hus && husvy(this.#hus, k.aspect, this.#v.nyar)
+      this.#nyar = this.#v.nyar
+      if (forr && nu && forr.fran.distanceTo(nu.fran) > 0.5) this.#flyg(this.#plats())
     }
     this.#visaRing()
     this.#granser(dt)

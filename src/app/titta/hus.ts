@@ -12,7 +12,7 @@ function tackt() {
 }
 
 /** På nyår står hjullastaren framför 64. Då ses huset snett från sidan, så att både huset, Johnny och maskinen kommer med. */
-const NYAR: Record<number, Pick<(typeof karta.hus)[number], 'kam' | 'hog'>> = { 64: { kam: { fran: [-37.5, 2.4, -4], mot: [-54.5, 2.4, 6], fov: 42 }, hog: { fran: [-33.5, 2.6, -7], mot: [-54, 3.6, 5.5], fov: 60 } } }
+const NYAR: Record<number, Pick<(typeof karta.hus)[number], 'kam' | 'hog'>> = { 64: { kam: { fran: [-37.5, 2.4, -4], mot: [-54.5, 2.4, 6], fov: 42 }, hog: { fran: [-37.5, 2.8, -1], mot: [-54.5, 3.4, 6], fov: 62 } } }
 
 /** Utsnittet framför ett hus, mitt i den del av bilden som syns bredvid kartan. */
 export function husvy(nr: number, form: number, nyar = false): Husvy | null {

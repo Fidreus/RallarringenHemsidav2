@@ -42,6 +42,20 @@ export default async function nyarsprov({ server, ny, ok, g, husytor, inne, kart
     return Object.assign(r, { mat() { const f = p.distanceTo(q.kam.position) / dt, v = q.kam.getWorldDirection(e).angleTo(d) / dt / G; if (f0 !== null) { r.ryck = Math.max(r.ryck, Math.abs(f - f0)); r.vridryck = Math.max(r.vridryck, Math.abs(v - v0)) } r.fart = Math.max(r.fart, f); r.vrid = Math.max(r.vrid, v); r.nu = f; (r.spar ??= []).push([q.kam.position.x, q.kam.position.y, q.kam.position.z].map((a) => a.toFixed(1)).join()); f0 = f; v0 = v; p.copy(q.kam.position); d.copy(e) } })
   }
 
+  // Huset som visas när nyår kommer eller går: 64 ses då från ett annat håll, de andra står stilla ----------------------------
+  for (const nr of [64, 40]) {
+    const q = await ny(null, nr), liv = varld(q), fran = q.kam.position.clone()
+    q.t.prov.nyar = false; kor(q, liv, 8)
+    const flytt = q.kam.position.distanceTo(fran)
+    ok(nr === 64 ? flytt > 3 : flytt < 0.3, `kameran vid ${nr} flyttade sig ${flytt.toFixed(1)} m när nyår tog slut`)
+    q.t.prov.nyar = true; kor(q, liv, 8)
+    ok(q.kam.position.distanceTo(fran) < 0.3, `kameran vid ${nr} kom inte tillbaka: ${q.kam.position.distanceTo(fran).toFixed(1)} m ifrån`)
+    // Den som själv har tagit över kameran får stå kvar
+    q.pek('pointerdown', 800, 450); q.pek('pointermove', 900, 450); q.pek('pointerup', 900, 450, 400); kor(q, liv, 1)
+    const har = q.kam.position.clone(); q.t.prov.nyar = false; kor(q, liv, 4)
+    ok(q.kam.position.distanceTo(har) < 0.3, `kameran vid ${nr} flyttades fast besökaren hade tagit över`)
+  }
+
   // Himlen som något att titta på ------------------------------------------------------------------------------------------
   {
     stall('2026-12-31T21:00:00')

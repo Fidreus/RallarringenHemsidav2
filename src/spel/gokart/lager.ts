@@ -96,6 +96,8 @@ export interface Spellager {
   saksett: Partial<Record<SakId, number>>
   /** Varför det blev paus, om det inte var spelaren som tryckte. */
   pausorsak: string | null
+  /** Sidan håller på att byta mellan dag, jul och nyår: loppet får vänta tills det är klart. */
+  vantar: boolean
   /** Bilden är borta (datorns grafik startade om): rutorna göms så att sidans eget besked syns. */
   borta: boolean
 }
@@ -149,7 +151,7 @@ function fran(): Pick<Spellager, 'val' | 'rekord' | 'sett' | 'saksett'> {
 }
 
 export const useSpel = create<Spellager>(() => ({
-  oppet: false, skede: 'meny', arstid: 'dag', nyar: false, enhet: grov() ? 'pek' : 'tangentbord', laddar: { andel: 0, vad: '' }, fel: null, resultat: null, pausorsak: null, borta: false, ...fran()
+  oppet: false, skede: 'meny', arstid: 'dag', nyar: false, enhet: grov() ? 'pek' : 'tangentbord', laddar: { andel: 0, vad: '' }, fel: null, resultat: null, pausorsak: null, vantar: false, borta: false, ...fran()
 }))
 export const lasSpel = useSpel.getState
 const satt = useSpel.setState
@@ -229,7 +231,8 @@ export const spel = {
     if (!lasSpel().oppet) motor = null
     satt({ oppet: true, skede: 'meny', arstid, nyar: nyar && arstid === 'jul', resultat: null, fel: null, pausorsak: null, borta: false })
   },
-  starta() { if (lasSpel().skede === 'meny') kor(false) },
+  starta() { if (lasSpel().skede === 'meny' && !lasSpel().vantar) kor(false) },
+  vanta(vantar: boolean) { satt({ vantar }) },
   korIgen() { if (/paus|resultat/.test(lasSpel().skede)) kor(true) },
   /** Med `orsak` står det i rutan varför, när det inte var spelaren själv som tryckte. */
   paus(orsak?: string) {

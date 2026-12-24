@@ -53,7 +53,7 @@ export default function Nyar({ spelar }: { spelar: boolean }) {
         if (T - borjan < ONSKAN) rader = onskan(t.ar, T - borjan, bredd, hojd, skrift.lugn)
         raknat = false
       } else { raknat = false; borjan = -1 }
-      if (tyst.current) rader = null
+      if (tyst.current || las().bygger) rader = null // byggs världen om står tablån, och siffran, stilla
       if (!rader) { if (visas) { visas = false; d.hidden = true; skrift.rensa() } return }
       visas = true; d.hidden = false
       const tathet = Math.min(2, devicePixelRatio || 1), w = Math.round(bredd * tathet), h = Math.round(hojd * tathet)

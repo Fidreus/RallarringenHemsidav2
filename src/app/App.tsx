@@ -115,6 +115,8 @@ export function App() {
   }, [lage, nyar])
 
   useEffect(() => { if (spelar) { sattKarta(false); sattLista(false) } }, [spelar])
+  // Loppet börjar inte förrän årstiden är på plats: annars avbryts det när nyår är hämtat
+  useEffect(() => { spel.vanta(spelar && byter) }, [spelar, byter])
   useEffect(() => { if (!liv.length) sattLista(false) }, [liv])
   // I pausen räknas inget nytt steg: den kan ha börjat med bakåtknappen
   useBakat(!spelar ? +om + +(karta || lista) : skede === 'paus' ? null : skede === 'meny' ? 1 : 2, (till) => {
@@ -187,7 +189,7 @@ export function App() {
           {!!liv.length && <button type="button" data-pa={!!folj || undefined} aria-expanded={lista} disabled={fas !== 'klar'} onClick={() => { sattKarta(false); sattLista(!lista) }}>{folj ? `Följer ${liv.find((f) => f.id === folj)?.namn ?? ''}` : 'Följ någon'}</button>}
         </nav>}
         {nyar && !spelar && <div className="festen">
-          <button type="button" className="knapp tolv" disabled={fas !== 'klar'} data-pa={repris || undefined} aria-label={repris ? 'Avbryt tolvslaget' : 'Tolvslaget'} onClick={(e) => { sattKarta(false); sattLista(false); void tolvslaget(); slapp(e.currentTarget) }}>{repris ? 'Avbryt' : 'Tolvslaget'}</button>
+          <button type="button" className="knapp tolv" disabled={fas !== 'klar' || byter || bygger} data-pa={repris || undefined} aria-label={repris ? 'Avbryt tolvslaget' : 'Tolvslaget'} onClick={(e) => { sattKarta(false); sattLista(false); void tolvslaget(); slapp(e.currentTarget) }}>{repris ? 'Avbryt' : 'Tolvslaget'}</button>
           <button type="button" className="knapp ljud" disabled={fas !== 'klar'} data-pa={ljud || undefined} aria-pressed={ljud} aria-label="Ljud från fyrverkerierna" onClick={(e) => { vaxlaLjud(); slapp(e.currentTarget) }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 9.500v5h3.700l5.300 4.200V5.300L7.200 9.500z" /><path d={ljud ? 'M15.700 9.200a4.300 4.300 0 0 1 0 5.600M18.300 6.600a8 8 0 0 1 0 10.800' : 'M16 9.500l5 5M21 9.500l-5 5'} /></svg>
             <span>Ljud</span>

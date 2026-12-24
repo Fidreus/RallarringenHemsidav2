@@ -141,6 +141,7 @@ export class Fest {
     this.#arende = null; this.#moment = null; this.#forra = ''
     for (const p of this.folk) { this.#hem(p); p.bloss = 0; p.g.fill(0); const s = this.#s[p.nr]; s.sky = null; s.till = s.tand = s.peka = s.klappa = s.oron = s.skratt = 0 }
     for (const l of this.lador) { l.syns = false; l.tand = -1; l.fran = l.till = 0 }
+    this.tabla.avboj('folket') // resten av en tårta försvinner med lådan
     this.#nastaBloss = this.tid + 0.6; this.#nastaSkal = this.tid + 14 + this.#r() * 6; this.#nastaArende = this.tid + 32 + this.#r() * 12; this.#nastaTal = this.tid
     this.#hort = this.tabla.tid
   }

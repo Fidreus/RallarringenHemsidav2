@@ -293,7 +293,7 @@ export class Nyarsljud {
       this.#bandet(r, B.fras, nar, { slinga: true, langd: kvar + 0.3, fran: (q.fro % 17) / 10 })
       return
     }
-    if (gammal > FARSKT || q.slag === 'smallare' || q.slag === 'snopuff') return
+    if (gammal > FARSKT || q.slag === 'smallare' || (q.slag === 'snopuff' && !q.vag)) return // den sneda raketen slutar i en snöpuff, men viner dit
     const nar = this.#nar(h.d), langd = Math.max(0.3, q.stig - gammal), sort = q.fro % 7
     // Ur rör: en dov puff från marken
     if (q.fran === 'tolvslag' || q.fran === 'malet' || q.slag === 'komet') {

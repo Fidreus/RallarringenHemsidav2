@@ -49,7 +49,7 @@ function Hjalpark({ stang }: { stang(): void }) {
 }
 
 function Valark({ val, arstid, nyar, fel, r, hjalp, topp, franTopp }: { val: Val; arstid: 'dag' | 'jul'; nyar: boolean; fel: string | null; r: Arsrekord; hjalp(): void; topp(): void; franTopp: boolean }) {
-  const ref = useMenystyrning<HTMLFormElement>(spel.avsluta), f = FORARE[val.forare], mitt = egetBasta(val.forare, val, r), mest = egetBasta(val.forare, { ...val, lage: 'lopp' }, r) ?? egetBasta(val.forare, { ...val, lage: 'tid' }, r), ratt = val.hjalpratt && ` ${HJALPOM}`, omLaget = (l: Spellage) => (nyar && l === 'lopp' ? NATTLOPP : LAGE[l].om + (l === 'fri' ? ` ${GOMDA[arstid]}.` : '')), tavla = <Tavla slag={LAGLISTA[val.lage]} arstid={arstid} />
+  const vantar = useSpel((s) => s.vantar), ref = useMenystyrning<HTMLFormElement>(spel.avsluta), f = FORARE[val.forare], mitt = egetBasta(val.forare, val, r), mest = egetBasta(val.forare, { ...val, lage: 'lopp' }, r) ?? egetBasta(val.forare, { ...val, lage: 'tid' }, r), ratt = val.hjalpratt && ` ${HJALPOM}`, omLaget = (l: Spellage) => (nyar && l === 'lopp' ? NATTLOPP : LAGE[l].om + (l === 'fri' ? ` ${GOMDA[arstid]}.` : '')), tavla = <Tavla slag={LAGLISTA[val.lage]} arstid={arstid} />
   // En gång i minuten så länge menyn är uppe: då dyker grannens nya tid upp av sig själv
   useEffect(() => {
     void topplista.hamta(arstid)
@@ -103,7 +103,7 @@ function Valark({ val, arstid, nyar, fel, r, hjalp, topp, franTopp }: { val: Val
       </div>
       <div className="rr-knapprad">
         {fel && <p className="rr-fel" role="alert">{fel}</p>}
-        <button type="submit" className="rr-stor" data-forst>Kör</button>
+        <button type="submit" className="rr-stor" data-forst aria-disabled={vantar || undefined}>{vantar ? 'Strax klart' : 'Kör'}</button>
         <button type="button" className="rr-liten" data-topp onClick={topp}>Topplista</button>
         <button type="button" className="rr-liten" onClick={hjalp}>Så kör du</button>
         <button type="button" className="rr-liten" onClick={spel.avsluta}>Tillbaka<span className="rr-langt"> till gatan</span></button>

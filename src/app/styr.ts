@@ -109,7 +109,8 @@ export async function starta(el: HTMLElement) {
       stallKamera: (k) => stallVy(k, s.vy, s.hus, k.aspect, s.nyar),
       forlopp: (andel, vad) => nr === omgang && satt({ andel, vad }),
       // Adressen får stå kvar på nyår: den som laddar om sidan får ett nytt försök, också när filerna har bytt namn på servern
-      uteblev: (lage) => nr === omgang && satt({ lage, nyar: false, byter: false, nyarsfel: true, besked: '' }),
+      // Den som redan valt något annat medan sidan laddades får det (visningen nedan)
+      uteblev: (lage) => nr === omgang && las().nyar && satt({ lage, nyar: false, byter: false, nyarsfel: true, besked: '' }),
       forlorad: () => {
         if (nr !== omgang) return
         // Orkade inte grafiken är det bättre att börja lägre nästa gång.
@@ -205,7 +206,7 @@ const tolvtryck = ettTryck(), ljudtryck = ettTryck()
 export async function tolvslaget() {
   if (!tolvtryck()) return
   const { tabla } = await import('../varld/nyar/tabla'), s = las()
-  if (!s.nyar || s.fas !== 'klar') return
+  if (!s.nyar || s.fas !== 'klar' || s.byter || s.bygger) return // reprisen går efter klockan, också medan världen byts
   if (tabla.arRepris) { tabla.stoppaRepris(); return satt({ repris: false, besked: 'Tolvslaget är avbrutet' }) }
   if (s.laget !== 'tur' || (s.vy !== 'livet' && s.vy !== 'hela')) valjVy(s.liv.length ? 'livet' : 'hela')
   // Är det riktiga tolvslaget strax här räcker det att titta upp

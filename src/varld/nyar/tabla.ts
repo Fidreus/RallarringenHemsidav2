@@ -77,6 +77,8 @@ export class Tabla {
   constructor(fro = 20270101, private nu: () => number = () => klocka.nu()) { this.#r = slump(fro); this.ar = nyttAr(narmasteTolvslag(nu())) }
 
   get arRepris() { return this.#repris > 0 }
+  /** Sista minuten, siffrorna och önskan: då får världen inte stanna för att byggas om. */
+  get raknar() { return this.kvar !== null && this.kvar < 60 && this.kvar > -12 }
   /** Räknar ner och visar det stora fyrverkeriet nu. */
   repris() { this.#repris = this.nu() + REPRIS * 1000; this.#program = null; this.#ko.length = 0 }
   /** Avbryter reprisen. Det som redan är i luften får slockna. */

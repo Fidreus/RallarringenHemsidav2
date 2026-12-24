@@ -155,6 +155,7 @@
   .rr-forarrad label:hover .rr-portratt { opacity: 1; }
 }
 .rr-stor:active { transform: translateY(1px); }
+.rr-stor[aria-disabled] { opacity: 0.6; cursor: default; }
 .rr-fel { flex: 1 1 100%; padding: 2px 0 8px; color: var(--rr-marke); font-weight: 600; }
 
 /* Paus och knapparna ------------------------------------------------------------------------------------ */

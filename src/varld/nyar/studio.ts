@@ -26,7 +26,7 @@ export default (ctx: Sammanhang): StudioScen => {
     lista.forEach((slag, i) => {
       const mark = MARK.includes(slag), u = i - (n - 1) / 2, x = -30 + u * (mark ? 3.2 : 34), z = mark ? -2 : -20
       const b: Bestallning = { slag, x, y: 0, z, fro: 100 + i * 7, farg: v.farg && (FARG[v.farg] as V3), farg2: v.farg2 && (FARG[v.farg2] as V3), storlek: v.storlek, mx: x + (mark ? 0 : 3), mz: z }
-      if (v.sned) { b.vag = [[0, 0.1, 0], [2, 0.3, 1], [4.5, 0.4, -0.6], [7, 0.5, 0.8], [9, 2.2, 0], [10.5, 5, -1.5], [13, 7.5, -1]].flatMap(([a, h, c]) => [x + a - 6, h, z + c + 16]); b.stig = 2.4; b.storlek = 4 } else if (!mark) b.my = 45
+      if (v.sned) { b.vag = [[0, 0.1, 0], [2, 0.3, 1], [4.5, 0.4, -0.6], [7, 0.5, 0.8], [9, 2.2, 0], [10.5, 5, -1.5], [13, 7.5, -1]].flatMap(([a, h, c]) => [x + a - 6, h, z + c + 16]); b.stig = 2.4; b.slag = 'snopuff'; b.storlek = 1.7 } else if (!mark) b.my = 45
       tabla.skjut(b)
     })
     // Allt smäller samtidigt, och tiden står still

@@ -696,7 +696,7 @@ export class Varld {
     const { hogst, lagst } = this.#granser()
     if (this.#tathet > lagst + 0.01) {
       this.#sattAndel(Math.max(lagst / hogst, this.#andel * Math.max(0.5, Math.min(0.85, Math.sqrt(16 / mitt)))))
-    } else if (this.kvalitet !== 'lag' && !this.lasNiva) {
+    } else if (this.kvalitet !== 'lag' && !this.lasNiva && !(this.nyar && tabla.raknar)) {
       this.#matning = null
       const k: Kvalitet = this.kvalitet === 'hog' && mitt < VALDIGT_SEG ? 'mellan' : 'lag'
       void this.#iTur(async () => {

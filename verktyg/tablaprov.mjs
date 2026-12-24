@@ -163,6 +163,17 @@ for (const dt of [1 / 60, 1 / 24, 0.25]) {
     console.log(`skenet, ${vad}: som mest ${flest} blixtar på en sekund, ljusaste snön ${st.hogst.toFixed(2)}, brantast ${st.hopp.toFixed(3)} på en trettiondels sekund`)
   }
 }
+// Raketen som far iväg på sned lyser, har svans och slutar i en snöpuff. Och det som väntar på att skjutas från gräset går att avboka
+{
+  const vag = Array.from({ length: 21 }, (_, i) => [-20 + i * 0.7, 0.5, 5 + Math.sin(i)]).flat(), sken = new Sken(3), ljus = [], rader = new Float32Array(RADER * 4)
+  let nr = 0
+  const { t } = kor('2026-12-30T20:00:00', 2.3, 1 / 30, (t) => { sken.stega(t, -20, 10); ljus.push(sken.lampor.at(-1).r) }, (t) => { t.mangd = 0; nr = t.skjut({ slag: 'snopuff', fran: 'nisse', x: -20, z: 5, y: 0.5, vag, stig: 2.4, storlek: 1.7 }) })
+  packa(t.igang.find((q) => q.nr === nr), [0, 1, 0], lage, rader, 0)
+  ska(`den sneda raketen lyser ${Math.max(...ljus).toFixed(2)}`, Math.max(...ljus) > 3)
+  ska('den sneda raketen har ingen svans', rader[11 * 4 + 3] > 0)
+  const { rakna } = kor('2026-12-30T20:00:00', 6, 1 / 30, (t, s) => { if (s < 0.02) t.avboj('folket') }, (t) => { t.mangd = 0; for (let i = 0; i < 5; i++) t.skjut({ slag: 'pion', fran: 'folket', x: -30, z: 5, stig: 1 }, 1 + i * 0.3) })
+  ska(`${rakna.small} skott kom fast de var avbokade`, rakna.small === 0)
+}
 // En matta av smällare alldeles intill kameran: samma gräns för det lilla ljuset vid marken
 {
   const sken = new Sken(2), b = { lagst: 9, hogst: 0, upp: true, blixtar: [], flest: 0 }

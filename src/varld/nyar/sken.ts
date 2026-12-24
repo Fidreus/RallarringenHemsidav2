@@ -114,7 +114,7 @@ export class Sken {
       return 7 * mjuk(0, 0.7, t) * (1 - mjuk(q.langd - 1.2, q.langd, t)) * (0.94 + 0.04 * Math.sin(t * 23) + 0.05 * Math.sin(t * 14.3 + 1)) * (q.storlek / 2.4)
     }
     const u = t - q.stig
-    if (q.slag === 'smallare' || q.slag === 'snopuff') {
+    if (q.slag === 'smallare' || (q.slag === 'snopuff' && !(q.vag && u < 0))) {
       p.x = q.mx; p.y = q.my + SMALLHOJD; p.z = q.mz
       return u < 0 ? 0 : (q.slag === 'smallare' ? 5 : 1.5) * (this.lugn ? 0.4 : 1) * mjuk(0, 0.035, u) * Math.exp(-u / 0.085)
     }

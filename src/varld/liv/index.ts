@@ -135,7 +135,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   // Grannarnas bilar kommer när filerna är hämtade: livet väntar inte på dem, men regin behöver måtten redan nu
   const egna = besok.length, alltid = egna ? hamtas.length : 0
   matt.besok?.push(...KORANDE[kval].slice(0, alltid).map((g) => fordonsmatt(g.modell)))
-  let kastad = false, nyar = !!ctx.nyar && ctx.lage === 'jul', firare: Firare | null = null, prylar: Prylar | null = null, lucka: Lucka | null = null
+  let kastad = false, lopp = false, nyar = !!ctx.nyar && ctx.lage === 'jul', firare: Firare | null = null, prylar: Prylar | null = null, lucka: Lucka | null = null
   // Nyår har sin egen regi ovanpå julens (nyar.ts). Den läses in först när den behövs
   let busmapp = nyar ? await import('./nyar').catch(ned('nyårsregin')) : null
   const nyRegi = () => (nyar && busmapp ? new Regi('jul', kval, matt, skapaFalt('jul', busmapp.GILLET), (r, i) => new busmapp!.Nyarsregi(r, i, tabla)) : new Regi(lage, kval, matt))
@@ -284,6 +284,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
     grupp.add(f.grupp)
     foljbara.splice(foljbara.indexOf(himlen), 0, { ...f.foljbar, get plats() { return f.foljbar.plats }, get hojd() { return f.foljbar.hojd }, finns: () => nyar && f.foljbar.finns() })
     f.borja()
+    if (lopp) f.lopp(true)
   }
   /** Raketerna och smällarna som nissarna bär på, och det som får katterna på 12 att synas i fönstret. Ger det nya, så att världen bygger shaders i förväg. */
   const byggBus = async (): Promise<Object3D[]> => {
@@ -307,7 +308,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   /** En regi per läge: att räkna fältet tar en tiondels sekund, så den som växlar fram och tillbaka får den gamla. */
   const regier = new Map<string, Regi>(), vilken = () => (lage === 'jul' && nyar ? 'nyar' : lage)
   regier.set(vilken(), regi)
-  let redo = false, bygge = 0, lopp = false
+  let redo = false, bygge = 0
   /** Läser hur djup snön är och släpper fram figurerna. Kan inte göras förrän delen ligger i världen, bredvid marken. */
   function las() {
     let rot: Object3D = grupp

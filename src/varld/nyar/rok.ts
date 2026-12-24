@@ -85,21 +85,25 @@ export function skapaRok(kval: Kvalitet, lampor: readonly Lampa[]) {
   return {
     mesh,
     uppdatera(t: Tabla) {
+      /** Den som far iväg på sned lämnar tussar där den gått. */
+      const sned = (nr: number, tid: number) => {
+        const r = t.igang.find((a) => a.nr === nr)
+        if (r?.vag) for (const u of [0.15, 0.4, 0.65]) { lage(r, r.stig * u, p); nytt({ fodd: tid - r.stig * (1 - u), x: p.x, y: p.y + 0.2, z: p.z, vidd: 0.5, stor: 0.45, liv: 6, tat: 0.2, mark: Math.min(r.y, p.y) - 0.05 }, nr + u * 20) }
+      }
       // Ur listan över det som smällt, så att röken finns även när tablån gått en stund i förväg
       for (const s of t.smallar) {
         if (s.tid <= sedd) continue // tiden och inte numret: den som skjuts först smäller inte alltid först
         if (s.slag === 'smallare' || s.slag === 'snopuff') {
           const stor = s.slag === 'snopuff'
           nytt({ fodd: s.tid, x: s.x, y: s.y + 0.1, z: s.z, vidd: stor ? 1.5 : 0.7, stor: stor ? 0.3 : 0.2, liv: stor ? 2.6 : 1.6, tat: stor ? 0.5 : 0.45, sno: 1, mark: s.y }, s.nr)
-          if (kval !== 'lag') nytt({ fodd: s.tid + 0.1, x: s.x, y: s.y + 0.3, z: s.z, vidd: 0.5, stor: 0.4, liv: 5, tat: 0.2, mark: s.y }, s.nr + 7)
+          if (kval !== 'lag') { nytt({ fodd: s.tid + 0.1, x: s.x, y: s.y + 0.3, z: s.z, vidd: 0.5, stor: 0.4, liv: 5, tat: 0.2, mark: s.y }, s.nr + 7); sned(s.nr, s.tid) }
           continue
         }
         const k = Math.max(0.25, s.styrka) // de långt bort får små moln, de syns knappt
         nytt({ fodd: s.tid, x: s.x, y: s.y, z: s.z, vidd: 15 * k, stor: 3.2 * k + 0.6, liv: 15 + k * 9, tat: 0.2, mark: s.y < 25 ? hojd(s.x, s.z) : -1000 }, s.nr)
         // Strimman efter raketen, från marken och upp
         const r = kval === 'lag' ? null : t.igang.find((a) => a.nr === s.nr)
-        // Den som far iväg på sned lämnar tussar där den gått
-        if (r?.vag) for (const u of [0.15, 0.4, 0.65]) { lage(r, r.stig * u, p); nytt({ fodd: s.tid - r.stig * (1 - u), x: p.x, y: p.y + 0.2, z: p.z, vidd: 0.5, stor: 0.45, liv: 6, tat: 0.2, mark: Math.min(r.y, p.y) - 0.05 }, s.nr + u * 20) }
+        if (r?.vag) sned(s.nr, s.tid)
         else if (r) { lage(r, r.stig * 0.05, p); lage(r, r.stig * 0.75, q); nytt({ fodd: s.tid - r.stig * 0.4, x: p.x, y: p.y, z: p.z, sx: q.x - p.x, sy: q.y - p.y, sz: q.z - p.z, vidd: 0.7, stor: 0.8, liv: 9, tat: 0.075 }, s.nr + 3) }
       }
       sedd = t.tid
@@ -108,7 +112,7 @@ export function skapaRok(kval: Kvalitet, lampor: readonly Lampa[]) {
         const font = s.slag === 'fontan'
         // Puffen där den tändes. En fontän ryker så länge den brinner
         if (font) for (let k = 0; k < (kval === 'lag' ? 1 : 3); k++) nytt({ fodd: s.start + 0.6 + k * s.langd * 0.3, x: s.x, y: s.y + s.storlek * 0.5, z: s.z, vidd: 0.9, stor: 0.9, liv: 9, tat: 0.16, mark: s.y }, s.nr + k)
-        else if (kval !== 'lag' && s.slag !== 'smallare' && s.slag !== 'snopuff') nytt({ fodd: s.start, x: s.x, y: s.y + 0.4, z: s.z, vidd: 0.8, stor: 0.6, liv: 5, tat: 0.2, mark: s.y }, s.nr + 11)
+        else if (kval !== 'lag' && (s.vag || (s.slag !== 'smallare' && s.slag !== 'snopuff'))) nytt({ fodd: s.start, x: s.x, y: s.y + 0.4, z: s.z, vidd: 0.8, stor: 0.6, liv: 5, tat: 0.2, mark: s.y }, s.nr + 11)
       }
       sistSkott = t.igang.reduce((a, s) => Math.max(a, s.nr), sistSkott)
       let n = 0
