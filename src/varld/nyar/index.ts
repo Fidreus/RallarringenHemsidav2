@@ -23,7 +23,7 @@ export function skapaNyar(ctx: Sammanhang): Del {
   const ljus = sken.lampor.map(() => { const l = new PointLight(0xffffff, 0, 0, 2); l.visible = false; return l })
   grupp.add(rok.mesh, stjarnor.mesh, ...ljus)
   let pa = !!ctx.nyar, kx = 0, kz = 0
-  const satt = (nu: boolean) => { pa = grupp.visible = nu; if (nu) tabla.tak = TAK[ctx.kvalitet]; else uBlixt.value.setRGB(0, 0, 0) }
+  const satt = (nu: boolean) => { pa = grupp.visible = nu; if (nu) { tabla.tak = TAK[ctx.kvalitet]; tabla.mangd = lugn ? 0.5 : 1 } else uBlixt.value.setRGB(0, 0, 0) }
   satt(pa)
   return {
     grupp, sattNyar: satt,

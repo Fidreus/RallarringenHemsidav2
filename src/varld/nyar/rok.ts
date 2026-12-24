@@ -98,7 +98,9 @@ export function skapaRok(kval: Kvalitet, lampor: readonly Lampa[]) {
         nytt({ fodd: s.tid, x: s.x, y: s.y, z: s.z, vidd: 15 * k, stor: 3.2 * k + 0.6, liv: 15 + k * 9, tat: 0.2 }, s.nr)
         // Strimman efter raketen, från marken och upp
         const r = kval === 'lag' ? null : t.igang.find((a) => a.nr === s.nr)
-        if (r) { lage(r, r.stig * 0.05, p); lage(r, r.stig * 0.75, q); nytt({ fodd: s.tid - r.stig * 0.4, x: p.x, y: p.y, z: p.z, sx: q.x - p.x, sy: q.y - p.y, sz: q.z - p.z, vidd: 0.7, stor: 0.8, liv: 9, tat: 0.075 }, s.nr + 3) }
+        // Den som far iväg på sned lämnar tussar där den gått
+        if (r?.vag) for (const u of [0.15, 0.4, 0.65]) { lage(r, r.stig * u, p); nytt({ fodd: s.tid - r.stig * (1 - u), x: p.x, y: p.y + 0.2, z: p.z, vidd: 0.5, stor: 0.45, liv: 6, tat: 0.2, mark: Math.min(r.y, p.y) - 0.05 }, s.nr + u * 20) }
+        else if (r) { lage(r, r.stig * 0.05, p); lage(r, r.stig * 0.75, q); nytt({ fodd: s.tid - r.stig * 0.4, x: p.x, y: p.y, z: p.z, sx: q.x - p.x, sy: q.y - p.y, sz: q.z - p.z, vidd: 0.7, stor: 0.8, liv: 9, tat: 0.075 }, s.nr + 3) }
       }
       for (const s of t.igang) {
         if (s.nr <= sistSkott) continue
