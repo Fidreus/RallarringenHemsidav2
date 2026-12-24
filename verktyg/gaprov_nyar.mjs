@@ -266,16 +266,19 @@ export default async function nyarsprov({ server, ny, ok, g, husytor, inne, kart
   {
     // Mindre rörelse: kameran klipper, står still och far aldrig
     ingen.matches = true
+    for (const vy of ['livet', 'hela']) {
     stall('2026-12-31T23:59:30')
-    const q = await ny('livet'), liv = varld(q)
+    const q = await ny(vy), liv = varld(q)
     let far = 0, klipp = 0, vrid = 0; const p = q.kam.position.clone(), d = q.kam.getWorldDirection(new Vector3()), sett = new Set()
     for (let i = 0; i < 30 * 150; i++) {
       steg(q, liv); if (i % 5 === 0) await null; await null
       const l = p.distanceTo(q.kam.position) / dt, v = q.kam.getWorldDirection(rikt).angleTo(d) / dt / G; p.copy(q.kam.position); d.copy(rikt); sett.add(liv.foljd)
       if (l > 60) klipp++; else { far = Math.max(far, l); if (liv.foljd === 'himlen' && l < 0.01) vrid = Math.max(vrid, v) }
     }
-    visa(`mindre rörelse: ${klipp} klipp, som fortast ${far.toFixed(1)} m/s, vrider ${vrid.toFixed(1)}°/s mot himlen, visar ${[...sett]}`)
-    ok(klipp > 3 && far < 1.5 && vrid < 0.5 && sett.has('himlen'), `mindre rörelse: ${klipp} klipp, ${far.toFixed(1)} m/s, vrider ${vrid.toFixed(1)}°/s`)
-    q.t.stoppa(); ingen.matches = false
+    visa(`mindre rörelse, ${vy}: ${klipp} klipp, som fortast ${far.toFixed(1)} m/s, vrider ${vrid.toFixed(1)}°/s mot himlen, visar ${[...sett]}`)
+    ok((vy === 'livet' ? klipp > 3 : klipp === 2 && liv.foljd === null && q.over() > 25) && far < 1.5 && vrid < 0.5 && sett.has('himlen'), `mindre rörelse, ${vy}: ${klipp} klipp, ${far.toFixed(1)} m/s, vrider ${vrid.toFixed(1)}°/s`)
+    q.t.stoppa()
+    }
+    ingen.matches = false
   }
 }
