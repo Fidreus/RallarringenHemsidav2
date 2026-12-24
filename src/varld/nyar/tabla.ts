@@ -136,7 +136,8 @@ export class Tabla {
     this.skede = T > -ANDRUM && T < 0 ? 'nedrakning' : T >= 0 && T < PROGRAM ? 'tolvslag' : T >= PROGRAM && T < (this.#repris ? PROGRAM + 6 : EFTER) ? 'efter' : 'vanlig'
     if (this.skede === 'tolvslag') {
       if (!this.#program) { this.#program = program(); this.#i = 0; while (this.#i < this.#program.length && this.#program[this.#i].om < T - 1) this.#i++ }
-      for (; this.#i < this.#program.length && this.#program[this.#i].om <= T; this.#i++) if (this.mangd >= 1 || this.#i % 2 === 0) this.skjut(this.#program[this.#i].s)
+      // Det som skulle gått iväg medan bilden stod still hoppas över, annars far allt på en gång
+      for (; this.#i < this.#program.length && this.#program[this.#i].om <= T; this.#i++) if (this.#program[this.#i].om > T - 1.5 && (this.mangd >= 1 || this.#i % 2 === 0)) this.skjut(this.#program[this.#i].s)
     } else if (forra === 'tolvslag') this.#program = null
     for (let i = this.#ko.length - 1; i >= 0; i--) if (this.#ko[i].nar <= this.tid) { const { s } = this.#ko[i]; this.#ko.splice(i, 1); this.skjut(s) }
     // Grannkvarteren. Alla håller andan medan det räknas ner

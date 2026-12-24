@@ -51,7 +51,7 @@ function pose(v: Vy, form: number, nyar: boolean): Pose {
 }
 
 /** Kamerans mål: ett hus på gatan, annars en av vyerna. */
-const plats = (vy: VyId | null, hus: number | null, lage: Lage, form: number, nyar: boolean): Pose => (hus && husvy(hus, form)) || pose(hittaVy(vy, lage), form, nyar)
+const plats = (vy: VyId | null, hus: number | null, lage: Lage, form: number, nyar: boolean): Pose => (hus && husvy(hus, form, nyar)) || pose(hittaVy(vy, lage), form, nyar)
 
 export function stallVy(k: PerspectiveCamera, id: VyId | null, hus: number | null, form: number, nyar = false) {
   const p = plats(id, hus, 'jul', form, nyar)
@@ -573,7 +573,7 @@ export class Titta implements Upplevelse {
       if (t.langd < 45) return this.#gang.gaTill(t)
       this.#byt('fri') // långt bort: flyg dit
     }
-    const h = t.hus ? husvy(t.hus, 1.78) : null
+    const h = t.hus ? husvy(t.hus, 1.78, this.#v.nyar) : null
     if (h) return this.gaPaGatan({ x: h.fran.x, z: h.fran.z, yaw: Math.atan2(h.mot.x - h.fran.x, h.mot.z - h.fran.z) })
     this.gaPaGatan({ x: t.x, z: t.z, yaw: Math.atan2(t.x - k.position.x, t.z - k.position.z) })
   }

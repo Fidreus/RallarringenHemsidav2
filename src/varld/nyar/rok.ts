@@ -80,15 +80,14 @@ export function skapaRok(kval: Kvalitet, lampor: readonly Lampa[]) {
   geo.instanceCount = K
   const mesh = new Mesh(geo, m), ring: Moln[] = [], p = { x: 0, y: 0, z: 0 }, q = { x: 0, y: 0, z: 0 }
   mesh.frustumCulled = false; mesh.renderOrder = 9; mesh.name = 'krutrök'
-  let nasta = 0, sistSmall = 0, sistSkott = 0
+  let nasta = 0, sedd = -Infinity, sistSkott = 0
   const nytt = (o: Partial<Moln> & Pick<Moln, 'fodd' | 'x' | 'y' | 'z' | 'vidd' | 'stor' | 'liv' | 'tat'>, fro: number) => { ring[nasta] = { sx: 0, sy: 0, sz: 0, sno: 0, mark: -1000, ...o, fro: (fro * 31 + nasta) % 65536 }; nasta = (nasta + 1) % M }
   return {
     mesh,
     uppdatera(t: Tabla) {
       // Ur listan över det som smällt, så att röken finns även när tablån gått en stund i förväg
       for (const s of t.smallar) {
-        if (s.nr <= sistSmall) continue
-        sistSmall = s.nr
+        if (s.tid <= sedd) continue // tiden och inte numret: den som skjuts först smäller inte alltid först
         if (s.slag === 'smallare' || s.slag === 'snopuff') {
           const stor = s.slag === 'snopuff'
           nytt({ fodd: s.tid, x: s.x, y: s.y + 0.1, z: s.z, vidd: stor ? 1.5 : 0.7, stor: stor ? 0.3 : 0.2, liv: stor ? 2.6 : 1.6, tat: stor ? 0.5 : 0.45, sno: 1, mark: s.y }, s.nr)
@@ -103,6 +102,7 @@ export function skapaRok(kval: Kvalitet, lampor: readonly Lampa[]) {
         if (r?.vag) for (const u of [0.15, 0.4, 0.65]) { lage(r, r.stig * u, p); nytt({ fodd: s.tid - r.stig * (1 - u), x: p.x, y: p.y + 0.2, z: p.z, vidd: 0.5, stor: 0.45, liv: 6, tat: 0.2, mark: Math.min(r.y, p.y) - 0.05 }, s.nr + u * 20) }
         else if (r) { lage(r, r.stig * 0.05, p); lage(r, r.stig * 0.75, q); nytt({ fodd: s.tid - r.stig * 0.4, x: p.x, y: p.y, z: p.z, sx: q.x - p.x, sy: q.y - p.y, sz: q.z - p.z, vidd: 0.7, stor: 0.8, liv: 9, tat: 0.075 }, s.nr + 3) }
       }
+      sedd = t.tid
       for (const s of t.igang) {
         if (s.nr <= sistSkott) continue
         const font = s.slag === 'fontan'

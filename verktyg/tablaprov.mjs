@@ -88,6 +88,19 @@ for (const dt of [1 / 60, 1 / 24, 0.25]) {
     ska(`${vad}: ${missade} av ${vantat.size} skott smällde aldrig, ${dubbla} smällde flera gånger och ${fore} för sent`, vantat.size > 300 && !missade && !dubbla && !fore)
   }
 }
+// Den som pausat eller haft fliken dold mitt i tolvslaget får inte allt den missat i samma ögonblick
+{
+  let nu = cet('2026-12-31T23:59:58')
+  const t = new Tabla(5, () => nu), skjut = t.skjut.bind(t)
+  let skott = 0
+  t.skjut = (b, om) => { const nr = skjut(b, om); if (nr) skott++; return nr }
+  const ga = (sek) => { for (let s = 0; s < sek; s += 1 / 30) { nu += 1000 / 30; t.stega(1 / 30) } }
+  ga(20); skott = 0
+  nu += 30e3; t.stega(1 / 30)
+  ska(`${skott} skott på en gång efter ett uppehåll`, skott <= 12)
+  skott = 0; ga(20)
+  ska(`bara ${skott} skott på tjugo sekunder efter ett uppehåll`, skott > 25)
+}
 // Programmet är likadant för alla, och inget smäller nere bland husen
 {
   const a = JSON.stringify(program()), p = program(), q = { x: 0, y: 0, z: 0 }

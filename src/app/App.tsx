@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
+import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { spel, useSpel } from '../spel/gokart/lager'
 import { adress, visningen, type Visning } from './adress'
 import { useBakat } from './bakat'
@@ -18,8 +18,19 @@ const smal = () => matchMedia('(max-width: 720px), (max-height: 480px)').matches
 
 const NAMN: Record<Visning, string> = { dag: 'Dag', jul: 'Jul', nyar: 'Nyår' }
 
-/** Nedräkningen och ljudet hämtas först när nyår visas. Går de inte att hämta klarar sig sidan utan. */
-const Nyar = lazy((): Promise<{ default: ComponentType<{ spelar: boolean }> }> => import('./nyar/Nyar').catch(() => ({ default: () => null })))
+type Nedrakning = ComponentType<{ spelar: boolean }>
+/** Nedräkningen och ljudet hämtas först när nyår visas. Går de inte att hämta klarar sig sidan utan, och försöker igen efter en stund. */
+function useNedrakning(pa: boolean) {
+  const [del, satt] = useState<{ Del: Nedrakning } | null>(null)
+  useEffect(() => {
+    if (!pa || del) return
+    let t = 0, kvar = true
+    const hamta = () => void import('./nyar/Nyar').then((m) => { if (kvar) satt({ Del: m.default }) }, () => { if (kvar) t = window.setTimeout(hamta, 20000) })
+    hamta()
+    return () => { kvar = false; clearTimeout(t) }
+  }, [pa, del])
+  return pa ? del?.Del : undefined
+}
 
 const FEL: Partial<Record<Fas, { text: string; knapp?: string }>> = {
   saknas: { text: 'Den här webbläsaren kan inte visa bilden. Uppdatera den, eller prova Chrome, Edge, Firefox eller Safari.', knapp: 'Försök igen' },
@@ -80,11 +91,12 @@ function useBlink(pa: boolean) {
 
 export function App() {
   const bild = useRef<HTMLDivElement>(null)
-  const { fas, andel, vad, lage, nyar, vy, hus, liv, folj, laget, byter, bygger, besked, spelfel, repris, ljud } = useLager()
+  const { fas, andel, vad, lage, nyar, vy, hus, liv, folj, laget, byter, bygger, besked, spelfel, nyarsfel, repris, ljud } = useLager()
   const spelar = useSpel((s) => s.oppet), skede = useSpel((s) => s.skede)
   const [om, sattOm] = useState(false), [karta, sattKarta] = useState(false), [lista, sattLista] = useState(false)
   const skarm = useHelskarm(), harKort = useRef(false)
   if (spelar) harKort.current = true
+  const Nyar = useNedrakning(nyar && fas === 'klar' && adress.ui)
   const blinkar = useBlink(fas === 'klar' && !harKort.current)
 
   useEffect(() => {
@@ -121,12 +133,18 @@ export function App() {
     <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || undefined} data-spel={spelar ? (skede === 'meny' ? 'meny' : 'kor') : undefined}>
       <main className="bild">
         <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spelar ? 'Gokartspelet Rallarrallyt' : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${nyar ? 'på nyår' : lage === 'jul' ? 'i juletid' : 'på dagen'}. ${laget === 'gar' ? 'Pil upp och ner går, pil åt sidan vrider. Escape tar dig upp över gatan igen.' : 'Piltangenterna tar dig ner på gatan. Zooma med plus och minus.'}`} />
-        {nyar && fas === 'klar' && adress.ui && <Suspense><Nyar spelar={spelar} /></Suspense>}
+        {Nyar && <Nyar spelar={spelar} />}
         {spelar && fas === 'klar' && <Spelram />}
         {spelfel && !spelar && fas === 'klar' && (
           <div className="fel spelfel" role="alert">
             <p>Spelet gick inte att visa. Kontrollera att du har internet och försök igen.</p>
             <div><button type="button" className="knapp" onClick={forsokSpelet}>Försök igen</button><button type="button" className="knapp" onClick={() => satt({ spelfel: false })}>Stäng</button></div>
+          </div>
+        )}
+        {nyarsfel && !nyar && !spelfel && !spelar && fas === 'klar' && adress.ui && (
+          <div className="fel spelfel" role="alert">
+            <p>Nyår gick inte att hämta. Kontrollera att du har internet och försök igen.</p>
+            <div><button type="button" className="knapp" onClick={() => void valjLage('nyar')}>Försök igen</button><button type="button" className="knapp" onClick={() => satt({ nyarsfel: false })}>Stäng</button></div>
           </div>
         )}
         {karta && fas === 'klar' && <Gatukarta valt={hus} valj={(nr) => { valjHus(nr); if (smal()) sattKarta(false) }} stang={() => sattKarta(false)} />}

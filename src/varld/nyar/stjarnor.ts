@@ -62,7 +62,7 @@ export function skapaStjarnor(kval: Kvalitet, lugn: boolean) {
     const rad = g.x, u = rad.sub(1).div(LEDER).clamp(0, 1).toVar(), topp = T.step(f(LEDER + 1.5), rad).sub(T.step(rad, f(0.5))).toVar() // -1 i huvudets runda ände, 1 i svansens
     const p = T.vec3(0).toVar(), langs = T.vec3(0, 1e-4, 0).toVar(), bredd = f(0).toVar(), farg = T.vec3(0).toVar(), glans = f(0).toVar(), glitter = f(0).toVar(), cell = f(0).toVar(), skiva = f(0).toVar(), fram = f(0).toVar()
     const mark = T.step(0.5, S(8 + 4).w).toVar() // en fontän
-    const liten = T.step(storlek, 2).toVar() //      en smällare i snön
+    const liten = T.step(storlek, 3).toVar() //      en smällare eller en snöpuff vid marken. Nissarnas är 2,1 m, och den minsta bomben 7
 
     T.If(i.lessThan(1.5), () => {
       // De två första är runda sken: motorn och blixten, och det lugna skenet i röken runt smällen

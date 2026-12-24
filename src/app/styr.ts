@@ -109,7 +109,7 @@ export async function starta(el: HTMLElement) {
       stallKamera: (k) => stallVy(k, s.vy, s.hus, k.aspect, s.nyar),
       forlopp: (andel, vad) => nr === omgang && satt({ andel, vad }),
       // Adressen får stå kvar på nyår: den som laddar om sidan får ett nytt försök, också när filerna har bytt namn på servern
-      uteblev: (lage) => nr === omgang && satt({ lage, nyar: false, byter: false, besked: 'Nyår gick inte att hämta. Försök igen om en stund' }),
+      uteblev: (lage) => nr === omgang && satt({ lage, nyar: false, byter: false, nyarsfel: true, besked: '' }),
       forlorad: () => {
         if (nr !== omgang) return
         // Orkade inte grafiken är det bättre att börja lägre nästa gång.
@@ -178,7 +178,7 @@ export function valjLage(vad: Visning) {
 }
 async function bytLage(vad: Visning) {
   const { vy } = las(), { lage, nyar } = urVisning(vad), finns = !vy || vyerFor(lage).some((v) => v.id === vy)
-  satt({ lage, nyar, vy: finns ? vy : 'hela', byter: !!varld })
+  satt({ lage, nyar, vy: finns ? vy : 'hela', byter: !!varld, nyarsfel: false })
   spara()
   if (!varld) return
   if (!finns) titta?.gaTill('hela')

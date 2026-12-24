@@ -28,7 +28,7 @@ function stall(v: Varld, namn: string) {
   const k = v.kamera
   v.sattUpplevelse(null)
   const ref = (kameror as Record<string, unknown>)[namn] as { pos: number[]; kvat: number[]; fov: number } | undefined
-  const vy = PROVVYER.find((y) => y.id === namn), l = vy && (k.aspect < 0.8 ? vy.hog : vy), hus = /^hus\d+$/.test(namn) ? husvy(Number(namn.slice(3)), k.aspect) : null
+  const vy = PROVVYER.find((y) => y.id === namn), l = vy && (k.aspect < 0.8 ? vy.hog : vy), hus = /^hus\d+$/.test(namn) ? husvy(Number(namn.slice(3)), k.aspect, v.nyar) : null
   if (ref) {
     k.position.fromArray(ref.pos)
     k.quaternion.copy(new Quaternion().fromArray(ref.kvat))
