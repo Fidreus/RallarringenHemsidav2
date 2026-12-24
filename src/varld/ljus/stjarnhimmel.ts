@@ -4,7 +4,7 @@
  * Varje stjärna är ett kort som aldrig blir mindre än en bildpunkt: då flimrar den inte när kameran rör sig, och tidsfiltret får något att hålla i.
  */
 import { AdditiveBlending, BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu'
-import { attribute, cameraProjectionMatrix, cameraViewMatrix, exp, float, mix, positionGeometry, screenSize, smoothstep, varying, vec3, vec4 } from 'three/tsl'
+import { attribute, cameraProjectionMatrix, cameraViewMatrix, exp, float, max, mix, positionGeometry, screenSize, smoothstep, varying, vec3, vec4 } from 'three/tsl'
 import { uTid } from '../miljo'
 import { slump } from '../slump'
 import type { Kvalitet } from '../typer'
@@ -67,7 +67,8 @@ export function skapaStjarnor(kval: Kvalitet) {
   g.index = kort.index; g.setAttribute('position', kort.getAttribute('position')); g.instanceCount = A.length / 4
   g.setAttribute('iA', new InstancedBufferAttribute(new Float32Array(A), 4)); g.setAttribute('iB', new InstancedBufferAttribute(new Float32Array(B), 4))
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), a = attribute('iA', 'vec4'), b = attribute('iB', 'vec4'), h = a.y
-  const punkt = float(2).div(cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y.mul(screenSize.y)) // vinkeln för en bildpunkt
+  // Vinkeln för en bildpunkt. På mycket täta skärmar är stjärnorna större än så, annars syns de knappt
+  const punkt = max(screenSize.y, 1100).div(1100).mul(2).div(cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y.mul(screenSize.y))
   const stor = smoothstep(0.4, 3, a.w).sqrt(), halv = mix(float(2.3), 8, stor), q = positionGeometry.xy, v = cameraViewMatrix.mul(vec4(a.xyz, 0)).xyz
   const k = cameraProjectionMatrix.mul(vec4(v.add(vec3(q.mul(halv).mul(punkt), 0)), 1))
   m.vertexNode = vec4(k.xy, k.w, k.w) // bakom allt annat, som himlen
