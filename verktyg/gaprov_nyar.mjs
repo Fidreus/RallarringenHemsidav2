@@ -46,19 +46,20 @@ export default async function nyarsprov({ server, ny, ok, g, husytor, inne, kart
   {
     stall('2026-12-31T21:00:00')
     const h = skapaHimlen(() => true), p0 = { ...h.plats }
-    let fort = 0, ryck = 0, minst = 1, mest = 0, f0 = [0, 0, 0], traff = 0, small = 0, nr = 0
+    let fort = 0, ryck = 0, minst = 1, mest = 0, f0 = [0, 0, 0], traff = 0, lyser = 0
     for (let i = 0; i < 30 * 600; i++) {
       nu += dt * 1000; klocka.skift = nu - Date.now(); tabla.stega(dt); h.uppdatera(dt)
       const f = ['x', 'y', 'z'].map((a) => (h.plats[a] - p0[a]) / dt); Object.assign(p0, h.plats)
       fort = Math.max(fort, Math.hypot(...f)); ryck = Math.max(ryck, Math.hypot(...f.map((v, j) => v - f0[j]))); f0 = f
       const s = h.intresse(); minst = Math.min(minst, s); mest = Math.max(mest, s)
-      const q = tabla.smallar.at(-1)
-      if (q && q.nr !== nr) { nr = q.nr; small++; if (Math.hypot(q.x - h.plats.x, q.z - h.plats.z) < 70) traff++ }
+      // Smäller det på flera håll samtidigt räcker det att punkten är vid ett av dem. Det som är andra sidan stan räknas inte
+      const l = Math.min(...tabla.igang.map((b) => { const s = tabla.tid - b.start - b.stig; return b.nr && s > 0 && s < b.langd * 0.7 && b.my > 25 && Math.hypot(b.mx + 20, b.mz) < 260 ? Math.hypot(b.mx - h.plats.x, b.mz - h.plats.z) : Infinity }))
+      if (l < Infinity) { lyser++; if (l < 60) traff++ }
     }
-    visa(`himlen: högst ${fort.toFixed(0)} m/s, ryck ${ryck.toFixed(1)}, intresse ${minst.toFixed(2)} till ${mest.toFixed(2)}, nära ${traff} av ${small} smällar`)
+    visa(`himlen: högst ${fort.toFixed(0)} m/s, ryck ${ryck.toFixed(1)}, intresse ${minst.toFixed(2)} till ${mest.toFixed(2)}, nära det som lyser ${((traff / lyser) * 100).toFixed(0)} % av tiden`)
     ok(fort < 62 && ryck < 6, `punkten i himlen far ${fort.toFixed(0)} m/s och rycker ${ryck.toFixed(1)}`)
     ok(minst < 0.42 && mest > 0.6 && mest <= 1, `intresset för himlen går från ${minst.toFixed(2)} till ${mest.toFixed(2)}`)
-    ok(traff > small * 0.6, `punkten är nära bara ${traff} av ${small} smällar`)
+    ok(traff > lyser * 0.55, `punkten är nära det som lyser bara ${((traff / lyser) * 100).toFixed(0)} % av tiden`)
     stall('2026-12-31T23:59:58'); for (let i = 0; i < 240; i++) { nu += dt * 1000; klocka.skift = nu - Date.now(); tabla.stega(dt); h.uppdatera(dt) }
     ok(h.intresse() === 1, `intresset vid tolvslaget är ${h.intresse()}`)
     // Den som tittar upp behöver inte vänta länge på nästa raket, och den går upp där man tittar

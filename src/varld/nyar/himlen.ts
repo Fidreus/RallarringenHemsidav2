@@ -16,10 +16,12 @@ export function tittarUpp(x: number, z: number, yaw: number, halv: number) { utk
 const HEM: { x: number; y: number; z: number } = { x: AVFYRNING.x, y: 52, z: AVFYRNING.z }
 /** Så nära varandra räknas skott till samma ställe i himlen, meter. */
 const NARA = 48
+/** Inom så många meter syns ett skott lika bra var det än är. */
+const NAROM = 130
 /** Det som smäller nere på marken hör inte till himlen. */
 const MARK: ReadonlySet<Slag> = new Set(['fontan', 'smallare', 'snopuff'])
 /** Punkten rör sig mjukt, sekunder, och aldrig fortare än så här, meter per sekund. */
-const MJUK = 1.3, FORT = 34
+const MJUK = 1.8, FORT = 34
 /** Den som tittar upp ska inte behöva vänta längre än så här på nästa raket, sekunder. */
 const TOMT = [1, 3] as const
 
@@ -31,7 +33,9 @@ export function skapaHimlen(pa: () => boolean, t: Tabla = tabla): Foljbar & { up
     if (!q.nr || MARK.has(q.slag)) return 0
     const s = t.tid - q.start - q.stig, v = s < 0 ? 0.35 + 0.65 * Math.max(0, 1 + s / Math.max(0.5, q.stig)) : Math.max(0, 1 - s / (q.langd + 0.3))
     // Den som tittar åt ett håll har ingen nytta av det som smäller bakom ryggen
-    const fram = utkik.kvar > 0 ? Math.cos(Math.atan2(q.mx - utkik.x, q.mz - utkik.z) - utkik.yaw) : 1, p = v * Math.min(1.3, q.storlek / 17)
+    const nagon = utkik.kvar > 0, dx = q.mx - (nagon ? utkik.x : HEM.x), dz = q.mz - (nagon ? utkik.z : HEM.z), fram = nagon ? Math.cos(Math.atan2(dx, dz) - utkik.yaw) : 1
+    // Långt bort ser det litet ut: det som smäller andra sidan stan drar inte blicken från det som är nära
+    const p = v * Math.min(1.3, q.storlek / 17) * Math.min(1, NAROM / Math.hypot(dx, dz)) ** 2
     if (fram > Math.cos(utkik.halv * 0.9)) iBild += p
     return p * (fram < 0.2 ? 0.05 : 1)
   }
