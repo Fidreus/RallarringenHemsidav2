@@ -351,18 +351,25 @@ export class Fest {
     // --- Kramen: två och två går ett halvt steg mot varandra ---
     p.par = null
     let steg = 0
-    if (kramas) { const o = this.#kram(p, tm); if (o) { p.par = o; vill = mot(p.hem, o.hem); tx = o.x; ty = o.oga; tz = o.z; mal = 0.7; steg = klamp((avst(p.hem, o.hem) - 0.42) / 2, 0, 0.42) } }
+    if (kramas) { const o = this.#kram(p, tm); if (o) { p.par = o; vill = mot(p.hem, o.hem); tx = o.x; ty = o.oga; tz = o.z; mal = 0.7; steg = klamp((avst(p.hem, o.hem) - 0.38) / 2, 0, 0.4) } }
     else if (skalar && p.i === 'ring' && tm < 3) steg = 0.2 // ett litet steg in i ringen när glasen möts
     const mott = !!p.par || steg > 0
     if (!ute) {
       // Aldrig längre från sin plats än ett halvt steg, och alltid tillbaka
-      const nu = (p.x - p.hem.x) * Math.sin(p.yaw) + (p.z - p.hem.z) * Math.cos(p.yaw), v0 = mott && Math.abs(vinkel(vill - p.yaw)) < 0.35 ? steg - nu : mott ? 0 : -nu, v = klamp(v0 * 3.5, -0.55, 0.6)
+      const nu = (p.x - p.hem.x) * Math.sin(p.yaw) + (p.z - p.hem.z) * Math.cos(p.yaw)
       this.#vrid(p, mott || nu < 0.05 ? vill : p.yaw, dt, skalar || kramas ? 2.2 : 1.5)
-      p.fart = Math.abs(v0) < 0.02 ? 0 : v
-      if (p.fart) {
-        p.x += Math.sin(p.yaw) * p.fart * dt; p.z += Math.cos(p.yaw) * p.fart * dt; p.gang = 'ga'
-        const d = avst(p, p.hem); if (d > 0.4) { p.x += ((p.hem.x - p.x) / d) * (d - 0.4); p.z += ((p.hem.z - p.z) / d) * (d - 0.4) }
-      } else if (!mott && Math.abs(nu) < 0.05) { const k = 1 - Math.exp(-dt * 3); p.x += (p.hem.x - p.x) * k; p.z += (p.hem.z - p.z) * k }
+      if (mott) {
+        // Rakt till punkten framför den andra, annars hamnar man bredvid när man nyss har kramat någon åt ett annat håll. Är det långt att vända sig går man hem så länge
+        const klar = Math.abs(vinkel(vill - p.yaw)) < 0.5, mx = p.hem.x + (klar ? Math.sin(vill) * steg : 0) - p.x, mz = p.hem.z + (klar ? Math.cos(vill) * steg : 0) - p.z, l = Math.sqrt(mx * mx + mz * mz), v = Math.min(l * 3.5, 0.6), fram = l > 0.02 ? (mx * Math.sin(p.yaw) + mz * Math.cos(p.yaw)) / l : 0
+        p.fart = l > 0.02 ? (fram < -0.3 ? -1 : 1) * Math.max(Math.abs(fram), 0.5) * v : 0
+        if (p.fart) { p.x += (mx / l) * v * dt; p.z += (mz / l) * v * dt; p.gang = 'ga' }
+      } else {
+        const v = klamp(-nu * 3.5, -0.55, 0.6)
+        p.fart = Math.abs(nu) < 0.02 ? 0 : v
+        if (p.fart) { p.x += Math.sin(p.yaw) * p.fart * dt; p.z += Math.cos(p.yaw) * p.fart * dt; p.gang = 'ga' }
+        else { const k = 1 - Math.exp(-dt * 3); p.x += (p.hem.x - p.x) * k; p.z += (p.hem.z - p.z) * k }
+      }
+      const d = avst(p, p.hem); if (d > 0.4) { p.x += ((p.hem.x - p.x) / d) * (d - 0.4); p.z += ((p.hem.z - p.z) / d) * (d - 0.4) }
     }
     // --- Blicken från kroppens riktning ---
     if (mal > 0) {

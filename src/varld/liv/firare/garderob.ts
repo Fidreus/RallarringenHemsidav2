@@ -123,11 +123,13 @@ function tillbehor(kjol: boolean, tarta: boolean) {
     {
       const r = slump(17), v0 = hangsnore(jyta, T.fin ? 0.016 : 0.02), hv: Vikt = (p, bi, w) => { const t = mjuk(1.46, 1.3, p.y); fast(B.brost, 0.75 + 0.05 * t, B.hals, 0.25 * (1 - t), B.halsduk, 0.2 * t)(p, bi, w) }
       const glans = (): Stil => { const l = r() < 0.35 ? 1 : 0.4 + 0.4 * r(); return r() < 0.55 ? { ...BLANK, farg: [0.95 * l, 0.62 * l, 0.17 * l] } : { ...BLANK, farg: [0.82 * l, 0.87 * l, 0.95 * l] } }
-      b.snore(v0, (v) => (T.fin ? 0.0035 : 0.011 + 0.006 * sin(v * 150)), T.fin ? 3 : 5, T.fin ? 32 : 28, T.fin ? mal(glans(), 0.4) : () => mal(glans(), 0.25 + 0.75 * r()), hv, { langd: 0.7 })
+      b.snore(v0, (v) => (T.fin ? 0.0035 : T.smatt ? 0.0055 : 0.011 + 0.006 * sin(v * 150)), T.smatt ? 3 : 5, T.fin ? 32 : T.smatt ? 18 : 28, T.smatt ? mal(glans(), 0.4) : () => mal(glans(), 0.25 + 0.75 * r()), hv, { langd: 0.7 })
       const d = new Vector3(), w = new Vector3()
-      if (T.fin) for (let k = 0, n = T.runt > 24 ? 1100 : 760; k < n; k++) {
-        const m = v0((k + r()) / n), L = 0.013 + 0.013 * r()
-        d.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize(); w.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(d).normalize().multiplyScalar(0.0019); d.multiplyScalar(L)
+      // I lag är remsorna färre och bredare: en slät slang med ränder ser ut som ett rep
+      const stora = T.fin ? 1 : 2.1
+      if (T.smatt) for (let k = 0, n = T.runt > 24 ? 1100 : T.fin ? 760 : 170; k < n; k++) {
+        const m = v0((k + r()) / n), L = (0.013 + 0.013 * r()) * (T.fin ? 1 : 1.35)
+        d.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize(); w.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(d).normalize().multiplyScalar(0.0019 * stora); d.multiplyScalar(L)
         b.rut({ yta: (x, v, ut) => { const q = x * 2 - 1; ut.set(m[0] + d.x * v + w.x * q, m[1] + d.y * v + w.y * q, m[2] + d.z * v + w.z * q) }, a: 1, v: 1, stil: glans(), vikt: hv, matt: [0.01, 0.03], oppen: true })
       }
     }

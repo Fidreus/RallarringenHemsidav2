@@ -108,11 +108,12 @@ export class Gester implements Tillagg {
         if (w[G.fickor] > 0.002) { this.hand(i, s * 0.168, 1.065 + 0.004 * gung, 0.055, -s * 0.38, -0.85, 0.3, -s, 0, -0.3, s * 0.9, 0.1, -0.8, 0.2); this.lager(P, i, w[G.fickor]) }
         if (w[G.frusen] > 0.002) {
           if (barn) this.hand(i, s * 0.05, b.y - 0.02 + s * 0.02 * sin(t * 9), 0.27 + s * 0.012, -s * 0.5, 0.65, 0.4, -s, 0, 0, s * 0.8, -0.8, -0.1, 0.25) // gnuggar händerna
-          else this.hand(i, -s * 0.05, b.y - 0.125, 0.215, -s, 0.06, 0.12, 0, 0, -1, s * 0.75, -0.75, 0.1, 0.35)
+          else this.hand(i, -s * 0.05, b.y - 0.125, 0.25, -s, 0.06, 0.12, 0, 0, -1, s * 0.75, -0.75, 0.1, 0.35)
           this.lager(P, i, w[G.frusen])
         }
         if (w[G.prata] > 0.002 && !bl) { const a = brus(t * 1.1, 31 + p.nr), c = brus(t * 1.7, 41 + p.nr); friArm(Q, B, i, 0.34 + 0.22 * a, 0.24 + 0.06 * c, 1.35 + 0.42 * c, 0.28, 0.15 + 0.1 * a, -0.5 + 0.5 * a); this.lager(P, i, w[G.prata] * mjuk(-0.35, 0.05, brus(t * 0.42, 51 + p.nr))) }
-        if (krok > 0.002) { this.hand(i, s * (0.36 + 0.05 * e[0]), p.nr === 7 ? 1.06 : 1.17, -0.17, s * 0.9, -0.1, 0.25, 0, 0, 1, s * 0.3, -0.6, -0.8, 0.25); this.lager(P, i, krok) }
+        // Han håller om henne, och hon har handen mot hans jacka: han står snett bakom, så bakom honom når hon inte
+        if (krok > 0.002) { p.nr === 7 ? this.hand(i, s * 0.3, 1.06, 0.12, s, 0.4, -0.1, 0, 0, -1, s * 0.1, -1, 0, 0.25) : this.hand(i, s * (0.36 + 0.05 * e[0]), 1.17, -0.17, s * 0.9, -0.1, 0.25, 0, 0, 1, s * 0.3, -0.6, -0.8, 0.25); this.lager(P, i, krok) }
         if (w[G.klappa] > 0.002) { const k = abs(sin(t * TAU * 1.9)); this.hand(i, s * (0.035 + 0.1 * k), b.y + 0.02, 0.3, -s * 0.25, 0.6, 0.75, -s, 0.1, 0, s * 0.8, -0.8, 0, 0.05); this.lager(P, i, w[G.klappa]) }
       } else if (glasvikt > 0.002) {
         // Glaset framför bröstet, och lite olika högt hos var och en
@@ -129,16 +130,18 @@ export class Gester implements Tillagg {
         }
       }
       // Med båda händerna
-      if (jubel > 0.002) {
+      const arm = hallerGlas ? 1 : 1 - krok // paret går arm i arm: de jublar med glaset, för den andra armen har de runt varandra
+      if (jubel * arm > 0.002) {
         const h = 0.44 + 0.05 * sin(t * 7.3 + i * 1.9 + p.nr), ut = 0.2 + 0.05 * sin(t * 4.1 + i + p.nr)
         if (hallerGlas) this.hall(i, A.x + s * ut * 0.8, A.y + h - 0.06, A.z + 0.2, 0, 1, 0.05, 0.012, 0.2, 0.3); else this.hand(i, A.x + s * ut, A.y + h, A.z + 0.1, s * 0.3, 1, 0.12, -s * 0.3, 0, 1, s, -0.2, -0.3, e[i] > 0.5 ? 0.95 : 0.15)
-        this.lager(P, i, jubel)
+        this.lager(P, i, jubel * arm)
       }
-      if (w[G.rakna] > 0.002 && !(hallerGlas)) { const k = this.puls(); this.hand(i, A.x + s * 0.12, A.y + 0.14 + 0.29 * k, A.z + 0.27 - 0.13 * k, s * 0.1, 1, 0.15 - 0.3 * k, -s * 0.5, 0, 1, s * 0.8, -0.7, -0.2, 0.95); this.lager(P, i, w[G.rakna] * (barn || i !== this.glas ? 1 : 0)) }
+      if (w[G.rakna] * arm > 0.002 && !hallerGlas) { const k = this.puls(); this.hand(i, A.x + s * 0.12, A.y + 0.14 + 0.29 * k, A.z + 0.27 - 0.13 * k, s * 0.1, 1, 0.15 - 0.3 * k, -s * 0.5, 0, 1, s * 0.8, -0.7, -0.2, 0.95); this.lager(P, i, w[G.rakna] * arm) }
       if (kram > 0.002 && p.par) {
         this.hit(p.par.x, 0, p.par.z, _u)
+        // Runt den andra: händerna ligger utanpå jackan med fingrarna mot ryggen, och glaset hålls bredvid. En rak arm hade gått tvärs genom den andra
         const y = i ? 1.13 : 1.33
-        if (hallerGlas) this.hall(i, _u.x + s * 0.17, y, _u.z + 0.06, 0, 1, 0, 0.012, 1, 0); else this.hand(i, _u.x + s * 0.15, y, _u.z + 0.1, -s, 0.1, 0.05, 0, 0, -1, s, -0.35, 0.1, 0.2)
+        if (hallerGlas) this.hall(i, _u.x + s * 0.31, y, _u.z + 0.04, 0, 1, 0, 0.012, 1, 0); else this.hand(i, _u.x + s * 0.27, y, _u.z, -s * 0.45, 0.12, 1, -s, 0, -0.3, s, -0.1, -0.05, 0.2)
         this.lager(P, i, kram)
       }
       if (w[G.oron] > 0.002) {

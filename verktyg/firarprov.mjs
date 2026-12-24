@@ -1,5 +1,5 @@
 // Provar grannarna som firar på gräset (src/varld/liv/firare/festen.ts) utan webbläsare: ingen lämnar sin plats utom den som tänder, ingen är nära en låda som
-// skjuter, ingen går genom träd eller stenar, ingen står i någon annan, och allt som ska hända händer.
+// skjuter, ingen går genom träd eller stenar, ingen står i någon annan, och allt som ska hända händer. Också när fliken har sovit över tolvslaget.
 //   node verktyg/firarprov.mjs [sekunder] [lag|mellan|hog] [bilder per sekund]
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -68,7 +68,8 @@ function kor(start, sek, antal, dt, se = () => {}, fore = () => {}) {
     if (F.handelse !== m.senast) { if (F.handelse === 'skal') m.skalar++; m.senast = F.handelse }
     handelser.add(F.handelse)
     const i = F.intresse(); if (!(i >= 0.6 && i <= 1) || !F.gor()) felet('intresse eller text saknas', `${i} ${F.gor()}`)
-    se(F, T, s)
+    const sov = se(F, T, s) // svarar den med ett tal har sidan sovit så många sekunder
+    if (sov > 0) { nu += sov * 1000; F.hoppat = true }
   }
   return { F, T, har, handelser, m }
 }
@@ -95,6 +96,10 @@ for (const niva of NIVA ? [NIVA] : ['lag', 'mellan', 'hog']) {
   let lopp = 0
   kor('2026-12-30T21:00:00', 400, n, 1 / TAKT, (F, T, s) => { if (!lopp && F.arende?.steg === 'dit' && F.arende.t > 4) { lopp = s; F.lopp(true); F.hoppat = true } if (lopp && s < lopp + 180 && s > lopp && F.arende) felet('går iväg i ett lopp', `${s}`); if (lopp && s > lopp + 180) F.lopp(false) })
   ska(`${niva}: loppet började aldrig`, lopp > 0)
+  // Fliken sover medan han är ute, och vaknar en halv minut in i tolvslaget: då står han hos de andra och springer inte omkring under det stora fyrverkeriet
+  let somnade = 0, langst = 0
+  kor('2026-12-31T23:40:00', 900, n, 1 / TAKT, (F, T, s) => { if (!somnade && F.arende?.steg === 'dit' && F.arende.vem.z < -12 && (T.kvar ?? 999) > 80) { somnade = s; return T.kvar + 30 } if (somnade && T.skede === 'tolvslag') for (const p of F.folk) langst = Math.max(langst, Math.hypot(p.x - p.hem.x, p.z - p.hem.z)) })
+  ska(`${niva}: han var aldrig ute när sidan skulle somna`, somnade > 0); ska(`${niva}: ${langst.toFixed(1)} m från sin plats när sidan vaknade mitt i tolvslaget`, langst < 0.6)
 }
 await server.close()
 console.log(fel.size ? `FEL:\n${[...fel].map(([k, f]) => `  ${k}${f.n > 1 ? ` (${f.n} gånger)` : ''}${f.ex.filter(Boolean).length ? `: ${f.ex.join(', ')}` : ''}`).join('\n')}` : 'Inga fel')

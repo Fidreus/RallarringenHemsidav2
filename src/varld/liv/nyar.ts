@@ -137,7 +137,7 @@ export class Nyarsregi {
     const dags = !!f && !this.#plan && R.tid - this.#egen > 12 && T.mangd > 0 && this.lugnt(18)
     if (dags) for (const v of f!.medlemmar) if (v.hang?.igang && v.hang.fas === HANGER && v.hang.t > (this.#brattom(f!) ? 0.8 : 2.5)) v.hang.slapp()
     // Drog det ut på tiden får någon annan börja under tiden
-    if (R.tid - this.#sist > 32 && this.#nasta > R.tid + 1 && R.tid > this.#extra) { this.#nasta = R.tid; this.#extra = R.tid + 22 }
+    if (R.tid - this.#sist > 25 && this.#nasta > R.tid + 1 && R.tid > this.#extra) { this.#nasta = R.tid; this.#extra = R.tid + 22 }
     if (this.#plan) {
       if (this.#plan.langt < 0) return
       const { b, langt } = this.#plan
@@ -148,12 +148,12 @@ export class Nyarsregi {
       return
     }
     if (this.#letar) {
-      const { varv, bara } = this.#letar
-      for (let n = Math.max(1, Math.round(dt * 60)) * (bara && this.#brattom(bara) ? 3 : 1); n--;) {
+      const { varv, bara } = this.#letar, sent = bara ? this.#brattom(bara) : R.tid - this.#sist > 20 // var det länge sedan letar den fortare
+      for (let n = Math.max(1, Math.round(dt * 60)) * (sent ? 4 : 1); n--;) {
         const s = varv.next()
         if (!s.done) continue
         this.#letar = null
-        if (!s.value) { if (bara) this.#forsok = R.tid + 0.3; else this.#nasta = R.tid + 0.9 }
+        if (!s.value) { if (bara) this.#forsok = R.tid + 0.3; else this.#nasta = R.tid + (sent ? 0.2 : 0.9) }
         break
       }
       return
@@ -367,9 +367,9 @@ export class Nyarsregi {
   #langt(x: number, z: number, m: number, utom: Lag | null) {
     const { R } = this, k = R.kamera
     for (const v of R.alla) if (v.syns && !v.inne && !utom?.medlemmar.includes(v) && langd(v.x - x, v.z - z) < (v.hang ? 3.4 : m) + v.ror.fart * 0.4) return false
-    for (const b of R.bilar) if (b.syns && langd(b.x - x, b.z - z) < (b.igang ? (m > 6 ? 24 : m > 5 ? 16 : 11) : b.matt.langd / 2 + 3)) return false
+    for (const b of R.bilar) if (b.syns && langd(b.x - x, b.z - z) < (b.igang ? (m > 6 ? 24 : m > 5 ? 16 : 11) + Math.max(0, b.v - 4) * 2 : b.matt.langd / 2 + 3)) return false // den ska hinna stanna
     // Kameran som följer en nisse ligger knappt fyra meter bort (app/titta/folj.ts): den får se på nära håll, men inte stå över raketen. Den som har gått fram för att titta ska inte stoppa buset
-    return k.y - hojd(x, z) > 9 || langd(k.x - x, k.z - z) > (R.foljs === 'nisse' ? 2.9 : m > 6 ? 5 : 3.1)
+    return k.y - hojd(x, z) > 9 || langd(k.x - x, k.z - z) > (R.foljs === 'nisse' ? 2.9 : m > 6 ? 5 : 3.3)
   }
   /** Kan kameran se den punkten? Bara när den är nere på gatan. */
   #ses(x: number, z: number) { const k = this.R.kamera, d = langd(k.x - x, k.z - z); return d < 40 && k.y - hojd(k.x, k.z) < 7 && this.R.falt.rakt(k.x, k.z, x, z, 0) }
@@ -479,7 +479,7 @@ export class Nyarsregi {
   #sakert(b: Bus, vid = false) {
     const m = vid ? 4 : 5.5, l = b.sort === 'rad' ? (RAD.antal - 1) * RAD.glugg : 0
     if (!this.#langt(b.x, b.z, m, b.lag) || (l && !this.#langt(b.x + Math.sin(b.rikt) * l, b.z + Math.cos(b.rikt) * l, m, b.lag))) return false
-    if (vid && b.offer && this.#fran(b, b.offer.x, b.offer.z) < 1.3) return false
+    if (vid && b.offer && this.#fran(b, b.offer.x, b.offer.z) < 1.3 + b.offer.ror.fart * 0.35) return false
     for (const v of b.lag.medlemmar) if (v !== b.offer && (vid || v !== b.vem) && this.#fran(b, v.x, v.z) < 2.8 + v.ror.fart * 0.35) return false
     return true
   }
@@ -509,7 +509,7 @@ export class Nyarsregi {
     const titta = (d: number) => ({ x: v.x + Math.sin(stav + d) * 8, y: hojd(v.x, v.z) + 0.75, z: v.z + Math.cos(stav + d) * 8 })
     for (const d of r() < 0.5 ? [1.2, -1.2] : [-1.2, 1.2]) yield* R.gor(v, 'spana', mellan(r, 0.75, 1.15), titta(d))
     if (b.sort === 'rad' && !this.#sakert(b) && this.#vandRaden(b)) { v.slutyaw = b.rikt; yield 0.3 }
-    if (!this.#sakert(b)) { const slut = R.tid + (b.lag === this.#foljt ? 6 : 12); yield () => this.#sakert(b) || R.tid > slut; if (!this.#sakert(b)) return this.#avbryt(b, 'någon för nära') }
+    if (!this.#sakert(b)) { const slut = R.tid + (b.lag === this.#foljt || R.tid - this.#sist > 25 ? 6 : 12); yield () => this.#sakert(b) || R.tid > slut; if (!this.#sakert(b)) return this.#avbryt(b, 'någon för nära') }
     if (b.sort === 'rad') {
       // En smällare i taget längs raden
       const l = (RAD.antal - 1) * RAD.glugg
