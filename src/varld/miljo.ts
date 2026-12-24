@@ -8,6 +8,8 @@ import {
 export const uSno = uniform(0) //  0 = barmark, 1 = snötäckt
 export const uNatt = uniform(0) // 0 = dag, 1 = skymning/natt (lampor och fönster lyser)
 export const uMidnatt = uniform(0) // 0 = skymning, 1 = djup natt på nyår. uNatt är 1 i båda
+/** Fyrverkeriernas ljus över gatan just nu, i samma mått som allmänljuset nedan. Den som ritar dem sätter det varje bild, svart annars. */
+export const uBlixt = uniform(new Color(0, 0, 0))
 export const uTid = uniform(0) //  sekunder, för vind och blinkande ljus
 export const uVind = uniform(0.35)
 
