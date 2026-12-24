@@ -30,7 +30,7 @@ const LEDARE = 0.12
  */
 const FRAM = 118, SIDAN = 13, STARTFRAM = 112
 /** Fontänerna står så långt efter mållinjen och tänds när den som leder, eller man själv, har så långt kvar till den. De brinner i knappt tio sekunder. */
-const PORT = 27, NARA = 46, FONTAN = 9
+const PORT = 23, NARA = 46, FONTAN = 9
 
 export function malkraft(val: Pick<Loppval, 'lage' | 'rekord'>, plats: number, tid: number, bastaVarv: number | null, forut: number | null): number {
   // Första gången finns inget att slå. Då är det placeringen som gäller, precis som för stämpeln i resultatet
@@ -72,7 +72,7 @@ export function skapaNattlopp(t: Himlen, forut: (l: Lopp) => number | null): Nat
   function tand(l: Lopp) {
     if (l.tid - fontaner < FONTAN + 1) return
     fontaner = l.tid
-    for (const sida of [-1, 1]) { const { x, z } = fot(l.bana, sida); t.skjut({ slag: 'fontan', fran: 'malet', x, z, storlek: 2, langd: FONTAN, farg: FARG.guld, farg2: FARG.vit }) }
+    for (const sida of [-1, 1]) { const { x, z } = fot(l.bana, sida); t.skjut({ slag: 'fontan', fran: 'malet', x, z, storlek: 4.4, langd: FONTAN, farg: FARG.guld, farg2: FARG.vit }) }
   }
   function skjut(kraft: number, plats: { x: number; z: number }) {
     mot = plats
