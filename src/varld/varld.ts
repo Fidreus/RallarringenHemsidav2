@@ -232,6 +232,7 @@ export class Varld {
     if (!galler()) return
     this.tider.filer = Math.round(performance.now() - t)
     del.filer = 1
+    if (this.nyar) try { await ljus.forberedNyar?.() } catch (e) { this.#notera('ljus', e) } // letar upp fönstren i husen, så de måste stå här
     t = performance.now()
     await this.#varmUpp((a) => { del.shaders = a; vad = a < 0.35 ? 'Tänder ljuset' : a < 0.7 ? 'Målar fasaden' : 'Putsar bilarna'; visa() })
     if (!galler()) return
@@ -465,6 +466,7 @@ export class Varld {
         this.nyar = nyar
         for (const { id, del } of this.#delar) { try { if (byt) del.sattLage?.(lage); if (bytNyar) del.sattNyar?.(nyar) } catch (e) { this.#notera(id, e) } }
         if (byt) this.#kedja?.sattLage(lage)
+        if (bytNyar) this.#kedja?.sattNyar(nyar)
         const till: [number, number, number] = [uNatt.value, uSno.value, uMidnatt.value]
         await alltLaddat()
         this.#miljo = { t: 0, fran, till }

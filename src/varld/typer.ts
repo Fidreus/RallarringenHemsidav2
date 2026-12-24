@@ -30,6 +30,8 @@ export interface Bildkedja {
   /** Bygger shaders för det som syns, i bakgrunden där det går. */
   kompilera(): Promise<void>
   sattLage(lage: Lage): void
+  /** Djup natt: glöden anpassas till mörkret. */
+  sattNyar(pa: boolean): void
   kasta(): void
 }
 

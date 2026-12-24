@@ -42,9 +42,9 @@ export interface LjusBild extends Bildkedja {
 }
 
 export function skapaBild(r: WebGPURenderer, scen: Scene, kamera: Camera, ctx: Sammanhang): LjusBild {
-  if (ctx.kvalitet === 'lag') return { rendera: () => r.render(scen, kamera), kompilera: () => r.compileAsync(scen, kamera), borjaOm() {}, sattLage() {}, kasta() {} }
+  if (ctx.kvalitet === 'lag') return { rendera: () => r.render(scen, kamera), kompilera: () => r.compileAsync(scen, kamera), borjaOm() {}, sattLage() {}, sattNyar() {}, kasta() {} }
   const hog = ctx.kvalitet === 'hog', kasta: (() => void)[] = []
-  const uTroskel = uniform(1), uGlod = uniform(0.1), uBild = uniform(0), uAo = uniform(1)
+  const uTroskel = uniform(1), uGlod = uniform(0.1), uTak = uniform(40), uBild = uniform(0), uAo = uniform(1)
   let bild: V4, ljusbild: V4
   const farg = pass(scen, kamera, { samples: hog ? 0 : 4 }) // TRAA tål inte flera prov per punkt
   farg.name = 'Färg'
@@ -96,7 +96,7 @@ export function skapaBild(r: WebGPURenderer, scen: Scene, kamera: Camera, ctx: S
 
   // Bara det som är ljusare än en solbelyst vit vägg glöder, med mjuk övergång. En trasig bildpunkt (NaN) är aldrig större än noll och kan inte spridas till en fläck.
   const ljust = Fn(() => {
-    const c = ljusbild.rgb.min(40).toVar(), l = c.r.add(c.g).add(c.b).greaterThan(0).select(max(c.r, max(c.g, c.b)), 0).toVar(), over = l.sub(uTroskel).max(0)
+    const c = ljusbild.rgb.min(uTak).toVar(), l = c.r.add(c.g).add(c.b).greaterThan(0).select(max(c.r, max(c.g, c.b)), 0).toVar(), over = l.sub(uTroskel).max(0)
     return vec4(over.greaterThan(0).select(c.mul(over.div(l.add(1e-4))), vec3(0)), 1)
   })()
   const glod = bloom(ljust as never, uGlod as never, 0.55, 0)
@@ -115,10 +115,15 @@ export function skapaBild(r: WebGPURenderer, scen: Scene, kamera: Camera, ctx: S
     return c
   })()
 
+  let natt = !!ctx.nyar, nu = ctx.lage
   const satt = (lage: Lage) => {
+    nu = lage
     uTroskel.value = lage === 'dag' ? 3 : 1.1
     uAo.value = lage === 'dag' ? 0.5 : 0.9
     uGlod.value = lage === 'dag' ? 0.05 : 0.4
+    uTak.value = 40
+    // I mörkret syns glöden mycket mer. Högre tröskel, så att bara lampor och fyrverkerier glöder och inte snön under dem, och lägre tak, så att en enda bildpunkt långt bort inte blir ett stort moln
+    if (natt && lage === 'jul') { uTroskel.value = 1.6; uGlod.value = 0.25; uTak.value = 12 }
   }
   satt(ctx.lage)
 
@@ -149,6 +154,7 @@ export function skapaBild(r: WebGPURenderer, scen: Scene, kamera: Camera, ctx: S
     },
     borjaOm() { bilder = 0 },
     sattLage(lage) { satt(lage); bilder = 0 },
+    sattNyar(pa) { natt = pa; satt(nu); bilder = 0 },
     kompilera: () => farg.compileAsync(r),
     kasta() { uSkuggbrus.value = 0; kasta.forEach((f) => f()); kedja.dispose() }
   }

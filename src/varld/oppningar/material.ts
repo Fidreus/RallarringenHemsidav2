@@ -7,7 +7,7 @@ import {
   positionGeometry, positionViewDirection, normalView, reflectVector, select, smoothstep, texture, uv, vec2, vec3, vec4
 } from 'three/tsl'
 import { MATT } from '../hus/matt'
-import { SNOFARG, snomask, uNatt, uSno } from '../miljo'
+import { SNOFARG, nattbild, snomask, uNatt, uSno } from '../miljo'
 import type { Sammanhang } from '../typer'
 import { EL } from './spegling'
 
@@ -61,7 +61,7 @@ function speglande(panorama?: Node<'vec4'>) {
   if (!panorama) return m
   const f = dot(normalView, positionViewDirection).abs().oneMinus().max(0).pow(5).mul(1 - F0).add(F0)
   m.specularColorNode = vec3(panorama.a.oneMinus())
-  m.emissiveNode = panorama.rgb.mul(panorama.rgb).mul(panorama.a).mul(f)
+  m.emissiveNode = nattbild(panorama.rgb.mul(panorama.rgb)).mul(panorama.a).mul(f)
   return m
 }
 

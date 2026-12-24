@@ -5,7 +5,7 @@
 import { CustomBlending, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, Vector4, type Object3D } from 'three/webgpu'
 import * as TSL from 'three/tsl'
 import { SOL } from '../../ljus'
-import { uNatt, uSno } from '../../miljo'
+import { nattdamp, uNatt, uSno } from '../../miljo'
 import { solriktning } from '../../plats'
 import type { Kvalitet } from '../../typer'
 import { HAKA } from './kropp'
@@ -154,7 +154,7 @@ export function svavmaterial(kvalitet: Kvalitet) {
     const al = T.mix(luft, hel, bit)
     // Ljuset: himlen uppifrån och solen från sidan, samma värden som gokartspelets rök
     const nx = u.x.mul(vn.x).sub(u.y.mul(vn.y)), ny = u.x.mul(vn.y).add(u.y.mul(vn.x)), N = T.vec3(nx, ny, T.float(1).sub(r.mul(r)).max(0).sqrt()), upp = T.cameraViewMatrix.mul(T.vec4(0, 1, 0, 0)).xyz, sol = T.cameraViewMatrix.mul(T.vec4(uSol, 0)).xyz
-    const ljus = T.mix(T.vec3(0.46, 0.51, 0.58), T.vec3(0.115, 0.155, 0.265), uNatt).mul(N.dot(upp).mul(0.4).add(0.8)).add(T.mix(T.vec3(0.95, 0.86, 0.72), T.vec3(0.045, 0.03, 0.025), uNatt).mul(N.dot(sol).mul(0.6).add(0.4).max(0.05)))
+    const ljus = T.mix(T.vec3(0.46, 0.51, 0.58), T.vec3(0.115, 0.155, 0.265), uNatt).mul(N.dot(upp).mul(0.4).add(0.8)).add(T.mix(T.vec3(0.95, 0.86, 0.72), T.vec3(0.045, 0.03, 0.025), uNatt).mul(N.dot(sol).mul(0.6).add(0.4).max(0.05))).mul(nattdamp)
     return T.mix(T.vec4(ljus.mul(al), al), T.vec4(0, 0, 0, skugga), sk)
   })()
   m.blending = CustomBlending

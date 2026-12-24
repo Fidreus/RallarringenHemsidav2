@@ -1,7 +1,7 @@
 // Snön runt nr 66: en tjocklekskarta räknas ut en gång och används både av snötäcket (geometri) och av marken under.
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, RGFormat } from 'three/webgpu'
 import { BAK, MATT } from '../hus/matt'
-import { SNOFARG, uSno } from '../miljo'
+import { nattdamp, SNOFARG, uSno } from '../miljo'
 import { slump } from '../slump'
 import { BILAR, HACK, HUS68, KLOTBUSKE, STENBUMLINGAR } from '../tomt'
 import type { Kvalitet } from '../typer'
@@ -247,7 +247,7 @@ export function snomaterial(k?: Snokarta) {
   const cell = T.floor(p.add(40).mul(260)), r = T.hash(cell.x.mul(1.37).add(cell.y.mul(917.3))), r2 = T.hash(cell.y.mul(3.11).add(cell.x.mul(431.7)))
   const vy = T.cameraPosition.sub(T.positionWorld).normalize(), fas = T.fract(r.mul(37).add(vy.x.mul(9).add(vy.z.mul(7)).add(vy.y.mul(5)).mul(r2.add(0.3))))
   const nara = T.smoothstep(2.4, 0.5, T.fwidth(p.x).add(T.fwidth(p.y)).mul(260))
-  mat.emissiveNode = T.vec3(0.75, 0.88, 1).mul(T.smoothstep(0.975, 1, fas).mul(T.step(0.9, r2)).mul(nara).mul(0.5).mul(smuts.oneMinus()).mul(uSno))
+  mat.emissiveNode = T.vec3(0.75, 0.88, 1).mul(T.smoothstep(0.975, 1, fas).mul(T.step(0.9, r2)).mul(nara).mul(0.5).mul(smuts.oneMinus()).mul(uSno)).mul(nattdamp)
   return mat
 }
 
