@@ -5,6 +5,7 @@
  *   const natt = skapaNattlopp(tabla, (l) => gammalt rekord)
  *   natt.handelser(lopp, handelser)      varje bild medan man kör
  *   natt.mot                             dit salutens skott går, så att kameran kan titta dit
+ *   natt.vila()                          paus: himlen får liv igen om lamporna höll på att räkna ner
  *   natt.avbryt()                        loppet lämnas: det som väntar smäller aldrig
  */
 import { FARG, type Tabla } from '../../varld/nyar/tabla'
@@ -17,6 +18,7 @@ export interface Nattlopp {
   /** Var i världen saluten smäller, från målgången tills loppet lämnas. */
   readonly mot: Readonly<{ x: number; z: number }> | null
   handelser(lopp: Lopp, h: readonly Handelse[]): void
+  vila(): void
   avbryt(): void
 }
 
@@ -76,7 +78,8 @@ export function skapaNattlopp(t: Himlen, forut: (l: Lopp) => number | null): Nat
   }
   function skjut(kraft: number, plats: { x: number; z: number }) {
     mot = plats
-    t.salut(plats.x, plats.z, upptaget() ? kraft * 0.3 : kraft)
+    // Den som bett om mindre rörelse har halva mängden på himlen, och får en mindre salut också
+    t.salut(plats.x, plats.z, kraft * (upptaget() ? 0.3 : 1) * (t.mangd || 1))
   }
   return {
     get mot() { return mot },
@@ -97,6 +100,8 @@ export function skapaNattlopp(t: Himlen, forut: (l: Lopp) => number | null): Nat
         if ((k === jag || k.plats === 1) && k.mal === null && k.varv === l.val.varv - 1 && l.bana.langd - k.s < NARA && k.s > l.bana.langd / 2) tand(l)
       }
     },
+    // Pausar man medan lamporna räknar ner kan det dröja. Då får det varken vara tyst på himlen eller fattas något när tolvslaget kommer
+    vila() { lugn(false) },
     avbryt() { t.avboj('malet'); lugn(false); mot = null; nu = null }
   }
 }

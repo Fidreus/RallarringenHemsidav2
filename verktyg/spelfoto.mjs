@@ -161,7 +161,7 @@ process.exit(kod)
 async function provkor(s) {
   let fel = 0
   const ok = (bra, text) => { console.log(`${bra ? '  ok  ' : '  FEL '} ${text}`); if (!bra) fel++ }, i = (f, a) => s.evaluate(f, a)
-  const minne = () => i('(({ geometrier, texturer }) => ({ geometrier, texturer }))(S.v.info)'), nara = (a, b) => Math.hypot(...a.map((x, i) => x - b[i])) < 1e-3
+  const minne = () => i('(({ geometrier, texturer, program }) => ({ geometrier, texturer, program }))(S.v.info)'), nara = (a, b) => Math.hypot(...a.map((x, i) => x - b[i])) < 1e-3
   const vy = () => i('({ plats: S.v.kamera.position.toArray(), blick: S.v.kamera.quaternion.toArray().slice(0, 4), fov: S.v.kamera.fov, barn: S.v.scen.children.length, pekare: S.v.duk.style.cursor })')
   const oppna = async () => { await i('S.oppna({ dator: true })'); await i('S.vanta(() => S.g.bakom)'); await i('new Promise((r) => setTimeout(r, 1200))') }
   const stang = async () => { await i('S.spel.avsluta()'); await i('new Promise((r) => setTimeout(r, 300))') }
@@ -177,7 +177,7 @@ async function provkor(s) {
   ok(await i('S.las().skede === "meny" && S.g.lopp === null'), 'menyn visas med ett lopp bakom')
   const g1 = await gatan()
   const max = []
-  for (const varv of [1, 2, 3]) {
+  for (const varv of [1, 2, 3, 4, 5]) {
     if (varv > 1) await oppna()
     await i('S.starta({ lage: "lopp" })')
     await i('for (let j = 0; j < 60 * 12; j++) S.v.upplevelse.uppdatera(1 / 60); S.v.steg(1 / 60)')
@@ -187,13 +187,14 @@ async function provkor(s) {
     max.push(await minne())
   }
   const e = await vy(), g2 = await gatan(), sagt = (await i('S.sagt')).join()
-  if (g0) ok(sagt === 'true,false,true,false,true,false' && g0.sigge && !g1.sigge && !g1.bilar && g2.sigge, `livet på gatan får veta när spelet öppnas och stängs (${sagt}), Sigge på gatan: ${[g0, g1, g2].map((g) => (g.sigge ? 'ja' : 'nej')).join(', ')}`)
+  if (g0) ok(sagt === Array(5).fill('true,false').join() && g0.sigge && !g1.sigge && !g1.bilar && g2.sigge, `livet på gatan får veta när spelet öppnas och stängs (${sagt}), Sigge på gatan: ${[g0, g1, g2].map((g) => (g.sigge ? 'ja' : 'nej')).join(', ')}`)
   else ok(false, 'världen har inget liv')
   ok(e.barn === fore.barn, `inget kvar i scenen (${fore.barn} före, ${e.barn} efter)`)
   ok(e.fov === fore.fov && e.pekare === fore.pekare, `bildvinkel och pekare tillbaka (${e.fov})`)
   ok(await i('!S.las().oppet && !document.querySelector(".rr")') || val.rutor === 0, 'rutorna är borta')
-  // Första gången skapas sådant som delas och ligger kvar, så det är andra och tredje gången som jämförs
-  ok(max[3].geometrier === max[5].geometrier && max[3].texturer === max[5].texturer, `inget minne som växer: ${m0.geometrier}/${m0.texturer} före, stängt ${[1, 3, 5].map((j) => `${max[j].geometrier}/${max[j].texturer}`).join(', ')} (geometrier/texturer), i spel ${max[4].geometrier}/${max[4].texturer}`)
+  // Första gången skapas sådant som delas och ligger kvar, så det är andra och femte gången som jämförs
+  const siffror = (m) => `${m.geometrier}/${m.texturer}/${m.program}`, vaxer = (a, b) => b.geometrier > a.geometrier || b.texturer > a.texturer || b.program > a.program
+  ok(!vaxer(max[3], max[9]) && !vaxer(max[2], max[8]), `inget minne som växer: ${siffror(m0)} före, stängt ${[1, 3, 5, 7, 9].map((j) => siffror(max[j])).join(', ')} (geometrier/texturer/program), i spel ${[0, 2, 4, 6, 8].map((j) => siffror(max[j])).join(', ')}`)
   void nara
 
   console.log('\nbildtakter')
@@ -264,7 +265,7 @@ async function provkor(s) {
     for (let j = 0; j < 120; j++) S.g.uppdatera(1 / 60)
     ut.spoke = !!l.spokeLage; ut.tid = l.tid
     for (let j = 0; j < 60 * 300 && S.las().skede === 'kor'; j++) S.g.uppdatera(1 / 60)
-    ut.skede = S.las().skede; ut.rekord = S.las().resultat?.bastaVarv
+    ut.skede = S.las().skede; ut.rekord = S.las().resultat?.bastaVarv; ut.vantan = l.tid - l.karts[0].mal
     S.v.steg(1 / 60)
     S.v.start()
     S.spel.tillMenyn(); await S.vanta(() => S.g.bakom)
@@ -275,6 +276,7 @@ async function provkor(s) {
   })
   ok(sp.karts === 1 && sp.skede === 'resultat' && sp.rekord > 0, `tidskörning går i mål, bästa varv ${sp.rekord?.toFixed(2)} s`)
   ok(sp.spoke, `spöket kör med efter första varvet (${sp.tid.toFixed(1)} s)`)
+  ok(/lage=nyar/.test(grund) ? sp.vantan >= 6 && sp.vantan < 7.5 : sp.vantan < 7.5, `resultatet kommer ${sp.vantan.toFixed(1)} s efter målgången${/lage=nyar/.test(grund) ? ', när saluten har brunnit ut' : ''}`)
   ok(sp.fri === 1, 'fri körning startar')
 
   console.log('\nbyta årstid mitt i')
@@ -287,7 +289,8 @@ async function provkor(s) {
   console.log('\nnattlopp på nyår')
   const natt = () => i('({ skede: S.las().skede, nyar: S.las().nyar, arstid: S.las().arstid, ruta: !!document.querySelector(".rr[data-nyar]"), ljus: !!S.v.scen.getObjectByName("nattljus"), malet: S.tabla.igang.filter((q) => q.nr && q.fran === "malet").length })')
   const hamtad = () => i('performance.getEntriesByType("resource").some((r) => /gokart\\/bild\\/natt\\.ts/.test(r.name))')
-  await i('S.v.sattLage("jul", false)'); await i('S.vanta(() => S.g.bakom && S.las().arstid === "jul" && !S.las().nyar)')
+  // Börjar provet i dag är det redan jul här, med ett lopp i gång. Då händer inget av sattLage
+  await i('if (S.v.lage === "jul" && !S.v.nyar) S.spel.tillMenyn(); else S.v.sattLage("jul", false)'); await i('S.vanta(() => S.g.bakom && S.las().arstid === "jul" && !S.las().nyar)')
   const j = await natt()
   ok(!j.ljus && !j.ruta && (/lage=nyar/.test(grund) || !(await hamtad())), 'i jul finns inget av nattloppet, och det har inte ens hämtats')
   await i('S.v.sattLage("jul", true)'); await i('S.vanta(() => S.g.bakom && S.las().nyar)')
@@ -303,6 +306,8 @@ async function provkor(s) {
     ut.plats = l.karts[0].plats
     for (let j = 0; j < 60 * 2; j++) S.tick()
     ut.malet = t.igang.filter((q) => q.nr && q.fran === 'malet').length
+    const remsa = document.querySelector('.rr-rop[data-slag="remsa"][data-pa]')?.getBoundingClientRect()
+    ut.remsa = remsa ? remsa.top / innerHeight : null
     S.v.steg(1 / 60)
     S.v.start()
     S.spel.tillMenyn(); await S.vanta(() => S.g.bakom)
@@ -314,6 +319,7 @@ async function provkor(s) {
     return ut
   })
   ok(salut.saluter.length === (salut.plats === 1 ? 1 : 2) && salut.malet > 0 && !salut.efter, `en salut för plats ${salut.plats}${salut.plats === 1 ? '' : ' och en liten för ledaren'} (${salut.saluter}), och tyst när man har lämnat loppet`)
+  if (val.rutor) ok(salut.remsa > 0.7, `remsan I mål ligger längst ner och lämnar himlen fri (${salut.remsa?.toFixed(2)} av höjden)`)
   await i('S.v.sattLage("jul", false)'); await i('S.vanta(() => S.g.bakom && !S.las().nyar)')
   const jo = await natt()
   ok(jo.skede === 'meny' && !jo.ljus && !jo.ruta, 'och tillbaka till jul utan att något ligger kvar')
@@ -351,7 +357,10 @@ async function provkor(s) {
     await i('S.v.start()')
   }
   if (process.env.SPEL_NIVA) {
-    await i('S.spel.paus(); S.spel.tillMenyn()'); await i('S.vanta(() => S.g.bakom)'); await i('S.starta({ lage: "lopp" })')
+    const nyar = /lage=nyar/.test(grund)
+    await i('S.spel.paus(); S.spel.tillMenyn()'); await i('S.vanta(() => S.g.bakom)')
+    if (nyar) { await i('S.v.sattLage("jul", true)'); await i('S.vanta(() => S.g.bakom && S.las().nyar)') }
+    await i('S.starta({ lage: "lopp" })')
     console.log('\nbyta kvalitet mitt i')
     await i('for (let j = 0; j < 900; j++) S.g.uppdatera(1 / 60)')
     const t = await i('S.g.lopp.tid')
@@ -361,6 +370,7 @@ async function provkor(s) {
     await i('S.spel.fortsatt()'); await i('S.vanta(() => S.las().skede === "kor")')
     const u = await i('S.g.lopp.tid')
     ok(u >= t && u < t + 8, `loppet fortsätter där det var (${t.toFixed(1)} s, ${u.toFixed(1)} s efteråt)`)
+    if (nyar) ok((await natt()).ljus && await i('S.tabla.mangd === 1'), 'och nattens ljus och dånet runt om är kvar')
   }
   await stang()
   ok((await i('S.v.info.fel')).length === 0, 'inga fel i världen')

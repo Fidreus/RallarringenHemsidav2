@@ -10,7 +10,7 @@ import {
 } from 'three/webgpu'
 import * as TSL from 'three/tsl'
 import { SOL } from '../../../varld/ljus'
-import { uMidnatt, uNatt, uVind } from '../../../varld/miljo'
+import { nattdamp, uMidnatt, uNatt, uVind } from '../../../varld/miljo'
 import { solriktning } from '../../../varld/plats'
 import { slump } from '../../../varld/slump'
 import type { Kvalitet, Lage } from '../../../varld/typer'
@@ -152,9 +152,9 @@ const punkt = (d: Nod): Nod => d.mul(2).div(T.cameraProjectionMatrix.mul(T.vec4(
 /** Förkortad väg med luftmotstånd k efter tiden t. */
 const bana = (v: Nod, k: Nod, t: Nod): Nod => v.mul(T.float(1).sub(k.mul(t).negate().exp()).div(k))
 
-/** Himmelsljus och solljus på det som svävar. I nattloppet är det bara kartarnas lyktor som når det. */
-const HIMMEL: Nod = T.mix(T.mix(T.vec3(0.42, 0.47, 0.54), T.vec3(0.25, 0.32, 0.5), uNatt), T.vec3(0.105, 0.1, 0.105), uMidnatt)
-const SOLSKEN: Nod = T.mix(T.vec3(0.95, 0.86, 0.72), T.vec3(0.05, 0.035, 0.03), uNatt)
+/** Himmelsljus och solljus på det som svävar. På nyår mörknar det med natten och får färg av raketerna, och kartarnas lyktor lägger på lite varmt. */
+const HIMMEL: Nod = T.mix(T.vec3(0.42, 0.47, 0.54), T.vec3(0.25, 0.32, 0.5), uNatt).mul(nattdamp).add(T.vec3(0.035, 0.02, 0).mul(uMidnatt))
+const SOLSKEN: Nod = T.mix(T.vec3(0.95, 0.86, 0.72), T.vec3(0.05, 0.035, 0.03), uNatt).mul(nattdamp)
 
 /** Färdigt gångrat med täckningen. Täckning 0 lägger ljus till det som finns bakom, täckning 1 skymmer det. */
 const forgangrad = <M extends MeshBasicNodeMaterial>(m: M) => { m.transparent = true; m.depthWrite = false; m.fog = false; m.side = DoubleSide; m.forceSinglePass = true; m.blending = CustomBlending; m.blendEquation = AddEquation; m.blendSrc = OneFactor; m.blendDst = OneMinusSrcAlphaFactor; return m }
@@ -222,7 +222,8 @@ function bitmaterial(uT: Nod, kval: Kvalitet) {
   const farg = varm(D.xyz)
   m.colorNode = farg
   m.roughnessNode = T.mix(T.float(0.75), T.float(0.12), varm(droppe))
-  m.emissiveNode = farg.mul(varm(D.w))
+  // Det svaga skenet på snö, vatten och konfetti är himlens och följer natten. Bara stjärnorna lyser av sig själva
+  m.emissiveNode = varm(D.xyz.mul(D.w).mul(T.mix(nattdamp, T.vec3(1), T.smoothstep(0.1, 0.9, D.w))))
   // Tidsfiltret på hög suddar annars bort små saker som far förbi. Se jul/luft.ts.
   if (kval === 'hog') m.mrtNode = T.mrt({ velocity: T.vec2(9, 9) })
   return m

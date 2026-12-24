@@ -64,7 +64,7 @@ const ROST: Record<ForarId, readonly [ton: number, ra: number]> = { rav: [1, 1],
 const MOTORER = 4 //    högst så många hörs samtidigt, spelarens egen inräknad
 const HORS = 34 //      meter. Längre bort är de andra tysta
 const SAMTIDIGA = 40 // korta toner som mest. Fler än så blir bara grötigt
-const SMALLAR = 0.5 // fyrverkerierna på nyår: under den egna motorn
+const SMALLAR = 0.5 // fyrverkerierna på nyår: de närmaste smällarna hamnar ungefär fem decibel under den egna motorn
 const BAKGRUND = 0.7 // motorer, däck och vind mot allt annat. Det som händer ska höras genom det som bara låter
 
 // Byggstenar ------------------------------------------------------------------------------------------
@@ -287,15 +287,12 @@ export function skapaLjud(val: LjudVal): Speljud {
   // Korta ljud ------------------------------------------------------------------------------------------
   const rnd = slump(404)
   /** Utgången som de korta ljuden just nu går till: placerad i sidled och på avstånd. Kastar sig själv när det sista tystnat. */
-  interface Kanal { g: GainNode; p: StereoPannerNode; kvar: number }
+  interface Kanal { g: GainNode; p: StereoPannerNode; eko: number; kvar: number }
   function kanal(niva: number, sida = 0, eko = 1): Kanal {
-    const g = ctx!.createGain(), p = ctx!.createStereoPanner(), k: Kanal = { g, p, kvar: 0 }
+    const g = ctx!.createGain(), p = ctx!.createStereoPanner()
     g.gain.value = niva
     p.pan.value = sida
-    g.connect(p)
-    p.connect(korta)
-    if (eko) p.connect(rum)
-    return k
+    return { g, p, eko, kvar: 0 }
   }
   /** Mjuk början och ett slut som når ända ner till noll. Annars hörs ett klick. */
   function hulla(p: AudioParam, t: number, a: number, d: number, g: number) {
@@ -306,7 +303,8 @@ export function skapaLjud(val: LjudVal): Speljud {
   }
   function kor(k: Kanal, s: AudioScheduledSourceNode, noder: AudioNode[], t: number, slut: number, fran?: number) {
     ljudande++
-    k.kvar++
+    // Kopplas in av det första ljudet. När det redan låter för mycket kommer inget, och då ska inte kanalen heller ligga kvar
+    if (!k.kvar++) { k.g.connect(k.p); k.p.connect(korta); if (k.eko) k.p.connect(rum) }
     kallor.push(s)
     s.onended = () => {
       ljudande--
@@ -716,7 +714,7 @@ export function skapaLjud(val: LjudVal): Speljud {
       clearTimeout(sovtimer)
       document.removeEventListener('visibilitychange', synlig)
       if (!ctx) return
-      if (nyar) { nyar.ljud.tysta(); nyar.ut.disconnect(); nyar = null }
+      if (nyar) { nyar.ljud.kasta(); nyar.ut.disconnect(); nyar = null }
       if (slinga) { slinga.s.stop(); slinga.s.disconnect(); slinga.g.disconnect(); slinga = null }
       for (const m of motorer) m.kasta()
       for (const m of Object.values(matta)) m.kasta()

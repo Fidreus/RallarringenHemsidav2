@@ -901,6 +901,31 @@ function nattlopp(val, slag, t, { forut = null, kolla, extra } = {}) {
   }
   return { lopp: l, natt: n, mal }
 }
+/** En ljudkälla av låtsas: räknar det som är inkopplat, och minns vart varje reglage är på väg. */
+class Latsasljud {
+  sampleRate = 8000; currentTime = 0; state = 'suspended'; destination = {}; ute = new Set(); startade = 0; #slut = new Set()
+  async resume() { this.state = 'running' }
+  async suspend() { this.state = 'suspended' }
+  async close() { this.state = 'closed' }
+  #nod(o = {}) { const c = this, n = { ...o, till: new Set(), connect(x) { n.till.add(x); c.ute.add(n); return x }, disconnect() { n.till.clear(); c.ute.delete(n) } }; return n }
+  #varde(value = 0) {
+    const p = { value, mal: value, cancelScheduledValues: () => p }
+    for (const m of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setTargetAtTime']) p[m] = (v) => { if (!Number.isFinite(v) || (m[0] === 'e' && !(v > 0))) throw new Error(`${m}(${v})`); p.mal = v; return p }
+    return p
+  }
+  #kalla(o) { const c = this, n = this.#nod({ ...o, onended: null, start() { c.startade++ }, stop(t = 0) { n.slut = Math.max(t, c.currentTime); c.#slut.add(n) } }); return n }
+  createGain() { return this.#nod({ gain: this.#varde(1) }) }
+  createBiquadFilter() { return this.#nod({ frequency: this.#varde(350), Q: this.#varde(1) }) }
+  createStereoPanner() { return this.#nod({ pan: this.#varde() }) }
+  createConvolver() { return this.#nod() }
+  createWaveShaper() { return this.#nod() }
+  createDynamicsCompressor() { return this.#nod(Object.fromEntries(['threshold', 'knee', 'ratio', 'attack', 'release'].map((k) => [k, this.#varde()]))) }
+  createPeriodicWave() { return {} }
+  createOscillator() { return this.#kalla({ frequency: this.#varde(440), detune: this.#varde(), setPeriodicWave() {} }) }
+  createBufferSource() { return this.#kalla({ playbackRate: this.#varde(1) }) }
+  createBuffer(k, n, takt) { const d = Array.from({ length: k }, () => new Float32Array(n)); return { duration: n / takt, length: n, sampleRate: takt, numberOfChannels: k, getChannelData: (i) => d[i] } }
+  ga(dt) { this.currentTime += dt; for (const n of this.#slut) if (n.slut <= this.currentTime) { this.#slut.delete(n); n.onended?.() } }
+}
 Object.assign(PROV, {
   /** Saluten vid målgången: en för en själv, kraft efter placering och rekord, en liten för ledaren, och ingenting när loppet lämnas. */
   nyarsalut() {
@@ -990,6 +1015,80 @@ Object.assign(PROV, {
     ok(!t.saluter.length && !t.skott.length, 'inget för en pepparkaka bland andra')
     n.handelser(l, [{ typ: 'hittade', kart: 0, nr: 2, kvar: 0 }])
     ok(t.saluter.length === 1 && t.saluter[0].kraft === 1 && t.saluter[0].z < -110, 'en full salut framför nosen när alla är hittade')
+  },
+  /** Paus medan lamporna räknar ner: himlen står inte tyst under tiden, och kommer tolvslaget visas hela. Den som bett om mindre rörelse får en mindre salut. */
+  nyarpaus() {
+    const tolv = Date.parse('2027-01-01T00:00:00+01:00'), b = Ba.skapaBana('jul', 'lopp', true), l = { bana: b, tid: -1, val: loppval({ arstid: 'jul' }), karts: [{ id: 0, varv: 0, s: 1, plats: 1, mal: null, bastaVarv: null }] }
+    let nu = tolv - 14e3
+    const t = new Tabla(5, () => nu), n = Ny.skapaNattlopp(t, () => null)
+    n.handelser(l, [{ typ: 'rakna', n: 2 }])
+    const raknar = t.mangd
+    n.vila()
+    let stora = 0
+    for (let i = 0; i < 60 * 24; i++) { nu += 1000 / 60; t.stega(1 / 60); stora = Math.max(stora, t.igang.filter((q) => q.nr && q.fran === 'tolvslag').length) }
+    ok(raknar === 0 && t.mangd === 1 && t.skede === 'tolvslag' && stora > 3, `paus på tvåan: mängden ${raknar} medan det räknas ner, ${t.mangd} i pausen, och ${stora} av de stora på en gång`)
+    n.handelser(l, [{ typ: 'rakna', n: 1 }])
+    ok(t.mangd === 1, 'fortsätter man under tolvslaget rörs det inte')
+    const a = anteckna(), m = Ny.skapaNattlopp(a, () => null)
+    m.vila(); m.handelser(l, [{ typ: 'rakna', n: 3 }]); m.vila(); m.handelser(l, [{ typ: 'rakna', n: 2 }])
+    const igen = a.mangd
+    m.handelser(l, [{ typ: 'rakna', n: 0 }])
+    ok(igen === 0 && a.mangd === 1, 'och annars blir det lugnt igen tills lamporna slocknar')
+    const halv = anteckna({ mangd: 0.5 })
+    Ny.skapaNattlopp(halv, () => null).handelser(l, [{ typ: 'mal', kart: 0, plats: 1, tid: 80 }])
+    ok(halv.saluter[0].kraft === 0.5, 'med mindre rörelse blir en seger en halv salut')
+  },
+  /** Ljudet: inget ligger kvar efter tio lopp, tyst i pausen och när det är avslaget, och tomt när spelet stängs. */
+  async nyarljud() {
+    const forut = [globalThis.window, globalThis.document], ORON = { x: 0, y: 1.5, z: 0, hx: 1, hz: 0 }
+    let c
+    globalThis.window = { AudioContext: class { constructor() { return (c = new Latsasljud()) } }, setTimeout, clearTimeout }
+    globalThis.document = { hidden: false, addEventListener() {}, removeEventListener() {} }
+    try {
+      const ljud = (await las('ljud')).skapaLjud({ arstid: 'jul', musik: false })
+      let nu = Date.parse('2026-12-30T20:00:00+01:00')
+      const t = new Tabla(5, () => nu), ga = (sek, niva) => { for (let i = 0; i < sek * 60; i++) { nu += 1000 / 60; t.stega(1 / 60); ljud.smallar(t, niva); c.ga(1 / 60) } }
+      ljud.starta(); ljud.oron = ORON
+      await new Promise((r) => setTimeout(r))
+      ljud.smallar(t, 1) // hämtar ljuden
+      await server.ssrLoadModule('/src/varld/nyar/ljud.ts'); await new Promise((r) => setTimeout(r, 50))
+      const fore = new Set(c.ute)
+      ljud.smallar(t, 1)
+      const ut = [...c.ute].find((n) => !fore.has(n)), kvar = []
+      for (let varv = 1; varv <= 10; varv++) {
+        const l = skapaLopp(loppval({ arstid: 'jul', fro: varv }), Ba.skapaBana('jul', 'lopp', true), { dator: true }), n = Ny.skapaNattlopp(t, () => null)
+        l.hoppaOver()
+        for (let i = 0; i < 200 * 60 && l.fas !== 'slut'; i++) {
+          l.steg({}); l.steg({})
+          const h = l.handelser(), k = l.karts[0]
+          n.handelser(l, h)
+          ORON.x = k.x; ORON.z = k.z
+          ljud.uppdatera(l, h, 1 / 60, 0)
+          ga(1 / 60, 1)
+        }
+        n.avbryt(); ljud.tyst()
+        t.mangd = 0; ga(16, 1); t.mangd = 1 // tills det sista skottet har tystnat
+        kvar.push(c.ute.size)
+      }
+      ok(c.startade > 2000 && kvar.every((n) => n === kvar[0]), `tio lopp och ${c.startade} ljud: ${kvar[0]} noder kvar efter det första, ${kvar[9]} efter det sista`)
+      const hors = ut.gain.mal
+      ga(1, 0)
+      ok(hors > 0 && ut.gain.mal === 0, `nivån är ${hors} i loppet och ${ut.gain.mal} i pausen`)
+      ljud.pa = false
+      await new Promise((r) => setTimeout(r, 420)) // tonar ut och somnar
+      const innan = c.startade, skjut = () => { for (let i = 0; i < 6; i++) t.skjut({ slag: 'pion', x: ORON.x + 40, z: ORON.z, stig: 1 }, i * 0.5) }
+      skjut(); ga(6, 1)
+      const av = c.startade - innan
+      ljud.pa = true
+      await new Promise((r) => setTimeout(r))
+      ga(0.1, 1)
+      const gamla = c.startade - innan
+      skjut(); ga(6, 1)
+      ok(!av && !gamla && c.startade > innan, `avslaget: ${av} ljud på sex sekunder, ${gamla} gamla när det slås på, sedan hörs de igen (${c.startade - innan})`)
+      t.mangd = 0; ga(16, 1)
+      ljud.kasta()
+      ok(c.state === 'closed' && !c.ute.size, `när spelet stängs är ${c.ute.size} noder kvar`)
+    } finally { [globalThis.window, globalThis.document] = forut }
   }
 })
 
