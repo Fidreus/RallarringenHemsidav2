@@ -94,7 +94,7 @@ export function skapaRok(kval: Kvalitet, lampor: readonly Lampa[]) {
           if (kval !== 'lag') nytt({ fodd: s.tid + 0.1, x: s.x, y: s.y + 0.3, z: s.z, vidd: 0.5, stor: 0.4, liv: 5, tat: 0.2, mark: s.y }, s.nr + 7)
           continue
         }
-        const k = Math.max(0.35, s.styrka)
+        const k = Math.max(0.35, s.styrka) // de långt bort får små moln, de syns knappt
         nytt({ fodd: s.tid, x: s.x, y: s.y, z: s.z, vidd: 15 * k, stor: 3.2 * k + 0.6, liv: 15 + k * 9, tat: 0.2 }, s.nr)
         // Strimman efter raketen, från marken och upp
         const r = kval === 'lag' ? null : t.igang.find((a) => a.nr === s.nr)

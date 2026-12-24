@@ -22,6 +22,8 @@ const VANLIGT: Record<Slag, readonly [number, number]> = {
   pion: [17, 2.2], krysantemum: [20, 2.9], palm: [19, 3.4], vide: [21, 5.2], ring: [15, 2.2], knaster: [16, 3], hjarta: [12, 2.6], komet: [1, 0.6], fontan: [2.4, 9], smallare: [0.8, 0.5], snopuff: [1.6, 1.6]
 }
 const STYRKA: Record<Slag, number> = { pion: 0.8, krysantemum: 0.9, palm: 0.85, vide: 1, ring: 0.7, knaster: 0.8, hjarta: 0.6, komet: 0, fontan: 0, smallare: 0.16, snopuff: 0.1 }
+/** Längre bort än så här (meter) hörs smällen bara som ett dovt muller, och ingen på gatan bryr sig om den. */
+const FJARRAN = 300
 export const smaller = (s: Slag) => s !== 'komet' && s !== 'fontan'
 /** Långsammare och tyngre högre upp: ungefär som en riktig raket. */
 const stigtid = (h: number) => 0.55 + Math.sqrt(Math.max(1, h)) * 0.24
@@ -145,7 +147,7 @@ export class Tabla {
       if (!q.nr) continue
       const t = this.tid - q.start
       if (t >= q.stig && t - dt < q.stig && smaller(q.slag)) {
-        this.smallar.push({ nr: q.nr, tid: this.tid, x: q.mx, y: q.my, z: q.mz, slag: q.slag, fran: q.fran, farg: q.farg, styrka: Math.min(1, STYRKA[q.slag] * Math.min(1.2, q.storlek / VANLIGT[q.slag][0])) })
+        this.smallar.push({ nr: q.nr, tid: this.tid, x: q.mx, y: q.my, z: q.mz, slag: q.slag, fran: q.fran, farg: q.farg, styrka: Math.min(1, STYRKA[q.slag] * Math.min(1.2, q.storlek / VANLIGT[q.slag][0])) * (Math.hypot(q.mx, q.mz) > FJARRAN ? 0.25 : 1) })
         if (this.smallar.length > 40) this.smallar.shift()
       }
       if (t > q.stig + q.langd + 0.3) q.nr = 0
