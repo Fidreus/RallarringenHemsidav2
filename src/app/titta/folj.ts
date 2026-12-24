@@ -23,8 +23,8 @@ const DRIV = 0.035
 const RIKTNINGAR = 16
 /** En katt innanför ett fönster: avståndet, och så långt från riktningen ut från väggen kameran får stå, radianer. Står det en buske framför rutan tittar kameran brantare, över den. */
 const FRAMFOR = 0.85, FONSTER = [[3.6, 0.1], [4.2, 0.1], [3.6, 0.24], [3.6, 0.36]] as const
-/** På nyår sitter Vegas svart mot ett svart köksskåp: så långt åt sidan, radianer, syns han mot den ljusa väggen i stället. */
-export const VEGAS = -0.3
+/** På nyår sitter Vegas svart framför den svarta ugnen i köket: så långt åt sidan, radianer, syns han mot den ljusa dörren i stället. */
+export const VEGAS = 0.24
 /** På nyår har Johnny rast. Då är det han som visas och inte maskinen, framifrån och nära, utan den mörka gaveln han står vid. */
 const RAST = [7.5, 0.45] as const
 /** En nisse som tänder något: kameran backar så mycket och tittar så många meter högre. */
