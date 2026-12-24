@@ -47,7 +47,7 @@ export function kroppsmaterial(kvalitet: Kvalitet) {
   }
   // Ljus som smiter runt kanten på ull och päls
   const kant = T.float(1).sub(N.dot(V).abs()).pow(3).mul(ludd)
-  const sno = T.smoothstep(0.45, 0.95, N.y.add(fin ? T.mx_noise_float(vP.mul(9)).mul(0.5) : T.float(0))).mul(uSno).mul(vR.y)
+  const sno = T.smoothstep(0.45, 0.95, N.y.add(fin ? T.mx_noise_float(vP.mul(9)).mul(0.5) : T.float(0)).add(vR.w)).mul(uSno).mul(vR.y)
   const grund = T.mix(farg.mul(ton).mul(kant.mul(0.9).add(1)), T.vec3(SNOFARG.r, SNOFARG.g, SNOFARG.b), sno).toVar()
   m.colorNode = grund
   m.normalNode = T.transformNormalToView(n).normalize()
@@ -98,7 +98,8 @@ export class Sken {
   #ny = 0
   #slut = -1
   #antal = 0
-  constructor(readonly fasta: number, readonly ring: number, namn: string, hog: boolean) {
+  /** `golv` = glöden som sitter fast tonar ut mot marken (se `golv` nedan), så att snön inte skär av den i en rak kant. */
+  constructor(readonly fasta: number, readonly ring: number, namn: string, hog: boolean, golv = false) {
     const n = fasta + ring
     this.#d = new Float32Array(n * FALT)
     for (let i = 0; i < n; i++) { this.#d[i * FALT + 3] = -1e4; this.#d[i * FALT + 7] = 1e-3 }
@@ -107,7 +108,7 @@ export class Sken {
     this.#geo.setIndex([0, 1, 2, 0, 2, 3])
     ;['iA', 'iB', 'iC', 'iD'].forEach((k, i) => this.#geo.setAttribute(k, new InterleavedBufferAttribute(this.#buf, 4, i * 4)))
     this.#geo.instanceCount = Math.max(1, fasta)
-    this.material = skensmaterial(hog)
+    this.material = skensmaterial(hog, golv)
     this.mesh = new Mesh(this.#geo, this.material)
     this.mesh.name = namn; this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.renderOrder = 4
     this.mesh.userData.alltid = true
@@ -121,6 +122,8 @@ export class Sken {
   satt(i: number, x: number, y: number, z: number, r: number, g: number, b: number, tackning: number, R0: number, R1: number, slag: number, vrid = 0) { this.#skriv(i * FALT, x, y, z, -1, 0, 0, 0, 0, r, g, b, tackning, R0, R1, slag, vrid) }
   /** Låter en fast fläck följa markens lutning längs x och z. Anropas efter `satt`. */
   luta(i: number, x: number, z: number) { this.#d[i * FALT + 4] = x; this.#d[i * FALT + 5] = z }
+  /** Marken under en fast glöd. Anropas efter `satt`. */
+  golv(i: number, y: number) { this.#d[i * FALT + 5] = y }
   /** Någon står i ljuspölen, så här långt från mitten: skenet ska ligga på snön och inte på skorna. `vikt` 0 till 1, och upp mot 2 när rocken är nere vid marken. Anropas efter `satt`. */
   star(i: number, x: number, z: number, vikt: number) { const d = this.#d, o = i * FALT; d[o + 6] = x; d[o + 7] = z; d[o + 15] = vikt }
   /** En bit som lever `liv` sekunder från nu. */
@@ -147,7 +150,7 @@ export class Sken {
   kasta() { this.#geo.dispose(); this.material.dispose() }
 }
 
-function skensmaterial(hog: boolean) {
+function skensmaterial(hog: boolean, golv: boolean) {
   const m = new MeshBasicNodeMaterial(), a = A('iA'), b = A('iB'), c = A('iC'), d = A('iD'), q = T.positionGeometry
   // Färdigt gångrat med täckningen: täckning 0 lägger ljus till bakgrunden, 1 skymmer den
   Object.assign(m, { transparent: true, depthWrite: false, fog: false, side: DoubleSide, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor })
@@ -174,8 +177,9 @@ function skensmaterial(hog: boolean) {
   const form = T.mix(T.mix(r2.mul(r2), r2.pow(3.4), skarp.y), r2.pow(5).mul(1.6), skarp.x).min(1).toVar()
   const blink = T.mix(1, t.mul(T.fract(fas).mul(9).add(5)).add(fas.mul(5)).sin().mul(0.5).add(0.5).pow(3).mul(1.7).add(0.12), glitter)
   const ton = T.varying(T.mix(T.mix(l.oneMinus().pow(1.4).mul(T.smoothstep(0, 0.04, l)), T.smoothstep(1, 0.6, l), mark), 1, fast).mul(tunn.mul(tunn)))
+  const slackt = golv ? skymd.oneMinus().mul(T.mix(1, T.smoothstep(0, 0.09, T.varying(lage.y.sub(b.y))), T.varying(fast.mul(mark.oneMinus())))) : skymd.oneMinus()
   // Puffarna är snö: de tar himlens ljus. Glöd och glitter lyser själva.
-  m.colorNode = T.vec4(T.varying(c.xyz.mul(blink)).mul(form).mul(ton).mul(skymd.oneMinus()), T.varying(c.w).mul(form).mul(ton))
+  m.colorNode = T.vec4(T.varying(c.xyz.mul(blink)).mul(form).mul(ton).mul(slackt), T.varying(c.w).mul(form).mul(ton))
   if (hog) m.mrtNode = T.mrt({ velocity: T.vec4(9, 9, 0, T.step(0.12, form.mul(ton)).mul(T.varying(glitter.add(flinga).min(1)))) })
   return m
 }

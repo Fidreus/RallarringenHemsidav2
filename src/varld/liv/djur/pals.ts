@@ -5,6 +5,7 @@
  */
 import { CustomBlending, MeshStandardNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, SrcAlphaFactor, Vector4, type Object3D } from 'three/webgpu'
 import * as TSL from 'three/tsl'
+import { tillRutan } from '../../gata/jul/lampor'
 import { uNatt } from '../../miljo'
 import type { Kvalitet } from '../../typer'
 
@@ -12,9 +13,12 @@ const T = TSL as any // eslint-disable-line -- samma som i mark/brus.ts: läsbar
 type Nod = any // eslint-disable-line
 
 /** Per djur. a: x = 1 / (lager - 1), y = pupillens bredd i mörker, z = pupillens bredd i ljus, w = morrhårens synlighet. b: x = strån per meter, y = tofsar per meter, z = pälsens glans. c: riktningen mot strålkastaren som lyser på den, och hur starkt. d: huvudets mitt (y, z) i vila, 1 / huvudets storlek, och hur tydliga stråken i ansiktet är. e: stråkens färg. */
-export interface Djurdata { a: Vector4; b: Vector4; c: Vector4; d: Vector4; e: Vector4 }
+export interface Djurdata { a: Vector4; b: Vector4; c: Vector4; d: Vector4; e: Vector4
+  /** Bara innanför en ruta: glasets plan (normalen i xz och avståndet) och rutans kanter (från, till i sidled, nere, uppe). */
+  plan?: Vector4; kant?: Vector4 }
 
-export function palsmaterial(kval: Kvalitet) {
+/** `ruta` = för den som sitter innanför ett fönster på 12: rutan är en tät yta med ett uträknat rum bakom, så djuret ritas på glaset i samma perspektiv, och bara där rutan är. */
+export function palsmaterial(kval: Kvalitet, ruta = false) {
   const m = new MeshStandardNodeMaterial({ metalness: 0 }), data = (n: keyof Djurdata) => T.uniform(new Vector4()).onObjectUpdate(({ object }: { object: Object3D }) => (object.userData.djur as Djurdata)[n])
   const a = data('a'), b = data('b'), c = data('c'), g = data('d'), stral = data('e'), d = T.attribute('pals', 'vec4'), f = T.attribute('farg', 'vec4'), kam = T.attribute('tangent', 'vec4').xyz, p0 = T.positionGeometry
   const arPals = T.step(d.y, 1), M = (i: number) => T.step(i, d.y).mul(T.step(d.y, i + 0.99)), flytt = T.varyingProperty('vec3', 'vDjurFlytt'), h = T.varying(T.float(T.instanceIndex).mul(a.x)), oga = M(1), vat = M(2), band = M(3), har = M(4), skugga = M(5)
@@ -35,6 +39,14 @@ export function palsmaterial(kval: Kvalitet) {
     if (kval === 'hog') flytt.assign(p.sub(fore))
     return p
   })()
+
+  if (ruta) {
+    const pl = data('plan'), k = data('kant'), P = T.modelWorldMatrix.mul(T.vec4(T.positionLocal, 1)).xyz.toVar(), djup = pl.z.sub(P.dot(T.vec3(pl.x, 0, pl.y)))
+    // Det som är längst fram i rummet hamnar ytterst: då skymmer djuret sig självt som det ska, och ljusstaken bredvid
+    const q = tillRutan(P, pl, T.float(0.0016).add(T.float(0.5).sub(djup).clamp(0, 0.5).mul(0.02))).toVar(), u = T.varying(q.x.mul(pl.y).sub(q.z.mul(pl.x))), hojd = T.varying(q.y)
+    m.vertexNode = T.cameraProjectionMatrix.mul(T.cameraViewMatrix.mul(T.vec4(q, 1)))
+    m.maskNode = u.greaterThan(k.x).and(u.lessThan(k.y)).and(hojd.greaterThan(k.z)).and(hojd.lessThan(k.w))
+  }
 
   const kant = T.float(1).sub(T.normalView.dot(T.positionViewDirection).clamp(0, 1))
   const yta = T.Fn(() => {

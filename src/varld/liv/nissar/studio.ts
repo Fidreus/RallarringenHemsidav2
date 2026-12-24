@@ -2,11 +2,14 @@
  * Nissarna och tomten i studion.  studio.html?modul=liv/nissar&…
  * visa=hallningar (standard): alla hållningar i en rad, x = -4,2 till 4,2. visa=steg, ga eller smyg: åtta faser av samma steg. visa=sorter: alla sorter stående. visa=spring: springer förbi på riktigt
  * visa=fonster: åtta nissar vid var sitt fönster, åtta ögonblick av samma hopp. vrid=0 bakifrån, 90 från sidan, 180 inifrån. fas=uppe: alla har hävt sig upp. kant= blecket över marken. gor=1: rörelsen går.
+ * visa=bus: nyårets hållningar med raket och smällare: tänder, hukar sig (två), jublar (två), skakar av sig snö, springer och smyger med raketen. t= sekunder in i stubinen.
  * visa=tomte&bana=0&s=120,200: ekipaget så många meter in på banan, ett tal per bild. Då räknas kam från släden: åt vänster, upp, framåt.
  */
 import { BoxGeometry, Color, Group, Mesh, MeshStandardNodeMaterial, Quaternion, Vector3, type Camera } from 'three/webgpu'
 import type { Sammanhang, StudioScen } from '../../typer'
 import type { Hallning, Rorelse } from '../typer'
+import { pryl, RAKET } from './bus'
+import { Prylar } from './prylar'
 import { FALLER, Hang, HANGER, harLykta, HOPPAR, HUKAR, LANDAR, nisskala } from './hang'
 import { skapaNissar } from './nissar'
 import { skapaTomte } from './tomte'
@@ -31,6 +34,7 @@ export default (ctx: Sammanhang): StudioScen => {
   const n = 8, f = skapaNissar(ctx, n), H: Hallning[] = ['sta', 'ga', 'spring', 'smyg', 'spana', 'anteckna', 'vinka', 'sitt']
   grupp.add(f.grupp)
   if (visa === 'fonster') return fonster(f, grupp, q)
+  if (visa === 'bus') return bus(f, grupp, q, ctx)
   const steg = visa === 'steg' || visa === 'ga' || visa === 'smyg', fart = { steg: 2.6, ga: 0.6, smyg: 0.35 }[visa] ?? 0, r: Rorelse = { fart: 0, svang: 0, hallning: 'sta', blick: [0, 0] }
   let t = 0
   const ett = (dt: number) => {
@@ -85,4 +89,21 @@ function fonster(f: ReturnType<typeof skapaNissar>, grupp: Group, q: URLSearchPa
   }
   for (let k = 0; t < langst + 0.001 && k < 4000; k++) ett(1 / 240, 1 / 240)
   return { del: { grupp, uppdatera(dt) { ett(gor ? Math.min(dt, 0.03) : 0.0001, gor ? Math.min(dt, 0.03) : 0) }, kasta: f.kasta }, kamera: [0, 1.1, 5, 0, 0.7, 0, 42] }
+}
+
+/** Nyårets hållningar i en rad. */
+function bus(f: ReturnType<typeof skapaNissar>, grupp: Group, q: URLSearchParams, ctx: Sammanhang): StudioScen {
+  const H: Hallning[] = ['tanda', 'tanda', 'huka', 'huka', 'jubla', 'jubla', 'skaka', 'spring'], vem = [1, 2, 3, 0, 5, 4, 6, 7], n = 8, P = new Prylar(ctx.kvalitet, f.material, n), l = Array.from({ length: n }, pryl), vrid = (Number(q.get('vrid') ?? 0) * Math.PI) / 180, S = Math.sin(vrid), C = Math.cos(vrid)
+  for (const o of P.objekt) grupp.add(o)
+  const R = H.map((hallning): Rorelse => ({ fart: hallning === 'spring' ? 2.7 : 0, svang: 0, hallning, blick: [0, 0] })), X = (i: number) => (i - 3.5) * 1.15
+  for (const i of [0, 1]) {
+    const x = X(i) + S * 0.37, z = C * 0.37
+    Object.assign(l[i], { syns: true, slag: i ? 'smallare' : 'raket', x, z, y: 0, lut: i ? 1.35 : 0.04, yaw: 1.2, ner: 1, tand: i === 0, stubin: i ? 0.3 : 0, farg: [1, 0.08, 0.04], farg2: [1, 0.6, 0.15] })
+    R[i].hand = [x - S * 0.03, l[i].y + (i ? 0.07 : RAKET.kropp - 0.06 - RAKET.ner), z - C * 0.03]
+  }
+  R[6].sno = 0.9; R[7].bar = 'raket'; Object.assign(l[7], { syns: true, bar: vem[7], farg: [0.1, 0.35, 1], farg2: [0.8, 0.85, 1] })
+  let t = 0
+  const ett = (dt: number) => { t += dt; for (let i = 0; i < n; i++) f.satt(vem[i], X(i), 0, 0, i === 7 ? vrid + 0.9 : vrid, R[i], true); f.uppdatera(dt, t); P.uppdatera(dt, l, f.nissar, { x: 0, y: 1, z: 4 }) }
+  for (let k = 0; k < 170; k++) ett(1 / 60)
+  return { del: { grupp, uppdatera(dt) { ett(Math.min(dt, 0.03)) }, kasta() { P.kasta(); f.kasta() } }, kamera: [0, 1, 4.6, 0, 0.35, 0, 42] }
 }

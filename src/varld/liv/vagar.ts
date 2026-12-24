@@ -69,9 +69,10 @@ export interface Falt {
   grov: Float32Array; vagen: Float32Array
 }
 
-/** Bygger fältet. Tar några tiotal millisekunder. */
-export function skapaFalt(lage: Lage): Falt {
+/** Bygger fältet. Tar några tiotal millisekunder. `extra` = fler platser dit ingen får gå. */
+export function skapaFalt(lage: Lage, extra: readonly Stolpe[] = []): Falt {
   const { vaggar, stolpar, husytor } = vaggarOchStolpar(lage), d = new Float32Array(NX * NZ).fill(LANGST)
+  stolpar.push(...extra)
   const lada = (x0: number, x1: number, z0: number, z1: number, f: (x: number, z: number) => number) => {
     const a = Math.max(0, Math.ceil((x0 - X0) / FIN)), b = Math.min(NX - 1, Math.floor((x1 - X0) / FIN)), c = Math.max(0, Math.ceil((z0 - Z0) / FIN)), e = Math.min(NZ - 1, Math.floor((z1 - Z0) / FIN))
     for (let j = c; j <= e; j++) for (let i = a, k = j * NX + a; i <= b; i++, k++) { const v = f(X0 + i * FIN, Z0 + j * FIN); if (v < d[k]) d[k] = v < 0 ? 0 : v }
