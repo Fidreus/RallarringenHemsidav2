@@ -9,7 +9,7 @@ import { AVFYRNING } from '../../varld/nyar/platser'
 import { tabla } from '../../varld/nyar/tabla'
 import { narmasteGata, type Gang } from './ga'
 import { Himmelsblick, MINUT } from './himmel'
-import { friHojd, iKrona, takSkymmer, underTak, vaxtSkymmer } from './hinder'
+import { friHojd, iBuske, iKrona, takSkymmer, underTak, vaxtSkymmer } from './hinder'
 
 /** Sekunder: kortaste och längsta stopp, och hur länge något får skymma. */
 const KORTAST = 7, LANGST = [11, 18] as const, SKYMD = 1.2
@@ -117,7 +117,7 @@ export class Smyg {
   /** Fri sikt förbi hus, häckar, granar och de andra bilarna på gatan? */
   #ser(alla: readonly Foljbar[], f: Foljbar, px: number, py: number, pz: number, x: number, y: number, z: number) {
     const ruta = f.utat?.() != null
-    if (this.gang.fri(px, py, pz, x, y, z, !ruta) < 1 || takSkymmer(px, py, pz, x, y, z) || (ruta && vaxtSkymmer(px, py, pz, x, y, z))) return false
+    if (this.gang.fri(px, py, pz, x, y, z, !ruta) < 1 || takSkymmer(px, py, pz, x, y, z) || (ruta && (iBuske(x, y, z) || vaxtSkymmer(px, py, pz, x, y, z)))) return false
     for (const annan of alla) {
       const { id, hojd: hog } = annan
       if (id === f.id || !(id in LANGD) || !annan.finns()) continue

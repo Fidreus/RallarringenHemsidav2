@@ -10,7 +10,7 @@ import type { Foljbar } from '../../varld/liv/typer'
 import { AVFYRNING } from '../../varld/nyar/platser'
 import type { Lage } from '../../varld/typer'
 import type { Gang } from './ga'
-import { underTak, vaxtSkymmer } from './hinder'
+import { iBuske, underTak, vaxtSkymmer } from './hinder'
 import { Himmelsblick } from './himmel'
 
 /** Avstånd i meter och vinkel över marken i radianer när man börjar följa. */
@@ -21,7 +21,7 @@ const AVSTAND: Record<Foljbar['id'], [avstand: number, over: number]> = {
 const DRIV = 0.035
 const RIKTNINGAR = 16
 /** En katt innanför ett fönster: avståndet, och så långt från riktningen ut från väggen kameran får stå, radianer. Står det en buske framför rutan tittar kameran brantare, över den. */
-const FONSTER = 3.6, FRAMFOR = 0.85, BRANT = [0.1, 0.24, 0.36] as const
+const FRAMFOR = 0.85, FONSTER = [[3.6, 0.1], [4.2, 0.1], [3.6, 0.24], [3.6, 0.36]] as const
 /** En nisse som tänder något: kameran backar så mycket och tittar så många meter högre. */
 const BUS = { bak: 0.9, upp: 2.4 }
 /** Den som tittar på himlen: så långt fram ligger punkten som OrbitControls vrider runt, och så litet och stort får utsnittet bli, grader. */
@@ -78,7 +78,7 @@ export class Foljare {
       return { fran: this.#himmel.fran.clone(), mot: this.#himmel.mot(FRAM, new Vector3()) }
     }
     this.#utat = this.vem.utat?.() ?? null
-    const m = this.#punkt(this.#mot), ut = this.#utat, r = ut === null ? AVSTAND[this.vem.id][0] : FONSTER, over = ut === null ? AVSTAND[this.vem.id][1] : (BRANT.find((o) => this.#frihet(ut, r, o) > 0.95) ?? BRANT[0]), { x, z, yaw } = this.vem.plats
+    const m = this.#punkt(this.#mot), ut = this.#utat, [r, over] = ut === null ? AVSTAND[this.vem.id] : (FONSTER.find(([l, o]) => this.#frihet(ut, l, o) > 0.95) ?? FONSTER[0]), { x, z, yaw } = this.vem.plats
     // Grannarna på gräset ses från söder, med avfyrningen och himlen bakom dem och utan någon stam framför
     const bak = this.#utat ?? (this.vem.id === 'firare' ? Math.atan2(x - AVFYRNING.x, z - AVFYRNING.z) + 0.22 : yaw + Math.PI - 0.7)
     this.#avstand = r
@@ -184,7 +184,7 @@ export class Foljare {
       const l = this.#oga() + 0.4, o = this.#ute, p = this.#prov
       for (let d = vag; d > l; d -= 0.15) {
         p.set(m.x + Math.sin(v) * d, m.y + Math.tan(over) * d, m.z + Math.cos(v) * d)
-        if (!underTak(p, 0.2) && !vaxtSkymmer(o.x, o.y, o.z, p.x, p.y, p.z) && this.gang.fri(o.x, o.y, o.z, p.x, p.y, p.z) === 1) return d / vag
+        if (!underTak(p, 0.2) && !iBuske(p.x, p.y, p.z) && !vaxtSkymmer(o.x, o.y, o.z, p.x, p.y, p.z) && this.gang.fri(o.x, o.y, o.z, p.x, p.y, p.z) === 1) return d / vag
       }
       return Math.min(1, l / vag)
     }

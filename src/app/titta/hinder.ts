@@ -102,7 +102,10 @@ export const iKrona = (x: number, y: number, z: number) => TRADEN.some((t) => {
   const over = y - hojd(x, z)
   return over > t.hojd * (t.slag === 'tuja' ? 0 : 0.3) - 0.3 && over < t.hojd + 0.4
 })
-const BUSKARNA = TOMTER.flatMap((t) => t.buskar)
+const KLOT = tillVarld(KLOTBUSKE.x + 0.08, 0, KLOTBUSKE.z + 0.38)
+const BUSKARNA = [...TOMTER.flatMap((t) => t.buskar), { x: KLOT.x, z: KLOT.z, radie: KLOTBUSKE.r, hojd: KLOTBUSKE.h }]
+/** Står kameran i en buske, eller så tätt intill att bladen fyller bilden? */
+export const iBuske = (x: number, y: number, z: number) => BUSKARNA.some((b) => Math.hypot(b.x - x, b.z - z) < b.radie + 0.5 && y - hojd(b.x, b.z) < b.hojd + 0.7)
 /** Går siktlinjen genom en buske eller en trädstam? Här räknas buskarnas riktiga höjd, med snön på: framför ett fönster ser man ofta över dem. */
 export function vaxtSkymmer(x: number, y: number, z: number, x1: number, y1: number, z1: number) {
   const dx = x1 - x, dz = z1 - z, l2 = dx * dx + dz * dz || 1, nara = (px: number, pz: number, r: number, topp: number) => {
