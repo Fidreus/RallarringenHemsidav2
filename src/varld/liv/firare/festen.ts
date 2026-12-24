@@ -65,7 +65,7 @@ export const RING = { x: FEST.x + 0.2, z: FEST.z + 0.5 } as const
 export const BORD = { x: FEST.x + 2.75, z: FEST.z - 1.35, yaw: -0.9 } as const
 export const ELD = { x: FEST.x - 2.9, z: FEST.z + 0.35 } as const
 /** Innanför staketet i gokartens fria körning, som går närmare gräset än banan i ett lopp. */
-export const MARSCHALLER: readonly (readonly [number, number])[] = [[2.1, 1.4], [0.2, 4.2], [-1.9, 4.3], [-2.95, -2.4], [-0.9, -5.3], [3.6, -3.9]].map(([x, z]) => [FEST.x + x, FEST.z + z] as const)
+export const MARSCHALLER: readonly (readonly [number, number])[] = [[2.3, 1.9], [0.2, 4.2], [-1.9, 4.3], [-2.95, -2.4], [-0.9, -5.3], [3.6, -3.9]].map(([x, z]) => [FEST.x + x, FEST.z + z] as const)
 /** Där han som tänder plockar upp lådan. */
 const LAGRET = { x: BORD.x - 0.72, z: BORD.z - 0.62 }
 /** Vägen till avfyrningen: runt renarna, granen och borden vid björken. Provet mäter den mot fältet i vagar.ts. */

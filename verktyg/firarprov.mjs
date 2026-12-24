@@ -40,7 +40,7 @@ const falt = skapaFalt('jul'), namn = Object.keys(GEST).filter((k) => k !== 'ant
 /** Kör en kväll. `se(fest, tabla, s)` efter varje steg. */
 function kor(start, sek, antal, dt, se = () => {}, fore = () => {}) {
   let nu = cet(start)
-  const T = new Tabla(5, () => nu), F = new Fest(antal, T), har = new Set(), handelser = new Set(), forra = F.folk.map((p) => ({ x: p.x, z: p.z, yaw: p.yaw })), m = { nara: 99, vagg: 99, varandra: 99, borta: 0, tartor: 0, fontaner: 0, skalar: 0, bloss: 0, senast: '', tandare: new Set() }, tanda = new Set()
+  const T = new Tabla(5, () => nu), F = new Fest(antal, T), har = new Set(), handelser = new Set(), forra = F.folk.map((p) => ({ x: p.x, z: p.z, yaw: p.yaw })), m = { nara: 99, vagg: 99, varandra: 99, borta: 0, tartor: 0, fontaner: 0, skalar: 0, bloss: 0, senast: '', tandare: new Set(), ljus: 9 }, tanda = new Set()
   fore(F, T)
   for (let s = 0; s < sek; s += dt) {
     nu += dt * 1000; T.stega(dt); F.stega(dt)
@@ -55,6 +55,7 @@ function kor(start, sek, antal, dt, se = () => {}, fore = () => {}) {
       if (!ute) { m.borta = Math.max(m.borta, bort); if (bort > 0.5) felet('lämnar sin plats', `${p.nr} ${bort.toFixed(2)} m ${tid}`) }
       const fri = falt.fritt(p.x, p.z); m.vagg = Math.min(m.vagg, fri); if (fri < 0.4) felet('går genom något', `${p.nr} ${fri.toFixed(2)} m vid ${p.x.toFixed(1)},${p.z.toFixed(1)} ${tid}`)
       for (const q of [BORD, ELD]) { const e = Math.hypot(p.x - q.x, p.z - q.z); if (e < 0.6) felet('i bordet eller elden', `${p.nr} ${e.toFixed(2)} m ${tid}`) }
+      for (const [x, z] of MARSCHALLER) { const e = Math.hypot(p.x - x, p.z - z); m.ljus = Math.min(m.ljus, e); if (e < 0.35) felet('trampar på en marschall', `${p.nr} ${e.toFixed(2)} m ${tid}`) }
       for (const o of F.folk) if (o.nr > p.nr) { const e = Math.hypot(o.x - p.x, o.z - p.z); m.varandra = Math.min(m.varandra, e); if (e < 0.38) felet('i varandra', `${p.nr} och ${o.nr} ${e.toFixed(2)} m ${tid}`) }
       for (const l of F.lador) if (l.tand >= 0 && F.tid >= l.fran && F.tid < l.till) { const e = Math.hypot(p.x - l.x, p.z - l.z); m.nara = Math.min(m.nara, e); if (e < SAKERT) felet('för nära en låda som skjuter', `${p.nr} ${e.toFixed(1)} m ${tid}`) }
       p.g.forEach((w, i) => { if (w > 0.5) har.add(namn[i]); if (!(w >= 0 && w <= 1)) felet('gest utanför 0 till 1', `${namn[i]} ${w}`) })
@@ -72,7 +73,7 @@ function kor(start, sek, antal, dt, se = () => {}, fore = () => {}) {
   return { F, T, har, handelser, m }
 }
 for (const niva of NIVA ? [NIVA] : ['lag', 'mellan', 'hog']) {
-  const n = ANTAL[niva], rad = (k) => `${k.m.tartor} tårtor, ${k.m.fontaner} fontäner, ${k.m.skalar} skålar, tomtebloss ${(k.m.bloss / SEK).toFixed(1)} i snitt. Som minst ${k.m.varandra.toFixed(2)} m mellan två, ${k.m.vagg.toFixed(2)} m till ett hinder, ${k.m.nara.toFixed(1)} m till en låda som skjuter`
+  const n = ANTAL[niva], rad = (k) => `${k.m.tartor} tårtor, ${k.m.fontaner} fontäner, ${k.m.skalar} skålar, tomtebloss ${(k.m.bloss / SEK).toFixed(1)} i snitt. Som minst ${k.m.varandra.toFixed(2)} m mellan två, ${k.m.vagg.toFixed(2)} m till ett hinder, ${k.m.ljus.toFixed(2)} m till en marschall, ${k.m.nara.toFixed(1)} m till en låda som skjuter`
   // En vanlig timme
   const v = kor('2026-12-30T19:00:00', SEK, n, 1 / TAKT)
   console.log(`${niva}, vanlig kväll: ${rad(v)}`)

@@ -61,7 +61,7 @@ export class Gester implements Tillagg {
       P[I.fot + 2] += 0.1 * b; P[I.fot + FOT + 2] -= 0.16 * b; P[I.fot + FOT + 4] += 0.62 * b; P[I.fot + FOT + 6] -= 0.6 * b; P[I.fot + 5] += 0.25 * b; P[I.fot + FOT + 5] += 0.3 * b
     }
     // Tittar man högt böjs hela överkroppen lite bakåt, inte bara nacken
-    const upp = max(0, p.blick[1] - 0.25); P[6] -= 0.2 * upp; P[1] -= 0.006 * upp
+    const upp = max(0, p.blick[1] - 0.25); P[6] -= 0.15 * upp; P[1] -= 0.005 * upp
     const klirr = this.fest.klirr * w[G.skal], klunk = w[G.dricka]
     P[6] += 0.15 * klirr - 0.05 * klunk; P[7] += 0.34 * klirr * hand; P[2] += 0.03 * klirr; P[9] -= 0.15 * klunk; P[I.axlar + this.glas] += 0.02 * klirr
     const kram = w[G.kram]
