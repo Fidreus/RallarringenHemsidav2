@@ -23,10 +23,16 @@ const DRIV = 0.035
 const RIKTNINGAR = 16
 /** En katt innanför ett fönster: avståndet, och så långt från riktningen ut från väggen kameran får stå, radianer. Står det en buske framför rutan tittar kameran brantare, över den. */
 const FRAMFOR = 0.85, FONSTER = [[3.6, 0.1], [4.2, 0.1], [3.6, 0.24], [3.6, 0.36]] as const
+/** På nyår sitter Vegas svart mot ett svart köksskåp: så långt åt sidan, radianer, syns han mot den ljusa väggen i stället. */
+export const VEGAS = -0.3
+/** På nyår har Johnny rast. Då är det han som visas och inte maskinen, framifrån och nära, utan den mörka gaveln han står vid. */
+const RAST = [7.5, 0.45] as const
 /** En nisse som tänder något: kameran backar så mycket och tittar så många meter högre. */
 const BUS = { bak: 0.75, upp: 1.1 }
 /** Så långt i förväg ser kameran att det blir trångt, sekunder. */
 const FORE = 0.45
+/** Runt ett hushörn går kameran så långt utanför väggen, meter, och så fort kommer den ut, sekunder. */
+const KNUFF = { luft: 0.5, tid: 0.24 }
 /** Den som tittar på himlen: så långt fram ligger punkten som OrbitControls vrider runt, och så litet och stort får utsnittet bli, grader. */
 const FRAM = 6, ZOOM = [28, 80] as const
 
@@ -43,12 +49,13 @@ export class Foljare {
   #vand = new Quaternion()
   #vant = false
   /** Så långt kameran just nu är knuffad ut från en vägg. */
-  #knuff = { x: 0, z: 0 }
+  #knuff = { x: 0, z: 0, vx: 0, vz: 0 }
   /** Avståndet som besökaren valt. Kameran kan stå närmare när något är i vägen. */
   #avstand: number
   /** Så stor del av det avståndet som är fritt, gånger det som kameran har backat för en nisse som busar. */
   #fritt = 1
   #frittfart = 0
+  #rast: boolean
   #vrid = 0
   #vridnu = 0
   #letat = 0
@@ -65,6 +72,7 @@ export class Foljare {
   #blick: Busblick | null = null
 
   constructor(public vem: Foljbar, private k: PerspectiveCamera, private s: OrbitControls, private gang: Gang, private lage: Lage, private nyar = false, stilla = false) {
+    this.#rast = this.#harRast
     this.#avstand = AVSTAND[vem.id][0]
     s.enablePan = false
     s.maxDistance = vem.id === 'tomte' ? 90 : 45
@@ -80,6 +88,7 @@ export class Foljare {
     this.#punkt(this.#mot)
   }
 
+  get #harRast() { return this.nyar && this.vem.id === 'lastare' && this.vem.hojd < 2.5 }
   #punkt = (ut: Vector3) => { const p = this.#blick?.punkt ?? this.vem.plats; return ut.set(p.x, p.y + (this.#utat === null ? this.vem.hojd * 0.12 : 0) + BUS.upp * this.#bus, p.z) }
   /** Nissens bus: kameran följer platsen där det tänds, och blicken det som far iväg. Den som själv drar i bilden får ha blicken i fred. */
   #busa(dt: number, mot: Vector3, far = this.#orord > 1.5) {
@@ -103,9 +112,9 @@ export class Foljare {
       return { fran: this.#himmel.fran.clone(), mot: this.#himmel.mot(FRAM, new Vector3()) }
     }
     this.#utat = this.vem.utat?.() ?? null
-    const m = this.#punkt(this.#mot), ut = this.#utat, [r, over] = ut === null ? AVSTAND[this.vem.id] : (FONSTER.find(([l, o]) => this.#frihet(ut, l, o) > 0.95) ?? FONSTER[0]), { x, z, yaw } = this.vem.plats
+    const m = this.#punkt(this.#mot), ut = this.#utat, [r, over] = ut === null ? (this.#rast ? RAST : AVSTAND[this.vem.id]) : (FONSTER.find(([l, o]) => this.#frihet(ut, l, o) > 0.95) ?? FONSTER[0]), { x, z, yaw } = this.vem.plats, avf = Math.atan2(AVFYRNING.x - x, AVFYRNING.z - z)
     // Grannarna på gräset ses från söder, med avfyrningen och himlen bakom dem och utan någon stam framför
-    const bak = this.#utat ?? (this.vem.id === 'firare' ? Math.atan2(x - AVFYRNING.x, z - AVFYRNING.z) + 0.22 : (this.#mittemot ?? yaw + Math.PI - 0.7))
+    const bak = ut !== null ? ut + (this.nyar && this.vem.id === 'vegas' ? VEGAS : 0) : this.#rast ? avf : this.vem.id === 'firare' ? avf + Math.PI + 0.22 : (this.#mittemot ?? yaw + Math.PI - 0.7)
     this.#avstand = r
     this.#fritt = 1
     this.#sag = this.gang.redo
@@ -158,6 +167,8 @@ export class Foljare {
     if (dt > 0) s.update()
     this.#sf.setFromVector3(this.#tmp.subVectors(k.position, t))
     this.#avstand = this.#sf.radius
+    // Kör Johnny i väg efter rasten behövs avståndet till hela maskinen igen
+    if (this.#rast && !this.#harRast) { this.#avstand += (AVSTAND.lastare[0] - this.#avstand) * (1 - Math.exp(-dt * 1.2)); this.#rast = this.#avstand < AVSTAND.lastare[0] - 0.2 }
     this.#orord = drar ? 0 : this.#orord + dt
     const over = Math.PI / 2 - this.#sf.phi, bak = 1 + BUS.bak * this.#bus
     this.#letat -= dt
@@ -188,15 +199,17 @@ export class Foljare {
     k.position.setFromSpherical(this.#sf).add(t)
     // Springer den runt ett hörn hinner kameran inte alltid dra sig in: då går den utanför väggen i stället för genom den
     if (this.#blick) {
-      const p = this.gang.utanfor(k.position.x, k.position.z, 0.25, this.#prov), v = 1 - Math.exp(-dt * 16)
-      this.#knuff.x += (p.x - this.#knuff.x) * v; this.#knuff.z += (p.z - this.#knuff.z) * v
+      const p = this.gang.utanfor(k.position.x, k.position.z, KNUFF.luft, this.#prov), w = 2 / KNUFF.tid, e = Math.exp(-w * dt), n = this.#knuff
+      for (const a of ['x', 'z'] as const) { const v = `v${a}` as const, g = n[a] - p[a], h = (n[v] + w * g) * dt; n[a] = p[a] + (g + h) * e; n[v] = (n[v] - w * h) * e }
       k.position.x += this.#knuff.x; k.position.z += this.#knuff.z
+      const q = this.gang.utanfor(k.position.x, k.position.z, 0.06, this.#prov) // hann den inte ut
+      n.x += q.x; n.z += q.z; k.position.x += q.x; k.position.z += q.z
     }
     this.#ovan(k.position)
     const b = this.#blick
     k.lookAt(b && (b.upp || b.vikt) ? lyftBlick(k.position, this.#tmp.copy(t).add(b.ut), MathUtils.radToDeg(b.upp)) : t)
     // Tätt intill en nisse blir varje steg en stor vridning: blicken följer med en aning efter
-    if (b) { this.#vand.slerp(k.quaternion, this.#vant ? 1 - Math.exp(-dt * (drar ? 60 : 12)) : 1); k.quaternion.copy(this.#vand); this.#vant = true }
+    if (b) { this.#vand.slerp(k.quaternion, this.#vant ? 1 - Math.exp(-dt * (drar ? 60 : 9)) : 1); k.quaternion.copy(this.#vand); this.#vant = true }
   }
   get #busar() { return this.vem.id === 'nisse' && this.nyar && !!this.vem.upptagen?.() && !this.vem.vidFonster?.() }
 

@@ -29,7 +29,7 @@ export const UTSIKTER: readonly Utsikt[] = [
  */
 const TOLV = {
   bred: { nara: { fran: [-16, 2.2, 8.2] as P3, yaw: 206, under: 0.18, fov: 60 }, bort: { fran: [-14.4, 2.5, 7] as P3, yaw: 213, under: 0.16, fov: 84 } },
-  hog: { nara: { fran: [-16, 2.2, 8.2] as P3, yaw: 229, under: 0.18, fov: 82 }, bort: { fran: [-14.4, 2.5, 7] as P3, yaw: 226, under: 0.15, fov: 94 } },
+  hog: { nara: { fran: [-16, 2.2, 8.2] as P3, yaw: 223, under: 0.18, fov: 82 }, bort: { fran: [-14.4, 2.5, 7] as P3, yaw: 226, under: 0.15, fov: 94 } },
   /** Sekunder från tolvslaget när den börjar backa, och hur länge. */
   fran: -2.5, sek: 12
 }
@@ -146,6 +146,8 @@ export class Himmelsblick {
 export const LYFT = { hela: 9, langs: 6, taken: 9, granen: 4 } as const
 /** Åkturen över hela gatan är det första man ser på nyår. Då börjar den en bit in på slingan (del av varvet), närmare husen men utanför det som smäller, och ser några grader bredare. */
 export const NYSTART = { hela: 0.06, langs: 0, taken: 0, granen: 0 } as const, NYFOV = { hela: 5, langs: 0, taken: 0, granen: 0 } as const
+/** Under åkturerna är det också raketer i bilden, men inte lika tätt. */
+export const TURLUGN = 2.4
 /** Lyfter blicken så många grader, med kameran kvar där den står. */
 export function lyftBlick(fran: Vector3, mot: Vector3, grader: number) {
   if (!grader) return mot

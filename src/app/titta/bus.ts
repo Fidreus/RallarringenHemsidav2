@@ -75,16 +75,18 @@ export class Busblick {
   stega(dt: number, f: Foljbar, k: P, lut: number, fov: number, far = true) {
     const nytt = f.buset?.() ?? null
     // Ett nytt bus får vänta tills blicken har släppt det förra
-    if (nytt !== this.bus && this.vikt < 0.02 && Math.abs(this.upp) < 0.02) { this.bus = nytt; this.#dar = false }
+    if (nytt !== this.bus && this.vikt < 0.003 && Math.abs(this.upp) < 0.02) { this.bus = nytt; this.#dar = false; this.vikt = this.#fart = 0 }
     const b = this.bus, vill = this.#vill(f), iVag = !!b && f.buset?.() === b && (b.fas === 'flyger' || (b.fas === 'jubel' && b.t < KVAR))
-    ;[this.vikt, this.#fart] = mjukt(this.vikt, vill, this.#fart, 0.9, dt)
+    // Är det långt mellan nissen och platsen (en kompis kan ha hunnit före) får det ta tid att flytta sig dit
+    const langt = b ? Math.max(0, Math.hypot(f.plats.x - b.x, f.plats.z - b.z) - 5) : 0
+    ;[this.vikt, this.#fart] = mjukt(this.vikt, vill, this.#fart, 0.9 + 0.18 * Math.min(8, langt), dt)
     // Upp efter raketen. Den är snabbare än blicken i början, men de är uppe samtidigt
     const upp = iVag && far && !this.stilla && farUpp(b) ? MathUtils.clamp(Math.atan2(b.syn.y - k.y, Math.hypot(b.syn.x - k.x, b.syn.z - k.z)) - fov * OVANFOR, lut, HOGST) - lut : 0
     ;[this.upp, this.#uppfart] = mjukt(this.upp, upp, this.#uppfart, upp ? Math.min(0.6, 0.62 * fov) : 0.9, dt) // snabbare när utsnittet är snävt
     // Åt sidan efter den som har vält
     const d = this.#dit.set(0, 0, 0)
-    if (b && b.sort === 'sned' && !b.rak && this.vikt > 0.5 && (iVag || (b.fas === 'jubel' && b.t < PLATS))) { d.set(b.syn.x - b.x, MathUtils.clamp(b.syn.y - hojd(b.x, b.z) - 0.5, -2, 2), b.syn.z - b.z); d.multiplyScalar(0.75 * Math.min(1, UT / (d.length() || 1))) }
-    for (const a of ['x', 'y', 'z'] as const) [this.ut[a], this.#far[a]] = mjukt(this.ut[a], d[a], this.#far[a], 0.6, dt)
+    if (far && b && b.sort === 'sned' && !b.rak && this.vikt > 0.5 && (iVag || (b.fas === 'jubel' && b.t < PLATS))) { d.set(b.syn.x - b.x, MathUtils.clamp(b.syn.y - hojd(b.x, b.z) - 0.5, -2, 2), b.syn.z - b.z); d.multiplyScalar(0.75 * Math.min(1, UT / (d.length() || 1))) }
+    for (const a of ['x', 'y', 'z'] as const) [this.ut[a], this.#far[a]] = mjukt(this.ut[a], d[a], this.#far[a], d.lengthSq() ? 0.6 : 1.3, dt) // lugnt tillbaka
     this.#punkten(f)
   }
 }

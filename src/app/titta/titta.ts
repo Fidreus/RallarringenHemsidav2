@@ -4,12 +4,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { hojd } from '../../varld/gata/hojd'
 import type { Foljbar } from '../../varld/liv/typer'
 import type { Lage } from '../../varld/typer'
+import { tittarUpp } from '../../varld/nyar/himlen'
 import { tabla } from '../../varld/nyar/tabla'
 import type { Upplevelse, Varld } from '../../varld/varld'
 import { GAFOV, Gang, narmasteGata, traffa } from './ga'
 import { begransaKamera, begransaMal, underTak } from './hinder'
 import { Foljare } from './folj'
-import { LYFT, lyftBlick, MINUT, NYFOV, NYSTART } from './himmel'
+import { LYFT, lyftBlick, MINUT, NYFOV, NYSTART, TURLUGN } from './himmel'
 import { husvy } from './hus'
 import { Smyg } from './smyg'
 import { tur } from './tur'
@@ -293,6 +294,7 @@ export class Titta implements Upplevelse {
       const alla = this.#smyg && this.#v.liv?.foljbara
       if (this.#smyg && alla) this.#smyga(this.#smyg, alla, dt)
       else if (!this.#lugn.matches) { this.#tur.stega(dt, k.position, s.target); lyftBlick(k.position, s.target, LYFT[this.#tur.id] * mjukBadaVagar(this.#upp)) }
+      if (this.#v.nyar && !this.#smyg) tittarUpp(k.position.x, k.position.z, Math.atan2(s.target.x - k.position.x, s.target.z - k.position.z), Math.atan(Math.tan(MathUtils.degToRad(k.fov / 2)) * k.aspect), TURLUGN)
       k.lookAt(s.target)
       return
     }

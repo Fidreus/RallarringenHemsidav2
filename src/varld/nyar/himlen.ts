@@ -8,9 +8,9 @@ import { AVFYRNING } from './platser'
 import { tabla, type Tabla } from './tabla'
 import type { Igang, Slag } from './typer'
 
-/** Den som just nu tittar på himlen, åt vilket håll, och hur långt åt sidorna bilden når, radianer. Kameran skriver varje bild, och efter `kvar` sekunder utan att den hörts av tittar ingen längre. */
-export const utkik = { kvar: 0, x: 0, z: 0, yaw: 0, halv: 0.8 }
-export function tittarUpp(x: number, z: number, yaw: number, halv: number) { utkik.kvar = 0.5; utkik.x = x; utkik.z = z; utkik.yaw = yaw; utkik.halv = halv }
+/** Den som just nu tittar på himlen, åt vilket håll, och hur långt åt sidorna bilden når, radianer. Kameran skriver varje bild, och efter `kvar` sekunder utan att den hörts av tittar ingen längre. `lugnt` = så många gånger längre får det vara tomt, för den som mest tittar på gatan. */
+export const utkik = { kvar: 0, x: 0, z: 0, yaw: 0, halv: 0.8, lugnt: 1 }
+export function tittarUpp(x: number, z: number, yaw: number, halv: number, lugnt = 1) { utkik.kvar = 0.5; utkik.lugnt = lugnt; utkik.x = x; utkik.z = z; utkik.yaw = yaw; utkik.halv = halv }
 
 /** Hit tittar man när ingenting är på gång: över gräset i mitten. */
 const HEM: { x: number; y: number; z: number } = { x: AVFYRNING.x, y: 52, z: AVFYRNING.z }
@@ -27,7 +27,7 @@ const TOMT = [1, 3] as const
 
 export function skapaHimlen(pa: () => boolean, t: Tabla = tabla): Foljbar & { uppdatera(dt: number): void } {
   const plats = { ...HEM, yaw: 0 }, mal = { ...HEM }, dit = { ...HEM }, fart = { x: 0, y: 0, z: 0 }, r = slump(2359)
-  let aktiv = 0, tyst = 0, tomt = 0, vantar = 3, iLuften = false, iBild = 0
+  let aktiv = 0, tyst = 0, tomt = 0, /* den första kommer direkt, så att man möts av den */ vantar = 0, iLuften = false, iBild = 0
   /** Hur mycket ett skott drar blicken till sig: lite redan när det går iväg, mest när det smäller, och sedan ner mot noll medan det slocknar. */
   const dragning = (q: Igang) => {
     if (!q.nr || MARK.has(q.slag)) return 0
@@ -72,7 +72,7 @@ export function skapaHimlen(pa: () => boolean, t: Tabla = tabla): Foljbar & { up
   /** Grannkvarteren åt det håll där någon tittar skjuter upp något, om det varit tomt för länge. */
   const bjud = (dt: number) => {
     tomt = iBild > 0.3 ? 0 : tomt + dt
-    if (tomt < vantar || t.mangd <= 0 || t.skede === 'nedrakning' || t.skede === 'tolvslag') return
+    if (tomt < vantar * utkik.lugnt || t.mangd <= 0 || t.skede === 'nedrakning' || t.skede === 'tolvslag') return
     tomt = 0; vantar = TOMT[0] + r() * (TOMT[1] - TOMT[0])
     const ut = Math.min(0.45, utkik.halv * 0.6), v = utkik.yaw + (r() * 2 - 1) * ut, n = r() < 0.4 ? 1 : 2 + Math.floor(r() * 3), slag = (['pion', 'krysantemum', 'palm', 'ring', 'knaster', 'vide', 'krysantemum'] as const)[Math.floor(r() * 7)]
     let d = 85 + r() * 75
