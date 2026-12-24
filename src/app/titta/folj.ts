@@ -3,15 +3,16 @@
  * Kommer ett hus eller en häck emellan går den runt till en fri sida, eller närmare om det inte finns någon.
  * Fyrverkerierna på nyår följs från marken: kameran står still, och besökaren vrider blicken i stället för att åka runt.
  */
-import { MathUtils, Spherical, Vector3, type PerspectiveCamera } from 'three/webgpu'
+import { MathUtils, Quaternion, Spherical, Vector3, type PerspectiveCamera } from 'three/webgpu'
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { hojd } from '../../varld/gata/hojd'
 import type { Foljbar } from '../../varld/liv/typer'
 import { AVFYRNING } from '../../varld/nyar/platser'
 import type { Lage } from '../../varld/typer'
+import { Busblick } from './bus'
 import type { Gang } from './ga'
-import { iBuske, underTak, vaxtSkymmer } from './hinder'
-import { Himmelsblick } from './himmel'
+import { iBuske, iKrona, underTak, vaxtSkymmer } from './hinder'
+import { Himmelsblick, lyftBlick } from './himmel'
 
 /** Avstånd i meter och vinkel över marken i radianer när man börjar följa. */
 const AVSTAND: Record<Foljbar['id'], [avstand: number, over: number]> = {
@@ -22,8 +23,16 @@ const DRIV = 0.035
 const RIKTNINGAR = 16
 /** En katt innanför ett fönster: avståndet, och så långt från riktningen ut från väggen kameran får stå, radianer. Står det en buske framför rutan tittar kameran brantare, över den. */
 const FRAMFOR = 0.85, FONSTER = [[3.6, 0.1], [4.2, 0.1], [3.6, 0.24], [3.6, 0.36]] as const
+/** På nyår sitter Vegas svart framför den svarta ugnen i köket: så långt åt sidan, radianer, syns han mot den ljusa dörren i stället. */
+export const VEGAS = 0.24
+/** På nyår har Johnny rast. Då är det han som visas och inte maskinen, framifrån och nära, utan den mörka gaveln han står vid. */
+const RAST = [7.5, 0.45] as const
 /** En nisse som tänder något: kameran backar så mycket och tittar så många meter högre. */
-const BUS = { bak: 0.9, upp: 2.4 }
+const BUS = { bak: 0.75, upp: 1.1 }
+/** Så långt i förväg ser kameran att det blir trångt, sekunder. */
+const FORE = 0.45
+/** Runt ett hushörn går kameran så långt utanför väggen, meter, och så fort kommer den ut, sekunder. */
+const KNUFF = { luft: 0.5, tid: 0.24 }
 /** Den som tittar på himlen: så långt fram ligger punkten som OrbitControls vrider runt, och så litet och stort får utsnittet bli, grader. */
 const FRAM = 6, ZOOM = [28, 80] as const
 
@@ -34,11 +43,21 @@ export class Foljare {
   #nu = new Vector3()
   #sf = new Spherical()
   #tmp = new Vector3()
+  /** Så långt den som följs hinner på FORE sekunder. */
+  #fram = new Vector3()
+  /** Blicken förra bilden, och om den är satt. */
+  #vand = new Quaternion()
+  #vant = false
+  /** Så långt kameran just nu är knuffad ut från en vägg. */
+  #knuff = { x: 0, z: 0, vx: 0, vz: 0 }
   /** Avståndet som besökaren valt. Kameran kan stå närmare när något är i vägen. */
   #avstand: number
   /** Så stor del av det avståndet som är fritt, gånger det som kameran har backat för en nisse som busar. */
   #fritt = 1
+  #frittfart = 0
+  #rast: boolean
   #vrid = 0
+  #vridnu = 0
   #letat = 0
   #orord = 9
   /** Dit kameran ska från den som följs, om väggarna kom först när åkningen börjat. */
@@ -49,8 +68,11 @@ export class Foljare {
   #sidor = [0, 0]
   #bus = 0
   #himmel: Himmelsblick | null = null
+  /** Nissarna på nyår: blicken på det de busar med. */
+  #blick: Busblick | null = null
 
   constructor(public vem: Foljbar, private k: PerspectiveCamera, private s: OrbitControls, private gang: Gang, private lage: Lage, private nyar = false, stilla = false) {
+    this.#rast = this.#harRast
     this.#avstand = AVSTAND[vem.id][0]
     s.enablePan = false
     s.maxDistance = vem.id === 'tomte' ? 90 : 45
@@ -61,11 +83,23 @@ export class Foljare {
       s.maxPolarAngle = Math.PI / 2 + 1.15
       s.rotateSpeed = -0.24 // himlen man tar tag i följer med fingret, som när man går på gatan
     }
+    if (vem.id === 'nisse' && nyar) { this.#blick = new Busblick(); this.#blick.stilla = stilla; this.#blick.borja(vem, this.#busar) }
     void gang.laddaVaggar(lage)
     this.#punkt(this.#mot)
   }
 
-  #punkt = (ut: Vector3) => ut.set(this.vem.plats.x, this.vem.plats.y + (this.#utat === null ? this.vem.hojd * 0.12 : 0) + BUS.upp * this.#bus, this.vem.plats.z)
+  get #harRast() { return this.nyar && this.vem.id === 'lastare' && this.vem.hojd < 2.5 }
+  #punkt = (ut: Vector3) => { const p = this.#blick?.punkt ?? this.vem.plats; return ut.set(p.x, p.y + (this.#utat === null ? this.vem.hojd * 0.12 : 0) + BUS.upp * this.#bus, p.z) }
+  /** Nissens bus: kameran följer platsen där det tänds, och blicken det som far iväg. Den som själv drar i bilden får ha blicken i fred. */
+  #busa(dt: number, mot: Vector3, far = this.#orord > 1.5) {
+    const b = this.#blick, k = this.k, l = Math.hypot(mot.x - k.position.x, mot.z - k.position.z)
+    b?.stega(dt, this.vem, k.position, Math.atan2(mot.y - k.position.y, l), MathUtils.degToRad(k.fov), far)
+  }
+  /** Hållet där man ser både den som tänder och dit den springer och gömmer sig: med ryggen från gömstället. null när ingen busar. */
+  get #mittemot() {
+    const b = this.#blick, q = b?.bus && b.vikt > 0.5 ? b.bus.undan.get(b.bus.vem) : null
+    return b?.bus && q ? Math.atan2(b.bus.x - q.x, b.bus.z - q.z) : null
+  }
   /** Lodrät bildvinkel när kameran landar. */
   get fov() { return this.#himmel?.fov ?? (this.k.aspect < 0.85 ? 58 : 42) + (this.vem.id === 'firare' ? 8 : 0) }
   /** Gick katten in, eller ut igen, sedan kameran ställde sig? Då ska den flytta sig mjukt till rätt sida av rutan. */
@@ -78,9 +112,9 @@ export class Foljare {
       return { fran: this.#himmel.fran.clone(), mot: this.#himmel.mot(FRAM, new Vector3()) }
     }
     this.#utat = this.vem.utat?.() ?? null
-    const m = this.#punkt(this.#mot), ut = this.#utat, [r, over] = ut === null ? AVSTAND[this.vem.id] : (FONSTER.find(([l, o]) => this.#frihet(ut, l, o) > 0.95) ?? FONSTER[0]), { x, z, yaw } = this.vem.plats
+    const m = this.#punkt(this.#mot), ut = this.#utat, [r, over] = ut === null ? (this.#rast ? RAST : AVSTAND[this.vem.id]) : (FONSTER.find(([l, o]) => this.#frihet(ut, l, o) > 0.95) ?? FONSTER[0]), { x, z, yaw } = this.vem.plats, avf = Math.atan2(AVFYRNING.x - x, AVFYRNING.z - z)
     // Grannarna på gräset ses från söder, med avfyrningen och himlen bakom dem och utan någon stam framför
-    const bak = this.#utat ?? (this.vem.id === 'firare' ? Math.atan2(x - AVFYRNING.x, z - AVFYRNING.z) + 0.22 : yaw + Math.PI - 0.7)
+    const bak = ut !== null ? ut + (this.nyar && this.vem.id === 'vegas' ? VEGAS : 0) : this.#rast ? avf : this.vem.id === 'firare' ? avf + Math.PI + 0.22 : (this.#mittemot ?? yaw + Math.PI - 0.7)
     this.#avstand = r
     this.#fritt = 1
     this.#sag = this.gang.redo
@@ -97,6 +131,7 @@ export class Foljare {
       this.#himmel.mot(FRAM, mot)
       return
     }
+    this.#busa(dt, mot, false) // blicken lyfts först när kameran är framme
     if (!this.#sag && this.gang.redo) { const p = this.start(); this.#om = p.fran.sub(p.mot) }
     this.#punkt(this.#nu)
     fran.add(this.#tmp.subVectors(this.#nu, mot))
@@ -110,14 +145,17 @@ export class Foljare {
   stega(dt: number, zoom: number, drar: boolean) {
     if (this.#himmel) return this.#upp(this.#himmel, dt, zoom, drar)
     const { k, s } = this, t = s.target
+    k.position.x -= this.#knuff.x; k.position.z -= this.#knuff.z
     // En nisse på väg att tända något syns lite längre ifrån, och det som far i väg får plats ovanför
     const bus = this.#busar ? 1 : 0
     if (bus || this.#bus) this.#bus += (bus - this.#bus) * (1 - Math.exp(-dt * 1.5))
+    this.#busa(dt, t)
     this.#punkt(this.#nu)
     // Höjden följer mjukt, så att kameran inte studsar med sprången
     const flytt = this.#tmp.subVectors(this.#nu, this.#mot)
     flytt.y *= 1 - Math.exp(-dt * 5)
     this.#mot.add(flytt)
+    if (this.#blick && dt > 0) this.#fram.lerp(this.#ute.copy(flytt).multiplyScalar(FORE / dt), 1 - Math.exp(-dt * 8))
     t.add(flytt); k.position.add(flytt)
     // Målet dras in mot den som följs, om åkningen landade en bit bredvid
     const fel = this.#tmp.subVectors(this.#mot, t).multiplyScalar(1 - Math.exp(-dt * 6))
@@ -129,21 +167,49 @@ export class Foljare {
     if (dt > 0) s.update()
     this.#sf.setFromVector3(this.#tmp.subVectors(k.position, t))
     this.#avstand = this.#sf.radius
+    // Kör Johnny i väg efter rasten behövs avståndet till hela maskinen igen
+    if (this.#rast && !this.#harRast) { this.#avstand += (AVSTAND.lastare[0] - this.#avstand) * (1 - Math.exp(-dt * 1.2)); this.#rast = this.#avstand < AVSTAND.lastare[0] - 0.2 }
     this.#orord = drar ? 0 : this.#orord + dt
     const over = Math.PI / 2 - this.#sf.phi, bak = 1 + BUS.bak * this.#bus
     this.#letat -= dt
     if (this.#letat <= 0) {
       this.#letat = 0.3
-      const b = this.#basta(this.#sf.theta, this.#avstand, over), d = varv(b - this.#sf.theta)
-      this.#vrid = Math.abs(d) > 0.05 && this.#orord > 1.5 ? MathUtils.clamp(d * 0.9, -0.8, 0.8) : this.#orord > 6 && this.#utat === null ? DRIV : 0
+      const MEST = this.#blick ? 1.5 : 0.8, b = this.#basta(this.#sf.theta, this.#avstand, over), d = varv(b - this.#sf.theta)
+      this.#vrid = Math.abs(d) > 0.05 && this.#orord > 1.5 ? MathUtils.clamp(d * (this.#blick ? 1.6 : 0.9), -MEST, MEST) : this.#orord > 6 && this.#utat === null ? DRIV : 0
+      const mitt = this.#orord > 4 ? this.#mittemot : null, e = mitt === null ? 0 : varv(mitt - this.#sf.theta)
+      if (Math.abs(e) > 0.8 && Math.abs(d) <= 0.05) this.#vrid = Math.sign(e) * Math.min(0.4, (Math.abs(e) - 0.7) * 0.5)
+      // Hänger nissen i ett fönsterbleck är det bara fritt ut från väggen: dit, runt den sida där det är friast
+      const ut = this.#blick && this.#orord > 1.5 && this.vem.vidFonster?.() ? varv(this.vem.plats.yaw + Math.PI - this.#sf.theta) : 0
+      if (Math.abs(ut) > 0.7) {
+        const trangt = (v: number) => [0.2, 0.4, 0.6, 0.8].reduce((s, u) => s - this.#frihet(this.#sf.theta + v * u, this.#avstand, over), Math.abs(v) * 0.12)
+        this.#vrid = Math.sign(trangt(ut) <= trangt(ut - Math.sign(ut) * 2 * Math.PI) ? ut : -ut) * MEST
+      }
     }
-    if (this.#vrid && !drar) this.#sf.theta += this.#vrid * dt
+    // En nisse springer tätt intill väggarna: då får kameran gå runt fortare, men den svänger mjukt in i det
+    this.#vridnu = this.#blick ? (drar ? 0 : this.#vridnu + (this.#vrid - this.#vridnu) * (1 - Math.exp(-dt * 7))) : this.#vrid
+    if (this.#vridnu && !drar) this.#sf.theta += this.#vridnu * dt
     if (this.#utat !== null) this.#sf.theta = this.#framfor(this.#sf.theta)
-    const vill = this.#frihet(this.#sf.theta, this.#avstand * bak, over) * bak
-    this.#fritt += (vill - this.#fritt) * (1 - Math.exp(-dt * (vill < this.#fritt ? 9 : 1.6)))
+    let vill = this.#frihet(this.#sf.theta, this.#avstand * bak, over) * bak
+    // Nissarna springer runt hörn och in bland träd: är det trångt dit kameran är på väg börjar den dra sig in i tid
+    if (this.#blick) { this.#mot.add(this.#fram); vill = Math.min(vill, this.#frihet(this.#sf.theta + this.#vridnu * FORE, this.#avstand * bak, over) * bak); this.#mot.sub(this.#fram) }
+    // Bakom en nisse som busar står kameran längre bort: då dras den in mjukare när något kommer emellan
+    if (this.#blick && dt > 0) { const tid = vill < this.#fritt ? 0.3 : 1.1, w = 2 / tid, e = Math.exp(-w * dt), g = this.#fritt - vill, h = (this.#frittfart + w * g) * dt; this.#fritt = vill + (g + h) * e; this.#frittfart = (this.#frittfart - w * h) * e }
+    else this.#fritt += (vill - this.#fritt) * (1 - Math.exp(-dt * (vill < this.#fritt ? 9 : 1.6)))
     this.#sf.radius = this.#avstand * this.#fritt
-    this.#ovan(k.position.setFromSpherical(this.#sf).add(t))
-    k.lookAt(t)
+    k.position.setFromSpherical(this.#sf).add(t)
+    // Springer den runt ett hörn hinner kameran inte alltid dra sig in: då går den utanför väggen i stället för genom den
+    if (this.#blick) {
+      const p = this.gang.utanfor(k.position.x, k.position.z, KNUFF.luft, this.#prov), w = 2 / KNUFF.tid, e = Math.exp(-w * dt), n = this.#knuff
+      for (const a of ['x', 'z'] as const) { const v = `v${a}` as const, g = n[a] - p[a], h = (n[v] + w * g) * dt; n[a] = p[a] + (g + h) * e; n[v] = (n[v] - w * h) * e }
+      k.position.x += this.#knuff.x; k.position.z += this.#knuff.z
+      const q = this.gang.utanfor(k.position.x, k.position.z, 0.06, this.#prov) // hann den inte ut
+      n.x += q.x; n.z += q.z; k.position.x += q.x; k.position.z += q.z
+    }
+    this.#ovan(k.position)
+    const b = this.#blick
+    k.lookAt(b && (b.upp || b.vikt) ? lyftBlick(k.position, this.#tmp.copy(t).add(b.ut), MathUtils.radToDeg(b.upp)) : t)
+    // Tätt intill en nisse blir varje steg en stor vridning: blicken följer med en aning efter
+    if (b) { this.#vand.slerp(k.quaternion, this.#vant ? 1 - Math.exp(-dt * (drar ? 60 : 9)) : 1); k.quaternion.copy(this.#vand); this.#vant = true }
   }
   get #busar() { return this.vem.id === 'nisse' && this.nyar && !!this.vem.upptagen?.() && !this.vem.vidFonster?.() }
 
@@ -189,7 +255,10 @@ export class Foljare {
       return Math.min(1, l / vag)
     }
     const l = this.gang.fri(m.x, m.y, m.z, m.x + Math.sin(v) * vag, m.y + Math.sin(over) * r, m.z + Math.cos(v) * vag)
-    return Math.max(0.2, l < 1 ? l - 0.25 / vag : 1)
+    let fri = Math.max(this.#blick ? Math.min(0.2, 0.45 / vag) : 0.2, l < 1 ? l - 0.25 / vag : 1)
+    // Nissarna busar gärna intill träd och husväggar
+    if (this.#blick) for (const p = this.#prov; fri > 0.25; fri -= 0.06) { p.set(m.x + Math.sin(v) * vag * fri, m.y + Math.sin(over) * r * fri, m.z + Math.cos(v) * vag * fri); if (!iKrona(p.x, p.y, p.z) && !underTak(p, 0.2)) break }
+    return fri
   }
   /** Den fria riktning som ligger närmast v. */
   #basta(v: number, r: number, over: number) {

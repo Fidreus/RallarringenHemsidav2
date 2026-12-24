@@ -4,12 +4,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { hojd } from '../../varld/gata/hojd'
 import type { Foljbar } from '../../varld/liv/typer'
 import type { Lage } from '../../varld/typer'
+import { tittarUpp } from '../../varld/nyar/himlen'
 import { tabla } from '../../varld/nyar/tabla'
 import type { Upplevelse, Varld } from '../../varld/varld'
 import { GAFOV, Gang, narmasteGata, traffa } from './ga'
 import { begransaKamera, begransaMal, underTak } from './hinder'
 import { Foljare } from './folj'
-import { LYFT, lyftBlick, MINUT } from './himmel'
+import { MINUT, NYFOV, NYSTART, turblick, TURLUGN } from './himmel'
 import { husvy } from './hus'
 import { Smyg } from './smyg'
 import { tur } from './tur'
@@ -43,9 +44,9 @@ const UPPAT = { annars: 0.2, nyar: 0.95 }, MOTHOJD = { annars: 7, nyar: 40 }
 /** Åkturens början, med rätt bildvinkel för skärmens form. */
 function pose(v: Vy, form: number, nyar: boolean): Pose {
   // Bredare än 16:9: samma lodräta vinkel. Smalare: behåll bredden så gott det går.
-  const hog = form < 0.85, fov = hog ? v.hog : v.fov, mall = hog ? 0.52 : 16 / 9, p: Pose = { fran: new Vector3(), mot: new Vector3(), fov: form >= mall ? fov : Math.min(hog ? 78 : 70, MathUtils.radToDeg(2 * Math.atan((Math.tan(MathUtils.degToRad(fov / 2)) * mall) / form))) }
-  tur(turFor(v.id)).till(0, p.fran, p.mot)
-  if (nyar) lyftBlick(p.fran, p.mot, LYFT[turFor(v.id)])
+  const id = turFor(v.id), hog = form < 0.85, fov = (hog ? v.hog : v.fov) + (nyar ? NYFOV[id] : 0), mall = hog ? 0.52 : 16 / 9, p: Pose = { fran: new Vector3(), mot: new Vector3(), fov: form >= mall ? fov : Math.min(hog ? 78 : 70, MathUtils.radToDeg(2 * Math.atan((Math.tan(MathUtils.degToRad(fov / 2)) * mall) / form))) }
+  tur(id).till(nyar ? NYSTART[id] : 0, p.fran, p.mot)
+  if (nyar) turblick(id, p.fran, p.mot)
   return p
 }
 
@@ -231,7 +232,7 @@ export class Titta implements Upplevelse {
   }
 
   /** Ställer åkturen u varv in på slingan. För verktygen. */
-  turTill(u: number, vy: VyId = 'hela') { this.#flykt = null; this.#vy = vy; this.#satt(pose(hittaVy(vy, this.#v.lage), this.#k.aspect, false)); this.#byt('tur'); this.#tur.till(u, this.#k.position, this.#styr.target); lyftBlick(this.#k.position, this.#styr.target, LYFT[this.#tur.id] * this.#upp); this.#k.lookAt(this.#styr.target) }
+  turTill(u: number, vy: VyId = 'hela') { this.#flykt = null; this.#vy = vy; this.#satt(pose(hittaVy(vy, this.#v.lage), this.#k.aspect, false)); this.#byt('tur'); this.#tur.till(u, this.#k.position, this.#styr.target); turblick(this.#tur.id, this.#k.position, this.#styr.target, this.#upp); this.#k.lookAt(this.#styr.target) }
   get laget() { return this.#laget }
 
   uppdatera(dt: number) {
@@ -292,7 +293,12 @@ export class Titta implements Upplevelse {
     if (this.#laget === 'tur') {
       const alla = this.#smyg && this.#v.liv?.foljbara
       if (this.#smyg && alla) this.#smyga(this.#smyg, alla, dt)
-      else if (!this.#lugn.matches) { this.#tur.stega(dt, k.position, s.target); lyftBlick(k.position, s.target, LYFT[this.#tur.id] * mjukBadaVagar(this.#upp)) }
+      else if (!this.#lugn.matches) { this.#tur.stega(dt, k.position, s.target); turblick(this.#tur.id, k.position, s.target, mjukBadaVagar(this.#upp)) }
+      if (this.#v.nyar && !this.#smyg) {
+        // Raketerna ska upp där den som åker tittar, och lågt nog för att smälla i bilden
+        const d = this.#tmp.subVectors(s.target, k.position), halv = MathUtils.degToRad(k.fov / 2)
+        tittarUpp(k.position.x, k.position.z, Math.atan2(d.x, d.z), Math.atan(Math.tan(halv) * k.aspect), TURLUGN, k.position.y, Math.asin(d.y / d.length()) + halv)
+      }
       k.lookAt(s.target)
       return
     }
@@ -330,7 +336,7 @@ export class Titta implements Upplevelse {
     if (l === 'tur') {
       const { id } = hittaVy(this.#vy, this.#v.lage)
       this.#tur = tur(turFor(id))
-      this.#tur.borja()
+      this.#tur.borja(this.#v.nyar ? NYSTART[this.#tur.id] : 0)
       this.#klipper = false
       this.#klippaus = 0
       if (id === 'livet') { this.#smyg = new Smyg(this.#gang); this.#smyg.stilla = this.#lugn.matches }
@@ -470,7 +476,7 @@ export class Titta implements Upplevelse {
     if (this.#hemat) { this.#smyg = null; this.#hemat = false; return }
     const p = this.#plats()
     this.#tur.nu(p.fran, p.mot)
-    lyftBlick(p.fran, p.mot, LYFT[this.#tur.id] * mjukBadaVagar(this.#upp))
+    turblick(this.#tur.id, p.fran, p.mot, mjukBadaVagar(this.#upp))
     if (this.#lugn.matches) { this.#smyg = null; return this.#flyg(p) }
     this.#hemat = true
     g.akTill(p.fran, p.mot, p.fov, this.#k)

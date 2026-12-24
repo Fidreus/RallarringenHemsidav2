@@ -122,7 +122,8 @@ export class Tur {
     fran.y += grundhojd(fran.x, fran.z)
     mot.y += grundhojd(mot.x, mot.z)
   }
-  borja() { this.#s = this.#tid = 0 }
+  /** Från början av slingan, eller `u` varv in på den. */
+  borja(u = 0) { this.#s = u * this.langd; this.#tid = 0 }
   /** Farten just nu, meter per sekund. */
   get fart() { const n = PROVPUNKTER, v = (((this.#s / this.langd) % 1) + 1) % 1 * n, i = Math.floor(v) % n, a = v - Math.floor(v); return this.#farter[i] * (1 - a) + this.#farter[(i + 1) % n] * a }
   /** Flyttar fram kameran. Den sätter sig långsamt i rörelse. */
