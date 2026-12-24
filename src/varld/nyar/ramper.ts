@@ -7,3 +7,5 @@ type P = readonly [number, number]
 export const TRADGARDAR: readonly P[] = [[-90, -12], [-88, 28], [-84, -46], [36, -10], [16, 30], [-30, 92], [-34, -114], [68, -40], [-60, -120], [62, -153], [-88, 53], [-16, 87]]
 /** Kvarteren runt om, 130 till 260 meter från grönytan. */
 export const RUNTOM: readonly P[] = [[-152, 30], [-168, -70], [-140, -160], [-50, -190], [20, -215], [110, -190], [165, -130], [160, -40], [130, 30], [95, 92], [60, 150], [-20, 172], [-92, 192], [-158, 142], [-196, 92], [195, 60], [-215, -10]]
+/** Långt bort, i andra delar av staden: små gnistor över skogen och taken, mest för den som ser ner över hela gatan. */
+export const LANGTBORT: readonly P[] = [[-420, 90], [-520, 330], [-260, 480], [40, 560], [330, 430], [-640, -140], [480, 160], [-380, -420], [160, -520]]

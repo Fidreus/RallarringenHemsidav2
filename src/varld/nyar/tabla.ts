@@ -3,11 +3,11 @@ import { hojd } from '../gata/hojd'
 import { slump } from '../slump'
 import { klocka, narmasteTolvslag, nyttAr } from './klocka'
 import { AVFYRNING } from './platser'
-import { RUNTOM, TRADGARDAR } from './ramper'
+import { LANGTBORT, RUNTOM, TRADGARDAR } from './ramper'
 import type { Fran, Igang, Skede, Skott, Slag, Small, V3 } from './typer'
 
 /** Så många skott kan vara igång samtidigt. Den som ritar kan sänka det (tabla.tak). */
-export const FLEST = 36
+export const FLEST = 40
 /** Sekunder av nedräkning före en repris, och hur långt det stora fyrverkeriet är. */
 export const REPRIS = 12, PROGRAM = 200
 const EFTER = 1800, ANDRUM = 10
@@ -151,9 +151,9 @@ export class Tabla {
       if (t > q.stig + q.langd + 0.3) q.nr = 0
     }
   }
-  /** Någon i närheten skjuter upp en raket, några i rad eller en liten tårta: ibland i en trädgård längs gatan, oftast i kvarteren runt om. */
+  /** Någon i närheten skjuter upp en raket, några i rad eller en liten tårta: ibland i en trädgård längs gatan, oftast i kvarteren runt om, någon gång långt bort i staden. */
   #runtom() {
-    const r = this.#r, hemma = r() < 0.42, [x, z] = (hemma ? TRADGARDAR : RUNTOM)[Math.floor(r() * (hemma ? TRADGARDAR : RUNTOM).length)], v = r()
+    const r = this.#r, d = r(), platser = d < 0.4 ? TRADGARDAR : d < 0.86 ? RUNTOM : LANGTBORT, [x, z] = platser[Math.floor(r() * platser.length)], v = r()
     if (v < 0.09) return void this.tarta(x, z, 8 + Math.floor(r() * 5), 'himlen')
     const n = v < 0.58 ? 1 : 2 + Math.floor(r() * 3), slag = VANLIGA[Math.floor(r() * VANLIGA.length)], samma = r() < 0.5, farg = FARGER[Math.floor(r() * FARGER.length)], guld = slag === 'palm' || slag === 'vide'
     for (let i = 0; i < n; i++) this.skjut({ slag: samma ? slag : VANLIGA[Math.floor(r() * VANLIGA.length)], x: x + (r() - 0.5) * 4, z: z + (r() - 0.5) * 4, ...(guld && r() < 0.8 ? { farg: FARG.guld } : samma ? { farg } : {}) }, i ? i * (0.7 + r() * 1.5) : 0)
@@ -177,6 +177,8 @@ export function program(): Rad[] {
   const fjader = (om: number, n: number, bredd: number, h: number, farg: V3, takt = 0.07) => { for (let i = 0; i < n; i++) { const u = (i / (n - 1)) * 2 - 1; mitt(om + i * takt, 'komet', u * bredd, h * (1 - 0.28 * u * u), 0, { farg, langd: 0.7 }) } }
   /** Två lika, en på var sida. */
   const par = (nar: number, slag: Slag, dx: number, h: number, o: Partial<Bestallning> = {}) => { const fro = Math.floor(r() * 1e6), dz = (r() - 0.5) * 24; for (const s of [-1, 1]) small(nar, slag, s * dx, h, dz, { fro, ...o }) }
+  /** En våg av små bomber tvärs över himlen, en i taget. */
+  const vag = (nar: number, n: number, slag: Slag, bredd: number, h: number, o: Partial<Bestallning>) => { for (let i = 0; i < n; i++) { const u = (i / (n - 1)) * 2 - 1; small(nar + i * 0.24, slag, u * bredd, h + 8 * (1 - u * u), 0, { storlek: 10, langd: 1.9, ...o }) } }
 
   // 1. Klockan slår: en solfjäder i guld, och sedan smäller det i hela himlen
   fjader(0, 9, 26, 30, F.guld, 0); fjader(1.4, 7, 18, 26, F.silver, 0)
@@ -184,27 +186,30 @@ export function program(): Rad[] {
   par(4.2, 'krysantemum', 26, 56, { farg: F.guld, farg2: F.rod, storlek: 21 }); par(6, 'krysantemum', 36, 48, { farg: F.vit, farg2: F.guld }); small(6.6, 'pion', 0, 74, 6, { farg: F.rod, farg2: F.vit, storlek: 24 })
   par(9, 'palm', 22, 60, { farg: F.guld, farg2: F.orange }); small(11, 'krysantemum', -8, 78, -8, { farg: F.vit, farg2: F.bla, storlek: 25 }); par(13, 'pion', 32, 52, { farg: F.guld, farg2: F.gron })
   fjader(14.5, 7, 24, 28, F.guld)
-  // 2. Färgerna, en i taget: bollar och ringar
-  ;[F.rod, F.gron, F.bla, F.lila, F.turkos, F.rod, F.gron].forEach((a, i) => {
-    const t = 18 + i * 3.3, b = [F.vit, F.rosa, F.silver, F.gron, F.guld, F.bla, F.lila][i]
-    par(t, i % 2 ? 'pion' : 'ring', 14 + (i % 3) * 9, 50 + (i % 4) * 7, { farg: a, farg2: b }); small(t + 1.4, i % 2 ? 'krysantemum' : 'pion', (r() - 0.5) * 24, 66 + r() * 16, (r() - 0.5) * 26, { farg: a, farg2: b, storlek: 20 + r() * 5 })
+  // 2. Färgerna, en i taget: bollar och ringar i två våningar, och kometer under dem
+  ;[F.rod, F.gron, F.bla, F.lila, F.turkos, F.rod, F.gron, F.rosa, F.bla].forEach((a, i) => {
+    const t = 17.6 + i * 2.7, b = [F.vit, F.rosa, F.silver, F.gron, F.guld, F.bla, F.lila, F.turkos, F.vit][i]
+    par(t, i % 2 ? 'pion' : 'ring', 14 + (i % 3) * 10, 48 + (i % 4) * 6, { farg: a, farg2: b }); small(t + 1.2, i % 2 ? 'krysantemum' : 'pion', (r() - 0.5) * 30, 68 + r() * 14, (r() - 0.5) * 26, { farg: a, farg2: b, storlek: 20 + r() * 5 })
+    if (i % 3 === 1) fjader(t + 0.2, 7, 24, 24, a, i % 2 ? 0.1 : 0)
   })
-  // 3. Lugnt och stort: palmer och tårpilar som får hänga
-  for (let i = 0; i < 7; i++) { const t = 45 + i * 3.8; small(t, i % 2 ? 'vide' : 'palm', (i % 2 ? 1 : -1) * (6 + r() * 26), 56 + r() * 22, (r() - 0.5) * 30, { farg: i % 3 === 2 ? F.orange : F.guld, farg2: F.vit, storlek: 22 + r() * 5 }); if (i % 2) fjader(t + 1.2, 5, 15, 22, F.silver, 0.12) }
+  // 3. Lugnt och stort: palmer och tårpilar som får hänga, och en våg från ena sidan till den andra
+  for (let i = 0; i < 10; i++) { const t = 43.6 + i * 2.75; small(t, i % 2 ? 'vide' : 'palm', (i % 2 ? 1 : -1) * (5 + r() * 30), 54 + r() * 26, (r() - 0.5) * 34, { farg: i % 3 === 2 ? F.orange : F.guld, farg2: F.vit, storlek: 21 + r() * 6 }); if (i % 4 === 1) fjader(t + 1.2, 7, 18, 22, F.silver, 0.12) }
+  vag(60, 7, 'pion', 44, 42, { farg: F.guld, farg2: F.orange }); vag(68, 7, 'pion', -44, 44, { farg: F.orange, farg2: F.vit })
   // 4. Fontäner på gräset, hjärtan och ringar
   for (const dx of [-2.6, 0, 2.6]) ut.push({ om: 73.5, s: { slag: 'fontan', fran: 'tolvslag', x: mx + dx, z: mz, storlek: 3.4, langd: 13, farg: dx ? F.guld : F.silver, fro: 77 + dx * 10 } })
-  for (let i = 0; i < 9; i++) {
-    const t = 76 + i * 3.1, a = [F.rosa, F.lila, F.turkos][i % 3], b = [F.vit, F.rosa, F.lila][i % 3]
-    if (i % 3 === 0) small(t, 'hjarta', i === 3 ? 0 : (r() - 0.5) * 30, 52 + r() * 10, 0, { farg: i === 3 ? F.rod : F.rosa, farg2: F.vit, storlek: i === 3 ? 17 : 13 }); else par(t, i % 3 === 1 ? 'ring' : 'pion', 16 + r() * 16, 48 + r() * 22, { farg: a, farg2: b })
-    if (i % 2) small(t + 1.5, 'krysantemum', (r() - 0.5) * 20, 70 + r() * 10, 10, { farg: a, farg2: b })
+  for (let i = 0; i < 12; i++) {
+    const t = 75 + i * 2.45, a = [F.rosa, F.lila, F.turkos][i % 3], b = [F.vit, F.rosa, F.lila][i % 3], stort = i === 6
+    if (i % 3 === 0) small(t, 'hjarta', stort ? 0 : (i % 2 ? 1 : -1) * (8 + r() * 10), 50 + r() * 10, 0, { farg: stort ? F.rod : F.rosa, farg2: F.vit, storlek: stort ? 17 : 13 }); else par(t, i % 3 === 1 ? 'ring' : 'pion', 16 + r() * 18, 48 + r() * 22, { farg: a, farg2: b })
+    small(t + 1.2, i % 2 ? 'krysantemum' : 'palm', (r() - 0.5) * 40, 70 + r() * 12, 10, { farg: a, farg2: b })
   }
   // 5. Is och silver som sprakar
-  for (let t = 108; t < 140; t += 1.35 + r() * 0.7) { const a = ur([F.silver, F.vit, F.bla, F.turkos]); small(t, r() < 0.6 ? 'knaster' : 'krysantemum', (r() - 0.5) * 66, 42 + r() * 40, (r() - 0.5) * 44, { farg: a, farg2: ur([F.vit, F.silver]) }); if (r() < 0.22) fjader(t + 0.6, 5, 16, 24, F.silver, 0.09) }
+  for (let t = 105.5; t < 139; t += 1.05 + r() * 0.6) { const a = ur([F.silver, F.vit, F.bla, F.turkos]); small(t, r() < 0.55 ? 'knaster' : r() < 0.6 ? 'krysantemum' : 'pion', (r() - 0.5) * 70, 42 + r() * 40, (r() - 0.5) * 44, { farg: a, farg2: ur([F.vit, F.silver, F.bla]) }); if (r() < 0.2) fjader(t + 0.5, 7, 20, 24, F.silver, 0.09) }
+  vag(118, 9, 'knaster', 52, 46, { farg: F.silver, farg2: F.vit }); vag(130, 9, 'pion', -52, 46, { farg: F.bla, farg2: F.vit })
   // 6. Alla färger, tätare och tätare, i två våningar
-  for (let t = 144, i = 0; t < 172; t += 1.5 - (t - 144) * 0.026, i++) {
+  for (let t = 141.5, i = 0; t < 172; t += 1.4 - (t - 141.5) * 0.023, i++) {
     const a = ur([F.rod, F.gron, F.guld, F.lila, F.turkos, F.rosa, F.bla]), b = ur([F.vit, F.guld, F.rosa, F.gron])
-    small(t, ur(['pion', 'krysantemum', 'palm', 'ring', 'knaster'] as const), (i % 2 ? 1 : -1) * (6 + r() * 32), 58 + r() * 26, (r() - 0.5) * 44, { farg: a, farg2: b })
-    if (i % 2) { const dx = (r() - 0.5) * 50; small(t + 0.5, 'pion', dx, 27 + r() * 8, 0, { farg: b, farg2: a, storlek: 8, langd: 1.6 }) }
+    small(t, ur(['pion', 'krysantemum', 'palm', 'ring', 'knaster'] as const), (i % 2 ? 1 : -1) * (6 + r() * 34), 58 + r() * 26, (r() - 0.5) * 44, { farg: a, farg2: b })
+    if (i % 2) { const dx = (r() - 0.5) * 50; small(t + 0.5, 'pion', dx, 28 + r() * 8, 0, { farg: b, farg2: a, storlek: 9, langd: 1.6 }) }
   }
   // 7. Andhämtning, och så slutet: allt i guld på en gång
   fjader(173.5, 9, 28, 30, F.guld, 0.13); fjader(175.5, 9, -28, 30, F.guld, 0.13)
@@ -213,8 +218,8 @@ export function program(): Rad[] {
   small(191.5, 'vide', 0, 88, 0, { farg: F.guld, farg2: F.vit, storlek: 34, langd: 7.5 }); par(192, 'knaster', 30, 46, { farg: F.vit, farg2: F.guld, storlek: 18 })
 
   // Runt om: alla tänder samtidigt vid tolv, sedan jämnt hela vägen, och en sista våg med slutet
-  for (let t = 0.2; t < PROGRAM - 7; t += t < 22 ? 0.75 + r() * 0.75 : t > 176 ? 1.1 + r() * 0.8 : 1.6 + r() * 1.6) {
-    const hemma = r() < 0.3, [x, z] = ur(hemma ? TRADGARDAR : RUNTOM), slag = t > 176 ? ur(['vide', 'palm', 'krysantemum'] as const) : ur(VANLIGA)
+  for (let t = 0.2; t < PROGRAM - 7; t += t < 22 ? 0.7 + r() * 0.7 : t > 176 ? 1 + r() * 0.8 : 1.1 + r() * 1.3) {
+    const v = r(), hemma = v < 0.28, [x, z] = ur(hemma ? TRADGARDAR : v > 0.8 ? LANGTBORT : RUNTOM), slag = t > 176 ? ur(['vide', 'palm', 'krysantemum'] as const) : ur(VANLIGA)
     upp(t, slag, x + (r() - 0.5) * 4, z + (r() - 0.5) * 4, (hemma ? 44 : 50) + r() * 32, slag === 'palm' || slag === 'vide' || t > 176 ? { farg: F.guld, farg2: F.vit } : {})
   }
   return ut.sort((a, b) => a.om - b.om)

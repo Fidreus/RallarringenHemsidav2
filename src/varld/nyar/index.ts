@@ -14,7 +14,7 @@ import { skapaStjarnor } from './stjarnor'
 import { FLEST, tabla } from './tabla'
 
 /** Lampor för det som smäller i luften (en till lyser upp det närmaste runt fontäner och smällare), och hur många skott som ryms samtidigt. Renderaren har åtta punktljus, och julen använder två. */
-const STORA: Record<Kvalitet, number> = { lag: 2, mellan: 2, hog: 3 }, TAK: Record<Kvalitet, number> = { lag: 24, mellan: 30, hog: FLEST }
+const STORA: Record<Kvalitet, number> = { lag: 2, mellan: 2, hog: 3 }, TAK: Record<Kvalitet, number> = { lag: 30, mellan: 36, hog: 36 }
 
 export function skapaNyar(ctx: Sammanhang): Del {
   const grupp = new Group(), lugn = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches

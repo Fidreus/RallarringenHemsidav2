@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: `${rot}/node_modules/.vite-tablaprov` })
-const { Tabla, FLEST, PROGRAM, REPRIS, program, lage, smaller, hojd } = { ...(await server.ssrLoadModule('/src/varld/nyar/tabla.ts')), ...(await server.ssrLoadModule('/src/varld/gata/hojd.ts')) }, { Sken } = await server.ssrLoadModule('/src/varld/nyar/sken.ts'), { TRADGARDAR, RUNTOM } = await server.ssrLoadModule('/src/varld/nyar/ramper.ts'), { AVFYRNING, FEST } = await server.ssrLoadModule('/src/varld/nyar/platser.ts'), { arNyar, narmasteTolvslag, nyttAr } = await server.ssrLoadModule('/src/varld/nyar/klocka.ts')
+const { Tabla, FLEST, PROGRAM, REPRIS, program, lage, smaller, hojd } = { ...(await server.ssrLoadModule('/src/varld/nyar/tabla.ts')), ...(await server.ssrLoadModule('/src/varld/gata/hojd.ts')) }, { Sken } = await server.ssrLoadModule('/src/varld/nyar/sken.ts'), { TRADGARDAR, RUNTOM, LANGTBORT } = await server.ssrLoadModule('/src/varld/nyar/ramper.ts'), { AVFYRNING, FEST } = await server.ssrLoadModule('/src/varld/nyar/platser.ts'), { arNyar, narmasteTolvslag, nyttAr } = await server.ssrLoadModule('/src/varld/nyar/klocka.ts')
 const fel = [], ska = (vad, ok) => { if (!ok) fel.push(vad) }, cet = (s) => Date.parse(`${s}+01:00`)
 /** Kör en tablå med egen klocka. `se` anropas efter varje steg. */
 function kor(start, sek, dt = 1 / 30, se = () => {}, fore = () => {}) {
@@ -75,7 +75,7 @@ for (const dt of [1 / 60, 1 / 24, 0.25]) {
     ska(`${vad} (${x.toFixed(0)}, ${z.toFixed(0)}) ligger ${hus.toFixed(1)} m från ett hus, ${bod.toFixed(1)} från en bod, ${vag.toFixed(1)} från gatans mitt och ${krona.toFixed(1)} från en krona`, hus > 4 && bod > 1.5 && vag > 8 && krona > 0.5)
   }
   for (const [x, z] of TRADGARDAR) fritt('trädgården', x, z)
-  for (const [x, z] of RUNTOM) fritt('kvarteret', x, z)
+  for (const [x, z] of [...RUNTOM, ...LANGTBORT]) fritt('kvarteret', x, z)
   const egna = program().map((q) => q.s)
   for (const s of egna) { fritt('programmet', s.x, s.z); if (smaller(s.slag)) ska(`${s.slag} når ner till ${(s.my - s.storlek - hojd(s.mx, s.mz)).toFixed(0)} m över marken`, s.storlek === undefined || s.my - s.storlek - hojd(s.mx, s.mz) > 12) }
   ska('någon skjuter mitt bland grannarna', egna.every((s) => Math.hypot(s.x - FEST.x, s.z - FEST.z) > FEST.r + 8))

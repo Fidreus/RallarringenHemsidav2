@@ -95,14 +95,14 @@ export function skapaStjarnor(kval: Kvalitet, lugn: boolean) {
       // Raketens svans: gnistor som lämnats längs banan, bromsas och faller
       const brinn = S(8).w, gnistliv = S(9).w, sprid = S(10).w, styrka = S(11).w, komet = T.step(3.5, form).toVar()
       T.If(i.lessThan(2.5).and(t.lessThan(brinn)), () => {
-        const s = t.sub(u.mul(T.mix(f(0.05), f(0.09), komet)))
-        p.assign(bana(s.div(stig)).add(vobbel(s))); langs.assign(bana(s.div(stig).add(0.01)).sub(bana(s.div(stig).sub(0.01)))); bredd.assign(T.mix(f(0.07), f(0.16), komet)); farg.assign(T.mix(VITT, P2.xyz, komet.mul(0.5))); glans.assign(f(9).mul(styrka).mul(T.exp(u.mul(-1.5))))
+        const s = t.sub(u.mul(T.mix(f(0.2), f(0.34), komet))).max(0)
+        p.assign(bana(s.div(stig)).add(vobbel(s))); langs.assign(bana(s.div(stig).add(0.01)).sub(bana(s.div(stig).sub(0.01)))); bredd.assign(T.mix(f(0.08), f(0.22), komet)); farg.assign(T.mix(VITT, P2.xyz, komet.mul(0.5))); glans.assign(f(9).mul(styrka).mul(T.exp(u.mul(-3.4))))
       }).Else(() => {
         const fodd = i.sub(2).add(r(1)).div(N - 2).mul(brinn).toVar(), a = t.sub(fodd).toVar(), liv = gnistliv.mul(r(2).mul(0.8).add(0.35)).toVar(), v = fodd.div(stig).toVar(), rikt = bana(v.add(0.012)).sub(bana(v.sub(0.012))).add(T.vec3(0, 1e-3, 0)).normalize().toVar(), ut = bump(3).toVar(), k = a.div(liv).toVar()
         const slapp = f(1).sub(T.exp(a.mul(-5))).toVar(), langst = T.mix(r(7).mul(0.6).add(0.25), r(7).mul(0.9).add(0.4), komet).mul(k.oneMinus().max(0.2))
         const har = bana(v).add(vobbel(fodd)).add(ut.mul(sprid).mul(slapp.add(a.mul(0.35)))).sub(rikt.mul(slapp.mul(0.9))).add(vind.mul(a).mul(0.35)).sub(T.vec3(0, a.mul(a).mul(1.7), 0))
         p.assign(har.sub(rikt.mul(langst.mul(u)))); langs.assign(rikt)
-        bredd.assign(T.mix(f(0.032), f(0.055), komet)); farg.assign(T.mix(T.mix(VITT, GNISTA, k.mul(2.5).min(1)), T.mix(P2.xyz, GULD, k), komet.mul(0.75)))
+        bredd.assign(T.mix(f(0.036), f(0.075), komet)); farg.assign(T.mix(T.mix(VITT, GNISTA, k.mul(2.5).min(1)), T.mix(P2.xyz, GULD, k), komet.mul(0.75)))
         glans.assign(T.step(0, a).mul(T.step(a, liv)).mul(styrka).mul(k.oneMinus().max(0).pow(1.4)).mul(8).mul(T.exp(u.mul(-1.2))).mul(r(8).mul(0.9).add(0.35)))
       })
     }).Else(() => {
@@ -131,7 +131,7 @@ export function skapaStjarnor(kval: Kvalitet, lugn: boolean) {
       const mjukt = r(8).sub(0.5).mul(0.24), byt = (v: Nod): Nod => T.mix(P2.xyz, P3.xyz, T.max(inre, T.smoothstep(0.42, 0.66, v.add(mjukt)).mul(P6.w)))
       const huvud = T.exp(a.div(-0.045)).mul(T.step(tau, liv)).mul(P5.y).mul(T.smoothstep(1, 0.72, alder)).mul(alder.mul(-0.45).add(1)), sv = P5.z.mul(T.exp(a.div(svans).mul(-2.3))).mul(T.smoothstep(1.02, 0.7, vid)), tand = T.exp(tau.mul(-5.5)).toVar()
       farg.assign(T.mix(T.mix(byt(vid), GULD, P5.w.pow(3).mul(0.8).mul(T.smoothstep(0.02, 0.12, a))), VITT, tand.mul(0.75)))
-      glans.assign(huvud.add(sv).mul(tand.mul(1.6).add(1)).mul(syns).mul(T.mix(f(1), f(0.8), inre))); glitter.assign(P5.w.mul(T.smoothstep(0, 0.1, a))); cell.assign(s.mul(24).add(r2.mul(4000)))
+      glans.assign(huvud.add(sv).mul(tand.mul(1.6).add(1)).mul(syns).mul(uDamp.sqrt()).mul(T.mix(f(1), f(0.8), inre))); glitter.assign(P5.w.mul(T.smoothstep(0, 0.1, a))); cell.assign(s.mul(24).add(r2.mul(4000)))
       bredd.assign(P5.x.mul(a.div(svans).mul(P5.w).mul(0.8).add(1)))
       // De som ligger kvar i snön efter en smällare studsar inte genom marken
       p.y.assign(T.select(liten.greaterThan(0.5), p.y.max(P0.y.add(0.02)), p.y))
@@ -141,7 +141,7 @@ export function skapaStjarnor(kval: Kvalitet, lugn: boolean) {
       T.If(P7.z.greaterThan(0.5).and(sp.greaterThan(0)), () => {
         const steg = sp.mul(lugn ? 9 : 21).add(r(10).mul(9)).floor(), h = (k: number): Nod => T.hash(fro.add(T.uint(k)).add(T.uint(steg.max(0)).mul(T.uint(40503))))
         p.assign(P0.xyz.add(ut(tau)).add(T.vec3(h(1), h(2), h(3)).sub(0.5).mul(sp.mul(1.6).add(0.9).min(2.4)))); langs.assign(T.vec3(0, 1e-4, 0)); glitter.assign(0)
-        farg.assign(T.mix(P3.xyz, GULD, h(4).mul(0.6))); glans.assign(T.step(0.52, h(5)).mul(lugn ? 5 : 11).mul(h(6).mul(0.8).add(0.4)).mul(T.smoothstep(1, 0.45, sp)).mul(T.step(j.add(0.5), G))); bredd.assign(h(7).mul(0.1).add(0.1))
+        farg.assign(T.mix(P3.xyz, GULD, h(4).mul(0.6))); glans.assign(T.step(0.42, h(5)).mul(lugn ? 5 : 11).mul(h(6).mul(0.8).add(0.4)).mul(T.smoothstep(1, 0.45, sp)).mul(T.step(j.add(0.5), G))); bredd.assign(h(7).mul(0.1).add(0.1))
       })
     })
 
@@ -164,7 +164,7 @@ export function skapaStjarnor(kval: Kvalitet, lugn: boolean) {
     // Glittret sitter kvar där gnistan släpptes, tindrar och slocknar
     const h = T.hash(T.uint(nr.add(uTid.mul(6).add(T.hash(T.uint(nr))).floor().mul(977)))), gnist = h.mul(h).mul(h).mul(6.5).mul(q.mul(q.oneMinus()).mul(4)).add(0.1)
     // En het kärna och en svag gloria i stjärnans egen färg, som i ögat eller en kamera
-    const karna = T.exp(r2.mul(-15)), gloria = T.exp(r2.mul(-3.6)).mul(0.13)
+    const karna = T.exp(r2.mul(-15)), gloria = T.exp(r2.mul(-3.6)).mul(0.2)
     return T.mix(karna.add(gloria).mul(k).mul(T.mix(1, gnist, vLjus.w)), T.mix(f(0.05).div(r2.add(0.05)).mul(k), T.exp(r2.mul(-4.5)), vPlats.z).mul(k), vPlats.w)
   })()
   m.colorNode = vLjus.xyz.mul(profil)

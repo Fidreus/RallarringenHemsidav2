@@ -24,7 +24,7 @@ export default (ctx: Sammanhang): StudioScen => {
     tabla.smallar.length = 0; tabla.mangd = 0
     lista.forEach((slag, i) => {
       const mark = MARK.includes(slag), u = i - (n - 1) / 2, x = -30 + u * (mark ? 3.2 : 34), z = mark ? -2 : -20
-      const b: Bestallning = { slag, x, z, fro: 100 + i * 7, farg: v.farg && (FARG[v.farg] as V3), farg2: v.farg2 && (FARG[v.farg2] as V3), storlek: v.storlek, mx: x + (mark ? 0 : 3), mz: z }
+      const b: Bestallning = { slag, x, y: 0, z, fro: 100 + i * 7, farg: v.farg && (FARG[v.farg] as V3), farg2: v.farg2 && (FARG[v.farg2] as V3), storlek: v.storlek, mx: x + (mark ? 0 : 3), mz: z }
       if (!mark) b.my = 45
       tabla.skjut(b)
     })

@@ -11,10 +11,12 @@ import type { Igang, Slag } from './typer'
 export interface Lampa { x: number; y: number; z: number; r: number; g: number; b: number }
 
 /** Ljusstyrka när en smäll på 18 meter lyser som mest. Snön rakt under en smäll på 60 meters höjd blir då klart färgad. */
-const FULL = 1700
+const FULL = 2500
 const STARK: Record<Slag, number> = { pion: 1, krysantemum: 1.1, palm: 0.95, vide: 1.05, ring: 0.8, knaster: 0.95, hjarta: 0.75, komet: 0, fontan: 0, smallare: 0, snopuff: 0 }
 /** Så många snabba blixtar ryms på en sekund. */
 const SNABBA = 2
+/** Det som smäller i andra delar av staden syns men lyser inte upp gatan, och får inte dra bort en lampa härifrån. */
+const NARA = 270
 const mjuk = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
 
 interface Minne { nr: number; plats: number; snabb: number }
@@ -58,7 +60,7 @@ export class Sken {
       if (!q.nr) return
       const lokal = this.#lokal(q, t.tid - q.start, p)
       if (lokal > 0) { const v = lokal / (30 + (p.x - kx) ** 2 + (p.z - kz) ** 2); if (v > bast) { bast = v; nara = q; narl = lokal } }
-      if (u < 0 || !STARK[q.slag]) return
+      if (u < 0 || !STARK[q.slag] || Math.hypot(q.mx, q.mz) > NARA) return
       if (m.nr !== q.nr) {
         m.nr = q.nr
         m.snabb = this.lugn || this.#blixtar.length >= SNABBA ? 0 : 1

@@ -33,13 +33,13 @@ interface Utseende {
   sprak?: number
 }
 const U: Record<Slag, Utseende> = {
-  pion: { form: FORM.boll, broms: 3.1, tyngd: 6.5, svans: 0.09, antal: 0.85, bredd: 0.17, huvud: 8, ljus: 6, glitter: 0, sprid: 0.1, mitt: 0.16, skifte: 0.9, ojamn: 0.3 },
-  krysantemum: { form: FORM.boll, broms: 2.7, tyngd: 6, svans: 0.8, antal: 1, bredd: 0.13, huvud: 7, ljus: 2, glitter: 0.6, sprid: 0.12, mitt: 0, skifte: 0.75, ojamn: 0.25 },
-  palm: { form: FORM.gren, broms: 1.75, tyngd: 7.5, svans: 1.25, antal: 1, grenar: 16, bredd: 0.17, huvud: 5, ljus: 3.4, glitter: 0.75, sprid: 0.42, mitt: 0, skifte: 0.35, ojamn: 0.3 },
+  pion: { form: FORM.boll, broms: 3.1, tyngd: 6.5, svans: 0.09, antal: 0.85, bredd: 0.17, huvud: 5, ljus: 3.6, glitter: 0, sprid: 0.1, mitt: 0.16, skifte: 0.9, ojamn: 0.3 },
+  krysantemum: { form: FORM.boll, broms: 2.7, tyngd: 6, svans: 0.8, antal: 1, bredd: 0.13, huvud: 5, ljus: 1.6, glitter: 0.6, sprid: 0.12, mitt: 0, skifte: 0.75, ojamn: 0.25 },
+  palm: { form: FORM.gren, broms: 1.75, tyngd: 7.5, svans: 1.25, antal: 1, grenar: 21, bredd: 0.17, huvud: 5, ljus: 3.4, glitter: 0.75, sprid: 0.42, mitt: 0, skifte: 0.35, ojamn: 0.3 },
   vide: { form: FORM.boll, broms: 1.8, tyngd: 6.6, svans: 2.8, antal: 0.9, bredd: 0.12, huvud: 1.6, ljus: 2.3, glitter: 1, sprid: 0.3, mitt: 0, skifte: 0.15, ojamn: 0.3 },
-  ring: { form: FORM.ring, broms: 3, tyngd: 6, svans: 0.16, antal: 0.75, bredd: 0.17, huvud: 8, ljus: 5, glitter: 0, sprid: 0.03, mitt: 0.42, skifte: 0.4, ojamn: 0.2 },
+  ring: { form: FORM.ring, broms: 3, tyngd: 6, svans: 0.16, antal: 0.75, bredd: 0.17, huvud: 5, ljus: 3.4, glitter: 0, sprid: 0.03, mitt: 0.42, skifte: 0.4, ojamn: 0.2 },
   knaster: { form: FORM.boll, broms: 2.9, tyngd: 5.5, svans: 0.3, antal: 0.9, bredd: 0.13, huvud: 4, ljus: 1.8, glitter: 0.7, sprid: 0.28, mitt: 0, skifte: 0.2, ojamn: 0.2, sprak: 1 },
-  hjarta: { form: FORM.hjarta, broms: 3, tyngd: 5, svans: 0.1, antal: 0.7, bredd: 0.17, huvud: 8, ljus: 6, glitter: 0, sprid: 0.02, mitt: 0, skifte: 0.45, ojamn: 0.15 },
+  hjarta: { form: FORM.hjarta, broms: 3, tyngd: 5, svans: 0.1, antal: 0.7, bredd: 0.17, huvud: 5, ljus: 3.6, glitter: 0, sprid: 0.02, mitt: 0, skifte: 0.45, ojamn: 0.15 },
   komet: { form: FORM.ingen, broms: 1, tyngd: 0, svans: 0, antal: 1, bredd: 0.12, huvud: 6, ljus: 3, glitter: 0, sprid: 0, mitt: 0, skifte: 0, ojamn: 0 },
   fontan: { form: FORM.ingen, broms: 0.9, tyngd: 9.8, svans: 0.1, antal: 1, bredd: 0.01, huvud: 7, ljus: 3.5, glitter: 0, sprid: 0.24, mitt: 0, skifte: 0, ojamn: 0.5 },
   smallare: { form: FORM.boll, broms: 9, tyngd: 5, svans: 0.05, antal: 0.3, bredd: 0.011, huvud: 9, ljus: 6, glitter: 0, sprid: 0.7, mitt: 0, skifte: 0.6, ojamn: 0.6 },
@@ -69,7 +69,7 @@ export function packa(q: Igang, axel: V3, lage: (s: Igang, t: number, ut: { x: n
   // Raketmotorn brinner ut en bit före smällen, och den sista biten går den i mörker. Kometen lyser hela vägen
   const brinn = komet ? q.stig : q.stig * 0.72, p = { x: 0, y: 0, z: 0 }
   const extra = [
-    [brinn, komet ? Math.max(0.9, q.langd * 1.5) : Math.min(0.95, q.stig * 0.3), komet ? 0.5 : 0.75, mark ? 0 : komet ? 1.7 : 1], // hur länge den brinner, gnistans liv, hur gnistorna sprids, styrka
+    [brinn, komet ? Math.max(1.2, q.langd * 2) : Math.min(1.2, q.stig * 0.42), komet ? 0.5 : 0.75, mark ? 0 : komet ? 1.7 : 1], // hur länge den brinner, gnistans liv, hur gnistorna sprids, styrka
     q.slag === 'fontan' ? [1, 0, 0, 0] : [0, 0, 0, 0]
   ].flat()
   for (let k = 0; k < PUNKTER; k++) { lage(q, (q.stig * k) / (PUNKTER - 1), p); s4(8 + k, p.x, p.y, p.z, extra[k]) }

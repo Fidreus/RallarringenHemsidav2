@@ -26,7 +26,7 @@ function tussar() {
     const h = N / 2, u = ((x % h) + 0.5) / h * 2 - 1, v = ((y % h) + 0.5) / h * 2 - 1, k = (x < h ? 0 : 17) + (y < h ? 0 : 31)
     const b = brus(u * 2 + k + 5, v * 2 + k) * 0.5 + brus(u * 4.3 + k, v * 4.3 + 9) * 0.28 + brus(u * 9 + k, v * 9 + 3) * 0.15 + brus(u * 19 + k, v * 19) * 0.07
     const ut = Math.max(0, 1 - Math.hypot(u, v) * 1.03), o = (y * N + x) * 4
-    d[o] = d[o + 1] = d[o + 2] = Math.round(255 * Math.min(1, Math.max(0, ut ** 0.75 * (0.25 + b * 1.6))))
+    d[o] = d[o + 1] = d[o + 2] = Math.round(255 * Math.min(1, Math.max(0, ut ** 0.8 * (b * 2.7 - 0.72 + ut * 0.5))))
     d[o + 3] = 255
   }
   const t = new DataTexture(d, N, N, RGBAFormat, UnsignedByteType)
@@ -52,12 +52,14 @@ export function skapaRok(kval: Kvalitet, lampor: readonly Lampa[]) {
     const p = A.xyz.add(rikt.mul(T.vec3(1, T.mix(f(0.8), f(0.35), sno), 1)).mul(B.x.mul(h4.mul(0.6).add(0.4)).mul(oppna))).add(C.xyz.mul(k.add(h3).div(K))).add(driv).add(T.vec3(0, lyft, 0)).toVar()
     const R = B.y.mul(ut.mul(1.5).add(1).add(a.mul(0.07))).mul(h4.mul(0.5).add(0.75)).toVar(), vy = T.cameraViewMatrix.mul(T.vec4(p, 1)).xyz.toVar(), avst = vy.length().toVar()
     const vrid = h1.mul(40).add(a.mul(h2.sub(0.5)).mul(0.25)), c = vrid.cos(), s = vrid.sin(), q = g.xy, hx = q.x.mul(c).sub(q.y.mul(s)), hy = q.x.mul(s).add(q.y.mul(c))
+    // Strimman efter raketen är inga runda moln utan band längs banan, som går i varandra
+    const langd = T.step(0.1, C.xyz.dot(C.xyz)).toVar(), sv = T.cameraViewMatrix.mul(T.vec4(C.xyz, 0)).xy.toVar(), form = sv.mul(q.y.div(K).mul(1.5)).add(T.vec2(sv.y, sv.x.negate()).div(sv.length().max(0.01)).mul(q.x.mul(R)))
     // Skenet från smällarna, räknat i kortets hörn: den sida som vänds mot smällen blir ljusast
     const V = T.cameraViewMatrix, hoger = T.vec3(V.element(0).x, V.element(1).x, V.element(2).x), upp = T.vec3(V.element(0).y, V.element(1).y, V.element(2).y), mot = T.cameraPosition.sub(p).normalize(), n = hoger.mul(hx).add(upp.mul(hy)).add(mot.mul(0.5)).normalize().toVar(), horn = p.add(hoger.mul(hx).add(upp.mul(hy)).mul(R.mul(0.7))).toVar()
     const e = T.mix(T.mix(T.vec3(0.06, 0.077, 0.13), T.vec3(0.018, 0.023, 0.042), uMidnatt), T.mix(T.vec3(0.12, 0.15, 0.24), T.vec3(0.05, 0.064, 0.105), uMidnatt), sno).toVar()
     lampor.forEach((_, i) => {
       const L = ljus.element(i * 2), F = ljus.element(i * 2 + 1), till = L.xyz.sub(horn).toVar(), d2 = till.dot(till).toVar()
-      e.addAssign(F.xyz.mul(till.dot(n).div(d2.sqrt().add(0.01)).max(0).mul(0.6).add(0.4)).div(d2.add(L.w)).mul(T.mix(f(0.13), f(0.24), sno)))
+      e.addAssign(F.xyz.mul(till.dot(n).div(d2.sqrt().add(0.01)).max(0).mul(0.6).add(0.4)).div(d2.add(L.w)).mul(T.mix(f(0.15), f(0.26), sno)))
     })
     const slut = l.oneMinus().pow(T.mix(f(1.3), f(0.8), sno)), nara = T.smoothstep(R.mul(0.25), R.mul(1.3), avst)
     vFarg.assign(T.vec4(e, C.w.mul(slut).mul(T.smoothstep(0, T.mix(f(0.5), f(0.05), sno), A.w)).mul(nara)))
@@ -65,7 +67,7 @@ export function skapaRok(kval: Kvalitet, lampor: readonly Lampa[]) {
     // Moln nere vid marken dras lite mot kameran, och tunnas ut där de når snön i stället för att skäras av
     const nere = T.step(-500, D.z), fram = T.min(R.mul(0.7).mul(nere), avst.mul(0.35)), hit = vy.mul(f(1).sub(fram.div(avst.max(0.1))))
     vUv.w.assign(T.mix(f(9), p.y.add(mot.y.mul(fram)).add(hoger.y.mul(hx).add(upp.y.mul(hy)).mul(R)).sub(D.z).div(R.mul(0.45)), nere))
-    return T.cameraProjectionMatrix.mul(T.vec4(hit.add(T.vec3(hx, hy, 0).mul(R).mul(T.step(1e-4, vFarg.w))), 1))
+    return T.cameraProjectionMatrix.mul(T.vec4(hit.add(T.vec3(T.mix(T.vec2(hx, hy).mul(R), form, langd), 0).mul(T.step(1e-4, vFarg.w))), 1))
   })()
   // Molnet äts upp från kanterna medan det löses upp, i stället för att allt bleknar jämnt
   m.colorNode = vFarg.xyz
@@ -93,10 +95,10 @@ export function skapaRok(kval: Kvalitet, lampor: readonly Lampa[]) {
           continue
         }
         const k = Math.max(0.35, s.styrka)
-        nytt({ fodd: s.tid, x: s.x, y: s.y, z: s.z, vidd: 13 * k, stor: 2.8 * k + 0.6, liv: 15 + k * 9, tat: 0.17 }, s.nr)
+        nytt({ fodd: s.tid, x: s.x, y: s.y, z: s.z, vidd: 15 * k, stor: 3.2 * k + 0.6, liv: 15 + k * 9, tat: 0.2 }, s.nr)
         // Strimman efter raketen, från marken och upp
         const r = kval === 'lag' ? null : t.igang.find((a) => a.nr === s.nr)
-        if (r) { lage(r, r.stig * 0.05, p); lage(r, r.stig * 0.75, q); nytt({ fodd: s.tid - r.stig * 0.4, x: p.x, y: p.y, z: p.z, sx: q.x - p.x, sy: q.y - p.y, sz: q.z - p.z, vidd: 0.7, stor: 1.1, liv: 9, tat: 0.055 }, s.nr + 3) }
+        if (r) { lage(r, r.stig * 0.05, p); lage(r, r.stig * 0.75, q); nytt({ fodd: s.tid - r.stig * 0.4, x: p.x, y: p.y, z: p.z, sx: q.x - p.x, sy: q.y - p.y, sz: q.z - p.z, vidd: 0.5, stor: 0.7, liv: 9, tat: 0.12 }, s.nr + 3) }
       }
       for (const s of t.igang) {
         if (s.nr <= sistSkott) continue
@@ -113,7 +115,7 @@ export function skapaRok(kval: Kvalitet, lampor: readonly Lampa[]) {
         const i = n++ * RADER
         data[i].set(s.x, s.y, s.z, a); data[i + 1].set(s.vidd, s.stor, s.liv, s.fro); data[i + 2].set(s.sx, s.sy, s.sz, s.tat); data[i + 3].set(s.sno, 0.35, s.mark, 0)
       }
-      if (n) lampor.forEach((l, i) => { ljusdata[i * 2].set(l.x, l.y, l.z, i < lampor.length - 1 ? 150 : 1.2); ljusdata[i * 2 + 1].set(l.r, l.g, l.b, 0) })
+      if (n) lampor.forEach((l, i) => { ljusdata[i * 2].set(l.x, l.y, l.z, i < lampor.length - 1 ? 420 : 1.2); ljusdata[i * 2 + 1].set(l.r, l.g, l.b, 0) })
       geo.instanceCount = Math.max(1, n * K)
       mesh.visible = n > 0
     },
