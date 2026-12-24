@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { adress } from './adress'
 import { Kvalitet } from './Kvalitet'
+import { useLager } from './lager'
 import { matvarden } from './styr'
 
 const lank = (href: string, text: string) => <a href={href} target="_blank" rel="noreferrer">{text}</a>
@@ -17,8 +19,8 @@ function Flyt() {
   return <p className="flyt">{omdome} ({m.takt} {m.takt === 1 ? 'bild' : 'bilder'} per sekund, {NIVA[m.kvalitet]} kvalitet, {m.bredd} × {m.hojd} bildpunkter).</p>
 }
 
-export function Om({ stang }: { stang(): void }) {
-  const ruta = useRef<HTMLDialogElement>(null)
+export function Om({ stang, nyar }: { stang(): void; /** Visar nyår, också när det är långt dit. */ nyar(): void }) {
+  const ruta = useRef<HTMLDialogElement>(null), visas = useLager((s) => s.nyar)
   useEffect(() => {
     const d = ruta.current
     if (d && !d.open) d.showModal()
@@ -30,8 +32,14 @@ export function Om({ stang }: { stang(): void }) {
           <h2 id="om-rubrik">Om sidan</h2>
           <button type="button" className="knapp" onClick={() => ruta.current?.close()}>Stäng</button>
         </div>
-        <p>Rallarringen i Växjö, på dagen och i juletid. Husen, tomterna och gatan är uppmätta i flygfoton, drönarfoton och en film uppifrån. Det som inte syns där är gissat, till exempel en del dörrar, fönster och trädgårdar. Stämmer något inte med ditt hus? Säg till, så rättas det.</p>
+        <p>Rallarringen i Växjö, på dagen, i juletid och på nyår. Husen, tomterna och gatan är uppmätta i flygfoton, drönarfoton och en film uppifrån. Det som inte syns där är gissat, till exempel en del dörrar, fönster och trädgårdar. Stämmer något inte med ditt hus? Säg till, så rättas det.</p>
         <p>Gokartarna kör ett kort varv på gatan. Förarna är påhittade.</p>
+
+        <h3>Nyår på gatan</h3>
+        <p>Från den 29 december till och med nyårsdagen är natten djupare och himlen full av raketer. Grannarna är ute med tomtebloss, och nissarna är kvar och busar. På nyårsafton räknas det ner till tolvslaget, som kommer samtidigt för alla som tittar.</p>
+        {visas
+          ? <p>Med knappen Tolvslaget ser du det när du vill. Smällarna är tysta tills du slår på ljudet.</p>
+          : <button type="button" className="knapp smyg" onClick={nyar}>{adress.nyarIgang ? 'Visa nyår' : 'Smygtitta på nyår'}</button>}
 
         <h3>Så rör du dig</h3>
         <dl>

@@ -130,12 +130,12 @@ export class Nyarsljud {
   constructor(readonly c: BaseAudioContext, readonly ut: AudioNode) {
     const ing = (this.#in = c.createGain()), rum = (this.#rum = c.createGain()), eko = c.createConvolver(), press = c.createDynamicsCompressor(), tak = c.createWaveShaper(), hog = c.createBiquadFilter()
     // Kompressorn tar hand om topparna, och den mjuka kurvan efter den gör att det aldrig kan slå i taket
-    press.threshold.value = -14; press.knee.value = 10; press.ratio.value = 8; press.attack.value = 0.007; press.release.value = 0.22
+    press.threshold.value = -11; press.knee.value = 8; press.ratio.value = 4; press.attack.value = 0.007; press.release.value = 0.22
     const kurva = new Float32Array(2049)
     for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, a = Math.abs(x); kurva[i] = Math.sign(x) * (a < 0.55 ? a : 0.55 + 0.33 * Math.tanh((a - 0.55) / 0.33)) }
     tak.curve = kurva
     hog.type = 'highpass'; hog.frequency.value = 28 // under det hörs inget, men högtalaren får slita
-    ing.gain.value = rum.gain.value = 0.72 // kompressorn höjer själv allt med sju decibel, så en ensam smäll når nästan ända upp till den
+    ing.gain.value = rum.gain.value = 0.72 // kompressorn höjer själv allt med fem decibel, så en ensam smäll når nästan ända upp till den
     eko.normalize = false
     eko.buffer = this.#rumsklang()
     ing.connect(hog)
