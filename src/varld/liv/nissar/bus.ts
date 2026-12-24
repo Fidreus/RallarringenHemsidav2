@@ -56,8 +56,12 @@ const KRAV: Record<Bussort, { fritt: number; gata: [number, number]; hus: number
   rad: { fritt: 0.75, gata: [0.8, 8], hus: 3.4, upp: false }, snopuff: { fritt: 0.8, gata: [0.6, 2.6], hus: 3, upp: false }
 }
 
+const RUTA = 6
+const tillVagg = ({ a, b }: Vagg, x: number, z: number) => { const ex = b[0] - a[0], ez = b[1] - a[1], u = klamp(((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1)); return langd(x - a[0] - ex * u, z - a[1] - ez * u) }
+
 export class Busmark {
   #hus: Vagg[]
+  #nara = new Map<number, Vagg[]>()
   #kronor: { x: number; z: number; r: number }[]
   #bilar: { x: number; z: number; r: number }[]
   constructor(readonly falt: Falt) {
@@ -65,14 +69,12 @@ export class Busmark {
     this.#kronor = [...TOMTER.flatMap((t) => t.trad), ...GEMENSAMT.trad].map((q) => ({ x: q.x, z: q.z, r: q.kronradie }))
     this.#bilar = falt.stolpar.filter((s) => s.slag === 'bil')
   }
-  /** Meter till närmaste husvägg. */
+  /** Meter till närmaste husvägg, exakt upp till fem meter. Banan för en sned raket frågar tusentals gånger på en bild, så varje ruta minns vilka väggar som är nära. */
   hus(x: number, z: number) {
-    let d = 1e9
-    for (const { a, b } of this.#hus) {
-      if (Math.min(Math.abs(a[0] - x), Math.abs(b[0] - x)) > 40) continue
-      const ex = b[0] - a[0], ez = b[1] - a[1], u = klamp(((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))
-      d = Math.min(d, langd(x - a[0] - ex * u, z - a[1] - ez * u))
-    }
+    const i = Math.round(x / RUTA), j = Math.round(z / RUTA), nr = i * 4096 + j
+    let l = this.#nara.get(nr), d = 1e9
+    if (!l) this.#nara.set(nr, (l = this.#hus.filter((w) => tillVagg(w, i * RUTA, j * RUTA) < RUTA * 0.71 + 5)))
+    for (const w of l) d = Math.min(d, tillVagg(w, x, z))
     return d
   }
   /** Fri himmel: inga grenar över. */
