@@ -33,7 +33,7 @@ const uGata = uniform(new Color()) //             husen och häckarna runt om, i
 const VARDEN = {
   dag: { dis: [0.60, 0.66, 0.755], disSol: [0.80, 0.79, 0.765], tathet: 0.00034, disHojd: 5, skog: [0.034, 0.050, 0.028], lov: [0.075, 0.105, 0.036], falt: [0.130, 0.165, 0.058], mark: [0.36, 0.375, 0.37], gata: [0.21, 0.22, 0.225] },
   jul: { dis: [0.115, 0.150, 0.265], disSol: [0.62, 0.31, 0.17], tathet: 0.0015, disHojd: 4, skog: [0.020, 0.028, 0.050], lov: [0.050, 0.062, 0.105], falt: [0.120, 0.150, 0.250], mark: [0.135, 0.165, 0.25], gata: [0.045, 0.055, 0.085] },
-  nyar: { dis: [0.0115, 0.0140, 0.0225], disSol: [0.038, 0.028, 0.021], tathet: 0.0007, disHojd: 3.2, skog: [0.0032, 0.0042, 0.0066], lov: [0.0080, 0.0095, 0.0140], falt: [0.0205, 0.0245, 0.0370], mark: [0.0290, 0.0325, 0.0440], gata: [0.0190, 0.0175, 0.0190] }
+  nyar: { dis: [0.0115, 0.0140, 0.0225], disSol: [0.037, 0.030, 0.0225], tathet: 0.0007, disHojd: 3.2, skog: [0.0032, 0.0042, 0.0066], lov: [0.0080, 0.0095, 0.0140], falt: [0.0205, 0.0245, 0.0370], mark: [0.0340, 0.0390, 0.0560], gata: [0.0220, 0.0215, 0.0250] }
 } as const
 
 const RAD = 180 / Math.PI, SKOG_AVST = 650, LANGST = 9000, RADER = 9 // meter till det närmaste skogsbrynet på bakgrunden och till horisonten, och trädrader per fördubblat avstånd
@@ -84,7 +84,7 @@ export function skapaHimmel(scen: Scene, r: WebGPURenderer, startlage: Lage, nya
   const nattluft = (rikt: V3, el: F) => {
     const h = max(el, 0).toVar(), mot = dot(normalize(rikt.xz.add(1e-5)), normalize(uSol.xz)).mul(0.5).add(0.5).toVar()
     const c = mix(vec3(0.0135, 0.0165, 0.0265), vec3(0.0042, 0.0060, 0.0125), h.div(90).pow(0.42))
-    return c.add(vec3(0.040, 0.027, 0.0165).mul(exp(h.div(mot.mul(mot).mul(6).add(3)).negate()).mul(mot.pow(9).mul(0.92).add(0.08)))) as unknown as V3
+    return c.add(vec3(0.040, 0.0305, 0.0190).mul(exp(h.div(mot.mul(mot).mul(6).add(3)).negate()).mul(mot.pow(9).mul(0.92).add(0.08)))) as unknown as V3
   }
   /** Vintergatan: ett svagt, flockigt stråk från nordväst över Kusken ner mot Sirius. */
   const vintergatan = (rikt: V3, el: F) => {

@@ -81,7 +81,7 @@ export function rok(p: Vector3, kval: Kvalitet, rnd: () => number) {
   const uvq = varying(vec2(qx, qy)), r = length(uvq), fro = varying(B.x.add(l.mul(1.1)))
   const brus = mx_noise_float(vec3(uvq.mul(1.5), fro)).mul(0.6).add(mx_noise_float(vec3(uvq.mul(3.7), fro.mul(1.7))).mul(0.3))
   const tat = smoothstep(1, 0.1, r.add(brus.mul(0.75))), al = varying(smoothstep(0, 0.02, l).mul(float(1).sub(l).pow(1.25)).mul(0.3))
-  m.colorNode = mix(vec3(0.22, 0.255, 0.34), vec3(0.4, 0.42, 0.48), tat.mul(varying(float(1).sub(l)).mul(0.6).add(0.4))).mul(nattdamp)
+  m.colorNode = mix(vec3(0.22, 0.255, 0.34), vec3(0.4, 0.42, 0.48), tat.mul(varying(float(1).sub(l)).mul(0.6).add(0.4))).mul(nattdamp).mul(mix(1, 0.6, uMidnatt)) // ur de mörka skorstenarna når inget lampljus
   m.opacityNode = tat.mul(al).mul(uNatt)
   const mesh = new Mesh(instanser(kortnat(1, 1), ['iA', 'iB'], rader, new Sphere(new Vector3(p.x + 2, p.y + 6, p.z), 11)), m)
   mesh.renderOrder = 5

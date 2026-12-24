@@ -50,7 +50,8 @@ export function skapaFonsterljus(scen: Object3D) {
       return { p: new Vector3(X, y, Z), e: Math.min(4, (4.8 * yta * h * d * t * t) / (r2 * r2)) * (1 - u ** 3) * (1 - (2 * v - 1) ** 4) }
     })
   }
-  const o = sken.mesh(), m = o.material as MeshBasicNodeMaterial
+  const o = sken.mesh(), m = o.material as MeshBasicNodeMaterial, fram = o.geometry.getAttribute('kort') as BufferAttribute
+  for (let i = 0; i < fram.count; i++) fram.setZ(i, 0.6) // en bit mot kameran, så att en rabatt eller snövall som sticker upp också blir belyst
   m.colorNode = (m.colorNode as Node<'vec3'>).mul(uMidnatt)
   o.name = 'fonsterljus'
   return o

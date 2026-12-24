@@ -53,7 +53,7 @@ export function skapaLjus(ctx: Sammanhang, scen: Scene, r: WebGPURenderer): Ljus
   return {
     grupp,
     sattLage(lage) { nu = lage; himmel.sattLage(lage); satt(lage); ritaOmLampor() },
-    forberedNyar: byggNatt,
+    async forberedNyar() { const fanns = !!nattens, nya = await byggNatt(); return fanns ? [] : nya },
     sattNyar(pa) {
       natt = pa
       himmel.sattNyar(pa)

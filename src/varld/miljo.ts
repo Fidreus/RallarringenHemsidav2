@@ -24,8 +24,9 @@ type Rgb = readonly [number, number, number]
 /** Allmänljuset på vit snö i skymningen och i djup natt, linjärt. Uppmätt i färdiga bilder: himlen (ljus/himmel.ts) ger det. */
 const SKYMNINGSLJUS: Rgb = [0.083, 0.111, 0.245], NATTLJUS: Rgb = [0.032, 0.038, 0.060]
 const nu = vec3(...NATTLJUS).add(uBlixt as unknown as Node<'vec3'>), nattens = nu.div(vec3(...SKYMNINGSLJUS))
-/** För färger som är färdigbelysta av skymningen (rök, snöflingor, glitter): mörknar lika mycket som allt annat och får färg av fyrverkerierna. 1 när det inte är nyår. */
-export const nattdamp = mix(vec3(1), nattens, uMidnatt) as unknown as Node<'vec3'>
+/** För färger som är färdigbelysta av skymningen (rök, snöflingor, glitter): mörknar lika mycket som allt annat, behåller sin ton och får färg av fyrverkerierna. 1 när det inte är nyår. */
+const ljushet = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+export const nattdamp = mix(vec3(1), (uBlixt as unknown as Node<'vec3'>).add(ljushet(NATTLJUS)).div(ljushet(SKYMNINGSLJUS)), uMidnatt) as unknown as Node<'vec3'>
 /**
  * Lampsken som läggs på genom att ytan görs så och så många gånger ljusare. andel = hur mycket i skymningen, ljus = lampans eget ljus på vit snö.
  * I djup natt räknas andelen ur ljuset, så att lampan är lika stark fast allt runt om är mörkare, och inte starkare när en raket lyser upp snön.
