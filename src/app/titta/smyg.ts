@@ -33,7 +33,7 @@ const TOMTEN = 150
 /** Nyår: så länge stannar kameran vid himlen, och så länge vilar den och grannarna på gräset innan de visas igen medan det stora fyrverkeriet pågår. */
 const HIMLEN = [13, 19] as const, VILA = 26
 /** Grannarna: kameran börjar så att hela sällskapet syns, och sjunker sedan så här många meter medan blicken lyfts mot himlen bakom dem. */
-const SJUNK = 1.7, LYFT = 0.17
+const SJUNK = 1.7, LYFT = 0.12
 /** En katt innanför ett fönster syns bara framifrån: så långt från riktningen ut, radianer, och från de här avstånden och höjderna över den. */
 const FRAMFOR = 0.8, FONSTER = [[4.2, 0.5], [3.4, 0.4], [5.2, 0.8], [4, 1.2], [3.2, 1.1], [2.5, 0.35]] as const
 /** En nisse som tänder något: kameran backar så mycket och ser högre, så att även en raket på sned kommer med. */
@@ -289,7 +289,7 @@ export class Smyg {
   /** Hoppar över åkningen, för den som bett om lugn. */
   framme() { this.#u = 1 }
 
-  #fov = (k: PerspectiveCamera) => (k.aspect < 1 ? 60 : 46) + (this.vem?.id === 'firare' ? 6 : 0) + BUS.fov * this.#bus
+  #fov = (k: PerspectiveCamera) => (k.aspect < 1 ? 60 : 46) + (this.vem?.id === 'firare' ? 8 : 0) + BUS.fov * this.#bus
 
   /** Ställer kameran för bilden. `mot` blir punkten den ser på. true = dags för någon annan. */
   stega(dt: number, alla: readonly Foljbar[], k: PerspectiveCamera, mot: Vector3): boolean {
