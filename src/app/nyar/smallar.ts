@@ -32,7 +32,9 @@ export class Smallar {
     clearTimeout(somnar)
     if (this.#pa && !document.hidden) {
       session('playback')
-      try { this.#ljud ??= new Nyarsljud(c, c.destination) } catch (e) { return this.#trasigt(e) }
+      try {
+        if (!this.#ljud) { this.#ljud = new Nyarsljud(c, c.destination); this.#ljud.redo.catch((e) => this.#trasigt(e)) }
+      } catch (e) { return this.#trasigt(e) }
       if (c.state !== 'running') void c.resume().catch(() => {})
       return
     }
@@ -42,10 +44,10 @@ export class Smallar {
     somnar = window.setTimeout(() => void c.suspend().catch(() => {}), 300) // först när det tonat ut
   }
   /** Kan webbläsaren inte spela upp det ska nedräkningen gå vidare ändå, och knappen visa att det är tyst. */
-  #trasigt(e: unknown) { console.warn('Ljudet från fyrverkerierna gick inte att spela upp', e); this.pa = false; satt({ ljud: false, besked: 'Den här webbläsaren kan inte spela upp ljudet' }) }
+  #trasigt(e: unknown) { console.warn('Ljudet från fyrverkerierna gick inte att spela upp', e); this.pa = false; this.#ljud?.kasta(); this.#ljud = null; satt({ ljud: false, besked: 'Den här webbläsaren kan inte spela upp ljudet' }) }
   /** Den som slår på ljudet ska höra att det fungerar: är himlen tom går en raket upp från gräset, så fort ljudet vaknat. */
   async halsa() {
-    try { await ljudkallan()?.resume() } catch { return }
+    try { await ljudkallan()?.resume(); await this.#ljud?.redo } catch { return }
     if (!this.#pa || document.hidden || tabla.igang.some((q) => q.nr && q.slag !== 'fontan') || (tabla.skede !== 'vanlig' && tabla.skede !== 'efter')) return
     tabla.skjut({ slag: 'krysantemum', x: AVFYRNING.x, z: AVFYRNING.z, farg: FARG.guld, farg2: FARG.vit, fro: 21 }, 0.15)
   }

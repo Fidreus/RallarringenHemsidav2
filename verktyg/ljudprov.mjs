@@ -45,6 +45,19 @@ function kvall(start = '2026-12-30T20:00:00', tyst = true) {
   return { c, t, l, fasta, k, kor(sek, dt = 1 / 60, se) { for (let s = 0; s < sek; s += dt) { k.nu += dt * 1000; t.stega(dt); l.stega(t, ORA); c.ga(dt); se?.() } } }
 }
 const tillPanna = (n) => { for (let x = n, i = 0; i < 12; i++) { if (x.pan) return x.pan.value; x = [...x.till][0] } }
+// Ljuden räknas fram ett i taget så att bilden inte stannar: tyst så länge, och sedan låter bara det som är nytt
+{
+  let steg = 0, langst = 0, forra = performance.now()
+  const matare = setInterval(() => { steg++; langst = Math.max(langst, performance.now() - forra); forra = performance.now() }, 1), p = kvall()
+  p.t.skjut({ slag: 'smallare', x: 6, z: 0, y: 0, mx: 6, my: 0.2, mz: 0, stig: 0.21, fro: 5 }, 0.05); p.kor(1)
+  ska('något låter innan ljuden är klara', !p.c.starter.length)
+  await p.l.redo; clearInterval(matare); p.kor(0.1)
+  ska('det som redan smällt låter i efterhand', !p.c.starter.length)
+  p.t.skjut({ slag: 'smallare', x: 6, z: 0, y: 0, mx: 6, my: 0.2, mz: 0, stig: 0.21, fro: 5 }, 0.05); p.kor(1)
+  ska('tyst fast ljuden är klara', p.c.starter.length > 0)
+  ska(`ljuden räknas fram på en gång (${steg} pauser)`, steg >= 8)
+  console.log(`ljuden: ${steg} pauser medan de räknas fram, längsta steget ${langst.toFixed(0)} ms`)
+}
 // Smällen kommer när ljudet hunnit fram, från rätt håll
 for (const [x, y] of [[40, 60], [-120, 70], [240, 60], [6, 0.2]]) {
   const p = kvall(), slag = y < 1 ? 'smallare' : 'pion', d = Math.hypot(x, y - 2)
