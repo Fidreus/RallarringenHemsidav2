@@ -122,7 +122,8 @@ export class Prylar {
         S.satt(o + 2, X + (kamera.x - X) * d, Y + (kamera.y - Y) * d, Z + (kamera.z - Z) * d, 0.42 * styrka, 0.2 * styrka, 0.066 * styrka, 0, far ? 0.42 : p.stubin > 0 ? 0.2 : 0.13, 0, RUND)
         S.golv(o, mark(X, Z) - 0.09); S.golv(o + 2, mark(X, Z))
         // Pölen på snön: starkast rakt under lågan, och bredare när hela raketen brinner
-        { const R = far ? 3.4 : 1.7, w = 0.8 * styrka * h * natt; S.satt(o + 1, X, mark(X, Z) + 0.03, Z, w, w * 0.52, w * 0.19, 0, R, R, MARK) }
+        // Den följer lutningen: låg den platt stack snön upp genom den och skar av skenet i en rak kant
+        { const R = far ? 3.4 : 1.7, w = 0.8 * styrka * h * natt, e = R * 0.45, v = mark(X - e, Z), g = mark(X + e, Z), u = mark(X, Z - e), k = mark(X, Z + e); S.satt(o + 1, X, max(mark(X, Z), (v + g + u + k) / 4) + 0.03, Z, w, w * 0.52, w * 0.19, 0, R, R, MARK); S.luta(o + 1, max(-0.35, min(0.35, (g - v) / (2 * e))), max(-0.35, min(0.35, (k - u) / (2 * e)))) }
         if (!brinner) { const L = LAMPA * 4; b[L] = X; b[L + 1] = Y; b[L + 2] = Z; b[L + 3] = 0.045 * styrka }
         brinner++
       }

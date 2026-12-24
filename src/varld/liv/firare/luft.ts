@@ -13,7 +13,8 @@ type Nod = any // eslint-disable-line
 
 /** gnista: ett streck längs farten. stjarna: där gnistan spricker. glod: rund och skarp. halo: skenet runt. spar: strecket efter spetsen, farten är hur långt den hann. rok: mjuk puff. */
 export const BIT = { gnista: 0, stjarna: 1, glod: 2, halo: 3, spar: 4, rok: 5 } as const
-const FASTA = 14
+/** Så många bitar sitter fast i det som brinner: två för varje bloss, tre för tändaren, en för stubinen och en för elden. */
+export const FASTA = 17
 const TAL: Record<Kvalitet, { lugna: number; snabba: number }> = { lag: { lugna: 56, snabba: 260 }, mellan: { lugna: 110, snabba: 850 }, hog: { lugna: 170, snabba: 1700 } }
 
 export class Luft {

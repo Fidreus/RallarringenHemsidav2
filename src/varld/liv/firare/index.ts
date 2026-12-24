@@ -18,9 +18,9 @@ import { kroppsmaterial } from '../manniska/yta'
 import type { Foljbar, Rorelse } from '../typer'
 import { BORD, ELD, Fest, KON, NORRUT, RING, SNOAR, type Lada, type Person } from './festen'
 import { type Grund, HUVUD, natFor, UTSEENDE } from './garderob'
-import { Gester } from './gester'
+import { Gester, LAGAN } from './gester'
 import { Festljus } from './ljus'
-import { BIT, Luft } from './luft'
+import { BIT, FASTA, Luft } from './luft'
 import { LYKTAN, Prylar } from './prylar'
 import { ritaSnon, Snosken, snohojd } from './snosken'
 
@@ -40,8 +40,8 @@ const ANTAL: Record<Kvalitet, number> = { lag: 4, mellan: 7, hog: 9 }
 const GNISTOR: Record<Kvalitet, number> = { lag: 160, mellan: 420, hog: 700 }, GLES: Record<Kvalitet, number> = { lag: 12, mellan: 20, hog: 30 }
 /** Så djupt står de i den trampade snön. */
 const NERE = 0.02
-/** Styrkan i ljuset från elden, ett bloss, en stubin och lyktan på bordet. */
-const ELDLJUS = 1.15, BLOSSLJUS = 0.4, STUBINLJUS = 0.1, LYKTLJUS = 0.36
+/** Styrkan i ljuset från elden, ett bloss, en stubin, lyktan på bordet och tändaren. */
+const ELDLJUS = 1.15, BLOSSLJUS = 0.4, STUBINLJUS = 0.1, LYKTLJUS = 0.36, TANDLJUS = 0.2
 /** För verktygen: festen som visas just nu, och ett sätt att låta den gå utan att rita. */
 export const prov: { fest: Fest | null; steg: ((dt: number) => void) | null } = { fest: null, steg: null }
 
@@ -125,6 +125,8 @@ export async function skapaFirare(ctx: Sammanhang): Promise<Firare> {
     ljus.p[0].set(ELD.x + 0.03 * sin(tid * 7.7), gy + 0.78 + 0.05 * sin(tid * 11.3), ELD.z + 0.03 * sin(tid * 8.9), ELDLJUS * flam)
     for (let i = 1; i < nl; i++) ljus.p[i].w = 0
     if (ljus.lykta > 0) ljus.p[ljus.lykta].set(LYKTAN[0], snohojd(BORD.x, BORD.z) + LYKTAN[1], LYKTAN[2], LYKTLJUS * (0.93 + 0.05 * sin(tid * 7.1) + 0.04 * sin(tid * 12.7 + 1)))
+    // Den som är ute och tänder får sitt ljus först, annars tar blossen alla platserna och man ser inte vad han gör där i mörkret
+    const ute = fest.arende, tander = ute && ute.steg === 'tand' && !ute.av ? ute : null, eget = tander && ljusnr < nl ? ljusnr++ : 0
     for (const g of gaster) {
       const { p, r } = g, d = kamera ? Math.hypot(kamera.x - p.x, kamera.y - 1, kamera.z - p.z) : 5
       const gles = g.fjarran.visible ? d > GLES[kval] - 1.5 : d > GLES[kval]
@@ -149,6 +151,13 @@ export async function skapaFirare(ctx: Sammanhang): Promise<Firare> {
         if (ljusnr < nl) ljus.p[ljusnr++].set(S.x, S.y, S.z, BLOSSLJUS * spraka * tand)
         luft.fasta(fastnr++, BIT.glod, S.x, S.y, S.z, 0.011, 30 * tand); luft.fasta(fastnr++, BIT.halo, S.x, S.y, S.z, 0.26, (kval === 'lag' ? 0.7 : 0.32) * spraka * tand)
       } else { g.brann = false; g.skuld = 0 }
+      // Tändaren i handen: en liten låga som fladdrar och lyser upp händerna, ansiktet och lådan
+      if (tander?.vem === p) {
+        const k = mjuk(0.35, 0.55, tander.t) * mjuk(2.25, 2.1, tander.t) * (0.85 + 0.1 * sin(tid * 19) + 0.08 * sin(tid * 31 + 1))
+        v.set(LAGAN[0], LAGAN[1], LAGAN[2]).applyMatrix4(W)
+        if (eget) ljus.p[eget].set(v.x, v.y + 0.04, v.z, TANDLJUS * k)
+        luft.fasta(fastnr++, BIT.glod, v.x, v.y, v.z, 0.009, 16 * k); luft.fasta(fastnr++, BIT.glod, v.x + 0.004 * sin(tid * 9), v.y + 0.016, v.z, 0.006, 12 * k); luft.fasta(fastnr++, BIT.halo, v.x, v.y + 0.01, v.z, 0.16, 0.4 * k)
+      }
       // Andedräkten
       const h = g.ror.h.ande
       if (h > 0 && d < 40) {
@@ -172,7 +181,7 @@ export async function skapaFirare(ctx: Sammanhang): Promise<Firare> {
     while (glodskuld > 1) { glodskuld--; luft.fod(BIT.gnista, ELD.x + (rnd() - 0.5) * 0.24, gy + 0.6 + 0.2 * rnd(), ELD.z + (rnd() - 0.5) * 0.24, (rnd() - 0.35) * 0.7, 0.9 + rnd() * 1.1, (rnd() - 0.45) * 0.6, 0.9 + rnd() * 1.5, 0.0024, 0.0014, rnd(), 5, 0.9, -0.5, 0, true) }
     while (rokskuld > 1) { rokskuld--; luft.fod(BIT.rok, ELD.x + (rnd() - 0.5) * 0.1, gy + 1.05, ELD.z, 0.25 + 0.2 * rnd(), 0.75 + 0.3 * rnd(), 0.1 * rnd(), 2.4 + rnd(), 0.14, 0.6, rnd(), 0.05, 0.35, -0.05, 0, true) }
     luft.fasta(fastnr++, BIT.halo, ELD.x, gy + 0.72, ELD.z, 0.75, 0.16 * flam)
-    while (fastnr < 14) luft.fasta(fastnr++, BIT.halo, 0, 0, 0, 0.1, 0)
+    while (fastnr < FASTA) luft.fasta(fastnr++, BIT.halo, 0, 0, 0, 0.1, 0)
     luft.uppdatera(dt)
   }
   const uppdatera = (dt: number, kamera: Vector3 | null) => {

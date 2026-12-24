@@ -141,7 +141,8 @@ export class Gester implements Tillagg {
         this.hit(p.par.x, 0, p.par.z, _u)
         // Runt den andra: händerna ligger utanpå jackan med fingrarna mot ryggen, och glaset hålls bredvid. En rak arm hade gått tvärs genom den andra
         const y = i ? 1.13 : 1.33
-        if (hallerGlas) this.hall(i, _u.x + s * 0.31, y, _u.z + 0.04, 0, 1, 0, 0.012, 1, 0); else this.hand(i, _u.x + s * 0.27, y, _u.z, -s * 0.45, 0.12, 1, -s, 0, -0.3, s, -0.1, -0.05, 0.2)
+        if (hallerGlas) this.hall(i, _u.x + s * 0.31, y, _u.z + 0.04, 0, 1, 0, 0.012, 1, 0); else if (i) this.hand(i, _u.x + s * 0.27, y, _u.z, -s * 0.45, 0.12, 1, -s, 0, -0.3, s, -0.1, -0.05, 0.2)
+        else this.hand(i, _u.x + 0.28, 1.3, _u.z + 0.08, -0.8, -0.1, 0.6, -0.7, 0, -0.7, 1, -0.7, 0, 0.2)
         this.lager(P, i, kram)
       }
       if (w[G.oron] > 0.002) {
@@ -160,7 +161,7 @@ export class Gester implements Tillagg {
       if (ute > 0.002) { this.ladan(_u); this.hand(i, _u.x + s * 0.158, _u.y - 0.02, _u.z - 0.07, -s * 0.12, -0.1, 1, -s, 0.1, 0, s * 0.85, -0.6, -0.4, 0.12); this.lager(P, i, ute) }
       if (tand > 0.002) {
         // Tändaren mot stubinen i höger hand, den andra vilar på knät
-        if (i) this.hand(i, -0.1, 0.27 + 0.006 * sin(t * 11), HOSB - 0.17, 0.15, -0.5, 0.85, 0.9, 0.2, 0, -0.8, -0.3, -0.2, 0.75); else this.hand(i, 0.19, 0.6, 0.3, -0.1, -0.35, 0.9, 0, -1, -0.2, 0.9, 0.2, -0.4, 0.3)
+        if (i) this.hand(i, -0.1, 0.2 + 0.006 * sin(t * 11), HOSB - 0.17, 0.15, -0.5, 0.85, 0.9, 0.2, 0, -0.8, -0.3, -0.2, 0.75); else this.hand(i, 0.225, 0.535, 0.17, 0.05, -0.25, 0.9, 0, -1, -0.25, 0.9, 0.2, -0.4, 0.3)
         this.lager(P, i, tand)
       }
     }
@@ -198,3 +199,5 @@ export class Gester implements Tillagg {
 }
 /** Så långt framför fötterna lådan står, i kroppens mått för honom som tänder. */
 const HOSB = 0.6
+/** Tändarens låga vid fingrarna på den som sitter på huk vid lådan. */
+export const LAGAN = [-0.065, 0.265, HOSB - 0.07] as const
