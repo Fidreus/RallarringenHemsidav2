@@ -222,8 +222,8 @@ function bitmaterial(uT: Nod, kval: Kvalitet) {
   const farg = varm(D.xyz)
   m.colorNode = farg
   m.roughnessNode = T.mix(T.float(0.75), T.float(0.12), varm(droppe))
-  // Snö och vatten lyser bara så mycket som himlen ger dem. Konfettin och stjärnorna får glittra som vanligt även mitt i natten
-  m.emissiveNode = varm(D.xyz.mul(D.w).mul(T.mix(nattdamp, T.vec3(1), T.step(0.2, D.w))))
+  // Det svaga skenet på snö, vatten och konfetti är himlens och följer natten. Bara stjärnorna lyser av sig själva
+  m.emissiveNode = varm(D.xyz.mul(D.w).mul(T.mix(nattdamp, T.vec3(1), T.smoothstep(0.1, 0.9, D.w))))
   // Tidsfiltret på hög suddar annars bort små saker som far förbi. Se jul/luft.ts.
   if (kval === 'hog') m.mrtNode = T.mrt({ velocity: T.vec2(9, 9) })
   return m
