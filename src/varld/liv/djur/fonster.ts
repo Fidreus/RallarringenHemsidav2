@@ -17,6 +17,6 @@ function vid12(X: number, at: number): Kattfonster {
   return { x: p[0] - nx * djup + nz * at, y: p[1], z: p[2] - nz * djup - nx * at, yaw: UTE12, ruta: { p, n: [nx, nz], b: f.bredd, h: f.hojd - 0.07 } }
 }
 /** Den ene bredvid ljusstaken, den andre under stjärnan. */
-export const KATT12FONSTER = vid12(-2.7, 0.255), SIGGEFONSTER = vid12(2.8, -0.1)
+export const KATT12FONSTER = vid12(-2.7, 0.3), SIGGEFONSTER = vid12(2.8, -0.26)
 /** Dörren på 12: där framför stannar Sigge, dörrbladet med kattluckan, och där innanför är han hemma. */
 export const DORR12 = { X: 0, ute: 0.62, blad: -0.043, inne: -0.42, golv: 0.645 }

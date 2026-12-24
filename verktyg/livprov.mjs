@@ -124,7 +124,7 @@ function provaNyar() {
       matta('hus', tillHus(P.x, P.z), q.vag ? 1.7 : 2.9, P, q); matta('hinder', fritt(P.x, P.z), q.vag ? 0.45 : q.slag === 'smallare' ? 0.15 : 0.7, P, q)
       for (const v of R.alla) if (v.syns && !v.inne) { const d = Math.hypot(v.x - P.x, v.z - P.z, v.y === null ? 0 : v.y - P.y); matta(v.hang ? 'nisse' : v.k.ogon > 1 ? 'folk' : 'djur', d, v.hang ? (q.slag === 'snopuff' && !q.vag ? 1.2 : q.vag ? 1.1 : 2.2) : 2.8, P, q) }
       for (const b of R.bilar) if (b.syns) matta('bil', lada(b, P.x, P.z), b.v > 0.3 ? 3 : 0.8, P, q)
-      if (kam.y < 8) matta('kamera', Math.hypot(kam.x - P.x, kam.y - P.y, kam.z - P.z), 2.6, P, q)
+      if (kam.y < 8 && R.tid - (kam.bytt ?? -9) > 2 * DT) matta('kamera', Math.hypot(kam.x - P.x, kam.y - P.y, kam.z - P.z), 2.6, P, q)
       if (Math.hypot(P.x - FEST.x, P.z - FEST.z) < FEST.r + 2 || Math.hypot(P.x - AVFYRNING.x, P.z - AVFYRNING.z) < AVFYRNING.r + 2) felet('skott vid gillet', `${q.slag} ${vid(P)}`)
     }
   }
@@ -144,7 +144,7 @@ R.logg = (vad, v) => { if (v) { const k = `${vad} ${v.namn} ${v.x.toFixed(0)},${
 let tid = 0, varst = 0, steg = 0, over = 0
 for (; R.tid < sek; steg++) {
   const m = Math.floor(R.tid / 60) % 6
-  if (m < 2) { kam.x = 104 - R.tid % 120; kam.y = 45; kam.z = -120 + R.tid % 120 } else if (m === 2 || !jul) { kam.x = -46; kam.y = 1.7; kam.z = 10 } else if (R.tid % 60 < DT * 1.5) { const n = R.nissar[Math.floor(R.tid / 60) % R.nissar.length]; kam.x = n.x + 2; kam.y = 1.4; kam.z = n.z + 2 }
+  if (m < 2) { kam.x = 104 - R.tid % 120; kam.y = 45; kam.z = -120 + R.tid % 120 } else if (m === 2 || !jul) { kam.x = -46; kam.y = 1.7; kam.z = 10 } else if (R.tid % 60 < DT * 1.5) { const n = R.nissar[Math.floor(R.tid / 60) % R.nissar.length]; kam.x = n.x + 2; kam.y = 1.4; kam.z = n.z + 2; kam.bytt = R.tid }
   if (nyar) { nu += DT * 1000; if (!bus.repris && R.tid > sek * 0.82) { bus.repris = R.tid; tabla.repris() } tabla.stega(DT) }
   const a = performance.now()
   R.stega(DT, kam)
@@ -231,6 +231,7 @@ if (nyar) {
 }
 console.log('Första minuten:', JSON.stringify(forsta))
 console.log(Object.entries(n).map(([k, v]) => `${k} ${v}`).sort().join(', '))
+for (const [k, m] of missar) if (m > 60) felet('hittar inte ut', `${k} x${m}`)
 if (missar.size) console.log('Missar: ' + [...missar].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, n]) => `${k} x${n}`).join('; '))
 console.log(fel.size ? [...fel].map(([k, f]) => `FEL ${k}: ${f.n} gånger\n    ${f.ex.join('\n    ')}`).join('\n') : 'Inga fel.')
 await server.close(); process.exit(fel.size ? 1 : 0)

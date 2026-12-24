@@ -284,7 +284,8 @@ export class Regi {
       ax: ut?.x ?? v.x, az: ut?.z ?? v.z, bx: m.x, bz: m.z, vana, svar: (l) => {
         if (v.fraga !== f) return
         // Rutnätet är för grovt för en smal grind: den som gått in genom en letar sig rakt ut igen
-        const p = l || ut ? null : this.sokare.utvag(v.x, v.z, m.x, m.z, vana.r, v.k.r + 0.06)
+        let p = l || ut ? null : this.sokare.utvag(v.x, v.z, m.x, m.z, vana.r, v.k.r + 0.06)
+        if (!p && !l && !ut && this.nyar) p = this.sokare.utvag(v.x, v.z, m.x, m.z, vana.r, 0.17) // och den som har krupit in i en trång vrå kliver ut med sidan före
         if (p) return this.#sok(v, p)
         v.fraga = null; v.i = 0; v.vag = l
         if (l && ut) { v.vag = new Float32Array(l.length + 2); v.vag[0] = ut.x; v.vag[1] = ut.z; v.vag.set(l, 2) }
