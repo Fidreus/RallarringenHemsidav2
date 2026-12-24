@@ -50,6 +50,8 @@ export interface VarldVal {
   forlorad?(orsak: string): void
   /** En ombyggnad gick fel. Världen står stilla tills den byggs om från början. */
   misslyckad?(fel: unknown): void
+  /** Nyår gick inte att hämta, så världen visar jul eller dag i stället (`lage`). Det som bett om nyår får ställa om sig. */
+  uteblev?(lage: Lage): void
   /** Anropas när ombyggnaden till en ny nivå börjar (klar = false) och när den är färdig. */
   kvalitetAndrad?(k: Kvalitet, klar: boolean): void
 }
@@ -134,6 +136,10 @@ export class Varld {
   #hojningar = 2
   #bygge = 0
   #resten: Promise<void> | null = null // det gömda lägets material
+  #nyarets: Promise<void> | null = null // raketerna, stjärnorna och de som bara är ute på nyår är på väg
+  #kalla: Object3D[] = [] // det av nyårets som ingen byggt shaders för än
+  #sista: Promise<void> | null = null // det senaste lägesbytet som någon bett om
+  #angra = () => {} // väcker bytet som väntar på nyårets filer
   #sen = 0
 
   private constructor(val: VarldVal) {
@@ -209,7 +215,7 @@ export class Varld {
       if (!galler()) return
       const t = performance.now()
       pagar.push((async () => d.skapa(ctx))().then((nytt) => {
-        if (!galler()) return nytt.kasta()
+        if (!galler() || this.#delar.some((e) => e.id === d.id)) return nytt.kasta()
         this.tider[d.id] = Math.round(performance.now() - t)
         nytt.grupp.name ||= d.id
         if (ctx.lage !== this.lage) nytt.sattLage?.(this.lage)
@@ -232,7 +238,12 @@ export class Varld {
     if (!galler()) return
     this.tider.filer = Math.round(performance.now() - t)
     del.filer = 1
-    if (this.nyar) try { await ljus.forberedNyar?.() } catch (e) { this.#notera('ljus', e) } // letar upp fönstren i husen, så de måste stå här
+    if (this.nyar) {
+      // Letar upp fönstren i husen, så de måste stå här. Kom raketerna inte fram i första försöket provas de en gång till
+      try { await this.#hamtaNyar() } catch { if (galler()) this.#blirJul() }
+      if (!galler()) return
+    }
+    this.#kalla = [] // allt som finns nu byggs härnäst eller av #varmResten
     t = performance.now()
     await this.#varmUpp((a) => { del.shaders = a; vad = a < 0.35 ? 'Tänder ljuset' : a < 0.7 ? 'Målar fasaden' : 'Putsar bilarna'; visa() })
     if (!galler()) return
@@ -246,7 +257,8 @@ export class Varld {
   #riv() {
     this.#bygge++
     clearTimeout(this.#sen)
-    this.#resten = null
+    this.#resten = this.#nyarets = null
+    this.#kalla = []
     this.#kedja?.kasta()
     this.#kedja = null
     for (const { id, del } of this.#delar) {
@@ -452,14 +464,23 @@ export class Varld {
 
   // Lägen och kvalitet ----------------------------------------------------------------------------
 
-  /** Byter mellan dag, jul och nyår. Den gamla bilden tonar över i den nya, sedan tänds lamporna och snön lägger sig. */
+  /**
+   * Byter mellan dag, jul och nyår. Den gamla bilden tonar över i den nya, sedan tänds lamporna och snön lägger sig.
+   * Den som hinner ändra sig får bara det sista valet. Går nyår inte att hämta står världen kvar som den var, och `uteblev` anropas.
+   */
   sattLage(lage: Lage, nyar = false) {
     nyar &&= lage === 'jul'
-    return this.#iTur(async () => {
-      if (this.lage === lage && this.nyar === nyar) return
+    this.#angra()
+    const galler = () => p === this.#sista && !this.#kastad, angrat = new Promise<void>((r) => { this.#angra = r })
+    const p: Promise<void> = this.#iTur(async () => {
+      if (!galler() || (this.lage === lage && this.nyar === nyar)) return
       if (this.lage !== lage) await this.#varmResten() // bilden går under tiden
-      if (nyar) await this.#forberedNyar()
-      if (this.#kastad) return
+      if (nyar && galler()) {
+        // En fil som aldrig kommer får inte hålla kvar den som hellre vill se dagen
+        try { await Promise.race([this.#hamtaNyar(), angrat]) } catch { if (galler()) this.#val.uteblev?.(this.lage); return }
+        if (galler() && this.#kalla.length) await this.varm(this.#kalla.splice(0)).catch((e) => this.#notera('shaders', e))
+      }
+      if (!galler()) return
       await this.#tona(async () => {
         const fran: [number, number, number] = [uNatt.value, uSno.value, uMidnatt.value], byt = this.lage !== lage, bytNyar = this.nyar !== nyar
         this.lage = lage
@@ -472,24 +493,44 @@ export class Varld {
         this.#miljo = { t: 0, fran, till }
       }, 1.6)
     })
+    this.#sista = p
+    return p.then(() => (p === this.#sista ? undefined : this.#sista!)) // den som blev överhoppad är klar när det sista bytet är det
   }
 
-  /** Hämtar raketerna och de som bara är ute på nyår, och bygger deras shaders medan bilden går. */
-  async #forberedNyar() {
-    const nr = this.#bygge, nya: Object3D[] = []
-    if (!this.#delar.some((d) => d.id === NYAR.id)) {
-      try {
-        const del = await NYAR.skapa({ lage: 'jul', kvalitet: this.kvalitet, nyar: true })
-        if (this.#kastad || nr !== this.#bygge) return del.kasta()
-        del.grupp.name ||= NYAR.id
-        del.sattNyar?.(false)
-        this.scen.add(del.grupp)
-        this.#delar.push({ id: NYAR.id, del })
-        nya.push(del.grupp)
-      } catch (e) { this.#notera(NYAR.id, e) }
+  /** Hämtar raketerna och de som bara är ute på nyår och ställer dem i scenen, dolda. Går raketerna eller natthimlen inte att hämta blir det inget nyår, och nästa försök börjar om. */
+  #hamtaNyar() {
+    if (this.#nyarets) return this.#nyarets
+    const p = (this.#nyarets = this.#byggNyar().finally(() => { if (this.#nyarets === p) this.#nyarets = null }))
+    return p
+  }
+
+  async #byggNyar() {
+    const nr = this.#bygge, galler = () => !this.#kastad && nr === this.#bygge, delar = [...this.#delar], finns = () => this.#delar.some((d) => d.id === NYAR.id)
+    const raketer = async () => {
+      if (finns()) return
+      const del = await NYAR.skapa({ lage: 'jul', kvalitet: this.kvalitet, nyar: true })
+      if (!galler() || finns()) return del.kasta()
+      del.grupp.name ||= NYAR.id
+      del.sattNyar?.(false)
+      this.scen.add(del.grupp)
+      this.#delar.push({ id: NYAR.id, del })
+      this.#kalla.push(del.grupp)
     }
-    for (const { id, del } of this.#delar) { try { nya.push(...((await del.forberedNyar?.()) ?? [])) } catch (e) { this.#notera(id, e) } }
-    if (nya.length && nr === this.#bygge) await this.varm(nya)
+    const ovriga = async ({ id, del }: { id: string; del: Del }) => {
+      try { const nya = await del.forberedNyar?.(); if (nya && galler()) this.#kalla.push(...nya) } catch (e) { this.#notera(id, e); if (id === 'ljus') throw e }
+    }
+    // Alla på en gång: en i taget blir lång väntan när nätet är segt. Ingen får vara på väg när ett nytt försök börjar
+    const fel = (await Promise.allSettled([raketer().catch((e) => { this.#notera(NYAR.id, e); throw e }), ...delar.map(ovriga)])).find((s) => s.status === 'rejected')
+    if (fel) throw fel.reason
+  }
+
+  /** Under bygget, när nyår inte gick att hämta: allt som redan står där ställs om till jul. */
+  #blirJul() {
+    this.nyar = false
+    for (const { id, del } of this.#delar) { try { del.sattNyar?.(false) } catch (e) { this.#notera(id, e) } }
+    this.#kedja?.sattNyar(false)
+    sattMiljo({ midnatt: 0 })
+    this.#val.uteblev?.(this.lage)
   }
 
   /** Bygger om alla delar på en annan nivå. */
