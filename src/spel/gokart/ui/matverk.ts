@@ -184,7 +184,8 @@ export class Matverk {
         this.#sag(lage === 'lopp' ? `${PLATSORD[h.plats]}, ${tidtext(h.tid)}` : `I mål, ${tidtext(h.tid)}`)
         for (const r of this.#rader) { r.kvar = 0; r.el.removeAttribute('data-pa') }
         this.rot.dataset.mal = ''
-        this.#rop('remsa', 'I mål', lage === 'lopp' ? PLATSORD[h.plats] : tidtext(h.tid), 6)
+        // På nyår smäller det på himlen bakom remsan: då är den kvar så länge man läser den, inte längre
+        this.#rop('remsa', 'I mål', lage === 'lopp' ? PLATSORD[h.plats] : tidtext(h.tid), lasSpel().nyar ? 2.4 : 6)
         break
       case 'hittade':
         if (min) this.#rop('ord', h.kvar ? `${lopp.hittade.length - h.kvar} av ${lopp.hittade.length}` : 'Alla hittade', h.kvar ? `${h.kvar} ${GOMDA[arstid]} kvar` : `Gatan är tömd på ${GOMDA[arstid]}`, 1.9)

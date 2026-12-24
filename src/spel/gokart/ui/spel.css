@@ -69,6 +69,27 @@
 .rr-portratt:not([data-klar='ja']) img { visibility: hidden; }
 .rr-horn { position: absolute; bottom: 0.7em; font-size: 0.95em; font-weight: 600; line-height: 1.2; }
 .rr[data-arstid='jul'] .rr-falt { background: color-mix(in oklab, var(--rr-forare), var(--rr-ljusning, #131f31) 12%); }
+/* Nattlopp: himlen är svartblå med en aning av förarens färg, och raketerna tryckta i guld, papper och förarens färg. */
+.rr[data-nyar] .rr-falt { background: linear-gradient(#070d1c, color-mix(in srgb, var(--rr-forare), #0d1a38 78%)); }
+.rr-natt { position: absolute; inset: 0; }
+.rr-natt path { fill: none; stroke-linecap: round; stroke-width: 3.2; }
+.rr-natt .rr-stjarnor { fill: var(--rr-ljus); stroke: none; opacity: 0.75; }
+.rr-natt .rr-raketspar { stroke: var(--rr-ljus); stroke-width: 1.6; stroke-dasharray: 1 9; opacity: 0.45; }
+.rr-natt g { --f: var(--rr-ljus); }
+.rr-natt g[data-slag='guld'] { --f: #f0b429; }
+.rr-natt g[data-slag='forare'] { --f: color-mix(in oklab, var(--rr-forare), #ffffff 34%); }
+.rr-natt g path { stroke: var(--f); }
+.rr-natt g[data-slag='papper'] path { stroke-width: 2; }
+.rr-natt circle { fill: var(--f); }
+.rr[data-nyar] .rr-falt .rr-slinga-vag { stroke: rgb(255 255 255 / 0.05); }
+@media (prefers-reduced-motion: no-preference) {
+  .rr-stjarnor[data-blinkar] { animation: rr-blink 3.4s ease-in-out infinite alternate; }
+  .rr-natt g > * { animation: rr-small 1.1s var(--rr-hast) backwards; }
+  .rr-natt g[data-slag='forare'] > * { animation-delay: 0.35s; }
+  .rr-natt g[data-slag='papper'] > * { animation-delay: 0.8s; }
+}
+@keyframes rr-blink { to { opacity: 0.25; } }
+@keyframes rr-small { from { transform: scale(0.08); opacity: 0; } }
 .rr-horn b { display: block; font-weight: 700; font-size: 1.24em; letter-spacing: -0.015em; }
 .rr-vansterhorn { left: var(--in); max-width: 21%; }
 .rr-hogerhorn { right: var(--in); max-width: 17%; text-align: right; }

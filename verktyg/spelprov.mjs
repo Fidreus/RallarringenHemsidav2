@@ -883,6 +883,116 @@ Object.assign(PROV, {
   }
 })
 
+// --- Nattloppet på nyår ------------------------------------------------------------------------------------------
+const Ny = await las('nyar'), { vagljus, tillStracka } = await las('vagljus'), { Tabla } = await server.ssrLoadModule('/src/varld/nyar/tabla.ts'), { FEST, AVFYRNING } = await server.ssrLoadModule('/src/varld/nyar/platser.ts')
+/** En tablå som bara antecknar. */
+const anteckna = (o = {}) => ({ mangd: 1, skede: 'vanlig', saluter: [], skott: [], avbojda: [], salut(x, z, kraft) { this.saluter.push({ x, z, kraft }) }, skjut(b, om = 0) { this.skott.push({ ...b, om }); return this.skott.length }, avboj(f) { this.avbojda.push(f) }, ...o })
+/** Ett helt lopp med nattloppets fyrverkerier. Händelserna går att läsa en gång per steg, så loppet körs här i stället för i ettLopp. */
+function nattlopp(val, slag, t, { forut = null, kolla, extra } = {}) {
+  const l = skapaLopp(val, Ba.skapaBana(val.arstid, val.lage, true), { dator: !slag, ...extra }), sp = slag && spelaren(slag, l, val.fro), n = Ny.skapaNattlopp(t, () => forut), in_ = {}, mal = []
+  l.hoppaOver()
+  for (let i = 0; i < 500 / STEG && l.fas !== 'slut'; i++) {
+    if (sp) in_[0] = sp()
+    l.steg(in_)
+    const h = l.handelser()
+    n.handelser(l, h)
+    for (const e of h) if (e.typ === 'mal') mal.push({ ...e, saluter: t.saluter?.length ?? 0 })
+    if (kolla?.(l, n, h) === false) break
+  }
+  return { lopp: l, natt: n, mal }
+}
+Object.assign(PROV, {
+  /** Saluten vid målgången: en för en själv, kraft efter placering och rekord, en liten för ledaren, och ingenting när loppet lämnas. */
+  nyarsalut() {
+    const kraft = (plats, tid, forut, o = {}) => Ny.malkraft({ lage: 'lopp', rekord: null, ...o }, plats, tid, o.basta ?? null, forut), efter = [1, 2, 3, 4, 5, 6].map((p) => kraft(p, 90, 80))
+    ok(efter[0] === 1 && efter.every((k, i) => !i || k < efter[i - 1]) && efter[5] > 0.1, `sämre placering ger mindre salut: ${efter}`)
+    ok(kraft(6, 79, 80) === 1 && kraft(3, 90, null) === efter[2], 'nytt rekord ger allt även för den som kom sist, men första loppet är inget rekord')
+    ok(kraft(1, 0, null, { lage: 'tid', rekord: 30, basta: 29 }) === 1 && kraft(1, 0, null, { lage: 'tid', rekord: 30, basta: 31 }) < 0.5 && kraft(1, 0, null, { lage: 'tid', rekord: null, basta: 31 }) < 0.5, 'tidskörning: full salut bara när varvrekordet slås')
+    const sedda = new Set()
+    for (const [slag, svarighet, fro] of [['duktig', 'lugn', 1], ['van', 'lagom', 2], ['ovan', 'vild', 3], ['foljer', 'vild', 4]]) {
+      const t = anteckna(), r = nattlopp(loppval({ arstid: 'jul', svarighet, fro }), slag, t, { forut: 1 }), jag = r.lopp.karts[0], e = r.mal.find((m) => m.kart === 0), egna = t.saluter.filter((s) => s.kraft >= 0.2), ledare = t.saluter.filter((s) => s.kraft < 0.2)
+      sedda.add(jag.plats)
+      ok(egna.length === 1 && egna[0].kraft === efter[e.plats - 1] && ledare.length === (e.plats === 1 ? 0 : 1), `${slag} kom ${e.plats}:a: en salut med kraft ${egna.map((s) => s.kraft)}${ledare.length ? `, och ledaren fick en liten (${ledare[0].kraft})` : ''}`)
+      ok(e.plats === 1 || (t.saluter[0] === ledare[0] && r.mal[0].plats === 1), 'saluterna kommer i rätt ordning')
+      const start = t.skott.filter((s) => s.slag !== 'fontan'), fontaner = t.skott.filter((s) => s.slag === 'fontan')
+      ok(start.length === 2 && fontaner.length >= 2 && fontaner.length <= 4, `två raketer vid starten och ${fontaner.length} fontäner efter mållinjen`)
+      ok(t.skott.every((s) => s.fran === 'malet') && t.mangd === 1, 'allt går att avboka, och dånet runt om är som förut')
+      ok(r.natt.mot && r.natt.mot.x === egna[0].x, 'kameran får veta var det smäller')
+      r.natt.avbryt()
+      ok(t.avbojda.join() === 'malet' && r.natt.mot === null, 'när loppet lämnas avbokas det som väntar')
+    }
+    ok(sedda.size >= 2, `proven gav olika placeringar: ${[...sedda]}`)
+    const t = anteckna(), r = nattlopp(loppval({ arstid: 'jul', lage: 'tid' }), 'van', t)
+    ok(t.saluter.length === 1 && t.saluter[0].kraft === 0.4 && r.mal.length === 1, 'tidskörning: en salut')
+  },
+  /** Med den riktiga tablån: ett avbrutet lopp smäller inte efteråt, och ett nytt börjar om. */
+  nyaravbrott() {
+    const klockan = Date.parse('2026-12-30T20:00:00+01:00'), t = new Tabla(5, () => klockan), n = Ny.skapaNattlopp(t, () => null), b = Ba.skapaBana('jul', 'lopp', true)
+    const l = { bana: b, tid: 80, val: loppval({ arstid: 'jul' }), karts: [{ ...nyKart(0, 'rav', true, b.start[0]), id: 0, mal: null, plats: 1, bastaVarv: 25, varv: 3 }] }, malet = () => t.igang.filter((q) => q.nr && q.fran === 'malet').length
+    n.handelser(l, [{ typ: 'mal', kart: 0, plats: 1, tid: 80 }])
+    for (let i = 0; i < 60; i++) t.stega(1 / 60)
+    const fore = malet()
+    n.avbryt()
+    for (let i = 0; i < 60 * 12; i++) t.stega(1 / 60)
+    ok(fore > 0 && malet() === 0 && t.smallar.filter((s) => s.fran === 'malet').length <= fore, `${fore} skott hann iväg, resten kom aldrig`)
+    // Den som lämnar medan lamporna räknar ner får inte lämna himlen tyst efter sig
+    n.handelser(l, [{ typ: 'rakna', n: 3 }])
+    const tyst = t.mangd
+    n.avbryt()
+    ok(tyst === 0 && t.mangd === 1, 'lugnt på himlen medan lamporna räknar ner, som vanligt om man ger sig av')
+  },
+  /** Det riktiga tolvslaget mitt i ett lopp: loppet blir exakt detsamma, och det stora fyrverkeriet är orört av loppet. */
+  nyartolvslag() {
+    const tolv = Date.parse('2027-01-01T00:00:00+01:00'), val = loppval({ arstid: 'jul', fro: 7 })
+    const summa = (r) => r.lopp.karts.map((k) => [k.x, k.z, k.rikt, k.mal, k.plats].join()).join(' ')
+    const utan = nattlopp(val, 'van', anteckna())
+    let t
+    const klocka = (fran) => { t = new Tabla(5, () => fran + t0 * 1000); return t }
+    let t0 = 0
+    for (const [namn, fran] of [['mitt i loppet', tolv - 40e3], ['medan lamporna räknar ner', tolv - 2e3]]) {
+      t0 = 0
+      klocka(fran)
+      let ner = 0, lagsta = 1, smallde = 0
+      const r = nattlopp(val, 'van', t, { kolla: () => { t0 += STEG; t.stega(STEG); if (t.skede === 'tolvslag') { ner++; lagsta = Math.min(lagsta, t.mangd) } smallde = Math.max(smallde, t.igang.filter((q) => q.nr && q.fran === 'tolvslag').length) } })
+      ok(summa(r) === summa(utan) && ner > 60 / STEG * 0.5, `${namn}: loppet slutar exakt likadant`)
+      ok(lagsta === 1 && smallde > 3, `${namn}: hela fyrverkeriet visas (${smallde} samtidigt som mest)`)
+    }
+    const a = anteckna({ skede: 'nedrakning' }), n = Ny.skapaNattlopp(a, () => null), b = Ba.skapaBana('jul', 'lopp', true)
+    n.handelser({ bana: b, tid: 0, val, karts: [{ varv: 0, s: 1, plats: 1, mal: null }] }, [{ typ: 'rakna', n: 2 }, { typ: 'rakna', n: 0 }])
+    ok(!a.skott.length && a.mangd === 1, 'i nedräkningen skjuter loppet inga egna raketer')
+  },
+  /** Ingen kör på grannarna eller tårtorna, ljusen längs vägen står rätt, och julens bana är orörd. */
+  nyarbana() {
+    ok(Ba.skapaBana('jul', 'lopp', true) === Ba.skapaBana('jul', 'lopp') && Ba.skapaBana('jul', 'fri', true) !== Ba.skapaBana('jul', 'fri'), 'loppets bana är julens. Bara den fria har ett eget band')
+    const s = JSON.stringify(Ba.skapaBana('jul', 'fri').vaggar)
+    ok(s === JSON.stringify(Ba.skapaBana('jul', 'fri', false).vaggar) && s !== JSON.stringify(Ba.skapaBana('jul', 'fri', true).vaggar), 'julens fria bana är orörd')
+    for (const lage of ['lopp', 'fri']) {
+      const b = Ba.skapaBana('jul', lage, true), { rutor } = nabart(b), narmast = (p) => Math.min(...rutor.map(([x, z]) => Math.hypot(x - p.x, z - p.z)))
+      const [f, a] = [narmast(FEST), narmast(AVFYRNING)]
+      ok(f > FEST.r + 0.5 && a > AVFYRNING.r + 0.5, `${lage}: närmast grannarna kommer man ${r1(f - FEST.r)} m, närmast tårtorna ${r1(a - AVFYRNING.r)} m`)
+      ok(b.gomda.every(([x, z]) => rutor.some(([u, w]) => Math.hypot(u - x, w - z) < 0.8)), `${lage}: alla pepparkakor går att nå`)
+      const v = vagljus(b), iBanan = (q, r) => rutor.some(([x, z]) => Math.hypot(x - q.x, z - q.z) < r)
+      ok(v.marschaller.length > 15 && !v.marschaller.some((m) => lage === 'lopp' && iBanan(m, 0.3)), `${lage}: ${v.marschaller.length} marschaller${lage === 'lopp' ? ', ingen där man kan köra' : ''}`)
+      ok(v.marschaller.every((m) => b.vaggar.every((w) => !/halm|hack|staket/.test(w.slag) || tillStracka(m.x, m.z, w.a, w.b) > 1.2)), 'ingen eld nära halm, häck eller trä')
+      ok(v.kappar.length > 50 && v.kappar.every((k) => { const p = b.narmast(k.x, k.z), q = b.punkter[Math.floor((p.s / b.langd) * b.punkter.length) % b.punkter.length]; return Math.abs(p.sida) > (p.sida < 0 ? q.vanster : q.hoger) - 0.5 }), `${v.kappar.length} snökäppar, alla utanför asfalten`)
+      const fotter = [-1, 1].map((q) => Ny.fot(b, q))
+      ok(fotter.every((p) => (lage === 'fri' || !iBanan(p, 0.8)) && Math.hypot(p.x - FEST.x, p.z - FEST.z) > FEST.r + 6), `${lage}: fontänerna står utanför banan (${fotter.map((p) => `${r1(p.x)}, ${r1(p.z)}`).join(' och ')})`)
+      const t = anteckna(), n = Ny.skapaNattlopp(t, () => null)
+      n.handelser({ bana: b, tid: 0, val: loppval({ arstid: 'jul' }), karts: [{ id: 0, varv: 0, s: 1, plats: 1, mal: null, bastaVarv: null }] }, [{ typ: 'rakna', n: 0 }, { typ: 'mal', kart: 0, plats: 1, tid: 80 }])
+      const fran = [...t.skott, ...t.saluter].map((q) => Math.abs(b.narmast(q.x, q.z).sida))
+      ok(Math.min(...fran) > 23, `${lage}: raketerna startar minst ${Math.round(Math.min(...fran))} m från vägen`)
+    }
+  },
+  /** Fri körning: den sista pepparkakan firas med en salut. */
+  nyarfri() {
+    const t = anteckna(), n = Ny.skapaNattlopp(t, () => null), b = Ba.skapaBana('jul', 'fri', true), l = { bana: b, tid: 60, val: loppval({ arstid: 'jul', lage: 'fri' }), karts: [{ id: 0, x: 10, z: -72, rikt: 0, varv: 0, s: 1, plats: 1, mal: null, bastaVarv: null }] }
+    n.handelser(l, [{ typ: 'rakna', n: 0 }, { typ: 'hittade', kart: 0, nr: 1, kvar: 4 }])
+    ok(!t.saluter.length && !t.skott.length, 'inget för en pepparkaka bland andra')
+    n.handelser(l, [{ typ: 'hittade', kart: 0, nr: 2, kvar: 0 }])
+    ok(t.saluter.length === 1 && t.saluter[0].kraft === 1 && t.saluter[0].z < -110, 'en full salut framför nosen när alla är hittade')
+  }
+})
+
 const valda = Object.entries(PROV).filter(([namn]) => !arg.length || arg.some((a) => namn.includes(a)))
 for (const [namn, prov] of valda) { console.log(namn); const t = performance.now(); try { await prov() } catch (e) { fel++; console.log('  FEL ', e) } console.log(`       ${Math.round(performance.now() - t)} ms`) }
 console.log(fel ? `\n${fel} fel` : '\nAllt stämmer')

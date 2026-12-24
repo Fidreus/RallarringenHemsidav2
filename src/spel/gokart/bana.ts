@@ -3,6 +3,7 @@
  *
  *   skapaBana('dag')           loppets bana: sidogatorna är stängda med halmbalar
  *   skapaBana('dag', 'fri')    hela gatan öppen, med bullar gömda även på sidogatorna
+ *   skapaBana('jul', 'fri', true)   på nyår: som i jul, men bandet går runt grannarna som firar på gräset. Loppets bana går aldrig dit
  *
  * Vad som ska ritas: världen ritar redan hus, häck, mur, staket och stolpar. Spelet ritar halm (balar), grans (snitselband på
  * pinnar, så att det inte finns några osynliga väggar), ramper, turboplattor, paket och lösa saker.
@@ -14,6 +15,7 @@ import { hojd as markhojd } from '../../varld/gata/hojd'
 import { former, ruta as horn, tillVarlden } from '../../varld/gata/husB/form'
 import { PLATSER, type Slag as Julslag } from '../../varld/gata/jul/platser'
 import { HINDER } from '../../varld/gata/prylar/hinder'
+import { FEST } from '../../varld/nyar/platser'
 import { BILAR, ELSKAP, GATLYKTA, GRAS, HACK, HUS64, HUS68, KLOTBUSKE, MURAR, PLANTERING_68, RABATT, SOPKARL, STENBUMLINGAR, TRADGARDSLAMPA, TRIANGEL, type Rekt } from '../../varld/tomt'
 import type { Lage } from '../../varld/typer'
 import { BROMS, DRAG, GREPP, TJOCK, greppPa } from './fysik'
@@ -151,8 +153,9 @@ const SLAG: Underlag[] = ['gras', 'asfalt', 'sten', 'grus', 'rabatt'], KOD: Reco
 
 const klara = new Map<string, Bana>()
 /** Banan ändras aldrig när den väl är byggd, så samma bana lämnas ut nästa gång. Första bygget tar något hundratal millisekunder. */
-export function skapaBana(arstid: Lage, lage: Spellage = 'lopp'): Bana {
-  const nyckel = `${arstid} ${lage === 'fri'}`, b = klara.get(nyckel) ?? bygg(arstid, lage)
+export function skapaBana(arstid: Lage, lage: Spellage = 'lopp', nyar = false): Bana {
+  nyar &&= lage === 'fri'
+  const nyckel = `${arstid} ${lage === 'fri'} ${nyar}`, b = klara.get(nyckel) ?? bygg(arstid, lage, nyar)
   klara.set(nyckel, b)
   return b
 }
@@ -160,7 +163,7 @@ export function skapaBana(arstid: Lage, lage: Spellage = 'lopp'): Bana {
 /** Så breda ritas häckarna (gata/vaxter/plan.ts). */
 const hackbredd = (h: Hack) => Math.max(0.55, h.bredd ?? 1.2)
 
-function bygg(arstid: Lage, lage: Spellage): Bana {
+function bygg(arstid: Lage, lage: Spellage, nyar: boolean): Bana {
   const oppen = lage === 'fri', kartlagt = new Set(TOMTER.map((t) => t.nr))
 
   // --- Underlaget -------------------------------------------------------------------------------------------
@@ -364,6 +367,7 @@ function bygg(arstid: Lage, lage: Spellage): Bana {
   for (const v of bitar) lada(v.x0 + 6, v.x1 - 6, v.z0 + 6, v.z1 - 6, (c, x, z) => {
     if (falt[c] < 9) return
     falt[c] = Math.min(8.9, sdVag(x, z, bitar) - bredd(x, z))
+    if (nyar) falt[c] = Math.max(falt[c], FEST.r + 0.7 - langd2(x - FEST.x, z - FEST.z)) // armlängds avstånd till dem som står ytterst
     if (!oppen && falt[c] < 0 && vag[c] > 0 && bakom(x, z)) falt[c] = 0.5
   })
   const band = konturer(falt)

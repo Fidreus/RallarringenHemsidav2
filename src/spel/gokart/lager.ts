@@ -83,6 +83,8 @@ export interface Spellager {
   skede: Skede
   val: Val
   arstid: Lage
+  /** Nattloppet: nyår i världen. Årstiden är ändå 'jul', så rekorden och topplistan är desamma. */
+  nyar: boolean
   enhet: Enhet
   laddar: { andel: number; vad: string }
   fel: string | null
@@ -147,7 +149,7 @@ function fran(): Pick<Spellager, 'val' | 'rekord' | 'sett' | 'saksett'> {
 }
 
 export const useSpel = create<Spellager>(() => ({
-  oppet: false, skede: 'meny', arstid: 'dag', enhet: grov() ? 'pek' : 'tangentbord', laddar: { andel: 0, vad: '' }, fel: null, resultat: null, pausorsak: null, borta: false, ...fran()
+  oppet: false, skede: 'meny', arstid: 'dag', nyar: false, enhet: grov() ? 'pek' : 'tangentbord', laddar: { andel: 0, vad: '' }, fel: null, resultat: null, pausorsak: null, borta: false, ...fran()
 }))
 export const lasSpel = useSpel.getState
 const satt = useSpel.setState
@@ -182,8 +184,8 @@ export function kopplaMotor(m: Motor) {
   }
 }
 
-/** Årstiden följer världen: anropas när spelet öppnas och när sidan byter mellan dag och jul. */
-export const sattArstid = (arstid: Lage) => satt({ arstid })
+/** Årstiden följer världen: anropas när spelet öppnas och när sidan byter mellan dag, jul och nyår. */
+export const sattArstid = (arstid: Lage, nyar = false) => satt({ arstid, nyar: nyar && arstid === 'jul' })
 export const anmalEnhet = (enhet: Enhet) => { if (lasSpel().enhet !== enhet) satt({ enhet }) }
 export const andraVal = (v: Partial<Omit<Val, 'ljud'>>) => { satt((s) => ({ val: { ...s.val, ...v }, fel: null })); spara() }
 
@@ -222,10 +224,10 @@ function kor(igen: boolean) {
 /** Det som knapparna gör. Allt går bra att anropa när som helst, det som inte passar skedet händer inte. */
 export const spel = {
   /** Från sidans egen knapp: visar startmenyn. */
-  oppna(arstid: Lage) {
+  oppna(arstid: Lage, nyar = false) {
     // Den som trycker på Tillbaka och sedan Kör gokart direkt möter en motor som är på väg bort: den får inte starta något eller stänga rutan
     if (!lasSpel().oppet) motor = null
-    satt({ oppet: true, skede: 'meny', arstid, resultat: null, fel: null, pausorsak: null, borta: false })
+    satt({ oppet: true, skede: 'meny', arstid, nyar: nyar && arstid === 'jul', resultat: null, fel: null, pausorsak: null, borta: false })
   },
   starta() { if (lasSpel().skede === 'meny') kor(false) },
   korIgen() { if (/paus|resultat/.test(lasSpel().skede)) kor(true) },
