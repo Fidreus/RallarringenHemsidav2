@@ -83,6 +83,14 @@ class Fotter {
 /** Det som händer i en bild och som ska synas i luften. */
 export interface Handelser { /** Andas ut: styrka 0..1 */ ande: number; /** Snö lämnar bladet: styrka 0..1 */ kast: number; /** Snö som skjuts nerför taket */ skjut: number; /** Kaffet ryker */ rok: boolean }
 
+/** Egna rörelser ovanpå de vanliga, för en som står, går eller springer: skåla, peka, vinka med ett tomtebloss (firare/gester.ts). */
+export interface Tillagg {
+  /** Innan bäckenet hängs i benen: ryggen, knäna, fötterna. P[1] = hur långt ner det sjunker. */
+  kropp(P: Pose, dt: number): void
+  /** Efter armarnas vanliga pendling. Bålen är ställd. */
+  armar(P: Pose, B: Skelett['bal'], dt: number): void
+}
+
 const STAENDE: ReadonlySet<Hallning> = new Set<Hallning>(['ga', 'spring', 'sta', 'smyg', 'spana', 'anteckna', 'vinka', 'fika', 'skotta', 'skottatak'])
 /** Fötternas plats i vila: [x, z, gir] vänster, höger. */
 const HEM: Partial<Record<Hallning, number[]>> = { ga: [0.085, -0.02, 0.09, -0.085, -0.02, -0.09], spring: [0.06, -0.02, 0.05, -0.06, -0.02, -0.05], sta: [0.125, -0.01, 0.2, -0.125, -0.035, -0.24], skotta: [0.15, 0.17, 0.12, -0.17, -0.2, -0.42], skottatak: [0.17, 0.13, 0.12, -0.17, -0.12, -0.3], fika: [0.12, 0.0, 0.18, -0.13, -0.03, -0.26] }
@@ -128,6 +136,7 @@ export class Rorelser {
   /** Fordonets vev och ratt, om människan sitter i ett (sate.userData.vev och .ratt i radianer). */
   vev: number | null = null
   ratt: number | null = null
+  tillagg: Tillagg | null = null
   private lyftfot = false
   /** Åt vilket håll taket sluttar, radianer åt vänster från kroppens riktning, och lutningen åt vänster och framåt just nu (mjukad). */
   fallgir = 0
@@ -180,7 +189,7 @@ export class Rorelser {
     this.nastaSnegel -= dt
     if (this.nastaSnegel < 0) { const g = this.rnd(); this.nastaSnegel = 1.2 + this.rnd() * 3.4; this.snegel[0] = g < 0.35 ? 0 : (this.rnd() - 0.5) * 1.5; this.snegel[1] = (this.rnd() - 0.45) * 0.3 }
     const lugn = klamp(1 - abs(this.fart) * 0.45), arbetar = this.hall === 'skotta' || this.hall === 'skottatak' || this.hall === 'klattra' ? 0.15 : 1, egen = klamp(1 - (abs(r.blick[0]) + abs(r.blick[1])) * 3) * arbetar
-    const mx = klamp(r.blick[0], -1.25, 1.25) + this.snegel[0] * egen * lin(0.35, 1, lugn), my = klamp(r.blick[1], -0.6, 0.7) + this.snegel[1] * egen
+    const mx = klamp(r.blick[0], -1.25, 1.25) + this.snegel[0] * egen * lin(0.35, 1, lugn), my = klamp(r.blick[1], -0.6, this.tillagg ? 1.15 : 0.7) + this.snegel[1] * egen
     // Ögonen är framme först, huvudet kommer efter
     const kx = mx - this.blick[0], ky = my - this.blick[1]
     this.liv[1] = mot(this.liv[1], klamp(kx * 1.6, -1, 1), 18, dt); this.liv[2] = mot(this.liv[2], klamp(ky * 1.6, -1, 1), 18, dt)
@@ -229,6 +238,7 @@ export class Rorelser {
 
     if (h === 'skotta') this.skotta(dt, P, r.takt ?? 1)
     else if (h === 'skottatak') this.skottatak(dt, P, r)
+    this.tillagg?.kropp(P, dt)
     // Bäckenet hänger så högt som benen räcker
     const lagt = P[1], topp = min(nahojd(P, 0) + (F.bar(0) ? 0 : 0.03), nahojd(P, 1) + (F.bar(1) ? 0 : 0.03)), spr = -0.055 + 0.045 * dubbel
     const mal = min(topp - 0.008 - 0.016 * abs(sida) * 0.5, lin(0, spr, sp)) + lagt
@@ -249,6 +259,7 @@ export class Rorelser {
     else if (h === 'vinka') this.vinka(P)
     else if (h === 'spana') { friArm(this.arm2, B, 1, 1.25, 0.75, 2.15, 1.15, 0.12); blanda(P, P, this.arm2, 1, I.arm + ARM, I.arm + 2 * ARM) }
     if (this.skyffel && h !== 'fika') this.barSkyffel(P, h, gar, a1)
+    this.tillagg?.armar(P, B, dt)
   }
   private arm2 = nyPose()
 
@@ -427,7 +438,7 @@ export class Rorelser {
 }
 
 /** Hand med fingrarna åt d och handflatan åt n. */
-function handmot(d: Vector3, n: Vector3, i: number, ut: Quaternion) {
+export function handmot(d: Vector3, n: Vector3, i: number, ut: Quaternion) {
   d.normalize(); n.addScaledVector(d, -n.dot(d)).normalize()
   // handflatan = d × f för vänster, f × d för höger
   return handram(d, i ? _f.crossVectors(d, n) : _f.crossVectors(n, d), i, ut)

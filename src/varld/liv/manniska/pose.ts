@@ -51,6 +51,8 @@ export function vrid(nick: number, gir: number, rull: number, ut: Quaternion) {
 export class Bal {
   pBack = new Vector3(); qBack = new Quaternion(); pRygg = new Vector3(); qRygg = new Quaternion(); pBrost = new Vector3(); qBrost = new Quaternion(); pHals = new Vector3(); qHals = new Quaternion(); pHuvud = new Vector3(); qHuvud = new Quaternion()
   axel = [new Vector3(), new Vector3()]
+  /** Hur stort huvudet är mot kroppen: barn har större. */
+  huvudet = 1
   stall(P: Pose) {
     this.pBack.set(P[0], P[1], P[2]).add(VILA.back)
     vrid(P[3], P[4], P[5], this.qBack)
@@ -65,12 +67,12 @@ export class Bal {
     for (let i = 0; i < 2; i++) this.axel[i].copy(AXEL[i]).sub(VILA.brost).add(_a.set(0, P[I.axlar + i], 0)).applyQuaternion(this.qBrost).add(this.pBrost)
   }
   /** En punkt på huvudet, given i vila. */
-  pahuvud(x: number, y: number, z: number, ut: Vector3) { return ut.set(x, y, z).sub(VILA.huvud).applyQuaternion(this.qHuvud).add(this.pHuvud) }
+  pahuvud(x: number, y: number, z: number, ut: Vector3) { return ut.set(x, y, z).sub(VILA.huvud).multiplyScalar(this.huvudet).applyQuaternion(this.qHuvud).add(this.pHuvud) }
 }
 
 // Hjälp för hållningarna: skriver en arm eller ett redskap ------------------------------------------------
 const _u = new Vector3(), _w = new Vector3(), _k = new Vector3(), _f = new Vector3(), _g = new Vector3(), _h = new Vector3()
-const skrivArm = (P: Pose, i: number, p: Vector3, q: Quaternion, pol: Vector3, grepp: number, tumme: number) => { const o = I.arm + i * ARM; p.toArray(P, o); q.toArray(P, o + 3); pol.toArray(P, o + 7); P[o + 10] = grepp; P[o + 11] = tumme }
+export const skrivArm = (P: Pose, i: number, p: Vector3, q: Quaternion, pol: Vector3, grepp: number, tumme: number) => { const o = I.arm + i * ARM; p.toArray(P, o); q.toArray(P, o + 3); pol.toArray(P, o + 7); P[o + 10] = grepp; P[o + 11] = tumme }
 
 /** Fri arm: lyft framåt, ut åt sidan, böjd armbåge och underarmen inåt över magen, allt i radianer från bröstkorgen. */
 export function friArm(P: Pose, bal: Bal, i: number, fram: number, ut: number, boj: number, inat = 0.25, grepp = 0.45, vridH = 0) {
@@ -92,6 +94,17 @@ export function grepp(P: Pose, i: number, g: Vector3, f: Vector3, d: Vector3, po
   _g.copy(g).addScaledVector(_w, -0.074).addScaledVector(_h, -0.016 - r)
   ram(_w, _f, _q).multiply(HANDVILA[i])
   skrivArm(P, i, _g, _q, pol, klamp(1.12 - r * 12), klamp(1.05 - r * 9))
+}
+/** Baklänges: punkten som handen håller om och skaftets riktning, för den hand som redan är ställd. Det man håller i följer då med vad armen än gör. */
+export function iHanden(P: Pose, bal: Bal, i: number, r: number, punkt: Vector3, skaft: Vector3) {
+  const o = I.arm + i * ARM
+  // Når armen inte fram stannar handen på vägen, som lösaren gör
+  _g.fromArray(P, o); _h.subVectors(_g, bal.axel[i])
+  const l = _h.length(), l0 = klamp(l, OVERARM - UNDERARM + 0.03, (OVERARM + UNDERARM) * 0.9985)
+  if (l0 !== l) { _g.copy(bal.axel[i]).addScaledVector(_h, l0 / (l || 1)); _g.toArray(P, o) }
+  _q.fromArray(P, o + 3).multiply(_q2.copy(HANDVILA[i]).invert())
+  _w.set(1, 0, 0).applyQuaternion(_q); skaft.set(0, 1, 0).applyQuaternion(_q)
+  punkt.copy(_g).addScaledVector(_w, 0.074).addScaledVector(_h.crossVectors(_w, skaft).multiplyScalar(i ? -1 : 1), 0.016 + r)
 }
 /** Handens vridning när fingrarna pekar åt d och tummen åt f. */
 export const handram = (d: Vector3, f: Vector3, i: number, ut: Quaternion) => ram(d, f, ut).multiply(HANDVILA[i])
@@ -161,7 +174,7 @@ export class Skelett {
   stall(P: Pose) {
     const L = this.bal, V = this.vila
     L.stall(P)
-    this.satt(B.back, L.pBack, L.qBack); this.satt(B.rygg, L.pRygg, L.qRygg); this.satt(B.brost, L.pBrost, L.qBrost); this.satt(B.hals, L.pHals, L.qHals); this.satt(B.huvud, L.pHuvud, L.qHuvud)
+    this.satt(B.back, L.pBack, L.qBack); this.satt(B.rygg, L.pRygg, L.qRygg); this.satt(B.brost, L.pBrost, L.qBrost); this.satt(B.hals, L.pHals, L.qHals); this.satt(B.huvud, L.pHuvud, L.qHuvud, _s.setScalar(L.huvudet))
     for (let i = 0; i < 2; i++) {
       const o = i * ARMSTEG, k = i * BENSTEG, a = I.arm + i * ARM, s = i ? -1 : 1
       // Armen
