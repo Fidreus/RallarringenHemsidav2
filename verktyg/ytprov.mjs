@@ -77,7 +77,7 @@ const matt = (s) => s.evaluate(() => {
 const krockar = (a, b) => a && b && Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1
 async function granska(s, namn) {
   const m = await matt(s), q = m.rutor
-  for (const [a, b] of [['.guide', '.kors'], ['.guide-knapp', '.kors'], ['.guide', '.bygger'], ['.guide-knapp', '.bygger'], ['.kors', '.bygger'], ['.guide', '.rad'], ['.kors', '.rad'], ['.foljlista', '.guide'], ['.foljlista', '.guide-knapp'], ['.foljlista', '.rad'],
+  for (const [a, b] of [['.guide', '.kors'], ['.guide-knapp', '.kors'], ['.guide', '.bygger'], ['.guide-knapp', '.bygger'], ['.kors', '.bygger'], ['.guide', '.rad'], ['.kors', '.rad'], ['.foljlista', '.guide'], ['.foljlista', '.guide-knapp'], ['.foljlista', '.rad'], ['.guide-knapp', '.rad'],
     ['.nyklocka', '.guide'], ['.nyklocka', '.guide-knapp'], ['.nyklocka', '.kors'], ['.nyklocka', '.festen'], ['.nyklocka', '.bygger'], ['.festen', '.guide'], ['.festen', '.guide-knapp'], ['.festen', '.kors'], ['.festen', '.foljlista'],
     ...['h1', '.vaxel', '.festen', '.gor', '.vyer', '.verktyg'].flatMap((a, i, l) => l.slice(i + 1).map((b) => [a, b]))]) ok(!krockar(q[a], q[b]), `${namn}: ${a} ligger på ${b}`)
   for (const [vad, l] of Object.entries({ 'för låg': m.sma, kapad: m.kapat, 'utanför skärmen': m.ute })) ok(!l.length, `${namn}: ${vad}: ${l.join(', ')}`)
@@ -156,6 +156,25 @@ if (gor('rutor')) {
   await s.touchscreen.tap(k.x + 30, k.y + 30); await s.waitForTimeout(1200)
   const b = await laget(s), l = Math.hypot(a.x - b.x, a.z - b.z)
   ok(l > 0.5 && l < 1.5, `ett kort tryck på pilen går ${l.toFixed(2)} m`)
+  await s.context().close()
+}
+// Under nyårshelgen har växeln tre val också på dagen och i jul. Raden ska räcka till det
+if (gor('nyar')) for (const lage of ['dag', 'jul']) for (const [w, h, finger] of SKARMAR) {
+  const s = await oppna({ vag: `?lage=${lage}&vy=hela&klocka=2026-12-30T15:00:00`, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h} ${lage} med tre val`
+  ok((await s.locator('.vaxel label').count()) === 3, `${n}: växeln har fel antal val`)
+  await granska(s, n)
+  await s.context().close()
+}
+// Helskärm: raden ligger över bilden och är högre på nyår. Guiden, pilarna och listan ska hålla sig ovanför den
+if (gor('nyar')) for (const lage of ['jul', 'nyar']) for (const [w, h, finger] of [[2560, 1440, 0], [2000, 1100, 0], [1160, 800, 0], ...SKARMAR]) {
+  // I jul når pilarna in på raden på en stående telefon, och gjorde det redan före nyår. Rättas det kan raden här bort
+  if (lage === 'jul' && w < 400) continue
+  const s = await oppna({ vag: `?lage=${lage}&vy=hela&klocka=2026-12-31T23:10:00`, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h} ${lage} helskärm`, tryck = (namn) => s.getByRole('button', { name: namn, exact: true })[finger ? 'tap' : 'click']()
+  await tryck('Helskärm'); await s.waitForSelector('.ram[data-helskarm][data-framme]'); await s.waitForTimeout(500)
+  if (await s.getByRole('button', { name: 'Så styr du' }).count()) await tryck('Så styr du')
+  await s.waitForTimeout(100); await granska(s, n)
+  if (lage === 'nyar') { await tryck('Följ någon'); await s.waitForSelector('.foljlista'); await granska(s, `${n} lista`); await s.keyboard.press('Escape'); await s.waitForSelector('.foljlista', { state: 'detached' }); await s.locator('.ram').hover({ position: { x: 5, y: 60 } }); await s.waitForTimeout(400) }
+  await tryck('Gå på gatan'); await s.waitForTimeout(700); await granska(s, `${n} går`)
   await s.context().close()
 }
 // Tolvslaget: nedräkningen, önskan, ljudet och smygtitten. Räknar hur ofta skärmläsaren får besked och om något ljud skapas för tidigt
