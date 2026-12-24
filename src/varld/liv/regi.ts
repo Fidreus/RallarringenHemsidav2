@@ -1381,7 +1381,7 @@ export class Regi {
       else if (v.kvarForra - kvar >= 0.12) v.omtag = 0
       else if (kvar < 0.65) v.framme = true // nära nog, någon står där
       else if (v.omtag++ > 4) { v.framme = v.missade = true; this.#notera('fast', v) }
-      else if (!this.#maka(v, tx, tz) && v.omtag > 1) { v.vag = null; this.#sok(v) }
+      else if (!this.#maka(v, tx, tz) && v.omtag > 1) { v.vag = null; this.#sok(v, this.nyar ? this.sokare.utvag(v.x, v.z, v.malPunkt.x, v.malPunkt.z, v.k.vana.r, 0.17) : null) } // på nyår först ett kliv ut från knuten den har fastnat på
       v.segt = 0; v.kvarForra = kvar
     }
   }
