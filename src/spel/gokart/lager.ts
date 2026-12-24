@@ -233,6 +233,8 @@ export const spel = {
   },
   starta() { if (lasSpel().skede === 'meny' && !lasSpel().vantar) kor(false) },
   vanta(vantar: boolean) { satt({ vantar }) },
+  /** Något på sidan gick fel medan menyn är framme. */
+  sagFel(fel: string) { if (lasSpel().skede === 'meny') satt({ fel }) },
   korIgen() { if (/paus|resultat/.test(lasSpel().skede)) kor(true) },
   /** Med `orsak` står det i rutan varför, när det inte var spelaren själv som tryckte. */
   paus(orsak?: string) {

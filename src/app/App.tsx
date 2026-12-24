@@ -10,7 +10,7 @@ import { satt, useLager, type Fas } from './lager'
 import { Om } from './Om'
 import { Ritning } from './Ritning'
 import { Spelram } from './Spelram'
-import { foljHash, forsokIgen, forsokSpelet, gaPaGatan, hamtaSpel, oppnaSpel, starta, stoppa, tolvslaget, valjHus, valjLage, valjVy, vaxlaLjud } from './styr'
+import { foljHash, forsokIgen, forsokNyar, forsokSpelet, gaPaGatan, hamtaSpel, oppnaSpel, starta, stoppa, tolvslaget, valjHus, valjLage, valjVy, vaxlaLjud } from './styr'
 import { vyerFor } from './titta/vyer'
 
 /** Telefon, på höjden eller tvären: kartan och listorna täcker hela bilden. */
@@ -146,7 +146,7 @@ export function App() {
         {nyarsfel && !nyar && !spelfel && !spelar && fas === 'klar' && adress.ui && (
           <div className="fel spelfel" role="alert">
             <p>Nyår gick inte att hämta. Kontrollera att du har internet och försök igen.</p>
-            <div><button type="button" className="knapp" onClick={() => void valjLage('nyar')}>Försök igen</button><button type="button" className="knapp" onClick={() => satt({ nyarsfel: false })}>Stäng</button></div>
+            <div><button type="button" className="knapp" onClick={forsokNyar}>Försök igen</button><button type="button" className="knapp" onClick={() => satt({ nyarsfel: false })}>Stäng</button></div>
           </div>
         )}
         {karta && fas === 'klar' && <Gatukarta valt={hus} valj={(nr) => { valjHus(nr); if (smal()) sattKarta(false) }} stang={() => sattKarta(false)} />}

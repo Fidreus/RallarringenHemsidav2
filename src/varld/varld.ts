@@ -130,6 +130,7 @@ export class Varld {
   #matning: { bort: number; tider: number[] } | null = null
   #forsta: { mitt: number; andel: number } | null = null // läget innan något sänktes
   #godkand = false
+  #skjuten = false // bilden är för tung, men världen byggs om först när loppet eller nedräkningen är slut
   #sega = 0
   #lugna = 0
   #prov: { andel: number; kvar: number } | null = null // en höjning som inte är godkänd än, och vart den går tillbaka
@@ -544,7 +545,7 @@ export class Varld {
       if (this.kvalitet !== k && !(await this.#bytKvalitet(k))) return
       this.#andel = 1
       this.#forsta = this.#prov = null
-      this.#godkand = false
+      this.#godkand = this.#skjuten = false
       this.#hojningar = 2
       this.#anpassa()
       this.#mat(12)
@@ -672,6 +673,7 @@ export class Varld {
     }
     if (mitt < SEG) {
       this.#godkand = true
+      this.#skjuten = false
       this.#sega = 0
       this.#lugna = mitt < SEG * 0.72 ? this.#lugna + 1 : 0
       if (this.#andel < 1 && this.#hojningar > 0 && this.#lugna >= LUGN) {
@@ -687,7 +689,7 @@ export class Varld {
     if (this.#godkand && ++this.#sega < 3) return
     this.#sega = 0
     // Hjälpte det inte att sänka är det skärmen som går i 30 bilder per sekund, till exempel i en telefon som sparar ström.
-    if (this.#forsta && mitt < 36 && mitt > this.#forsta.mitt * 0.92) {
+    if (!this.#skjuten && this.#forsta && this.#forsta.andel > this.#andel && mitt < 36 && mitt > this.#forsta.mitt * 0.92) {
       this.#andel = this.#forsta.andel
       this.#matning = null
       return this.#anpassa()
@@ -696,12 +698,14 @@ export class Varld {
     const { hogst, lagst } = this.#granser()
     if (this.#tathet > lagst + 0.01) {
       this.#sattAndel(Math.max(lagst / hogst, this.#andel * Math.max(0.5, Math.min(0.85, Math.sqrt(16 / mitt)))))
-    } else if (this.kvalitet !== 'lag' && !this.lasNiva && !(this.nyar && tabla.raknar)) {
+    } else if (this.kvalitet !== 'lag') {
+      if (this.lasNiva || (this.nyar && tabla.raknar)) { this.#skjuten = true; return }
       this.#matning = null
       const k: Kvalitet = this.kvalitet === 'hog' && mitt < VALDIGT_SEG ? 'mellan' : 'lag'
       void this.#iTur(async () => {
         if (!this.#val.automatik || !(await this.#bytKvalitet(k))) return
         this.#forsta = this.#prov = null
+        this.#skjuten = false
         this.#andel = Math.min(1, 1 / this.#granser().hogst)
         this.#anpassa()
         this.#mat(12)

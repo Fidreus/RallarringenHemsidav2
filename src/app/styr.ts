@@ -110,7 +110,13 @@ export async function starta(el: HTMLElement) {
       forlopp: (andel, vad) => nr === omgang && satt({ andel, vad }),
       // Adressen får stå kvar på nyår: den som laddar om sidan får ett nytt försök, också när filerna har bytt namn på servern
       // Den som redan valt något annat medan sidan laddades får det (visningen nedan)
-      uteblev: (lage) => nr === omgang && las().nyar && satt({ lage, nyar: false, byter: false, nyarsfel: true, besked: '' }),
+      uteblev: (lage) => {
+        if (nr !== omgang || !las().nyar) return
+        // I spelets meny sägs det där, annars i en ruta på sidan
+        const { oppet, skede } = useSpel.getState(), imenyn = oppet && skede === 'meny'
+        satt({ lage, nyar: false, byter: false, nyarsfel: !imenyn, besked: '' })
+        if (imenyn) spel.sagFel('Nyår gick inte att hämta. Kontrollera att du har internet och försök igen.')
+      },
       forlorad: () => {
         if (nr !== omgang) return
         // Orkade inte grafiken är det bättre att börja lägre nästa gång.
@@ -176,6 +182,12 @@ export function valjLage(vad: Visning) {
   adress.lageValt = true
   if (vad === 'nyar') visaNyarsvalet()
   return bytLage(vad)
+}
+let nyarsforsok = 0
+/** Som forsokSpelet: andra gången laddas sidan om, eftersom filerna heter något annat om sidan har bytts ut på servern sedan den öppnades. */
+export function forsokNyar() {
+  void valjLage('nyar') // skriver nyår i adressen
+  if (nyarsforsok++ && navigator.onLine) location.reload()
 }
 async function bytLage(vad: Visning) {
   const { vy } = las(), { lage, nyar } = urVisning(vad), finns = !vy || vyerFor(lage).some((v) => v.id === vy)
