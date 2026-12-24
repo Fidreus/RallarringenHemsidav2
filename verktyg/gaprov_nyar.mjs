@@ -5,7 +5,7 @@ const G = Math.PI / 180, varv = (v) => Math.atan2(Math.sin(v), Math.cos(v)), cet
 export default async function nyarsprov({ server, ny, ok, g, husytor, inne, karta, Vector3, hojd, ingen, B, H }) {
   const visa = process.env.VISA ? console.log : () => {}, las = (f) => server.ssrLoadModule(f)
   const { tabla } = await las('/src/varld/nyar/tabla.ts'), { klocka } = await las('/src/varld/nyar/klocka.ts'), { skapaHimlen, utkik } = await las('/src/varld/nyar/himlen.ts'), { FEST, AVFYRNING } = await las('/src/varld/nyar/platser.ts')
-  const { UTSIKTER } = await las('/src/app/titta/himmel.ts'), { underTak, iKrona } = await las('/src/app/titta/hinder.ts'), { fonsterplatser, skapaFalt } = await las('/src/varld/liv/vagar.ts'), { MathUtils } = await las('three/webgpu')
+  const { UTSIKTER } = await las('/src/app/titta/himmel.ts'), { underTak, iKrona } = await las('/src/app/titta/hinder.ts'), { fonsterplatser, skapaFalt } = await las('/src/varld/liv/vagar.ts'), { MathUtils, PerspectiveCamera } = await las('three/webgpu')
   // Samma slump varje gång, så att ett fel går att se om. FRO=7 ger en annan kväll
   let fro = (Number(process.env.FRO ?? 1) * 2654435761) >>> 0
   Math.random = () => { fro = (fro + 0x6d2b79f5) >>> 0; let t = Math.imul(fro ^ (fro >>> 15), 1 | fro); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32 }
@@ -79,7 +79,15 @@ export default async function nyarsprov({ server, ny, ok, g, husytor, inne, kart
     const p = new Vector3(x, hojd(x, z) + over, z)
     ok(over >= 3 && over <= 10 && !underTak(p, 1) && !iKrona(p.x, p.y, p.z) && !inomhus(p), `utsikten vid ${x},${z} är inne i något`)
     // Inget tak rakt fram som är högre än kameran, och ingen trädkrona inom tio meter
-    for (const v of [-18, -9, 0, 9, 18]) for (let l = 1; l < 11; l++) { const q = new Vector3(x + Math.sin((yaw + v) * G) * l, p.y + l * 0.1, z + Math.cos((yaw + v) * G) * l); ok(!underTak(q, 0) && !iKrona(q.x, q.y, q.z), `utsikten vid ${x},${z} har något ${l} m framför sig`) }
+    for (const v of [-18, -9, 0, 9, 18]) for (let l = 1; l < 11; l++) { const q = new Vector3(x + Math.sin((yaw + v) * G) * l, p.y + l * 0.1, z + Math.cos((yaw + v) * G) * l); ok(!underTak(q, 0.05) && !iKrona(q.x, q.y, q.z), `utsikten vid ${x},${z} har något ${l} m framför sig`) }
+  }
+
+  // Och mitt i bilden är himlen fri: ingen krona där det smäller, varken på en bred eller en hög skärm
+  const kronor = (k, x1, y0, y1) => { let n = 0, alla = 0; const d = new Vector3(); for (let i = -4; i < 5; i++) for (let j = 0; j < 7; j++) { alla++; d.set((x1 * i) / 4, y0 + ((y1 - y0) * j) / 6, 0.5).unproject(k).sub(k.position).normalize(); for (let l = 1; l < 45; l += 0.8) if (iKrona(k.position.x + d.x * l, k.position.y + d.y * l, k.position.z + d.z * l)) { n++; break } } return n / alla }
+  for (const { fran: [x, over, z], yaw } of UTSIKTER) for (const [form, fov] of [[2.1, 62], [0.6, 76]]) {
+    const k = new PerspectiveCamera(fov, form, 0.1, 500), lut = Math.atan(0.5 * Math.tan((fov * G) / 2))
+    k.position.set(x, hojd(x, z) + over, z); k.lookAt(x + Math.sin(yaw * G) * Math.cos(lut), k.position.y + Math.sin(lut), z + Math.cos(yaw * G) * Math.cos(lut)); k.updateMatrixWorld()
+    const n = kronor(k, 0.4, -0.3, 0.95); ok(n < 0.12, `utsikten vid ${x},${z}: ${(n * 100).toFixed(0)} % av mitten är trädkrona (form ${form})`)
   }
 
   // Livet på gatan under en kväll ---------------------------------------------------------------------------------------------
@@ -131,16 +139,24 @@ export default async function nyarsprov({ server, ny, ok, g, husytor, inne, kart
     kor(q, liv, 6.5, () => mt.mat())
     const nara = q.kam.position.distanceTo(new Vector3(FEST.x, 1, FEST.z)), folk = iBild(q, FEST.x, 1, FEST.z, 0.95)
     ok(liv.foljd === 'himlen' && nara < 20 && folk, `${vy}: tre sekunder före tolvslaget är kameran ${nara.toFixed(0)} m från grannarna, i bild: ${folk}`)
+    // Sällskapet står i en ring: från ena sidan till den andra ska de synas fritt, både när det räknas ner och när det smäller
+    const sikt = () => { const p = q.kam.position, l = Math.hypot(FEST.x - p.x, FEST.z - p.z), sx = (FEST.z - p.z) / l, sz = (p.x - FEST.x) / l; let n = 0; for (const s of [-4, -2.7, -1.3, 0, 1.3, 2.7, 4]) { const x = FEST.x + sx * s, z = FEST.z + sz * s; if (g.fri(x, hojd(x, z) + 1.3, z, p.x, p.y, p.z, true) === 1 && !g.stolpe(x, hojd(x, z) + 1.3, z, p.x, p.y, p.z, false)) n++ } return n }
+    const syns = [sikt()], gren = []
+    q.kam.updateMatrixWorld(); q.kam.updateProjectionMatrix(); gren.push(kronor(q.kam, form < 1 ? 0.8 : 0.35, 0.15, 0.95))
     let smallar = 0, sedda = 0, nr = tabla.smallar.at(-1)?.nr ?? 0, grannar = 0, trangt = 0, prov = 0, hem = q.kam.position.clone(), langst = 0
     kor(q, liv, 61, (t) => {
       mt.mat()
       for (const k of tabla.smallar) if (k.nr > nr && k.fran === 'tolvslag' && Math.hypot(k.x - AVFYRNING.x, k.z - AVFYRNING.z) < 60) { nr = k.nr; smallar++; if (iBild(q, k.x, k.y, k.z, 1.1)) sedda++ }
       prov++; if (iBild(q, FEST.x, 1, FEST.z)) grannar++
       if (underTak(q.kam.position, 0.7) || iKrona(...q.kam.position.toArray())) trangt++
+      if (t > 18 && syns.length < 2) { syns.push(sikt()); q.kam.updateMatrixWorld(); gren.push(kronor(q.kam, form < 1 ? 0.8 : 0.35, 0.15, 0.95)) }
       if (t > 18 && t < 60) { if (hem.t !== 1) { hem.copy(q.kam.position); hem.t = 1 } langst = Math.max(langst, hem.distanceTo(q.kam.position)) }
     })
     visa(`tolvslaget från ${vy} (${form.toFixed(2)}): ${sedda} av ${smallar} stora smällar i bild, grannarna i bild ${((grannar / prov) * 100).toFixed(0)} %, ryck ${mt.ryck.toFixed(1)} m/s och ${mt.vridryck.toFixed(1)}°/s, glider ${langst.toFixed(1)} m`)
     ok(sedda > smallar * 0.75, `${vy}, form ${form.toFixed(2)}: bara ${sedda} av ${smallar} av de stora smällarna är i bild`)
+    visa(`  grannar fritt ${syns.join(' och ')} av 7, kronor bakom siffrorna ${gren.map((v) => `${(v * 100).toFixed(0)} %`).join(' och ')}`)
+    ok(Math.min(...syns) >= 6, `${vy}, form ${form.toFixed(2)}: något står framför grannarna vid tolvslaget, fritt ${syns.join(' och ')} av 7`)
+    ok(Math.max(...gren) < 0.35, `${vy}, form ${form.toFixed(2)}: ${gren.map((v) => (v * 100).toFixed(0)).join(' och ')} % av himlen bakom siffrorna är trädkrona`)
     ok(grannar === prov, `${vy}: grannarna är i bild ${grannar} av ${prov} gånger under första minuten`)
     ok(!trangt, `${vy}: kameran går för nära ett tak eller genom en krona i ${trangt} bilder vid tolvslaget`)
     ok(langst < 2, `${vy}: kameran far ${langst.toFixed(1)} m när den skulle stanna`)
@@ -251,7 +267,10 @@ export default async function nyarsprov({ server, ny, ok, g, husytor, inne, kart
     q.kam.aspect = form
     liv.foljbara = [n, liv.sigge, liv.himlen]; n.intresse = () => 1; liv.sigge.intresse = () => 0.6
     if (hur === 'smyg') q.t.gaTill('livet'); else q.t.folj('nisse')
-    kor(q, liv, 5); const vanligt = Math.hypot(q.kam.position.x - n.plats.x, q.kam.position.z - n.plats.z), mt = matare(q), { x, z } = n.plats, y = n.plats.y, X = x + 0.37, bort = 5.2
+    // Buset börjar när kameran har landat hos nissen
+    kor(q, liv, 3)
+    for (let i = 0; i < 80; i++) { const fore = q.kam.position.clone(); kor(q, liv, 0.25); if (liv.foljd === 'nisse' && fore.distanceTo(q.kam.position) < 0.05) break }
+    const vanligt = Math.hypot(q.kam.position.x - n.plats.x, q.kam.position.z - n.plats.z), mt = matare(q), { x, z } = n.plats, y = n.plats.y, X = x + 0.37, bort = 5.2
     const vem = { x, z }, b = { sort: 'raket', lag: null, vem, offer: null, x: X, z, sta: { x, z }, hand: [x, 0, z], fas: 'satter', t: 0, nar: 0, stubin: 3.4, extra: 0, prylar: [], undan: new Map([[vem, { x: x - bort, z }]]), rikt: 0, bana: null, rak: true, syn: { x: X, y: hojd(X, z) + 0.4, z } }
     n.bus = true; n.buset = () => b
     const sedd = {}, gick = []
@@ -318,8 +337,7 @@ export default async function nyarsprov({ server, ny, ok, g, husytor, inne, kart
       visa(`riktiga gatan, ${hur} (${form.toFixed(2)}): ${bra.length} av ${tid_.length} bus syns från tändning till smäll, i en krona ${(krona * dt).toFixed(1)} s, ryck ${mt.ryck.toFixed(1)} m/s och ${mt.vridryck.toFixed(1)}°/s\n  ${skriv}`)
       ok(tid_.length >= 2 && bra.length >= Math.floor(tid_.length * 0.75) && tid_.length * 2 >= klara.length, `${hur}, form ${form.toFixed(2)}: bara ${bra.length} av ${tid_.length} av nissarnas bus syns: ${skriv}`)
       ok(klara.every((s) => s.langst < 11.5), `${hur}, form ${form.toFixed(2)}: kameran är för långt från nissarna: ${skriv}`)
-      // Den som följer en nisse tätt runt ett hörn kan skära hörnet i några bilder
-      ok(fel * dt < (hur === 'folj' ? 0.2 : 0.01) && krona * dt < 1, `${hur}, form ${form.toFixed(2)}: kameran är inne i ett hus i ${fel} bilder och står i en krona i ${krona}`)
+      ok(!fel && krona * dt < 1, `${hur}, form ${form.toFixed(2)}: kameran är inne i ett hus i ${fel} bilder och står i en krona i ${krona}`)
       ok(mt.ryck < 9 && mt.vridryck < 45, `${hur}, form ${form.toFixed(2)}: kameran rycker ${mt.ryck.toFixed(1)} m/s och ${mt.vridryck.toFixed(0)}°/s på den riktiga gatan`)
       q.t.stoppa(); foljer(null)
     }

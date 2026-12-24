@@ -9,7 +9,7 @@ import type { Upplevelse, Varld } from '../../varld/varld'
 import { GAFOV, Gang, narmasteGata, traffa } from './ga'
 import { begransaKamera, begransaMal, underTak } from './hinder'
 import { Foljare } from './folj'
-import { LYFT, lyftBlick, MINUT } from './himmel'
+import { LYFT, lyftBlick, MINUT, NYFOV, NYSTART } from './himmel'
 import { husvy } from './hus'
 import { Smyg } from './smyg'
 import { tur } from './tur'
@@ -43,9 +43,9 @@ const UPPAT = { annars: 0.2, nyar: 0.95 }, MOTHOJD = { annars: 7, nyar: 40 }
 /** Åkturens början, med rätt bildvinkel för skärmens form. */
 function pose(v: Vy, form: number, nyar: boolean): Pose {
   // Bredare än 16:9: samma lodräta vinkel. Smalare: behåll bredden så gott det går.
-  const hog = form < 0.85, fov = hog ? v.hog : v.fov, mall = hog ? 0.52 : 16 / 9, p: Pose = { fran: new Vector3(), mot: new Vector3(), fov: form >= mall ? fov : Math.min(hog ? 78 : 70, MathUtils.radToDeg(2 * Math.atan((Math.tan(MathUtils.degToRad(fov / 2)) * mall) / form))) }
-  tur(turFor(v.id)).till(0, p.fran, p.mot)
-  if (nyar) lyftBlick(p.fran, p.mot, LYFT[turFor(v.id)])
+  const id = turFor(v.id), hog = form < 0.85, fov = (hog ? v.hog : v.fov) + (nyar ? NYFOV[id] : 0), mall = hog ? 0.52 : 16 / 9, p: Pose = { fran: new Vector3(), mot: new Vector3(), fov: form >= mall ? fov : Math.min(hog ? 78 : 70, MathUtils.radToDeg(2 * Math.atan((Math.tan(MathUtils.degToRad(fov / 2)) * mall) / form))) }
+  tur(id).till(nyar ? NYSTART[id] : 0, p.fran, p.mot)
+  if (nyar) lyftBlick(p.fran, p.mot, LYFT[id])
   return p
 }
 
@@ -330,7 +330,7 @@ export class Titta implements Upplevelse {
     if (l === 'tur') {
       const { id } = hittaVy(this.#vy, this.#v.lage)
       this.#tur = tur(turFor(id))
-      this.#tur.borja()
+      this.#tur.borja(this.#v.nyar ? NYSTART[this.#tur.id] : 0)
       this.#klipper = false
       this.#klippaus = 0
       if (id === 'livet') { this.#smyg = new Smyg(this.#gang); this.#smyg.stilla = this.#lugn.matches }

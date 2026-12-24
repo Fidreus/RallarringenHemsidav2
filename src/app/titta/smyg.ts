@@ -201,6 +201,8 @@ export class Smyg {
     const o = this.#oga(f)
     // Rutan ska synas med lite marginal, inte precis över kanten på en häck
     if (o === this.#ruta && !this.#ser(alla, f, o.x, o.y - 0.3, o.z, p.x, p.y, p.z)) return false
+    // På nyår står kameran inte heller i ett ljusträd eller bakom en lyktstolpe
+    if (this.#nyar && this.gang.stolpe(o.x, o.y, o.z, p.x, p.y, p.z, f.utat?.() != null)) return false
     return !underTak(p, 0.7) && !iKrona(p.x, p.y, p.z) && this.#ser(alla, f, o.x, o.y, o.z, p.x, p.y, p.z)
   }
 
@@ -244,7 +246,7 @@ export class Smyg {
     this.#nyar = alla.some((q) => q.id === 'himlen' && q.finns())
     this.#kam.copy(k.position)
     for (let forsok = 0; forsok < 4; forsok++) {
-      const f: Foljbar | null = this.#igen ? this.vem : this.#valj(alla)
+      const igen = this.#igen, f: Foljbar | null = igen ? this.vem : this.#valj(alla)
       this.#igen = this.#upp = this.#tolv = false
       if (!f) return null
       this.#sett.set(f.id, this.#tid)
@@ -267,9 +269,10 @@ export class Smyg {
         }
         // Den som ska upp i ett fönster syns bäst från sidan, lite bakifrån. Annars helst snett framifrån, med gatan i bakgrunden, fri sikt dit den är på väg, och utan att behöva vända sig om mitt i åkningen
         const fram = this.#iLuften(f) ? 1 : this.gang.fri(p.x + fx * 4, p.y, p.z + fz * 4, c.x, c.y, c.z, true)
-        const s = fram * 0.9 - (this.#iLuften(f) ? Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - 0.15) * 2 : Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - (ruta ? -0.4 : 0.5)) * (ruta ? 1 : 0.4)) + Math.abs(Math.cos(v - gata)) * 0.45 - Math.abs(r - bas) * (r < bas ? 0.3 : 0.05) - Math.hypot(c.x - k.position.x, c.z - k.position.z) * 0.004 - Math.abs(varv(v + Math.PI - yaw)) * 0.12 - (this.#iLuften(f) ? 0 : this.#vaggen(c, p.x, p.z) * 0.9) + Math.random() * 0.3
+        const s = fram * 0.9 - (this.#iLuften(f) ? Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - 0.15) * 2 : Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - (ruta ? -0.4 : 0.5)) * (ruta ? 1 : 0.4)) + Math.abs(Math.cos(v - gata)) * 0.45 - Math.abs(r - bas) * (r < bas ? 0.3 : 0.05) - Math.hypot(c.x - k.position.x, c.z - k.position.z) * 0.004 - Math.abs(varv(v + Math.PI - yaw)) * 0.12 - (this.#iLuften(f) ? 0 : this.#vaggen(c, p.x, p.z) * (this.#nyar ? 1.6 : 0.9)) + Math.random() * 0.3
           // Grannarna: hela sällskapet fritt från stammar, och himlen över avfyrningen bakom dem
-          + (b ? this.#buspoang(alla, f, b, c, k) : 0)
+          // Är kameran redan hos nissen byter den helst inte sida, då far den rakt över den som tänder
+          + (b ? this.#buspoang(alla, f, b, c, k) - (igen ? 0.5 * Math.abs(varv(v - Math.atan2(k.position.x - p.x, k.position.z - p.z))) : 0) : 0)
           + (firar ? 3 * this.#sallskapet(alla, f, p, c) + 0.8 * Math.cos(v + Math.PI - Math.atan2(AVFYRNING.x - p.x, AVFYRNING.z - p.z)) : 0)
         if (s > bast) { bast = s; this.#v = v; this.#r = r; this.#h = hh }
       }
@@ -353,6 +356,7 @@ export class Smyg {
   framme() { this.#u = 1 }
 
   #fov = (k: PerspectiveCamera) => (k.aspect < 1 ? 60 : 46) + (this.vem?.id === 'firare' ? 8 : 0) + BUS.fov * this.#bus
+    - /* katten i fönstret är liten, och på nyår är det mörkt runt om */ (this.#nyar && this.#utat !== null ? 16 : 0)
 
   /** Ställer kameran för bilden. `mot` blir punkten den ser på. true = dags för någon annan. */
   stega(dt: number, alla: readonly Foljbar[], k: PerspectiveCamera, mot: Vector3): boolean {
@@ -411,8 +415,8 @@ export class Smyg {
     this.#kolla = 0.25
     this.#kam.copy(k.position)
     if (!luft) this.#vidare(alla, f, k.position)
-    // Mitt i en sväng runt den som visas får ingen ny åkning börja: det blir ett ryck
-    if (this.#nyar && Math.abs(this.#vfart) * this.#rnu > 0.8 && this.#skymd < 3) return false
+    // Mitt i en sväng runt den som visas, eller medan blicken går tillbaka från smällen, får ingen ny åkning börja: det blir ett ryck
+    if (this.#nyar && (Math.abs(this.#vfart) * this.#rnu > 0.8 || (nisse && this.#blick.ror)) && this.#skymd < 3) return false
     if (this.#skymd > (bus ? 4 : SKYMD) || vag > this.#r * 2 + 4 || (luft && Math.hypot(p.x + 20, p.z + 10) > TOMTEN * 1.3)) return true
     if (f.upptagen?.() && this.#t < (b && tillSmallen(b) >= 0 ? BUSTID : this.#tak)) { this.#slut = Math.max(this.#slut, this.#t + EFTER); return false }
     if (nisse && this.#blick.ror) return false

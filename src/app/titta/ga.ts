@@ -109,6 +109,34 @@ export class Gang {
     const p = this.#plats(x, z)
     return Math.hypot(p.x - x, p.z - z) < 0.05
   }
+  /** Står en lyktstolpe eller en julpryl i siktlinjen, eller tätt intill där kameran ska stå? `prylar` = räkna även det låga, som ljusträden. */
+  stolpe(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, prylar: boolean) {
+    const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.15)
+    for (let i = 1; i <= n; i++) {
+      const t = i / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, h = y0 + (y1 - y0) * t - hojd(x, z)
+      for (const s of this.#rutor?.get(nyckel(Math.floor(x / RUTA), Math.floor(z / RUTA)))?.stolpar ?? []) if (h < (s.slag === 'lykta' ? 6.2 : s.slag === 'annat' && prylar ? 2 : 0) && Math.hypot(s.x - x, s.z - z) < s.r + (i === n ? 0.7 : 0.1)) return true
+    }
+    return false
+  }
+  /** Så mycket en kamera som skär ett hushörn ska flyttas för att vara `luft` meter utanför väggen. Vid själva hörnet vägs väggarna ihop, så att den rundar det mjukt. */
+  utanfor(x: number, z: number, luft: number, ut: { x: number; z: number }) {
+    ut.x = ut.z = 0
+    for (const r of this.#rum) {
+      if (Math.abs(r[0][0] - x) > 30 || Math.abs(r[0][1] - z) > 30) continue
+      const i = inne(r, x, z)
+      let nx = 0, nz = 0, minst = Infinity
+      for (let j = 0; j < r.length; j++) {
+        const a = r[j], b = r[(j + 1) % r.length], p = narmastPa(a[0], a[1], b[0], b[1], x, z), l = Math.hypot(p.x - x, p.z - z)
+        minst = Math.min(minst, l)
+        if (l > 0.9 || l < 1e-6) continue
+        const v = Math.exp(-l / 0.09) * ((i ? 1 : -1) / l)
+        nx += (p.x - x) * v; nz += (p.z - z) * v
+      }
+      const l = Math.hypot(nx, nz), d = i ? minst + luft : luft - minst
+      if (l > 1e-9 && d > 0) { ut.x += (nx / l) * d; ut.z += (nz / l) * d }
+    }
+    return ut
+  }
   /** Hur långt en rak linje går fri från hus, häckar och bilar, 0 till 1. Höjderna räknas över havet som hojd(). vaxter = granar, tujor, stammar och buskar skymmer också. */
   fri(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, vaxter = false) {
     if (!this.#rutor) return 1

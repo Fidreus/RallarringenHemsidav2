@@ -3,7 +3,7 @@
  * Kommer ett hus eller en häck emellan går den runt till en fri sida, eller närmare om det inte finns någon.
  * Fyrverkerierna på nyår följs från marken: kameran står still, och besökaren vrider blicken i stället för att åka runt.
  */
-import { MathUtils, Spherical, Vector3, type PerspectiveCamera } from 'three/webgpu'
+import { MathUtils, Quaternion, Spherical, Vector3, type PerspectiveCamera } from 'three/webgpu'
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { hojd } from '../../varld/gata/hojd'
 import type { Foljbar } from '../../varld/liv/typer'
@@ -39,6 +39,11 @@ export class Foljare {
   #tmp = new Vector3()
   /** Så långt den som följs hinner på FORE sekunder. */
   #fram = new Vector3()
+  /** Blicken förra bilden, och om den är satt. */
+  #vand = new Quaternion()
+  #vant = false
+  /** Så långt kameran just nu är knuffad ut från en vägg. */
+  #knuff = { x: 0, z: 0 }
   /** Avståndet som besökaren valt. Kameran kan stå närmare när något är i vägen. */
   #avstand: number
   /** Så stor del av det avståndet som är fritt, gånger det som kameran har backat för en nisse som busar. */
@@ -131,6 +136,7 @@ export class Foljare {
   stega(dt: number, zoom: number, drar: boolean) {
     if (this.#himmel) return this.#upp(this.#himmel, dt, zoom, drar)
     const { k, s } = this, t = s.target
+    k.position.x -= this.#knuff.x; k.position.z -= this.#knuff.z
     // En nisse på väg att tända något syns lite längre ifrån, och det som far i väg får plats ovanför
     const bus = this.#busar ? 1 : 0
     if (bus || this.#bus) this.#bus += (bus - this.#bus) * (1 - Math.exp(-dt * 1.5))
@@ -179,9 +185,18 @@ export class Foljare {
     if (this.#blick && dt > 0) { const tid = vill < this.#fritt ? 0.3 : 1.1, w = 2 / tid, e = Math.exp(-w * dt), g = this.#fritt - vill, h = (this.#frittfart + w * g) * dt; this.#fritt = vill + (g + h) * e; this.#frittfart = (this.#frittfart - w * h) * e }
     else this.#fritt += (vill - this.#fritt) * (1 - Math.exp(-dt * (vill < this.#fritt ? 9 : 1.6)))
     this.#sf.radius = this.#avstand * this.#fritt
-    this.#ovan(k.position.setFromSpherical(this.#sf).add(t))
+    k.position.setFromSpherical(this.#sf).add(t)
+    // Springer den runt ett hörn hinner kameran inte alltid dra sig in: då går den utanför väggen i stället för genom den
+    if (this.#blick) {
+      const p = this.gang.utanfor(k.position.x, k.position.z, 0.25, this.#prov), v = 1 - Math.exp(-dt * 16)
+      this.#knuff.x += (p.x - this.#knuff.x) * v; this.#knuff.z += (p.z - this.#knuff.z) * v
+      k.position.x += this.#knuff.x; k.position.z += this.#knuff.z
+    }
+    this.#ovan(k.position)
     const b = this.#blick
     k.lookAt(b && (b.upp || b.vikt) ? lyftBlick(k.position, this.#tmp.copy(t).add(b.ut), MathUtils.radToDeg(b.upp)) : t)
+    // Tätt intill en nisse blir varje steg en stor vridning: blicken följer med en aning efter
+    if (b) { this.#vand.slerp(k.quaternion, this.#vant ? 1 - Math.exp(-dt * (drar ? 60 : 12)) : 1); k.quaternion.copy(this.#vand); this.#vant = true }
   }
   get #busar() { return this.vem.id === 'nisse' && this.nyar && !!this.vem.upptagen?.() && !this.vem.vidFonster?.() }
 
