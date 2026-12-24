@@ -45,6 +45,19 @@ function kvall(start = '2026-12-30T20:00:00', tyst = true) {
   return { c, t, l, fasta, k, kor(sek, dt = 1 / 60, se) { for (let s = 0; s < sek; s += dt) { k.nu += dt * 1000; t.stega(dt); l.stega(t, ORA); c.ga(dt); se?.() } } }
 }
 const tillPanna = (n) => { for (let x = n, i = 0; i < 12; i++) { if (x.pan) return x.pan.value; x = [...x.till][0] } }
+// Ljuden räknas fram ett i taget så att bilden inte stannar: tyst så länge, och sedan låter bara det som är nytt
+{
+  let steg = 0, langst = 0, forra = performance.now()
+  const matare = setInterval(() => { steg++; langst = Math.max(langst, performance.now() - forra); forra = performance.now() }, 1), p = kvall()
+  p.t.skjut({ slag: 'smallare', x: 6, z: 0, y: 0, mx: 6, my: 0.2, mz: 0, stig: 0.21, fro: 5 }, 0.05); p.kor(1)
+  ska('något låter innan ljuden är klara', !p.c.starter.length)
+  await p.l.redo; clearInterval(matare); p.kor(0.1)
+  ska('det som redan smällt låter i efterhand', !p.c.starter.length)
+  p.t.skjut({ slag: 'smallare', x: 6, z: 0, y: 0, mx: 6, my: 0.2, mz: 0, stig: 0.21, fro: 5 }, 0.05); p.kor(1)
+  ska('tyst fast ljuden är klara', p.c.starter.length > 0)
+  ska(`ljuden räknas fram på en gång (${steg} pauser)`, steg >= 8)
+  console.log(`ljuden: ${steg} pauser medan de räknas fram, längsta steget ${langst.toFixed(0)} ms`)
+}
 // Smällen kommer när ljudet hunnit fram, från rätt håll
 for (const [x, y] of [[40, 60], [-120, 70], [240, 60], [6, 0.2]]) {
   const p = kvall(), slag = y < 1 ? 'smallare' : 'pion', d = Math.hypot(x, y - 2)
@@ -72,6 +85,23 @@ for (const [x, y] of [[40, 60], [-120, 70], [240, 60], [6, 0.2]]) {
   p.kor(14)
   ska(`efter tolvslaget: ${p.l.antal} röster och ${p.c.ute.size - p.fasta} noder kvar`, !p.l.antal && p.c.ute.size === p.fasta)
   console.log(`tolvslaget: ${p.c.starter.length} ljud, som mest ${flest} röster samtidigt`)
+}
+// En timme över tolvslaget, med tårtor, saluter, fontäner och smällare varje minut: inget samlas på hög, och efter fyrtio flikbyten är det också tomt
+{
+  const p = kvall('2026-12-31T23:57:00', false)
+  let flest = 0, noder = 0, ljud = 0
+  for (let m = 0; m < 60; m++) {
+    p.t.tarta(-29, -21, 14, 'folket', 5); p.t.salut(5, 5, 1); p.t.skjut({ slag: 'fontan', x: 3, z: 3 }, 3)
+    for (let i = 0; i < 6; i++) p.t.skjut({ slag: i % 2 ? 'smallare' : 'snopuff', fran: 'nisse', x: i * 5, z: 3 }, i * 7 + 1)
+    p.kor(60, 1 / 30, () => { flest = Math.max(flest, p.l.antal); noder = Math.max(noder, p.c.ute.size); ljud += p.c.starter.length; p.c.starter.length = 0 })
+  }
+  p.t.mangd = 0; p.kor(30)
+  ska(`en timme: ${p.l.antal} röster och ${p.c.ute.size - p.fasta} noder kvar`, !p.l.antal && p.c.ute.size === p.fasta)
+  ska(`en timme: ${flest} röster och ${noder} noder samtidigt`, flest <= ROSTER + 6 && noder < 260)
+  for (let i = 0; i < 40; i++) { p.t.salut(5, 5, 1); p.kor(2.2); p.l.tysta(); p.c.ga(0.3); p.c.state = 'suspended'; p.kor(3); p.c.state = 'running'; p.kor(0.4) }
+  p.kor(30)
+  ska(`flikbyten: ${p.l.antal} röster och ${p.c.ute.size - p.fasta} noder kvar`, !p.l.antal && p.c.ute.size === p.fasta)
+  console.log(`en timme: ${ljud} ljud, som mest ${flest} röster och ${noder} noder samtidigt`)
 }
 // Tyst när den ombeds, inget på kö medan ljudet sover, och inget gammalt när det vaknar
 {

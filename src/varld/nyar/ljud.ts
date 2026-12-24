@@ -117,17 +117,22 @@ const klockband = (c: BaseAudioContext) => band(c, 5.5, 16000, (r, f) => {
   }
 }, 85)
 
-/** Alla ljud tar en femtedels sekund att räkna fram. De hör inte till någon viss ljudkälla, så gokarten kan låna dem som sidan redan gjort. */
-const allaBand = (c: BaseAudioContext) => ({
-  small: [11, 23, 37, 58].map((f) => smallband(c, f)), liten: litetband(c), duns: dunsband(c), sprak: sprakband(c), fras: frasband(c), klocka: klockband(c), brus: brusband(c)
-})
-let gjorda: ReturnType<typeof allaBand> | null = null
+/** I den ordning de räknas fram. De hör inte till någon viss ljudkälla, så gokarten kan låna dem som sidan redan gjort. */
+const RECEPT = [brusband, ...[11, 23, 37, 58].map((fro) => (c: BaseAudioContext) => smallband(c, fro)), dunsband, sprakband, litetband, frasband, klockband], gjorda: AudioBuffer[] = []
+const nasta = (c: BaseAudioContext) => { if (gjorda.length < RECEPT.length) gjorda.push(RECEPT[gjorda.length](c)); return gjorda.length < RECEPT.length }
+const allaBand = () => { const [brus, a, b, d, e, duns, sprak, liten, fras, klocka] = gjorda; return { brus, small: [a, b, d, e], duns, sprak, liten, fras, klocka } }
+/** Ett i taget, med tid för en bild emellan. Alla på en gång tar ett par tiondelar, och på en långsam telefon stod gatan still i över en sekund. */
+let framme: Promise<void> | null = null
+const raknaFram = async (c: BaseAudioContext) => { while (nasta(c)) await new Promise((r) => setTimeout(r, 20)) }
 
 export class Nyarsljud {
   #in: GainNode
   #rum: GainNode
   #fasta: AudioNode[]
-  #band: ReturnType<typeof allaBand>
+  #band!: ReturnType<typeof allaBand>
+  #klar = false
+  /** När ljuden är framräknade. Innan dess är det tyst. */
+  readonly redo: Promise<void>
   #roster: Rost[] = []
   #tid = -1
   #nr = 0
@@ -148,7 +153,9 @@ export class Nyarsljud {
     rum.connect(eko).connect(hog)
     hog.connect(press).connect(tak).connect(ut)
     this.#fasta = [ing, rum, eko, hog, press, tak]
-    this.#band = gjorda ??= allaBand(c)
+    const klar = () => { this.#band = allaBand(); this.#klar = true }
+    // Den som räknar fram en ljudfil väntar inte
+    if ('startRendering' in c || gjorda.length === RECEPT.length) { while (nasta(c)); klar(); this.redo = Promise.resolve() } else { this.redo = (framme ??= raknaFram(c)).then(klar); this.redo.catch(() => { framme = null }) }
   }
 
   /** Hur många ljud som är igång eller väntar på att nå fram. */
@@ -177,7 +184,7 @@ export class Nyarsljud {
   stega(t: Tabla, ora: Readonly<Ora>) {
     const { c } = this
     // Klockan står still när ljudet sover. Då får inget läggas på kö, annars smäller allt på en gång när det vaknar
-    if (c.state !== 'running' && !('startRendering' in c)) { this.#glom(t); return }
+    if (!this.#klar || (c.state !== 'running' && !('startRendering' in c))) { this.#glom(t); return }
     if (t.tid < this.#tid) this.#glom(t)
     const fran = Math.max(this.#tid, t.tid - FARSKT)
     this.#tid = t.tid

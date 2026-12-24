@@ -106,6 +106,9 @@ try {
     return svar
   })
   await steg('klick på marken går dit', async () => {
+    // Guiden står framme de första fjorton sekunderna och ligger just där det klickas. Går sidan fort (PROV_TOM=1) är den inte borta än
+    const guide = s.getByRole('button', { name: 'Stäng guiden' })
+    if (await guide.isVisible()) await guide.click()
     const r = await s.locator('.duk').boundingBox(), a = await kamera(s)
     await s.mouse.click(r.x + r.width * 0.6, r.y + r.height * 0.8)
     await s.waitForTimeout(1500)
@@ -174,12 +177,13 @@ try {
   await steg('ljudknappen: tyst från början, på och av', async () => {
     await s.evaluate(() => { const C = window.AudioContext; window.AudioContext = class extends C { constructor(...a) { super(...a); window.__kalla = this } } })
     const k = s.getByRole('button', { name: 'Ljud från fyrverkerierna' }), pa = () => k.getAttribute('aria-pressed'), blir = (l) => s.waitForFunction((l) => window.__kalla?.state === l, l)
+    const tryck = async () => { await s.waitForTimeout(500); await k.click() } // två snabba räknas som ett dubbelklick
     if ((await pa()) !== 'false') return false
-    await k.click(); await blir('running')
+    await tryck(); await blir('running')
     if ((await pa()) !== 'true') return false
-    await k.click(); await blir('suspended')
+    await tryck(); await blir('suspended')
     const slut = await pa()
-    await k.click() // på under tolvslaget
+    await tryck() // på under tolvslaget
     return slut === 'false'
   })
   await steg('Tolvslaget: nedräkning, gott nytt år och avbryt', async () => {
