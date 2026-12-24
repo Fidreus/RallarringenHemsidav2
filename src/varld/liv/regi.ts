@@ -586,7 +586,7 @@ export class Regi {
     for (let i = 0; i < n;) {
       const kvar = n - i, m = kvar === 4 || kvar === 2 ? 2 : Math.min(3, kvar), l: Lag = { medlemmar: this.nissar.slice(i, i + m), hus: hem[this.lag.length % hem.length] }
       this.lag.push(l)
-      l.medlemmar.forEach((v, k) => { const p = this.#platsVid(l.hus, k, v.slump); v.stall(p.x, p.z, p.yaw); v.syns = true; this.#upptagna.set(v, p); this.satt(v, this.#nissen(l, k, this.lag.length % 2 > 0), 0) })
+      l.medlemmar.forEach((v, k) => { let p = this.#platsVid(l.hus, k, v.slump); if (this.nyar) for (let j = 0; j < 12 && !this.sokare.nar(HEM66[0], HEM66[1], p.x, p.z, v.k.vana.r); j++) p = this.#platsVid(l.hus, j < 8 ? k : 0, v.slump); v.stall(p.x, p.z, p.yaw); v.syns = true; this.#upptagna.set(v, p); this.satt(v, this.#nissen(l, k, this.lag.length % 2 > 0), 0) })
       i += m
     }
   }
@@ -727,7 +727,7 @@ export class Regi {
     v.gor = 'gömmer sig'; this.#notera('nisse gömmer sig'); v.mal = null; v.ror.hopp = 0
     if (p) { this.#upptagna.set(v, p); yield* this.ga(v, p.x, p.z, 3.3, 'spring', mot(p.x, p.z, f.x, f.z)) }
     if (!p || v.missade) { const a = mot(f.x, f.z, v.x, v.z), q = this.#plats(v.x + Math.sin(a) * 5, v.z + Math.cos(a) * 5, 0.36, 4, 1); this.#upptagna.set(v, q); yield* this.ga(v, q.x, q.z, 3.3, 'spring', a + Math.PI) }
-    for (let slut = this.tid + 22; this.tid < slut;) { const q = fran(); if (!q || v.avst(q) > langt) break; yield* this.gor(v, 'spana', 0.8, { x: q.x, y: hojd(q.x, q.z) + 0.8, z: q.z }) }
+    for (let slut = this.tid + (this.nyar ? 9 : 22); this.tid < slut;) { const q = fran(); if (!q || v.avst(q) > langt) break; yield* this.gor(v, 'spana', 0.8, { x: q.x, y: hojd(q.x, q.z) + 0.8, z: q.z }) }
     yield* this.gor(v, 'spana', mellan(r, 1.2, 3))
     v.stilla = 'sta'
     v.omkring = this.tid + 6
@@ -911,7 +911,7 @@ export class Regi {
   #ficka62 = (() => { const f = (X: number, nos: number, m: Matt) => husram(62)!(X, nos + m.langd / 2 + m.hjulbas - m.fram); return { get v70() { return f(-3.6, 0.9, MATT.v70) }, get cykel() { return f(-1.3, 0.7, MATT.ladcykel) } } })()
   #rorliga() { let n = 0; for (const b of this.bilar) if ((b.syns && b.igang) || this.#bokade.has(b)) n++; return n }
   /** Plats för en till på gatan. */
-  #ledigt = () => !this.lopp && !this.#jobbar && this.#rorliga() < 2 && (!this.nyar || this.nyar.lugnt(200))
+  #ledigt = () => !this.lopp && !this.#jobbar && this.#rorliga() < (this.nyar ? 1 : 2) && (!this.nyar || this.nyar.lugnt(200))
   /** Kör någon slingan åt andra hållet? Så länge lastaren är här, med sin fyra meter breda plog, kör alla åt samma håll. */
   #motstroms = () => this.bilar.some((q) => q !== this.lastare && q.moturs && ((q.syns && q.igang) || this.#bokade.has(q)))
   /** Ingen kör där bilarna dyker upp ute på Kungsgårdsvägen. */
@@ -1179,7 +1179,7 @@ export class Regi {
       if (!b.syns) continue
       if (b.igang && this.#bild % 10 === 0) this.#mote(b)
       if (b.igang) b.se(H, antal, this.#zoner)
-      if (b.igang && this.nyar?.still) { b.fri = Math.min(b.fri, (b.v * b.v) / 5); b.stoppadAv = null } // alla stannar till och tittar
+      if (b.igang && this.nyar?.haller(b)) { b.fri = Math.min(b.fri, (b.v * b.v) / 5); b.stoppadAv = null } // stannar till och tittar
       b.stega(dt, this.#fragor.get(b) ?? this.#fraga(b), this.#slappare.get(b)!)
       if (!b.igang) this.#slapp(b)
       if (b.stoppadAv instanceof Varelse) this.#stoppar(b, b.stoppadAv)
@@ -1197,7 +1197,9 @@ export class Regi {
       if ((this.#bild + i) & 3 && langd(v.x - this.kamera.x, v.z - this.kamera.z) + Math.max(0, this.kamera.y - 20) > 120) continue
       const d = v.skuld
       v.skuld = 0
-      this.#lev(v, d)
+      // På nyår springer nissarna ofta och fort: då delas ett långt steg, så att ingen hamnar i en vägg eller i en kompis
+      const n = this.nyar && v.hang && !v.fard && !v.hang.igang ? Math.ceil(d / 0.09) : 1
+      for (let j = 0; j < n; j++) this.#lev(v, d / n)
     }
   }
   /** Möter någon lastaren på infarten saktar den in och håller ut åt höger: plogen är bredare än filen. */
@@ -1448,6 +1450,12 @@ export class Regi {
     }
     F.putta(x, z, v.k.r + 0.05, this.#ut)
     { const dx = this.#ut.x - v.x, dz = this.#ut.z - v.z, l = langd(dx, dz), h = 0.02 + (0.5 + v.ror.fart) * dt; if (l > h) { this.#ut.x = v.x + (dx / l) * h; this.#ut.z = v.z + (dz / l) * h; if (F.fritt(this.#ut.x, this.#ut.z) < v.k.r && F.fritt(v.x, v.z) > F.fritt(this.#ut.x, this.#ut.z)) return } }
+    // Knuffar väggen in den i någon som står i samma trånga vrå tar den som står ett litet kliv åt sidan
+    if (this.nyar && v.hang) for (const o of this.nissar) {
+      if (o === v || !o.framme || !o.syns || o.hang?.igang || o.fard) continue
+      const a = o.x - this.#ut.x, b = o.z - this.#ut.z, d = langd(a, b)
+      if (d < v.k.r + o.k.r - 0.06 && d > 1e-3) { const q = (0.8 * dt) / d; if (F.fritt(o.x + a * q, o.z + b * q) > o.k.r + 0.02) { o.x += a * q; o.z += b * q } }
+    }
     // I ett lopp går ingen närmare gatan än en och en halv meter
     if (this.lopp) { const g = F.gata(this.#ut.x, this.#ut.z); if (g < 1.55 && g < F.gata(v.x, v.z)) return }
     v.x = this.#ut.x; v.z = this.#ut.z

@@ -217,7 +217,22 @@ if (sek >= 600) { // Ett lopp mitt i allt: ingen på gatan, och sedan tillbaka
   R.sattLopp(true)
   for (let i = 0; i < 90 / DT; i++) { if (nyar) { nu += DT * 1000; tabla.stega(DT) } R.stega(DT, kam); if (nyar) { for (const q of tabla.igang) if (q.nr && q.fran === 'nisse' && !bus.skott.has(q.nr)) { bus.skott.set(q.nr, q.slag); if (R.falt.gata(q.x, q.z) < 3) felet('bus på banan', `${q.slag} ${vid(q)}`) } } if (R.bilar.some((b) => b.syns)) felet('lopp', 'en bil är kvar'); for (const v of R.alla) if (v.syns && v.y === null && R.falt.gata(v.x, v.z) < 1.4) felet('lopp', `${v.namn} ${R.falt.gata(v.x, v.z).toFixed(1)} m från gatan ${vid(v)}`) }
   R.sattLopp(false)
-  for (let i = 0; i < 30 / DT; i++) R.stega(DT * (i % 7 ? 1 : 7), kam)
+  for (let i = 0; i < 30 / DT; i++) { const d = DT * (i % 7 ? 1 : 7); if (nyar) { nu += d * 1000; tabla.stega(d) } R.stega(d, kam) }
+}
+if (nyar && sek >= 600) { // Tio minuter med kameran på en nisse: då är det den och kompisarna som busar, så att den som tittar får se det
+  const sedda = new Set(), t1 = R.tid; let sist = t1, langst = 0
+  R.foljs = 'nisse'
+  for (let i = 0; i < 600 / DT; i++) {
+    const v = R.foljdNisse(), r = i * DT < 300 ? 3.8 : 5.6, x = v.x + Math.sin(R.tid * 0.05) * r, z = v.z + Math.cos(R.tid * 0.05) * r // så långt bort är kameran i folj.ts och i smyg.ts
+    kam.x += (x - kam.x) * Math.min(1, DT); kam.z += (z - kam.z) * Math.min(1, DT); kam.y = hojd(kam.x, kam.z) + 1.6; kam.sx = v.x - kam.x; kam.sz = v.z - kam.z; kam.bytt ??= -9
+    if (Math.hypot(x - kam.x, z - kam.z) > 9) kam.bytt = R.tid
+    nu += DT * 1000; tabla.stega(DT); R.stega(DT, kam); provaNyar()
+    for (const b of R.nyar.bus) if (b.fas === 'stubin' && !sedda.has(b) && b.lag.medlemmar.includes(R.foljdNisse())) { sedda.add(b); langst = Math.max(langst, R.tid - sist); sist = R.tid }
+  }
+  langst = Math.max(langst, R.tid - sist); R.foljs = null
+  bus.foljd = `${sedda.size} gånger på tio minuter när man följer en nisse, längst ${langst.toFixed(0)} s emellan`
+  if (sedda.size < 10) felet('den man följer busar för sällan', `${sedda.size} gånger`)
+  if (langst > 90) felet('den man följer busar för sällan', `${langst.toFixed(0)} s emellan`)
 }
 console.log(`${vad}, ${kval}: ${(sek / 60).toFixed(0)} min på ${((performance.now() - t0) / 1000).toFixed(0)} s. Bygget ${byggt.toFixed(0)} ms. Regin ${(tid / steg).toFixed(3)} ms per bild i snitt, längst ${varst.toFixed(1)} ms, ${over} av ${steg} över 4 ms. ${R.sokare.sokningar} sökningar, ${(R.sokare.rutor / Math.max(1, R.sokare.sokningar)).toFixed(0)} rutor var.`)
 console.log(`Minsta avstånd: ${Object.entries(minst).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}\n  ${Object.values(kort).join('\n  ')}`)
@@ -227,6 +242,7 @@ if (nyar) {
   const g = bus.smallar.slice(1).map((t, i) => t - bus.smallar[i]).sort((a, b) => a - b), slag = {}
   for (const s of bus.skott.values()) slag[s] = (slag[s] ?? 0) + 1
   console.log(`Buset: ${bus.smallar.length} gånger, i mitten ${g[g.length >> 1]?.toFixed(0)} s emellan, tio procent under ${g[Math.floor(g.length * 0.1)]?.toFixed(0)} s och tio över ${g[Math.floor(g.length * 0.9)]?.toFixed(0)} s, längst ${bus.langst.toFixed(0)} s. Sigge inne efter ${bus.inne?.toFixed(1)} s. ${Object.entries(slag).map(([k, v]) => `${k} ${v}`).join(', ')}`)
+  if (bus.foljd) console.log(`Och ${bus.foljd}.`)
   console.log(`Skotten närmast: ${Object.entries(bus.minst).map(([k, v]) => `${k} ${v.toFixed(2)} (${bus.vid[k] ?? ''})`).join(', ')}`)
 }
 console.log('Första minuten:', JSON.stringify(forsta))
