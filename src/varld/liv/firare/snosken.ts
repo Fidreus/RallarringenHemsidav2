@@ -35,22 +35,29 @@ function trampat(x: number, z: number) {
   return m * mjuk(Z0 + BZ, Z0 + BZ - 1.6, z)
 }
 
-/** Fotspåren som en höjdkarta, och ur den normalen (röd, grön), gropens skugga (blå) och marschallernas sken (alfa). */
-function ritaSnon(kval: Kvalitet) {
+/** Fotspåren som en höjdkarta, och ur den normalen (röd, grön), gropens skugga (blå) och marschallernas sken (alfa). Räknas några rader i taget, så att bilden inte hänger sig. */
+export function* ritaSnon(kval: Kvalitet): Generator<void, DataTexture> {
+  // Mest är orört: där står det bara platt snö i kartan
+  const G = 0.25, gx0 = Math.ceil(BX / G), gz0 = Math.ceil(BZ / G), rort = new Uint8Array((gx0 + 1) * (gz0 + 1))
+  for (let j = 0; j <= gz0; j++) { for (let i = 0; i <= gx0; i++) { const x = X0 + (i + 0.5) * G, z = Z0 + (j + 0.5) * G; rort[j * (gx0 + 1) + i] = +(trampat(x, z) > 0.001 || trampat(x + G, z) + trampat(x - G, z) + trampat(x, z + G) + trampat(x, z - G) > 0.001) } if (j % 16 === 15) yield }
   const s = RUTA[kval], nx = Math.round(BX / s), nz = Math.round(BZ / s), H = new Float32Array(nx * nz), r = slump(2027)
   const fot = (x: number, z: number, gir: number, djup: number, l = 0.15) => {
     const c = Math.cos(gir), q = Math.sin(gir), R = l + 0.05, i0 = Math.max(0, Math.floor((x - R - X0) / s)), i1 = Math.min(nx - 1, Math.ceil((x + R - X0) / s)), j0 = Math.max(0, Math.floor((z - R - Z0) / s)), j1 = Math.min(nz - 1, Math.ceil((z + R - Z0) / s))
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const dx = X0 + (i + 0.5) * s - x, dz = Z0 + (j + 0.5) * s - z, a = dx * c - dz * q, b = (dx * q + dz * c) / l // b längs foten, tån åt +1
       if (b < -1.35 || b > 1.35) continue
-      const w = 0.047 + 0.008 * b, d = Math.hypot(Math.max(0, Math.abs(b) - 0.72) / 0.28 * w, a) - w, k = j * nx + i // avstånd till sulans kant
-      if (d < 0) H[k] = Math.min(H[k] - 0.002, -djup * mjuk(0.004, -0.012, d) - (Math.abs(((b * 9) % 1)) < 0.5 && kval !== 'lag' ? 0.003 : 0)); else if (d < 0.03) H[k] += 0.012 * mjuk(0.03, 0.004, d) * (H[k] > -0.01 ? 1 : 0.2)
+      const w = 0.05 + 0.009 * b - 0.007 * Math.cos((b + 0.25) * 4), d = Math.hypot(Math.max(0, Math.abs(b) - 0.72) / 0.28 * w, a) - w, k = j * nx + i // avstånd till sulans kant
+      if (d < 0) H[k] = Math.min(H[k] - 0.002, H[k] * 0.3 - djup * mjuk(0.004, -0.012, d) - (Math.abs(((b * 9) % 1)) < 0.5 && kval !== 'lag' ? 0.003 : 0)); else if (d < 0.03) H[k] += 0.012 * mjuk(0.03, 0.004, d) * (H[k] > -0.01 ? 1 : 0.2)
     }
   }
+  // Knöligt av allt trampande, mest där det är som mest trampat
+  const ar = (i: number, j: number) => rort[Math.floor(((j + 0.5) * s) / G) * (gx0 + 1) + Math.floor(((i + 0.5) * s) / G)]
+  for (let j = 0; j < nz; j++) { for (let i = 0; i < nx; i++) if (ar(i, j)) { const x = X0 + (i + 0.5) * s, z = Z0 + (j + 0.5) * s; H[j * nx + i] = 0.016 * brus2(x * 4.3, z * 4.3, 2) + 0.008 * brus2(x * 11, z * 11, 3) } if (j % 24 === 23) yield }
   const barn = () => (r() < 0.25 ? 0.105 : 0.145)
   // Där de står: åt alla håll, tätast i ringen, vid bordet och vid elden
-  const mitt = [[RING.x, RING.z, 1.5, 260], [FEST.x - 1.2, FEST.z - 2.7, 1.3, 120], [BORD.x - 0.5, BORD.z, 1.2, 110], [ELD.x, ELD.z, 1.3, 90], [FEST.x - 1.9, FEST.z + 2.75, 0.8, 50], [FEST.x, FEST.z, 4.2, 300], [AVFYRNING.x, AVFYRNING.z, 1.9, 130], ...LADPLATSER.map((p) => [p.x, p.z + 0.5, 0.35, 8])]
-  for (const [x, z, R, n] of mitt) for (let i = 0; i < n; i++) { const a = r() * 6.283, d = R * Math.sqrt(-0.55 * Math.log(1 - r() * 0.97)); fot(x + Math.sin(a) * d, z + Math.cos(a) * d, r() * 6.283, 0.022 + 0.022 * r(), barn()) }
+  const mitt = [[RING.x, RING.z, 1.6, 170], [FEST.x - 1.2, FEST.z - 2.7, 1.4, 80], [BORD.x - 0.5, BORD.z, 1.3, 70], [ELD.x, ELD.z, 1.4, 55], [FEST.x - 1.9, FEST.z + 2.75, 0.9, 30], [FEST.x, FEST.z, 4.4, 260], [AVFYRNING.x, AVFYRNING.z, 1.9, 130], ...LADPLATSER.map((p) => [p.x, p.z + 0.5, 0.35, 8])]
+  for (const [x, z, R, n] of mitt) for (let i = 0; i < n; i++) { const a = r() * 6.283, d = R * Math.sqrt(-0.55 * Math.log(1 - r() * 0.97)); fot(x + Math.sin(a) * d, z + Math.cos(a) * d, r() * 6.283, (n > 100 ? 0.024 : 0.018) + 0.018 * r(), barn()) }
+  yield
   // Spåren: fram och tillbaka några gånger, vänster och höger om en linje som slingrar lite
   for (const [n, v] of SPAR.entries()) for (let g = 0; g < (n ? 9 : 7); g++) {
     const at = g % 2 ? [...v].reverse() : v, sida = (r() - 0.5) * 0.45, steg = 0.58 + r() * 0.2
@@ -61,9 +68,12 @@ function ritaSnon(kval: Kvalitet) {
       hal -= L
     }
   }
+  yield
   const ut = new Uint8Array(nx * nz * 4), las = (i: number, j: number) => H[(j < 0 ? 0 : j >= nz ? nz - 1 : j) * nx + (i < 0 ? 0 : i >= nx ? nx - 1 : i)], v = Math.max(1, Math.round(0.06 / s))
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i, x = X0 + (i + 0.5) * s, z = Z0 + (j + 0.5) * s, h = H[k], gx = (las(i + 1, j) - las(i - 1, j)) / (2 * s), gz = (las(i, j + 1) - las(i, j - 1)) / (2 * s), l = 1 / Math.sqrt(1 + gx * gx + gz * gz)
+  for (let j = 0; j < nz; j++) { if (j % 24 === 23) yield; for (let i = 0; i < nx; i++) {
+    const k = j * nx + i, x = X0 + (i + 0.5) * s, z = Z0 + (j + 0.5) * s
+    if (!ar(i, j)) { let nara = false; for (const [mx, mz] of MARSCHALLER) nara ||= (x - mx) ** 2 + (z - mz) ** 2 < 9; if (!nara) { ut[k * 4] = ut[k * 4 + 1] = 127; continue } }
+    const h = H[k], gx = (las(i + 1, j) - las(i - 1, j)) / (2 * s), gz = (las(i, j + 1) - las(i, j - 1)) / (2 * s), l = 1 / Math.sqrt(1 + gx * gx + gz * gz)
     let runt = 0; for (let q = 0; q < 8; q++) runt += las(i + Math.round(Math.sin(q * 0.785) * v), j + Math.round(Math.cos(q * 0.785) * v))
     let e = 0; for (const [mx, mz] of MARSCHALLER) { const d2 = (x - mx) ** 2 + (z - mz) ** 2; if (d2 < 9) e += (0.17 / Math.sqrt(d2 + 0.03)) / (d2 + 0.05) * Math.max(0, 1 + (gx * (x - mx) + gz * (z - mz)) / Math.sqrt(d2 + 0.03) * 2.4) }
     // Bordet, eldkorgen och marschallerna står i snön och skymmer himlen under sig
@@ -72,7 +82,7 @@ function ritaSnon(kval: Kvalitet) {
     ut[k * 4] = 127.5 - gx * l * 127; ut[k * 4 + 1] = 127.5 - gz * l * 127
     ut[k * 4 + 2] = 255 * klamp(klamp((runt / 8 - h) * 13 + -h * 7, 0, 0.8) + under)
     ut[k * 4 + 3] = 255 * Math.sqrt(klamp(e / 6))
-  }
+  } }
   const t = new DataTexture(ut, nx, nz, RGBAFormat, UnsignedByteType)
   t.colorSpace = NoColorSpace; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = kval === 'lag' ? 2 : 8; t.needsUpdate = true
   return t
@@ -82,9 +92,10 @@ export class Snosken {
   readonly mesh: Mesh
   /** Per person: x, z, längd, syns. Fötterna: vänster x och z, höger x och z. Lådorna: x, z, syns, sot. */
   readonly kropp: Vector4[]; readonly fot: Vector4[]; readonly lador: Vector4[]
-  private geo = new BufferGeometry(); private bild: DataTexture; private mat: MeshBasicNodeMaterial
+  private geo = new BufferGeometry(); private mat: MeshBasicNodeMaterial
 
-  constructor(kval: Kvalitet, antal: number, private ljus: Festljus) {
+  /** bild = kartan ur ritaSnon */
+  constructor(kval: Kvalitet, antal: number, private ljus: Festljus, private bild: DataTexture) {
     this.kropp = Array.from({ length: antal }, () => new Vector4(0, -99, 1.7, 0)); this.fot = Array.from({ length: antal }, () => new Vector4()); this.lador = LADPLATSER.map((p) => new Vector4(p.x, p.z, 0, 0))
     // Nätet: bara de rutor där det är trampat eller når ljus
     const s = NAT[kval], nx = Math.ceil(BX / s), nz = Math.ceil(BZ / s), p: number[] = [], m: number[] = [], ix: number[] = [], hit = new Map<number, number>()
@@ -92,7 +103,7 @@ export class Snosken {
     const horn = (i: number, j: number) => { const k = j * (nx + 1) + i; let n = hit.get(k); if (n === undefined) { const x = Math.min(X0 + BX, X0 + i * s), z = Math.min(Z0 + BZ, Z0 + j * s); hit.set(k, (n = m.length / 2)); p.push(x, 0, z); m.push(trampat(x, z), Math.min(mjuk(X0, X0 + 1, x), mjuk(X0 + BX, X0 + BX - 1, x), mjuk(Z0 + BZ, Z0 + BZ - 1, z)) * mjuk(8, 6, Math.hypot(x - FEST.x, z - FEST.z))) } return n }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (vikt(X0 + (i + 0.5) * s, Z0 + (j + 0.5) * s) > 0.004) { const a = horn(i, j), b = horn(i + 1, j), c = horn(i + 1, j + 1), d = horn(i, j + 1); ix.push(a, d, b, b, d, c) }
     this.geo.setAttribute('position', new Float32BufferAttribute(p, 3)); this.geo.setAttribute('vikt', new Float32BufferAttribute(m, 2)); this.geo.setIndex(ix)
-    this.bild = ritaSnon(kval); this.mat = this.material(kval)
+    this.mat = this.material(kval)
     this.mesh = new Mesh(this.geo, this.mat)
     this.mesh.name = 'firare snö'; this.mesh.renderOrder = 3; this.mesh.receiveShadow = false
     this.lagg()
@@ -131,7 +142,7 @@ export class Snosken {
       }
       const flam = uTid.mul(9.1).sin().mul(0.5).add(uTid.mul(5.3).add(P.x).sin().mul(0.5)).mul(0.12).add(1)
       const e = this.ljus.infall(P, N, 0.12, skugga).mul(w.y).add(T.vec3(1, 0.42, 0.11).mul(t.w.mul(t.w).mul(1.9).mul(flam)))
-      const grop = t.z.mul(0.52).mul(w.x), lut = N.x.mul(0.6).add(N.z.mul(0.8)), mork = T.float(1).sub(T.float(1).sub(grop).mul(T.float(1).sub(lut.max(0).mul(0.5))).mul(tak).mul(T.float(1).sub(sot.mul(0.62).min(0.8))))
+      const grop = t.z.mul(0.46).mul(w.x), lut = N.x.mul(0.6).add(N.z.mul(0.8)), mork = T.float(1).sub(T.float(1).sub(grop).mul(T.float(1).sub(lut.max(0).mul(0.5))).mul(tak).mul(T.float(1).sub(sot.mul(0.62).min(0.8))))
       // Sluttningen mot den ljusa himlen i norr får lite av den
       const himmel = T.vec3(0.05, 0.075, 0.13).mul(lut.negate().max(0)).mul(T.mix(1, 0.4, uMidnatt)).mul(w.x)
       const ljust = T.vec3(0.86, 0.9, 0.96).mul(e).mul(T.float(1).sub(grop.mul(0.55))).mul(T.mix(1, tak, 0.75)).mul(T.float(1).sub(sot.mul(0.7).min(0.85))).add(himmel)

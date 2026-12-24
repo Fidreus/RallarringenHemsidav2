@@ -51,8 +51,8 @@ export function vrid(nick: number, gir: number, rull: number, ut: Quaternion) {
 export class Bal {
   pBack = new Vector3(); qBack = new Quaternion(); pRygg = new Vector3(); qRygg = new Quaternion(); pBrost = new Vector3(); qBrost = new Quaternion(); pHals = new Vector3(); qHals = new Quaternion(); pHuvud = new Vector3(); qHuvud = new Quaternion()
   axel = [new Vector3(), new Vector3()]
-  /** Hur stort huvudet är mot kroppen: barn har större. */
-  huvudet = 1
+  /** Hur stort huvudet är mot kroppen, på bredden, höjden och djupet: barn har större och rundare. */
+  readonly huvudet = new Vector3(1, 1, 1)
   stall(P: Pose) {
     this.pBack.set(P[0], P[1], P[2]).add(VILA.back)
     vrid(P[3], P[4], P[5], this.qBack)
@@ -67,7 +67,7 @@ export class Bal {
     for (let i = 0; i < 2; i++) this.axel[i].copy(AXEL[i]).sub(VILA.brost).add(_a.set(0, P[I.axlar + i], 0)).applyQuaternion(this.qBrost).add(this.pBrost)
   }
   /** En punkt på huvudet, given i vila. */
-  pahuvud(x: number, y: number, z: number, ut: Vector3) { return ut.set(x, y, z).sub(VILA.huvud).multiplyScalar(this.huvudet).applyQuaternion(this.qHuvud).add(this.pHuvud) }
+  pahuvud(x: number, y: number, z: number, ut: Vector3) { return ut.set(x, y, z).sub(VILA.huvud).multiply(this.huvudet).applyQuaternion(this.qHuvud).add(this.pHuvud) }
 }
 
 // Hjälp för hållningarna: skriver en arm eller ett redskap ------------------------------------------------
@@ -174,7 +174,7 @@ export class Skelett {
   stall(P: Pose) {
     const L = this.bal, V = this.vila
     L.stall(P)
-    this.satt(B.back, L.pBack, L.qBack); this.satt(B.rygg, L.pRygg, L.qRygg); this.satt(B.brost, L.pBrost, L.qBrost); this.satt(B.hals, L.pHals, L.qHals); this.satt(B.huvud, L.pHuvud, L.qHuvud, _s.setScalar(L.huvudet))
+    this.satt(B.back, L.pBack, L.qBack); this.satt(B.rygg, L.pRygg, L.qRygg); this.satt(B.brost, L.pBrost, L.qBrost); this.satt(B.hals, L.pHals, L.qHals); this.satt(B.huvud, L.pHuvud, L.qHuvud, L.huvudet)
     for (let i = 0; i < 2; i++) {
       const o = i * ARMSTEG, k = i * BENSTEG, a = I.arm + i * ARM, s = i ? -1 : 1
       // Armen

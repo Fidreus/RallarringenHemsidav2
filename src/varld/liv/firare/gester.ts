@@ -105,7 +105,7 @@ export class Gester implements Tillagg {
       const s = i ? -1 : 1, A = B.axel[i], hallerGlas = !barn && i === this.glas, hallerBloss = i === this.blosshand, bl = hallerBloss ? w[G.bloss] : 0
       if (!hallerGlas) {
         // Den fria handen: i fickan, runt den andra armbågen, eller med i pratet
-        if (w[G.fickor] > 0.002) { this.hand(i, s * 0.205, 1.045 + 0.004 * gung, 0.085, -s * 0.42, -0.8, 0.42, -s, 0, -0.3, s * 0.9, 0.1, -0.8, 0.2); this.lager(P, i, w[G.fickor]) }
+        if (w[G.fickor] > 0.002) { this.hand(i, s * 0.168, 1.065 + 0.004 * gung, 0.055, -s * 0.38, -0.85, 0.3, -s, 0, -0.3, s * 0.9, 0.1, -0.8, 0.2); this.lager(P, i, w[G.fickor]) }
         if (w[G.frusen] > 0.002) {
           if (barn) this.hand(i, s * 0.05, b.y - 0.02 + s * 0.02 * sin(t * 9), 0.27 + s * 0.012, -s * 0.5, 0.65, 0.4, -s, 0, 0, s * 0.8, -0.8, -0.1, 0.25) // gnuggar händerna
           else this.hand(i, -s * 0.05, b.y - 0.125, 0.215, -s, 0.06, 0.12, 0, 0, -1, s * 0.75, -0.75, 0.1, 0.35)
@@ -147,9 +147,10 @@ export class Gester implements Tillagg {
       }
       if (w[G.peka] > 0.002 && i === this.pekhand) {
         this.hit(p.peka.x, p.peka.y, p.peka.z, _u); _u.sub(A).normalize()
+        const vikt = w[G.peka] * mjuk(-0.6, -0.15, _u.x * s) * mjuk(-0.2, 0.25, _u.z) // inte tvärs över ansiktet, och inte bakåt
         if (bl > 0.3) grepp(Q, i, _g.copy(A).addScaledVector(_u, 0.6), _f.copy(_u).add(_p.set(0, 0.35, 0)), _d.set(-s * 0.3, -0.4, 1), _p.set(s * 0.6, -0.8, 0), 0.003)
         else this.hand(i, A.x + _u.x * 0.54, A.y + _u.y * 0.54, A.z + _u.z * 0.54, _u.x, _u.y, _u.z, -s * 0.4, -1, 0, s * 0.6, -0.8, 0, 0.34)
-        this.lager(P, i, w[G.peka])
+        this.lager(P, i, vikt)
       }
       if (bl > 0.002 && !(w[G.peka] > 0.3 && i === this.pekhand)) this.blosset(P, i, bl * (1 - w[G.oron]) * (1 - w[G.rakna]), dt, A)
       // Lådan bärs mot magen och ställs ner i snön framför fötterna
@@ -164,7 +165,7 @@ export class Gester implements Tillagg {
     P[I.muggS] = glasvikt > 0.5 && ledig > 0.5 ? 1 : 0
     if (P[I.muggS]) { iHanden(P, B, this.glas, 0.012, _g, _f); laggMugg(P, _g, 0); _q.setFromUnitVectors(_u.set(0, 1, 0), _f).toArray(P, I.mugg + 3) }
     P[I.skyffelS] = 0; P[I.last] = 0
-    if (this.fest.bar && p.nr === 0) { // lådan hänger i skyffelns ben, så att inget extra ben behövs
+    if (this.fest.bar && this.fest.arende?.vem === p) { // lådan hänger i skyffelns ben, så att inget extra ben behövs
       this.ladan(_u); P[I.skyffel] = _u.x - SKYFFEL.blad[0]; P[I.skyffel + 1] = _u.y - SKYFFEL.blad[1]; P[I.skyffel + 2] = _u.z - SKYFFEL.blad[2]
       P[I.skyffel + 3] = P[I.skyffel + 4] = P[I.skyffel + 5] = 0; P[I.skyffel + 6] = 1; P[I.last] = 1
     } else {
@@ -184,9 +185,11 @@ export class Gester implements Tillagg {
     let x = 0, y = 0, z = 0, fx = 0, fy = 0, fz = 0
     const lagg = (k: number, px: number, py: number, pz: number, qx: number, qy: number, qz: number) => { const n = V[k] / L; x += px * n; y += py * n; z += pz * n; fx += qx * n; fy += qy * n; fz += qz * n }
     lagg(0, s * 0.2 + 0.02 * brus(t * 0.7, 61 + p.nr), 1.2 + 0.03 * brus(t * 0.9, 67 + p.nr), 0.43, s * 0.22, 0.8, 0.62)
-    lagg(1, s * 0.2 + 0.13 * cos(a), 1.36 + 0.13 * sin(a), 0.42, 0.8 * cos(a), 0.8 * sin(a), 0.72)
-    lagg(2, s * 0.12 + 0.22 * sin(a), 1.33 + 0.09 * sin(a * 2), 0.43, 0.75 * sin(a + 0.25), 0.25 + 0.55 * sin(a * 2 + 0.25), 0.72)
+    lagg(1, s * 0.27 + 0.14 * cos(a), 1.38 + 0.14 * sin(a), 0.43, 0.8 * cos(a), 0.8 * sin(a), 0.72)
+    lagg(2, s * 0.17 + 0.22 * sin(a), 1.35 + 0.1 * sin(a * 2), 0.44, 0.75 * sin(a + 0.25), 0.25 + 0.55 * sin(a * 2 + 0.25), 0.72)
     lagg(3, A.x + s * 0.12 + 0.07 * sin(t * 2.3), A.y + 0.45 + 0.03 * sin(t * 3.1), 0.2, s * 0.15 + 0.42 * sin(t * 2.3 - 0.4), 1, 0.25)
+    // När glasen möts hålls blosset ut åt sidan, bort från de andras ansikten
+    const u = this.w[G.skal]; if (u > 0.002) { x = lin(x, s * 0.44, u); y = lin(y, 1.08, u); z = lin(z, 0.16, u); fx = lin(fx, s * 0.62, u); fy = lin(fy, 0.72, u); fz = lin(fz, 0.1, u) }
     this.hall(i, x, y, z, fx, fy, fz, 0.003, 0.32, -0.15); this.lager(P, i, w)
   }
 }

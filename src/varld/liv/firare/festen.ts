@@ -64,11 +64,19 @@ export const RING = { x: FEST.x + 0.2, z: FEST.z + 0.5 } as const
 /** Bordet med glas och flaskor, och lådorna med fyrverkerier bredvid. */
 export const BORD = { x: FEST.x + 2.75, z: FEST.z - 1.35, yaw: -0.9 } as const
 export const ELD = { x: FEST.x - 2.9, z: FEST.z + 0.35 } as const
-export const MARSCHALLER: readonly (readonly [number, number])[] = [[4.5, 1.2], [2.9, 3.6], [-1.1, 4.7], [-4.6, -2.2], [-0.4, -5.1], [4.2, -3.2]].map(([x, z]) => [FEST.x + x, FEST.z + z] as const)
+/** Innanför staketet i gokartens fria körning, som går närmare gräset än banan i ett lopp. */
+export const MARSCHALLER: readonly (readonly [number, number])[] = [[2.1, 1.4], [0.2, 4.2], [-1.9, 4.3], [-2.95, -2.4], [-0.9, -5.3], [3.6, -3.9]].map(([x, z]) => [FEST.x + x, FEST.z + z] as const)
 /** Där han som tänder plockar upp lådan. */
 const LAGRET = { x: BORD.x - 0.72, z: BORD.z - 0.62 }
 /** Vägen till avfyrningen: runt renarna, granen och borden vid björken. Provet mäter den mot fältet i vagar.ts. */
 export const VAGEN: readonly P2[] = [{ x: -30.1, z: -4.6 }, { x: -31.25, z: -7.8 }, { x: -31.35, z: -10.4 }, { x: -29.35, z: -13.5 }, { x: -28.95, z: -16.4 }]
+/** De som brukar tända. Andra gången är det nästa. */
+const TANDER = [0, 4]
+/** Från en plats i ringen, ut bakom de andra och runt dem tills det är fri väg mot målet. */
+function runtom(fran: P2, till: P2): P2[] {
+  const a0 = mot(RING, fran), d = vinkel(mot(RING, till) - a0), n = Math.max(1, Math.ceil(Math.abs(d) / 0.7)), R = 1.85
+  return Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (d * i) / n; return { x: RING.x + Math.sin(a) * R, z: RING.z + Math.cos(a) * R } })
+}
 /** Så långt från lådan står man när man ställer ner den. */
 const HOS = 0.62
 /** Här ställs lådorna, en i taget. Den äldsta är borta när platsen behövs igen. */
@@ -79,7 +87,7 @@ export const STUBIN = 6.5
 export const SAKERT = 7
 /** Sekunder tills en tom låda börjar snöa över. Det tar 40 till. */
 export const SNOAR = 110
-const NORRUT = mot(FEST, AVFYRNING)
+export const NORRUT = mot(FEST, AVFYRNING)
 
 /** Vem som står var, i den ordning de kommer med: lag tar de fyra första, mellan sju, hog alla nio. */
 const FOLK: { i: Person['i']; plats: number; langd: number }[] = [
@@ -90,9 +98,9 @@ const BARN = [{ x: FEST.x - 1.95, z: FEST.z - 2.5 }, { x: FEST.x - 0.2, z: FEST.
 
 type Moment = { slag: 'skal' | 'kram'; t: number; langd: number }
 type Steg = 'hamta' | 'lyft' | 'dit' | 'stall' | 'tand' | 'hem' | 'ta plats'
-interface Arende { steg: Steg; t: number; lada: Lada; av: boolean; vag: P2[]; k: number }
+interface Arende { /** Den som är ute. */ vem: Person; steg: Steg; t: number; lada: Lada; av: boolean; vag: P2[]; k: number }
 /** Det var och en håller reda på själv. */
-interface Sinne { sky: Igang | null; nr: number; till: number; fran: number; p: Punkt; vill: number; nastaVev: number; blossTid: number; blossLangd: number; tand: number; peka: number; klappa: number; oron: number; vila: number; bas: Gest | null; skratt: number; tittar: Person | null; bryt: number }
+interface Sinne { sky: Igang | null; nr: number; till: number; fran: number; p: Punkt; nastaVev: number; blossTid: number; blossLangd: number; tand: number; peka: number; klappa: number; oron: number; vila: number; bas: Gest | null; skratt: number; tittar: Person | null; bryt: number }
 
 export class Fest {
   readonly folk: Person[]
@@ -107,6 +115,7 @@ export class Fest {
   #moment: Moment | null = null
   #arende: Arende | null = null
   #lopp = false
+  #tur: Person
   #nastaSkal = 0; #nastaBloss = 0; #nastaArende = 0; #talare = 0; #nastaTal = 0; #plats = 0; #smallnr = 0; #forra = ''; #efterTolv = 0
 
   constructor(antal: number, private tabla: Tabla, fro = 4711) {
@@ -118,14 +127,15 @@ export class Fest {
       const skala = f.langd / 1.78
       return { nr, slag: f.i === 'barn' ? 'barn' : 'vuxen', i: f.i, hem: { x, z, yaw }, x, z, yaw, fart: 0, svang: 0, gang: 'sta', blick: [0, 0], g: new Float32Array(GEST.antal), peka: { x: 0, y: 0, z: 0 }, skal: { x: 0, y: 0, z: 0 }, par: null, bloss: 0, vev: 0, oga: f.langd - 0.12, skala } satisfies Person
     })
-    this.#s = this.folk.map(() => ({ sky: null, nr: 0, till: 0, fran: 0, p: { x: 0, y: 0, z: 0 }, vill: 0, nastaVev: 0, blossTid: 0, blossLangd: 1, tand: 0, peka: 0, klappa: 0, oron: 0, vila: 0, bas: null, skratt: 0, tittar: null, bryt: 0 }))
+    this.#s = this.folk.map(() => ({ sky: null, nr: 0, till: 0, fran: 0, p: { x: 0, y: 0, z: 0 }, nastaVev: 0, blossTid: 0, blossLangd: 1, tand: 0, peka: 0, klappa: 0, oron: 0, vila: 0, bas: null, skratt: 0, tittar: null, bryt: 0 }))
+    this.#tur = this.folk[0]
     this.borja()
   }
 
   /** Alla på sina platser, som när man just har kommit dit: barnen har redan bloss i händerna. */
   borja() {
     this.#arende = null; this.#moment = null; this.#forra = ''
-    for (const p of this.folk) { this.#hem(p); p.bloss = 0; p.g.fill(0); const s = this.#s[p.nr]; s.sky = null; s.till = s.tand = s.peka = s.klappa = s.oron = s.skratt = 0; s.vill = p.hem.yaw }
+    for (const p of this.folk) { this.#hem(p); p.bloss = 0; p.g.fill(0); const s = this.#s[p.nr]; s.sky = null; s.till = s.tand = s.peka = s.klappa = s.oron = s.skratt = 0 }
     for (const l of this.lador) { l.syns = false; l.tand = -1; l.fran = l.till = 0 }
     this.#nastaBloss = this.tid + 0.6; this.#nastaSkal = this.tid + 14 + this.#r() * 6; this.#nastaArende = this.tid + 32 + this.#r() * 12; this.#nastaTal = this.tid
     this.#smallnr = this.tabla.smallar.at(-1)?.nr ?? 0
@@ -133,7 +143,7 @@ export class Fest {
   /** I ett lopp går ingen någonstans: den som är ute står på sin plats igen. */
   lopp(pagar: boolean) {
     this.#lopp = pagar
-    if (pagar && this.#arende) { if (this.#arende.lada.tand < 0) this.#arende.lada.syns = false; this.#arende = null; this.#hem(this.folk[0]) }
+    if (pagar && this.#arende) { if (this.#arende.lada.tand < 0) this.#arende.lada.syns = false; this.#hem(this.#arende.vem); this.#arende = null }
     this.#nastaArende = Math.max(this.#nastaArende, this.tid + 25)
   }
   #hem(p: Person) { p.x = p.hem.x; p.z = p.hem.z; p.yaw = p.hem.yaw; p.fart = p.svang = 0; p.gang = 'sta' }
@@ -169,7 +179,7 @@ export class Fest {
   #slack(p: Person) { p.bloss = 0; this.#s[p.nr].tand = 0 }
   /** Barnen har alltid var sitt, och en eller två vuxna får också. De tänder på varandras, så det går en stund mellan dem. */
   #tandBloss() {
-    const { tid, folk } = this, r = this.#r, vuxna = folk.filter((p) => p.slag === 'vuxen' && !(p.nr === 0 && (this.#arende || this.#nastaArende < tid + 40))), n = folk.length > 5 ? 2 + +(this.tabla.skede === 'tolvslag' && folk.length > 7) : 1
+    const { tid, folk } = this, r = this.#r, vuxna = folk.filter((p) => p.slag === 'vuxen' && !(p === this.#arende?.vem || (!this.#arende && p === this.#tur && this.#nastaArende < tid + 40))), n = folk.length > 5 ? 2 + +(this.tabla.skede === 'tolvslag' && folk.length > 7) : 1
     let om = 0.1, langst = 0
     const tand = (p: Person) => { const s = this.#s[p.nr]; if (p.bloss > 0 || s.tand > tid) return; s.tand = tid + om; s.blossLangd = 38 + r() * 14; langst = Math.max(langst, om + s.blossLangd); om += 0.7 + r() * 1.1 }
     for (const p of folk) if (p.slag === 'barn') tand(p)
@@ -217,8 +227,11 @@ export class Fest {
     const lada = this.lador[this.#plats], r = this.#r
     this.#plats = (this.#plats + 1) % this.lador.length
     lada.slag = r() < 0.36 ? 'fontan' : 'tarta'; lada.tand = -1; lada.fran = lada.till = 0
-    this.#slack(this.folk[0])
-    this.#arende = { steg: 'hamta', t: 0, lada, av: false, k: 0, vag: [LAGRET] }
+    const vem = this.#tur
+    this.#slack(vem)
+    this.#arende = { vem, steg: 'hamta', t: 0, lada, av: false, k: 0, vag: [...runtom(vem.hem, LAGRET), LAGRET] }
+    // Nästa gång är det någon annans tur
+    const kan = this.folk.filter((p) => TANDER.includes(p.nr)); this.#tur = kan[(kan.indexOf(vem) + 1) % kan.length]
     // Den gamla lådan på samma plats är undanplockad sedan länge
     lada.syns = false
   }
@@ -250,13 +263,13 @@ export class Fest {
   #till(a: Arende, steg: Steg, vag: P2[] = []) { a.steg = steg; a.t = 0; a.k = 0; a.vag = vag }
   /** Hemvägen från där han är: den närmaste punkten framåt, bordet och sin plats i ringen utifrån. */
   #hemvag(p: Person): P2[] {
-    const ut = mot(RING, p.hem), infart = { x: p.hem.x + Math.sin(ut) * 0.95, z: p.hem.z + Math.cos(ut) * 0.95 }
+    const infart = runtom(p.hem, VAGEN[0]).reverse()
     let k = -1
     for (let i = VAGEN.length - 1; i >= 0; i--) if (p.z < VAGEN[i].z - 0.4) { k = i; break }
-    return [...VAGEN.slice(0, k + 1).reverse(), infart, { x: p.hem.x, z: p.hem.z }]
+    return [...VAGEN.slice(0, k + 1).reverse(), ...infart, { x: p.hem.x, z: p.hem.z }]
   }
   #utrett(dt: number) {
-    const a = this.#arende!, p = this.folk[0], l = a.lada, T = this.tabla, mitt = { x: l.x, z: l.z }, fram = { x: l.x + Math.sin(NORRUT + Math.PI) * HOS, z: l.z + Math.cos(NORRUT + Math.PI) * HOS }
+    const a = this.#arende!, p = a.vem, l = a.lada, T = this.tabla, mitt = { x: l.x, z: l.z }, fram = { x: l.x + Math.sin(NORRUT + Math.PI) * HOS, z: l.z + Math.cos(NORRUT + Math.PI) * HOS }
     a.t += dt
     // Det räknas ner, eller någon vill se tolvslaget nu: hem med en gång. Lådan han bär tar han med sig
     const bratt = T.arRepris || T.skede === 'nedrakning' || T.skede === 'tolvslag' || (T.kvar !== null && T.kvar > 0 && T.kvar < 30)
@@ -285,7 +298,7 @@ export class Fest {
         if (this.#folj(p, a, kvar > 5 || (bratt && kvar > 2) ? 3.1 : 1.5, dt)) this.#till(a, 'ta plats')
         break
       }
-      case 'ta plats': p.x += (p.hem.x - p.x) * (1 - Math.exp(-dt * 4)); p.z += (p.hem.z - p.z) * (1 - Math.exp(-dt * 4)); if (this.#vrid(p, p.hem.yaw, dt) && a.t > 0.5) { this.#s[0].vill = p.hem.yaw; this.#arende = null; this.#nastaArende = this.tid + 62 + this.#r() * 55 } break
+      case 'ta plats': p.x += (p.hem.x - p.x) * (1 - Math.exp(-dt * 4)); p.z += (p.hem.z - p.z) * (1 - Math.exp(-dt * 4)); if (this.#vrid(p, p.hem.yaw, dt) && a.t > 0.5) { this.#arende = null; this.#nastaArende = this.tid + 62 + this.#r() * 55 } break
     }
     const nere = a.steg === 'stall' || a.steg === 'tand'
     g[GEST.bara] = a.steg === 'lyft' ? mjuk(0.25, 0.9, a.t) : this.bar ? 1 : 0
@@ -298,14 +311,14 @@ export class Fest {
   get bar() { const a = this.#arende; return !!a && ((a.steg === 'lyft' && a.t > 0.75) || a.steg === 'dit' || (a.steg === 'stall' && !a.lada.syns) || (a.av && !a.lada.syns && a.steg === 'hem' && a.k < a.vag.length - 1)) }
 
   #stall(p: Person, dt: number) {
-    const { tid, tabla: T, folk } = this, s = this.#s[p.nr], g = p.g, r = this.#r, sk = T.skede, ute = p.nr === 0 && !!this.#arende, barn = p.slag === 'barn', m = this.#moment, tm = m ? tid - m.t : -1
+    const { tid, tabla: T, folk } = this, s = this.#s[p.nr], g = p.g, r = this.#r, sk = T.skede, ute = this.#arende?.vem === p, barn = p.slag === 'barn', m = this.#moment, tm = m ? tid - m.t : -1
     // Blosset brinner ner
     if (s.tand > 0) {
       if (tid >= s.tand) {
         if (p.bloss <= 0) { s.blossTid = tid; s.nastaVev = tid + 1.5 + r() * 2; p.vev = VEV.stilla }
         p.bloss = 1 - (tid - s.blossTid) / s.blossLangd
         if (p.bloss <= 0) this.#slack(p)
-        else if (tid > s.nastaVev) { const v = r(); p.vev = barn ? (v < 0.4 ? VEV.cirkel : v < 0.75 ? VEV.atta : v < 0.88 ? VEV.hogt : VEV.stilla) : v < 0.52 ? VEV.stilla : v < 0.74 ? VEV.hogt : v < 0.88 ? VEV.cirkel : VEV.atta; s.nastaVev = tid + (p.vev === VEV.stilla ? 2 + r() * 3 : 3.5 + r() * 4.5) }
+        else if (tid > s.nastaVev) { const v = T.mangd < 1 ? 0.8 + 0.2 * r() : r(); p.vev = barn ? (v < 0.4 ? VEV.cirkel : v < 0.75 ? VEV.atta : v < 0.88 ? VEV.hogt : VEV.stilla) : v < 0.52 ? VEV.stilla : v < 0.74 ? VEV.hogt : v < 0.88 ? VEV.cirkel : VEV.atta; s.nastaVev = tid + (p.vev === VEV.stilla ? 2 + r() * 3 : 3.5 + r() * 4.5) }
       }
     }
     if (!ute) { g[GEST.bara] = g[GEST.boj] = g[GEST.tand] = 0 }
@@ -318,13 +331,13 @@ export class Fest {
     const a = this.#arende
     if (ute && (a!.steg === 'stall' || a!.steg === 'tand' || a!.steg === 'lyft')) { tx = a!.steg === 'lyft' ? BORD.x : a!.lada.x; tz = a!.steg === 'lyft' ? BORD.z : a!.lada.z; ty = 0.3; mal = 0.8 } else if (ute && a!.steg !== 'hem') mal = 0; else if (himmel) { tx = s.p.x; ty = s.p.y; tz = s.p.z; mal = 1 } else if (sk === 'nedrakning' || skalar) { mal = 0.6; if (skalar && tm > 2.2) { const o = this.#motpart(p); if (o) { tx = o.x; ty = o.oga; tz = o.z } mal = 0.9 } } else if (p.bloss > 0 && barn && p.vev !== VEV.hogt) { mal = 0; p.blick[0] += (-0.12 - p.blick[0]) * Math.min(1, dt * 3); p.blick[1] += (0.08 - p.blick[1]) * Math.min(1, dt * 3) } else {
       // Pratet: man tittar på den som talar, och den som talar tittar runt på de andra. Ibland mot den som är ute och tänder
-      const ute0 = this.#arende && p.nr !== 0 && this.#arende.steg !== 'hamta' && Math.sin(tid * 0.6 + p.nr * 2.1) > -0.1
-      if (tid > s.bryt) { s.bryt = tid + 1.3 + r() * 2.6; const t = folk[this.#talare]; s.tittar = t !== p && r() < 0.75 ? t : folk[Math.floor(r() * folk.length)]; if (s.tittar === p || (s.tittar.nr === 0 && this.#arende)) s.tittar = null }
-      const o = ute0 ? folk[0] : s.tittar
+      const ute0 = this.#arende && !ute && this.#arende.steg !== 'hamta' && Math.sin(tid * 0.6 + p.nr * 2.1) > -0.1
+      if (tid > s.bryt) { s.bryt = tid + 1.3 + r() * 2.6; const t = folk[this.#talare]; s.tittar = t !== p && r() < 0.75 ? t : folk[Math.floor(r() * folk.length)]; if (s.tittar === p || s.tittar === this.#arende?.vem) s.tittar = null }
+      const o = ute0 ? this.#arende!.vem : s.tittar
       if (o) { tx = o.x; ty = o.oga; tz = o.z; mal = 1 }
     }
     if (sk === 'tolvslag' && !skalar && !kramas && tid - this.#efterTolv > 9) vill = p.hem.yaw + vinkel(NORRUT - p.hem.yaw) * 0.72; else if (this.skjuter && tid > this.skjuter.fran - 2 && !skalar) vill = p.hem.yaw + vinkel(NORRUT - p.hem.yaw) * 0.6
-    if (himmel) { const u = vinkel(mot(p, s.p) - vill); if (Math.abs(u) > 0.75) vill += u * 0.62 }
+    if (himmel) { const u = vinkel(mot(p, s.p) - vill); if (Math.abs(u) > 0.75) vill += u * (s.peka > tid ? 0.95 : 0.62) }
     // --- Kramen: två och två går ett halvt steg mot varandra ---
     p.par = null
     let steg = 0
@@ -366,7 +379,8 @@ export class Fest {
     g[GEST.oron] = s.oron > tid && !jublar && !skalar && sk !== 'nedrakning' && !ute ? 1 : 0
     g[GEST.jubel] = jublar && !ute ? 1 : barn && skalar && tm > 1.5 && tm < 4 && p.bloss <= 0 ? 0.8 : 0
     g[GEST.rakna] = sk === 'nedrakning' && !ute ? 1 : 0
-    g[GEST.hopp] = jublar && !ute && T0 < 100 ? (barn ? 1 : p.nr % 3 === 1 ? 0.75 : 0.35) : sk === 'nedrakning' && barn ? 0.45 : 0
+    // Den som vill ha det lugnare (prefers-reduced-motion drar ner tablån) slipper hoppandet
+    g[GEST.hopp] = T.mangd < 1 ? 0 : jublar && !ute && T0 < 100 ? (barn ? 1 : p.nr % 3 === 1 ? 0.75 : 0.35) : sk === 'nedrakning' && barn ? 0.45 : 0
     if (skalar && !barn) {
       const par = p.i === 'par' && folk.length > 8, o = par ? folk[p.nr === 7 ? 8 : 7] : null, mx = o ? (p.hem.x + o.hem.x) / 2 + Math.sin(p.hem.yaw) * 0.46 : RING.x, mz = o ? (p.hem.z + o.hem.z) / 2 + Math.cos(p.hem.yaw) * 0.46 : RING.z, d = Math.max(0.1, avst(p, { x: mx, z: mz }))
       const isar = o ? 0.027 : 0.046 // så långt från mitten att glasen precis rör vid varandra
@@ -381,7 +395,7 @@ export class Fest {
   }
   /** 0 till 1: glasen är inne i mitten. */
   klirr = 0
-  #motpart(p: Person) { const f = this.folk.filter((o) => o.slag === 'vuxen' && o !== p && o.i === p.i && !(o.nr === 0 && this.#arende)); return f.length ? f[(p.nr + Math.floor(this.tid * 0.7)) % f.length] : null }
+  #motpart(p: Person) { const f = this.folk.filter((o) => o.slag === 'vuxen' && o !== p && o.i === p.i && o !== this.#arende?.vem); return f.length ? f[(p.nr + Math.floor(this.tid * 0.7)) % f.length] : null }
   /** Vem den kramar: två omgångar, så att fler hinner få en kram. Paret kramar varandra båda gångerna. */
   #kram(p: Person, t: number): Person | null {
     if (p.i === 'barn') return null
@@ -389,7 +403,7 @@ export class Fest {
     const ring = this.folk.filter((o) => o.i === 'ring'), n = ring.length, i = ring.indexOf(p), o = t < 3.2 ? 0 : 1, j = (i - o + n) % n, k = j ^ 1
     if (k >= n || j >= n) return null
     const v = ring[(k + o) % n]
-    return this.#arende && (p.nr === 0 || v.nr === 0) ? null : v
+    return this.#arende && (p === this.#arende.vem || v === this.#arende.vem) ? null : v
   }
   /** Den tomma lådan står kvar i snön några minuter. Sedan har det snöat över den. */
   #hall() { for (const l of this.lador) { if (l.tand >= 0 && this.tid > l.till + 1) l.tand = -1; if (l.syns && l.till && this.tid > l.till + SNOAR + 40) l.syns = false } }

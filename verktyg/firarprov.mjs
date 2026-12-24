@@ -23,9 +23,15 @@ const falt = skapaFalt('jul'), namn = Object.keys(GEST).filter((k) => k !== 'ant
   for (const q of LADPLATSER) ska('en låda står utanför avfyrningen', Math.hypot(q.x - AVFYRNING.x, q.z - AVFYRNING.z) < AVFYRNING.r)
   for (let i = 1; i < VAGEN.length; i++) if (!falt.rakt(VAGEN[i - 1].x, VAGEN[i - 1].z, VAGEN[i].x, VAGEN[i].z, 0.6)) felet('vägen är inte fri', `del ${i}`)
 }
-// Gokartbanan får inte gå genom festen eller avfyrningen
+// Gokartbanan får inte gå genom festen eller avfyrningen, och i fri körning står allt innanför staketet runt gräset
 {
-  const b = skapaBana('jul'), linje = b.linje ?? b.mitt ?? b.punkter, nara = (q) => Math.min(...linje.map((p) => Math.hypot((p.x ?? p[0]) - q.x, (p.z ?? p[1]) - q.z)))
+  const b = skapaBana('jul'), nara = (q) => Math.min(...b.punkter.map((p) => Math.hypot(p.x - q.x, p.z - q.z))), sida = (a, b, c) => Math.sign((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)), P = ([x, z]) => ({ x, z })
+  const tillvagg = (v, q) => { const a = P(v.a), b = P(v.b), dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.z - a.z) * dz) / (dx * dx + dz * dz))); return Math.hypot(q.x - a.x - dx * t, q.z - a.z - dz * t) }
+  const f9 = new Fest(9, new Tabla(1, () => cet('2026-12-30T20:00:00')))
+  for (const lage of ['lopp', 'fri']) for (const [vad, q, r] of [...f9.folk.map((p) => [`${p.nr}`, p.hem, 0.5]), ['bordet', BORD, 0.7], ['elden', ELD, 0.3], ...MARSCHALLER.map((m, i) => [`marschall ${i}`, P(m), 0.3]), ...LADPLATSER.map((q, i) => [`låda ${i}`, q, 0.5]), ...VAGEN.map((q, i) => [`vägen ${i}`, q, 0.6])]) for (const v of skapaBana('jul', lage).vaggar) {
+    if (tillvagg(v, q) < r) felet('för nära staketet', `${lage} ${vad} ${tillvagg(v, q).toFixed(2)} m (${v.slag})`)
+    if (sida(P(v.a), P(v.b), q) !== sida(P(v.a), P(v.b), RING) && sida(q, RING, P(v.a)) !== sida(q, RING, P(v.b))) felet('på banans sida av staketet', `${lage} ${vad} (${v.slag})`)
+  }
   const f = nara(FEST), a = nara(AVFYRNING)
   console.log(`gokartbanans mittlinje: ${f.toFixed(1)} m från festen, ${a.toFixed(1)} m från avfyrningen`)
   ska('banan går genom festen', f > FEST.r + 4); ska('banan går genom avfyrningen', a > AVFYRNING.r + 4)
@@ -34,14 +40,14 @@ const falt = skapaFalt('jul'), namn = Object.keys(GEST).filter((k) => k !== 'ant
 /** Kör en kväll. `se(fest, tabla, s)` efter varje steg. */
 function kor(start, sek, antal, dt, se = () => {}, fore = () => {}) {
   let nu = cet(start)
-  const T = new Tabla(5, () => nu), F = new Fest(antal, T), har = new Set(), handelser = new Set(), forra = F.folk.map((p) => ({ x: p.x, z: p.z, yaw: p.yaw })), m = { nara: 99, vagg: 99, varandra: 99, borta: 0, tartor: 0, fontaner: 0, skalar: 0, bloss: 0, senast: '' }, tanda = new Set()
+  const T = new Tabla(5, () => nu), F = new Fest(antal, T), har = new Set(), handelser = new Set(), forra = F.folk.map((p) => ({ x: p.x, z: p.z, yaw: p.yaw })), m = { nara: 99, vagg: 99, varandra: 99, borta: 0, tartor: 0, fontaner: 0, skalar: 0, bloss: 0, senast: '', tandare: new Set() }, tanda = new Set()
   fore(F, T)
   for (let s = 0; s < sek; s += dt) {
     nu += dt * 1000; T.stega(dt); F.stega(dt)
     const tid = `${start.slice(11)}+${s.toFixed(1)}`
     for (const p of F.folk) {
       if (!Number.isFinite(p.x + p.z + p.yaw + p.fart + p.svang + p.blick[0] + p.blick[1])) { felet('ogiltigt tal', `${p.nr} ${tid}`); return { F, T, har, handelser, m } }
-      const f = forra[p.nr], d = Math.hypot(p.x - f.x, p.z - f.z), v = Math.abs(vinkel(p.yaw - f.yaw)), ute = p.nr === 0 && F.arende
+      const f = forra[p.nr], d = Math.hypot(p.x - f.x, p.z - f.z), v = Math.abs(vinkel(p.yaw - f.yaw)), ute = F.arende?.vem === p
       if (d > 3.3 * dt + 0.012 && !F.hoppat) felet('hopp', `${p.nr} ${d.toFixed(2)} m ${tid} ${F.arende?.steg ?? ''}`)
       if (v > 3.4 * dt + 0.01 && !F.hoppat) felet('snurr', `${p.nr} ${v.toFixed(2)} rad ${tid}`)
       f.x = p.x; f.z = p.z; f.yaw = p.yaw
@@ -57,7 +63,7 @@ function kor(start, sek, antal, dt, se = () => {}, fore = () => {}) {
     F.hoppat = false
     // Under det stora programmet är alla på gräset
     if (T.skede === 'tolvslag') for (const p of F.folk) if (Math.hypot(p.x - FEST.x, p.z - FEST.z) > FEST.r) felet('inte på gräset vid tolvslaget', `${p.nr} ${tid}`)
-    for (const l of F.lador) if (l.tand >= 0 && !tanda.has(l.tand)) { tanda.add(l.tand); m[l.slag === 'tarta' ? 'tartor' : 'fontaner']++ }
+    for (const l of F.lador) if (l.tand >= 0 && !tanda.has(l.tand)) { tanda.add(l.tand); m.tandare.add(F.arende?.vem.nr); m[l.slag === 'tarta' ? 'tartor' : 'fontaner']++ }
     if (F.handelse !== m.senast) { if (F.handelse === 'skal') m.skalar++; m.senast = F.handelse }
     handelser.add(F.handelse)
     const i = F.intresse(); if (!(i >= 0.6 && i <= 1) || !F.gor()) felet('intresse eller text saknas', `${i} ${F.gor()}`)
@@ -71,7 +77,7 @@ for (const niva of NIVA ? [NIVA] : ['lag', 'mellan', 'hog']) {
   const v = kor('2026-12-30T19:00:00', SEK, n, 1 / TAKT)
   console.log(`${niva}, vanlig kväll: ${rad(v)}`)
   if (SEK >= 1800) {
-    ska(`${niva}: ${v.m.tartor} tårtor och ${v.m.fontaner} fontäner på en timme`, v.m.tartor > 5 && v.m.fontaner > 2); ska(`${niva}: ${v.m.skalar} skålar`, v.m.skalar > 15)
+    ska(`${niva}: ${v.m.tartor} tårtor och ${v.m.fontaner} fontäner på en timme`, v.m.tartor > 5 && v.m.fontaner > 2); ska(`${niva}: ${v.m.skalar} skålar`, v.m.skalar > 15); ska(`${niva}: bara ${v.m.tandare.size} tänder`, v.m.tandare.size === (n > 4 ? 2 : 1))
     for (const g of ['prata', 'fickor', 'frusen', 'glas', 'bloss', 'peka', 'oron', 'skal', 'dricka', 'bara', 'tand', 'boj', 'skratt', 'nick', ...(n > 8 ? ['krok'] : [])]) ska(`${niva}: ingen ${g} på en timme`, v.har.has(g))
   }
   for (const h of ['pratar', 'skal', 'bloss', 'tander', 'tittar']) ska(`${niva}: aldrig ${h}`, SEK < 1800 || v.handelser.has(h))
@@ -81,7 +87,7 @@ for (const niva of NIVA ? [NIVA] : ['lag', 'mellan', 'hog']) {
   for (const h of ['raknar', 'tolvslag']) ska(`${niva}: aldrig ${h}`, t.handelser.has(h))
   for (const vid of ['hamta', 'dit', 'stall', 'tand', 'hem']) {
     let klar = false, borta = null
-    const k = kor('2026-12-30T21:00:00', 420, n, 1 / TAKT, (F, T, s) => { if (!klar && F.arende?.steg === vid && F.arende.t > 0.4 && (vid !== 'dit' || F.folk[0].z < -14)) { klar = true; T.repris() } if (klar && T.skede === 'tolvslag' && borta === null) borta = Math.hypot(F.folk[0].x - F.folk[0].hem.x, F.folk[0].z - F.folk[0].hem.z) })
+    const k = kor('2026-12-30T21:00:00', 420, n, 1 / TAKT, (F, T, s) => { if (!klar && F.arende?.steg === vid && F.arende.t > 0.4 && (vid !== 'dit' || F.arende.vem.z < -14)) { klar = true; T.repris() } if (klar && T.skede === 'tolvslag' && borta === null) borta = Math.max(...F.folk.map((p) => Math.hypot(p.x - p.hem.x, p.z - p.hem.z))) })
     ska(`${niva}: reprisen kom aldrig medan han höll på med ${vid}`, klar); ska(`${niva}: ${borta?.toFixed(1)} m från sin plats när klockan slog, avbruten i ${vid}`, borta !== null && borta < 1.5); ska(`${niva}: reprisen tog inte slut`, !k.T.arRepris && 420 > REPRIS + PROGRAM + 60)
   }
   // Ett lopp mitt i alltihop: han står på sin plats direkt, och ingen går någonstans så länge det pågår

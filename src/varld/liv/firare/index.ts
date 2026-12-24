@@ -16,13 +16,13 @@ import { FOT, I, Skelett } from '../manniska/pose'
 import { Rorelser } from '../manniska/rorelse'
 import { kroppsmaterial } from '../manniska/yta'
 import type { Foljbar, Rorelse } from '../typer'
-import { ELD, Fest, RING, SNOAR, type Lada, type Person } from './festen'
+import { ELD, Fest, NORRUT, RING, SNOAR, type Lada, type Person } from './festen'
 import { type Grund, HUVUD, natFor, UTSEENDE } from './garderob'
 import { Gester } from './gester'
 import { Festljus } from './ljus'
 import { BIT, Luft } from './luft'
 import { Prylar } from './prylar'
-import { Snosken, snohojd } from './snosken'
+import { ritaSnon, Snosken, snohojd } from './snosken'
 
 export interface Firare {
   grupp: Object3D
@@ -37,11 +37,11 @@ export interface Firare {
 
 const ANTAL: Record<Kvalitet, number> = { lag: 4, mellan: 7, hog: 9 }
 /** Gnistor i sekunden ur varje bloss, och meter där den glesa formen tar över. */
-const GNISTOR: Record<Kvalitet, number> = { lag: 75, mellan: 170, hog: 300 }, GLES: Record<Kvalitet, number> = { lag: 12, mellan: 20, hog: 30 }
+const GNISTOR: Record<Kvalitet, number> = { lag: 160, mellan: 420, hog: 700 }, GLES: Record<Kvalitet, number> = { lag: 12, mellan: 20, hog: 30 }
 /** Så djupt står de i den trampade snön. */
 const NERE = 0.02
 /** Styrkan i ljuset från elden, ett bloss och en stubin. */
-const ELDLJUS = 1.15, BLOSSLJUS = 0.3, STUBINLJUS = 0.1
+const ELDLJUS = 1.15, BLOSSLJUS = 0.4, STUBINLJUS = 0.1
 /** För verktygen: festen som visas just nu, och ett sätt att låta den gå utan att rita. */
 export const prov: { fest: Fest | null; steg: ((dt: number) => void) | null } = { fest: null, steg: null }
 
@@ -71,7 +71,7 @@ export async function skapaFirare(ctx: Sammanhang): Promise<Firare> {
   const gaster: Gast[] = []
   for (const p of fest.folk) {
     const u = UTSEENDE[p.nr], sk = new Skelett(), g = { p, grupp: new Group(), inre: new Group(), sk, ror: new Rorelser(sk, false, 400 + p.nr * 17, p.skala), gest: new Gester(p, fest, tabla, u.bred), r: { fart: 0, svang: 0, hallning: 'sta', blick: [0, 0] }, spets: new Vector3(), forra: new Vector3(), brann: false, skuld: 0, rok: 0, ande: 0, vantat: 0 } as unknown as Gast
-    g.ror.tillagg = g.gest; sk.bal.huvudet = HUVUD[u.snitt]
+    g.ror.tillagg = g.gest; sk.bal.huvudet.set(...HUVUD[u.snitt])
     g.inre.scale.set(p.skala * u.bred, p.skala, p.skala * u.bred)
     g.grupp.add(g.inre); grupp.add(g.grupp)
     g.nara = nat(g, kval); await vila(); g.fjarran = nat(g, 'fjarran'); g.fjarran.visible = false; await vila()
@@ -79,12 +79,16 @@ export async function skapaFirare(ctx: Sammanhang): Promise<Firare> {
   }
   snitt.clear()
   const prylar = new Prylar(kval, mat); await vila()
-  const sno = new Snosken(kval, gaster.length, ljus), luft = new Luft(kval, ljus)
+  const karta = ritaSnon(kval)
+  let bild = karta.next()
+  for (let t0 = performance.now(); !bild.done; bild = karta.next()) if (performance.now() - t0 > 14) { await vila(); t0 = performance.now() }
+  await vila()
+  const sno = new Snosken(kval, gaster.length, ljus, bild.value), luft = new Luft(kval, ljus)
   const eldar: Mesh = lagor(prylar.lagor, slump(12))
   eldar.name = 'firare lågor'
   grupp.add(prylar.mesh, sno.mesh, eldar, luft.mesh)
 
-  const plats = { x: RING.x, y: 1, z: RING.z, yaw: 0 }, v = new Vector3(), over = (l: Lada) => (l.till ? mjuk(l.till + SNOAR, l.till + SNOAR + 40, fest.tid) : 0)
+  const plats = { x: RING.x, y: 1, z: RING.z, yaw: NORRUT }, v = new Vector3(), over = (l: Lada) => (l.till ? mjuk(l.till + SNOAR, l.till + SNOAR + 40, fest.tid) : 0)
   let lagd = false, tid = 0, forraTabla = tabla.tid, glodskuld = 0, rokskuld = 0
   /** Marken är färdig: allt ställs på snön. */
   const lagg = () => {
@@ -103,7 +107,7 @@ export async function skapaFirare(ctx: Sammanhang): Promise<Firare> {
       const f = rnd(), x = lin(F.x, S.x, f), y = lin(F.y, S.y, f), z = lin(F.z, S.z, f), a = rnd() * 6.2832, c = rnd() * 2 - 1, s = Math.sqrt(1 - c * c), q = rnd()
       const lang = q > 0.93, fart = lang ? 1.3 + 1.2 * rnd() : 1.2 + 2.2 * rnd() * rnd() + rnd(), k = lang ? 2 : 11 + 6 * rnd(), liv = lang ? 0.35 + 0.45 * rnd() : 0.06 + 0.13 * rnd(), vx = s * Math.sin(a) * fart, vy = c * fart, vz = s * Math.cos(a) * fart
       luft.fod(BIT.gnista, x, y, z, vx, vy, vz, liv, 0.0013, 0.0007, rnd(), lang ? 9 : 16, k, lang ? 7 : 3)
-      if (!lang && q < 0.6) { const n = (1 - Math.exp(-k * liv)) / k; luft.fod(BIT.stjarna, x + vx * n, y + vy * n, z + vz * n, vx * 0.1, vy * 0.1, vz * 0.1, 0.045 + 0.05 * rnd(), 0.006 + 0.012 * rnd() * rnd(), 0.012 + 0.014 * rnd(), rnd(), 7, 3, 0, liv * 0.95) }
+      if (!lang && q < 0.5) { const n = (1 - Math.exp(-k * liv)) / k; luft.fod(BIT.stjarna, x + vx * n, y + vy * n, z + vz * n, vx * 0.1, vy * 0.1, vz * 0.1, 0.045 + 0.05 * rnd(), 0.004 + 0.007 * rnd() * rnd(), 0.007 + 0.011 * rnd(), rnd(), 7, 3, 0, liv * 0.95) }
     }
     // Ögat och kameran hinner inte med: spetsen lämnar ett streck efter sig när man vevar
     if (flytt > 0.004 && flytt < 0.6) luft.fod(BIT.spar, F.x, F.y, F.z, S.x - F.x, S.y - F.y, S.z - F.z, 0.34, 0.0045, 0.0015, 0, 5)
@@ -141,7 +145,7 @@ export async function skapaFirare(ctx: Sammanhang): Promise<Firare> {
         const S = g.spets, spraka = 0.8 + 0.25 * rnd(), tand = mjuk(0, 0.02, p.bloss) * mjuk(1, 0.985, p.bloss)
         if (d < 160) gnistra(g, dt, d)
         if (ljusnr < ljus.n) ljus.p[ljusnr++].set(S.x, S.y, S.z, BLOSSLJUS * spraka * tand)
-        luft.fasta(fastnr++, BIT.glod, S.x, S.y, S.z, 0.0085, 26 * tand); luft.fasta(fastnr++, BIT.halo, S.x, S.y, S.z, 0.2, (kval === 'lag' ? 0.5 : 0.2) * spraka * tand)
+        luft.fasta(fastnr++, BIT.glod, S.x, S.y, S.z, 0.011, 30 * tand); luft.fasta(fastnr++, BIT.halo, S.x, S.y, S.z, 0.26, (kval === 'lag' ? 0.7 : 0.32) * spraka * tand)
       } else { g.brann = false; g.skuld = 0 }
       // Andedräkten
       const h = g.ror.h.ande
@@ -178,7 +182,7 @@ export async function skapaFirare(ctx: Sammanhang): Promise<Firare> {
     steg(kvar, kamera)
     prylar.uppdatera(fest.lador, over, fest.bar)
     // Kameran: mitt i ringen, eller hos den som är ute och tänder
-    const a = fest.arende, m = a && !a.av && fest.handelse === 'tander' ? fest.folk[0] : null, k = 1 - Math.exp(-dt * (m ? 1.6 : 1.1)), mx = m ? m.x : RING.x - 0.5, mz = m ? m.z : RING.z - 0.3
+    const a = fest.arende, m = a && !a.av && fest.handelse === 'tander' ? a.vem : null, k = 1 - Math.exp(-dt * (m ? 1.6 : 1.1)), mx = m ? m.x : RING.x - 0.5, mz = m ? m.z : RING.z - 0.3
     plats.x += (mx - plats.x) * k; plats.z += (mz - plats.z) * k; plats.y = snohojd(plats.x, plats.z) + 0.95
   }
   prov.fest = fest; prov.steg = (dt) => uppdatera(dt, null)

@@ -36,27 +36,27 @@ export const UTSEENDE: readonly Utseende[] = [
   { snitt: 'kappa', bred: 0.97, delar: ['har', 'langthar', 'hatt', 'halsduk', 'glas', 'bloss'], farg: { jacka: [0.56, 0.45, 0.31], byxa: svart, mossa: svart, tofs: svart, halsduk: [0.42, 0.03, 0.05], handske: [0.42, 0.03, 0.05], kanga: [0.05, 0.03, 0.022], har: [0.05, 0.027, 0.016], hud: [0.63, 0.4, 0.3], hatt: [0.75, 0.52, 0.1] } },
   { snitt: 'barn', bred: 1.06, delar: ['mossa', 'tofs', 'halsduk', 'huva', 'bloss'], farg: { jacka: [0.52, 0.045, 0.06], byxa: [0.52, 0.045, 0.06], mossa: [0.62, 0.58, 0.5], tofs: [0.62, 0.2, 0.26], halsduk: [0.62, 0.2, 0.26], handske: [0.05, 0.07, 0.2], kanga: [0.1, 0.05, 0.12], har: [0.36, 0.22, 0.09], hud: [0.68, 0.43, 0.33] } },
   { snitt: 'kappa', bred: 1.12, delar: ['mossa', 'skagg', 'glasogon', 'glitter', 'mugg', 'bloss'], farg: { jacka: [0.05, 0.055, 0.075], byxa: [0.06, 0.06, 0.065], mossa: [0.16, 0.17, 0.2], tofs: svart, halsduk: [0.3, 0.3, 0.32], handske: svart, kanga: svart, har: [0.42, 0.4, 0.37], hud: [0.62, 0.36, 0.27] } },
-  { snitt: 'jacka', bred: 0.9, delar: ['mossa', 'tofs', 'langthar', 'halsduk', 'huva', 'glas', 'bloss'], farg: { jacka: [0.55, 0.3, 0.035], byxa: [0.045, 0.06, 0.13], mossa: [0.05, 0.16, 0.17], tofs: [0.62, 0.6, 0.55], halsduk: [0.05, 0.16, 0.17], handske: [0.62, 0.6, 0.55], kanga: brunt, har: [0.4, 0.22, 0.08], hud: [0.65, 0.42, 0.32] } },
+  { snitt: 'jacka', bred: 0.9, delar: ['mossa', 'tofs', 'langthar', 'halsduk', 'huva', 'glas', 'lada', 'bloss'], farg: { jacka: [0.55, 0.3, 0.035], byxa: [0.045, 0.06, 0.13], mossa: [0.05, 0.16, 0.17], tofs: [0.62, 0.6, 0.55], halsduk: [0.05, 0.16, 0.17], handske: [0.62, 0.6, 0.55], kanga: brunt, har: [0.4, 0.22, 0.08], hud: [0.65, 0.42, 0.32] } },
   { snitt: 'barn', bred: 0.98, delar: ['mossa', 'krona', 'halsduk', 'huva', 'bloss'], farg: { jacka: [0.05, 0.17, 0.42], byxa: [0.035, 0.05, 0.12], mossa: [0.5, 0.36, 0.05], tofs: svart, halsduk: [0.5, 0.36, 0.05], handske: [0.42, 0.05, 0.04], kanga: svart, har: [0.09, 0.055, 0.03], hud: [0.5, 0.29, 0.19] } },
   { snitt: 'kappa', bred: 1.08, delar: ['har', 'hatt', 'halsduk', 'glas', 'bloss'], farg: { jacka: [0.1, 0.1, 0.105], byxa: [0.03, 0.035, 0.06], mossa: svart, tofs: svart, halsduk: [0.3, 0.36, 0.42], handske: [0.045, 0.03, 0.022], kanga: [0.09, 0.045, 0.022], har: [0.03, 0.022, 0.018], hud: [0.36, 0.2, 0.13], hatt: [0.1, 0.2, 0.62] } },
   { snitt: 'kappa', bred: 0.94, delar: ['mossa', 'tofs', 'langthar', 'glitter', 'glas', 'bloss'], farg: { jacka: [0.3, 0.025, 0.07], byxa: svart, mossa: [0.66, 0.62, 0.56], tofs: [0.66, 0.62, 0.56], halsduk: [0.66, 0.62, 0.56], handske: [0.66, 0.62, 0.56], kanga: brunt, har: [0.52, 0.36, 0.17], hud: [0.67, 0.44, 0.34] } },
   { snitt: 'jacka', bred: 1.06, delar: ['mossa', 'halsduk', 'huva', 'glas', 'bloss'], farg: { jacka: [0.13, 0.15, 0.07], byxa: [0.05, 0.05, 0.055], mossa: [0.36, 0.05, 0.04], tofs: svart, halsduk: [0.4, 0.37, 0.3], handske: [0.09, 0.055, 0.03], kanga: brunt, har: [0.18, 0.1, 0.05], hud: [0.58, 0.36, 0.26] } }
 ]
-/** Barn har större huvud mot kroppen. */
-export const HUVUD: Record<Snitt, number> = { jacka: 1, kappa: 1, barn: 1.24 }
+/** Barn har större huvud mot kroppen, och runda kinder. */
+export const HUVUD: Record<Snitt, P3> = { jacka: [1, 1, 1], kappa: [1, 1, 1], barn: [1.33, 1.18, 1.27] }
 
 // Tillbehören ---------------------------------------------------------------------------------------------------------------------------------
 const pa = fast(B.huvud, 1), BLANK: Stil = { ...REFLEX, veck: 0 }
 const mal = (s: Stil, k: number): Stil => ({ ...s, farg: [s.farg[0] * k, s.farg[1] * k, s.farg[2] * k] })
-/** Ett varv runt halsen som hänger ner på bröstet. */
-const hangsnore = (T: Tathet, jyta: Verkstad['jyta'], langd: number, ned: number, ut: number) => { const p = new Vector3(); return (v: number): P3 => { const q = v * TAU + PI, fram = mjuk(-0.35, 1, cos(q)); jyta(q, langd - 0.055 - ned * fram, p, ut + 0.012 * fram); return [p.x * lin(1, 0.86, fram), p.y + 0.012 * sin(q * (T.fin ? 5 : 2)), p.z] } }
+/** Ett varv runt halsen som hänger ner på bröstet: bak ligger det mot kragen, fram följer det jackan. */
+const hangsnore = (jyta: Verkstad['jyta'], ut: number) => { const p = new Vector3(); return (v: number): P3 => { const q = v * TAU - PI, c = cos(q), f = mjuk(-0.15, 0.3, c); jyta(klamp(q, -1.6, 1.6) * 0.74, 0.69 - 0.27 * pow(max(0, c), 1.5), p, ut); return [lin(sin(q) * 0.108, p.x, f), lin(1.478, p.y, f), lin(c * 0.1 - 0.012, p.z, f)] } }
 
 function tillbehor(kjol: boolean, tarta: boolean) {
   return (b: Bygge, { G, T, jyta, jackvikt, langd }: Verkstad) => {
     const varv = T.runt
     if (kjol) { // Kappan: från höften ner till knäna, öppen en bit fram. Benen tar den med sig när man går
       b.del('kropp')
-      const y0 = 0.475, h = 0.83 - y0, r = (a: number, v: number) => 0.004 + 0.036 * v + (T.fin ? 0.011 * pow(v, 1.3) * sin(a * 5 + 1) + 0.006 * v * brus2(a * 2.2, v * 3, 5) : 0) - 0.02 * exp(-pow(a / 0.1, 2)) * v
+      const y0 = 0.475, h = 0.83 - y0, r = (a: number, v: number) => 0.006 + 0.036 * v + 0.018 * mjuk(0, 0.3, v) + (T.fin ? 0.011 * pow(v, 1.3) * sin(a * 5 + 1) + 0.006 * v * brus2(a * 2.2, v * 3, 5) : 0) - 0.02 * exp(-pow(a / 0.1, 2)) * v
       const vikt: Vikt = (p, bi, w) => { const v = klamp((0.83 - p.y) / h), s = p.x >= 0 ? 0 : 1, lar = lin(0.6, 0.86, v), smal = 0.3 * mjuk(0.7, 1, v), m = 0.5 * mjuk(0.07, 0, abs(p.x)); bi[0] = B.back; w[0] = 1 - lar; bi[1] = B.lar + BENSTEG * s; w[1] = lar * (1 - m) * (1 - smal); bi[2] = B.lar + BENSTEG * (1 - s); w[2] = lar * m; bi[3] = B.smal + BENSTEG * s; w[3] = lar * (1 - m) * smal }
       const rad = (a: number, v: number, ut: Vector3, extra = 0) => { const q = a * TAU; jyta(q, 0.035, ut, r(a < 0.5 ? q : q - TAU, v) + extra); ut.y = lin(0.83, y0, v); return ut }
       b.rut({ yta: (a, v, ut) => { rad(a, v, ut) }, a: varv + 2, v: T.fin ? 9 : T.smatt ? 5 : 3, stil: (_, a, v) => mal(G.jacka, abs(a < 0.5 ? a : a - 1) < 0.012 && v > 0.02 ? 0.45 : 1), vikt, matt: [1.15, h], vand: true, ao: (_, v) => 1 - 0.15 * v })
@@ -117,14 +117,18 @@ function tillbehor(kjol: boolean, tarta: boolean) {
       const GULD: Stil = { ...BLANK, farg: [0.75, 0.5, 0.1] }, n = 9, rad = (a: number, v: number, ut: Vector3, in_: number) => { const q = a * TAU, tand = 1 - abs(((a * n) % 1) * 2 - 1), y = 0.158 + v * (0.034 + 0.034 * tand), r = max(0.106, skallrund(q, 0.165) + 0.021) + 0.006 * v - in_; ut.set(HAKA[0] + sin(q) * r * 0.86, HAKA[1] + y + 0.012 * cos(q), HAKA[2] + cos(q) * r) }
       for (const inne of [0, 1]) b.rut({ yta: (a, v, ut) => rad(a, v, ut, inne * 0.0015), a: T.fin ? n * 4 : n * 2, v: 1, stil: inne ? mal(GULD, 0.5) : (_, a, v) => mal(GULD, v < 0.5 && ((a * n) % 1) > 0.4 && ((a * n) % 1) < 0.6 ? 0.55 : 1), vikt: pa, matt: [0.6, 0.06], vand: !!inne })
     }
-    // Glitter runt halsen: en lurvig orm där varannan flik blänker
+    // Glitter runt halsen: hundratals smala remsor åt alla håll runt en tråd
     b.del('glitter')
     {
-      const r = slump(17), v0 = hangsnore(T, jyta, langd, 0.21, 0.022), hv: Vikt = (p, bi, w) => { const t = mjuk(1.46, 1.3, p.y); fast(B.brost, 0.75 + 0.05 * t, B.hals, 0.25 * (1 - t), B.halsduk, 0.2 * t)(p, bi, w) }
-      b.snore(v0, (v) => 0.019 + 0.004 * brus(v * 30, 2), T.fin ? 9 : 5, T.fin ? 64 : 14, BLANK, hv, { langd: 0.7, form: (a, v) => (T.fin ? 0.72 + 0.5 * pow(abs(sin(a * 2.5 + v * 190)), 2) : 1) })
-      // Färgerna slumpas per hörn, så att det gnistrar när ljuset rör sig
-      const f = b.f, n0 = (b.p.length / 3) - (T.fin ? 10 * 65 : 6 * 15)
-      for (let k = n0; k < b.p.length / 3; k++) { const l = r() < 0.4 ? 1 : 0.35 + 0.3 * r(), guld = r() < 0.5; f[k * 4] = sqrt((guld ? 0.95 : 0.85) * l); f[k * 4 + 1] = sqrt((guld ? 0.66 : 0.88) * l); f[k * 4 + 2] = sqrt((guld ? 0.2 : 0.95) * l) }
+      const r = slump(17), v0 = hangsnore(jyta, T.fin ? 0.016 : 0.02), hv: Vikt = (p, bi, w) => { const t = mjuk(1.46, 1.3, p.y); fast(B.brost, 0.75 + 0.05 * t, B.hals, 0.25 * (1 - t), B.halsduk, 0.2 * t)(p, bi, w) }
+      const glans = (): Stil => { const l = r() < 0.35 ? 1 : 0.4 + 0.4 * r(); return r() < 0.55 ? { ...BLANK, farg: [0.95 * l, 0.62 * l, 0.17 * l] } : { ...BLANK, farg: [0.82 * l, 0.87 * l, 0.95 * l] } }
+      b.snore(v0, () => (T.fin ? 0.004 : 0.017), T.fin ? 3 : 5, T.fin ? 32 : 14, glans(), hv, { langd: 0.7 })
+      const d = new Vector3(), w = new Vector3()
+      if (T.fin) for (let k = 0, n = T.runt > 24 ? 520 : 300; k < n; k++) {
+        const m = v0((k + r()) / n), L = 0.018 + 0.014 * r(), S = glans()
+        d.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize(); w.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(d).normalize().multiplyScalar(0.0026); d.multiplyScalar(L)
+        for (const vand of [false, true]) b.rut({ yta: (x, v, ut) => { const q = x * 2 - 1; ut.set(m[0] + d.x * v + w.x * q, m[1] + d.y * v + w.y * q, m[2] + d.z * v + w.z * q) }, a: 1, v: 1, stil: S, vikt: hv, matt: [0.01, 0.03], oppen: true, vand })
+      }
     }
     b.del('glas')
     glas(b, T)
@@ -171,7 +175,9 @@ export const TATT: Record<Niva, Tathet> = { hog: { runt: 28, per: 4, liten: 8, f
 function grund(snitt: Snitt, k: Niva, grunder: Map<string, Grund>): Grund {
   let q = grunder.get(snitt + k)
   if (!q) {
-    const b = byggManniska(SNITT[snitt], k), geo = b.geometri(), n = b.i.length
+    const b = byggManniska(SNITT[snitt], k), geo = b.geometri(), n = b.i.length, y = geo.attributes.position as BufferAttribute, ix = geo.index!.array as Uint16Array
+    // Under kappan syns inte byxorna över halva låren, och där skulle de sticka ut genom tyget när benen rör sig
+    if (snitt === 'kappa') for (let j = 0; j < n; j += 3) if ([0, 1, 2].every((c) => b.k[ix[j + c]] === FACK.byxa && y.getY(ix[j + c]) > 0.6)) ix[j + 1] = ix[j + 2] = ix[j]
     grunder.set(snitt + k, (q = { geo, fack: Uint8Array.from(b.k), delar: b.delar.map((d, j) => ({ namn: d.namn, fran: d.fran, till: b.delar[j + 1]?.fran ?? n })) }))
   }
   return q

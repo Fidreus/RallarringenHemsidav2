@@ -25,7 +25,7 @@ export class Festljus {
     let e: Nod = T.vec3(0)
     for (let i = 0; i < this.n; i++) {
       const l = this.u.element(i), d = l.xyz.sub(P), d2 = d.dot(d), c = N ? N.dot(d).div(d2.sqrt().max(1e-3)).add(runt).div(1 + runt).max(0) : T.float(0.6)
-      let v = l.w.mul(c).div(d2.add(i ? 0.03 : 0.09))
+      let v = l.w.mul(c).div(d2.add(0.09))
       if (syns) v = v.mul(syns(i, d))
       e = e.add(T.vec3(...(i ? BLOSSFARG : ELDFARG)).mul(v))
     }
