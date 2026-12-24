@@ -1434,7 +1434,7 @@ export class Regi {
         // Runt den som hänger går det bara på utsidan
         if (ut) { const w = 0.004 + (0.5 + v.ror.fart * 0.7) * dt; x += m.ux * w; z += m.uz * w }
         // Är det trångt får nissen som står still också flytta på sig
-        else if (d < r - 0.06 && v.hang && o.hang && !o.hang.igang && o.framme) { const q = 0.8 * dt, ox = o.x - (a / d) * q, oz = o.z - (b / d) * q; if (F.fritt(ox, oz) > o.k.r + 0.02) { o.x = ox; o.z = oz } }
+        else if (d < r - 0.06 && v.hang && o.hang && !o.hang.igang && (o.framme || (this.nyar && o.ror.fart < 0.5))) { const q = 0.8 * dt, ox = o.x - (a / d) * q, oz = o.z - (b / d) * q; if (F.fritt(ox, oz) > o.k.r + 0.02) { o.x = ox; o.z = oz } }
       }
     }
     for (const b of this.bilar) {

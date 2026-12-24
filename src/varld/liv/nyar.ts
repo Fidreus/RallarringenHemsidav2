@@ -125,7 +125,7 @@ export class Nyarsregi {
       const { b, langt } = this.#plan
       this.#plan = null
       // En stängd trädgård kan göra tio meter till femtio: då väljer de något närmare
-      if (langt > 34 || !this.lugnt(18) || !this.#redo(b.lag) || !this.#borjar(b)) { this.#nasta = R.tid + 0.1; I.notera('bus valt om'); return }
+      if (langt > (langd(b.x - R.kamera.x, b.z - R.kamera.z) < 24 ? 42 : 32) || !this.lugnt(18) || !this.#redo(b.lag) || !this.#borjar(b)) { this.#nasta = R.tid + 0.1; I.notera('bus valt om'); return }
       this.#nasta = R.tid + mellan(this.#r, 19, 36) / Math.min(1, T.mangd)
       return
     }
@@ -346,7 +346,7 @@ export class Nyarsregi {
     for (let n = 0; n < 70; n++) {
       // Framför kameran om den är i närheten, annars där de redan är
       const vidKam = lag && n < 42, a = vidKam && syn !== null ? syn + mellan(r, -0.5, 0.5) : r() * TVA, d = vidKam ? mellan(r, 7, 20) : mellan(r, 2.5, 13), x = (vidKam ? k.x : v0.x) + Math.sin(a) * d, z = (vidKam ? k.z : v0.z) + Math.cos(a) * d, bort = v0.avst({ x, z })
-      if (bort > 21 || this.bus.some((q) => langd(q.x - x, q.z - z) < 14) || !M.duger(x, z, sort, kant) || I.parkering(x, z) || !I.far(v0, { x, z }) || !this.#langt(x, z, 7, l)) continue
+      if (bort > (vidKam ? 30 : 20) || this.bus.some((q) => langd(q.x - x, q.z - z) < 14) || !M.duger(x, z, sort, kant) || I.parkering(x, z) || !I.far(v0, { x, z }) || !this.#langt(x, z, 7, l)) continue
       const p = -bort / 9 + (this.#ses(x, z) ? 2.2 : 0) + (sort === 'snopuff' ? 0 : klamp(F.fritt(x, z) - 1, 0, 0.8)) + r() * 0.8
       if (p > b0 && R.sokare.nar(v0.x, v0.z, x, z, v0.k.vana.r)) { b0 = p; bast = { x, z } }
     }
