@@ -42,6 +42,7 @@ export function* ritaSnon(kval: Kvalitet): Generator<void, DataTexture> {
   for (let j = 0; j <= gz0; j++) { for (let i = 0; i <= gx0; i++) { const x = X0 + (i + 0.5) * G, z = Z0 + (j + 0.5) * G; rort[j * (gx0 + 1) + i] = +(trampat(x, z) > 0.001 || trampat(x + G, z) + trampat(x - G, z) + trampat(x, z + G) + trampat(x, z - G) > 0.001) } if (j % 16 === 15) yield }
   const s = RUTA[kval], nx = Math.round(BX / s), nz = Math.round(BZ / s), H = new Float32Array(nx * nz), r = slump(2027)
   const fot = (x: number, z: number, gir: number, djup: number, l = 0.15) => {
+    if (MARSCHALLER.some(([mx, mz]) => Math.hypot(x - mx, z - mz) < 0.42)) return // ingen kliver så nära en låga
     const c = Math.cos(gir), q = Math.sin(gir), R = l + 0.05, i0 = Math.max(0, Math.floor((x - R - X0) / s)), i1 = Math.min(nx - 1, Math.ceil((x + R - X0) / s)), j0 = Math.max(0, Math.floor((z - R - Z0) / s)), j1 = Math.min(nz - 1, Math.ceil((z + R - Z0) / s))
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const dx = X0 + (i + 0.5) * s - x, dz = Z0 + (j + 0.5) * s - z, a = dx * c - dz * q, b = (dx * q + dz * c) / l // b längs foten, tån åt +1
@@ -129,7 +130,8 @@ export class Snosken {
       }
       let sot: Nod = T.float(0)
       for (let i = 0; i < this.lador.length; i++) { const l = L.element(i), d = P.xz.sub(l.xy), d2 = d.dot(d); tak = tak.mul(T.float(1).sub(d2.mul(-22).exp().mul(0.75).mul(l.z))); sot = sot.add(d2.mul(-3.4).exp().mul(l.w)) }
-      const skugga = (i: number, d: Nod): Nod => {
+      const skugga = (i: number, d: Nod): Nod | null => {
+        if (i === this.ljus.lykta) return null // bordet står i vägen för lyktan nästan ända bort till ringen
         if (i >= ns) return T.float(1)
         let v: Nod = T.float(1)
         const v2 = d.xz, l2 = v2.dot(v2).max(1e-3), len = l2.sqrt()

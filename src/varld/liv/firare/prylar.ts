@@ -4,7 +4,7 @@ import type { Laga } from '../../jul/figurer'
 import { FEST } from '../../nyar/platser'
 import { slump } from '../../slump'
 import type { Kvalitet } from '../../typer'
-import { abs, Bygge, cos, fast, klamp, lin, mjuk, sin, TAU, TYP, type P3, type Stil, type Vikt } from '../manniska/form'
+import { abs, Bygge, cos, fast, klamp, lin, mjuk, pow, sin, TAU, TYP, type P3, type Stil, type Vikt } from '../manniska/form'
 import { slat, vav } from '../manniska/kropp'
 import { Skelett } from '../manniska/pose'
 import { BORD, ELD, MARSCHALLER, type Lada } from './festen'
@@ -15,6 +15,11 @@ import { snohojd } from './snosken'
 const TARTA = 1, FONTAN = 6, OVERST = 11, BORDET = 12, ELDEN = 13, KALKEN = 14, MARSCHALL = 15
 const PA: readonly (readonly [number, number, number])[] = [[BORDET, BORD.x, BORD.z], [ELDEN, ELD.x, ELD.z], [KALKEN, BORD.x + 0.12, BORD.z - 0.78], ...MARSCHALLER.map(([x, z], i) => [MARSCHALL + i, x, z] as const)]
 
+/** Lyktan på bordet: x, höjden till lågan och z i bordets mått. */
+const LYKTA: P3 = [-0.17, 0.85, -0.12]
+/** Var lågan i lyktan är i världen. Höjden räknas från snön. */
+export const LYKTAN: P3 = [BORD.x + LYKTA[0] * Math.cos(BORD.yaw) + LYKTA[2] * Math.sin(BORD.yaw), LYKTA[1], BORD.z - LYKTA[0] * Math.sin(BORD.yaw) + LYKTA[2] * Math.cos(BORD.yaw)]
+
 function bygg(kval: Kvalitet): BufferGeometry {
   const b = new Bygge(), T = TATT[kval], r = slump(99)
   const svarv = (o: P3, prof: [number, number][], n: number, stil: Stil | ((q: Vector3, a: number, v: number) => Stil), vikt: Vikt, vand = false) => b.rut({ yta: (a, v, ut) => { const q = a * TAU, i = Math.min(prof.length - 2, Math.floor(v * (prof.length - 1) + 1e-6)), f = v * (prof.length - 1) - i, R = lin(prof[i][0], prof[i + 1][0], f); ut.set(o[0] + sin(q) * R, o[1] + lin(prof[i][1], prof[i + 1][1], f), o[2] + cos(q) * R) }, a: n, v: Array.from({ length: prof.length }, (_, i) => i / (prof.length - 1)), stil, vikt, matt: [0.4, 0.3], vand })
@@ -22,18 +27,27 @@ function bygg(kval: Kvalitet): BufferGeometry {
   // Bordet: hopfällbart med en duk som hänger i veck
   {
     const st = fast(BORDET, 1), pa = (x: number, y: number, z: number, ut: Vector3) => ut.set(x, y, z), L = 0.62, D = 0.34, DUK: Stil = vav(0.6, 0.57, 0.52, 0.5), H = 0.74
-    b.rut({ yta: (a, v, ut) => pa((a * 2 - 1) * L, H, (1 - v * 2) * D, ut), a: T.fin ? 10 : 2, v: T.fin ? 6 : 2, stil: DUK, vikt: st, matt: [1.24, 0.68], oppen: true })
-    // Kanten runt om: rundade hörn, och vecken växer neråt
-    const runt = (a: number, ut: [number, number]) => { const o = a * TAU, x = sin(o), z = cos(o), m = Math.max(abs(x) / 1, abs(z) / 1), px = klamp(x / m * L, -L, L), pz = klamp(z / m * D, -D, D); ut[0] = px; ut[1] = pz; return ut }
-    const u: [number, number] = [0, 0], n = T.fin ? 64 : 20
-    b.rut({ yta: (a, v, ut) => { runt(a, u); const veck = (0.02 + 0.03 * sin(a * TAU * 11) + 0.012 * sin(a * TAU * 23 + 1)) * v; const l = Math.hypot(u[0] / L, u[1] / D) || 1; pa(u[0] * (1 + veck / l / L), H - 0.004 - v * 0.36, u[1] * (1 + veck / l / D), ut) }, a: n, v: T.fin ? 4 : 1, stil: (_, a, v) => (v > 0.8 ? { ...DUK, farg: [0.42, 0.05, 0.06] } : { ...DUK, farg: [0.6 - 0.05 * sin(a * TAU * 11), 0.57 - 0.05 * sin(a * TAU * 11), 0.52] }), vikt: st, matt: [3.8, 0.36], vand: true })
-    if (T.smatt) for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.snore((v) => { const q = pa(x * (L - 0.06), lin(H - 0.02, -0.03, v), z * (D - 0.05), new Vector3()); return [q.x, q.y, q.z] }, () => 0.013, 6, 1, slat(0.3, 0.31, 0.33, 0.35, 0.9), st, { langd: 0.74 })
+    // Kanten runt om är rundad i hörnen. Skivan och det som hänger delar punkter där, och vecken växer neråt. Hörnen hänger längst ner
+    const runt = (a: number, ut: [number, number]) => { const o = a * TAU, x = sin(o), z = cos(o), m = pow(pow(abs(x), 9) + pow(abs(z), 9), 1 / 9); ut[0] = x / m * L; ut[1] = z / m * D; return ut }
+    const u: [number, number] = [0, 0], n = T.fin ? 96 : 28, ROD: Stil = { ...DUK, farg: [0.4, 0.035, 0.05] }
+    b.rut({ yta: (a, v, ut) => { runt(a, u); pa(u[0] * v, H, u[1] * v, ut) }, a: n, v: T.fin ? 3 : 1, stil: DUK, vikt: st, matt: [1.6, 0.4] })
+    const hang = (a: number, v: number, ut: Vector3) => { runt(a, u); const o = a * TAU, horn = pow(abs(sin(o * 2)), 5), veck = (0.03 + (0.022 * sin(o * 13) + 0.013 * sin(o * 29 + 1) + 0.03 * horn) * mjuk(0, 0.6, v)) * pow(v, 0.7), l = Math.hypot(u[0] / L, u[1] / D); pa(u[0] + (u[0] / L / l) * veck, H - v * (0.4 + 0.11 * horn) - 0.006 * mjuk(0, 0.05, v), u[1] + (u[1] / D / l) * veck, ut) }
+    // Banden i kanten är egna bitar, annars blir färgbytet en tunn strimma som glittrar
+    for (const [fran, till, rader, rod] of [[0, 0.74, T.fin ? 4 : 1, 0], [0.74, 0.8, 1, 1], [0.8, 0.86, 1, 0], [0.86, 1, 1, 1]] as const) b.rut({ yta: (a, v, ut) => hang(a, lin(fran, till, v), ut), a: n, v: rader, stil: rod ? ROD : (_, a) => ({ ...DUK, farg: [0.6 - 0.05 * sin(a * TAU * 13), 0.57 - 0.05 * sin(a * TAU * 13), 0.52] }), vikt: st, matt: [3.4, 0.45 * (till - fran)], vand: true })
+    if (T.smatt) for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.snore((v) => { const q = pa(x * (L - 0.06), lin(H - 0.02, -0.03, v), z * (D - 0.05), new Vector3()); return [q.x, q.y, q.z] }, () => 0.013, 6, 1, slat(0.3, 0.31, 0.33, 0.35, 0.9), st, { langd: 0.74, upp: [1, 0, 0] })
     const q = new Vector3(), at = (x: number, z: number): P3 => { pa(x, H, z, q); return [q.x, q.y, q.z] }
     for (const [x, z] of [[-0.42, -0.1], [-0.33, -0.17]] as const) { // flaskor: grönt glas med guldfolie
       const GRON: Stil = slat(0.012, 0.045, 0.02, 0.08), FOLIE: Stil = { farg: [0.72, 0.5, 0.16], ra: 0.3, typ: TYP.slat, metall: 1 }
-      svarv(at(x, z), [[0, 0.002], [0.042, 0.004], [0.044, 0.02], [0.044, 0.17], [0.036, 0.205], [0.018, 0.24], [0.0155, 0.255]], T.liten + 6, (_, __, v) => (v > 0.36 && v < 0.62 ? slat(0.62, 0.55, 0.4, 0.7) : GRON), st); svarv(at(x, z), [[0.0165, 0.235], [0.0165, 0.29], [0.019, 0.294], [0.019, 0.306], [0, 0.31]], T.liten + 4, FOLIE, st)
+      svarv(at(x, z), [[0, 0.002], [0.042, 0.004], [0.044, 0.02], [0.044, 0.17], [0.036, 0.205], [0.018, 0.24], [0.0155, 0.255]], T.liten + 6, GRON, st); svarv(at(x, z), [[0.0446, 0.055], [0.0446, 0.135]], T.liten + 6, slat(0.42, 0.37, 0.27, 0.75), st); svarv(at(x, z), [[0.0165, 0.235], [0.0165, 0.29], [0.019, 0.294], [0.019, 0.306], [0, 0.31]], T.liten + 4, FOLIE, st)
     }
     for (const [x, z] of [[-0.1, 0.12], [0.02, 0.17], [0.1, 0.05], [-0.02, -0.02]]) { const o = at(x, z); glas(b, T, [o[0], o[1] + 0.117, o[2]], st) }
+    { // en lykta i svart plåt, där lågan kommer ur lagor
+      const [x, , z] = LYKTA, o = at(x, z), SVART: Stil = slat(0.02, 0.02, 0.022, 0.45, 0.6)
+      svarv(o, [[0, 0.004], [0.06, 0.004], [0.062, 0.014], [0.05, 0.022], [0, 0.024]], T.liten + 6, SVART, st); svarv(o, [[0.022, 0.022], [0.021, 0.066], [0, 0.068]], T.liten + 4, slat(0.7, 0.6, 0.42, 0.5), st)
+      svarv(o, [[0.066, 0.172], [0.06, 0.182], [0.03, 0.215], [0.012, 0.222], [0, 0.224]], T.liten + 6, SVART, st)
+      for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.785; b.snore((v) => [o[0] + sin(a) * 0.053, o[1] + lin(0.015, 0.178, v), o[2] + cos(a) * 0.053], () => 0.0032, 4, 1, SVART, st, { langd: 0.17, upp: [1, 0, 0] }) }
+      if (T.smatt) b.snore((v) => { const a = lin(-1.75, 1.75, v); return [o[0] + sin(a) * 0.05, o[1] + 0.215 + cos(a) * 0.05, o[2]] }, () => 0.0022, 4, 9, SVART, st, { langd: 0.18, upp: [0, 0, 1] })
+    }
     if (T.smatt) { // ett fat med bakverk, och buntar med tomtebloss
       svarv(at(0.38, 0.04), [[0, 0.006], [0.1, 0.007], [0.14, 0.02], [0.142, 0.017], [0.1, 0.0]], 16, slat(0.6, 0.6, 0.58, 0.25), st)
       for (let i = 0; i < (T.fin ? 9 : 4); i++) { const a = r() * TAU, d = 0.02 + r() * 0.07, o = at(0.38 + sin(a) * d, 0.04 + cos(a) * d); svarv([o[0], o[1] + 0.012 + (i > 5 ? 0.028 : 0), o[2]], [[0.026, 0], [0.034, 0.014], [0.024, 0.03], [0, 0.034]], 7, slat(0.5, 0.29, 0.1, 0.8), st) }
@@ -86,6 +100,7 @@ export class Prylar {
     this.lagor.length = 0
     for (const [x, z, h, y] of [[0, 0, 0.62, 0.34], [0.07, 0.05, 0.46, 0.36], [-0.08, 0.04, 0.5, 0.35], [0.02, -0.08, 0.42, 0.37], [-0.05, -0.06, 0.34, 0.4], [0.1, -0.03, 0.3, 0.38]].slice(0, this.kval === 'lag' ? 3 : 6)) this.lagor.push({ p: v(ELD.x + x, g + y, ELD.z + z), h, styrka: 0.42 })
     for (const [x, z] of MARSCHALLER) this.lagor.push({ p: v(x + (r() - 0.5) * 0.01, snohojd(x, z) + 0.05, z), h: 0.15 + r() * 0.03, styrka: 1 })
+    this.lagor.push({ p: v(LYKTAN[0], snohojd(BORD.x, BORD.z) + LYKTAN[1] - 0.04, LYKTAN[2]), h: 0.075, styrka: 0.9 })
   }
   /** Lådorna i snön: vilka som syns, hur långt de har snöat över (0..1), och om den översta i förrådet är på väg ut. */
   uppdatera(lador: readonly Lada[], over: (l: Lada) => number, burensak: boolean) {

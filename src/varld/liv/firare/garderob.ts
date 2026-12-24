@@ -57,8 +57,9 @@ function tillbehor(kjol: boolean, tarta: boolean) {
     if (kjol) { // Kappan: från höften ner till knäna, öppen en bit fram. Benen tar den med sig när man går
       b.del('kropp')
       const y0 = 0.475, h = 0.83 - y0, r = (a: number, v: number) => 0.006 + 0.036 * v + 0.018 * mjuk(0, 0.3, v) + (T.fin ? 0.011 * pow(v, 1.3) * sin(a * 5 + 1) + 0.006 * v * brus2(a * 2.2, v * 3, 5) : 0) - 0.02 * exp(-pow(a / 0.1, 2)) * v
-      const vikt: Vikt = (p, bi, w) => { const v = klamp((0.83 - p.y) / h), s = p.x >= 0 ? 0 : 1, lar = lin(0.6, 0.86, v), smal = 0.3 * mjuk(0.7, 1, v), m = 0.5 * mjuk(0.07, 0, abs(p.x)); bi[0] = B.back; w[0] = 1 - lar; bi[1] = B.lar + BENSTEG * s; w[1] = lar * (1 - m) * (1 - smal); bi[2] = B.lar + BENSTEG * (1 - s); w[2] = lar * m; bi[3] = B.smal + BENSTEG * s; w[3] = lar * (1 - m) * smal }
-      const rad = (a: number, v: number, ut: Vector3, extra = 0) => { const q = a * TAU; jyta(q, 0.035, ut, r(a < 0.5 ? q : q - TAU, v) + extra); ut.y = lin(0.83, y0, v); return ut }
+      // Överst sitter den fast som jackan gör, så att skarven håller ihop när kroppen vrids
+      const vikt: Vikt = (p, bi, w) => { const v = klamp((0.83 - p.y) / h), s = p.x >= 0 ? 0 : 1, lar = lin(0.69, 0.86, v) * lin(mjuk(0, 0.08, abs(p.x)), 1, mjuk(0, 0.3, v)), smal = 0.3 * mjuk(0.7, 1, v), m = 0.5 * mjuk(0.07, 0, abs(p.x)); bi[0] = B.back; w[0] = 1 - lar; bi[1] = B.lar + BENSTEG * s; w[1] = lar * (1 - m) * (1 - smal); bi[2] = B.lar + BENSTEG * (1 - s); w[2] = lar * m; bi[3] = B.smal + BENSTEG * s; w[3] = lar * (1 - m) * smal }
+      const rad = (a: number, v: number, ut: Vector3, extra = 0) => { const q = a * TAU; jyta(q, 0.035, ut, r(a < 0.5 ? q : q - TAU, v) + extra); ut.y = v > 0 ? lin(0.83, y0, v) : 0.85; return ut }
       b.rut({ yta: (a, v, ut) => { rad(a, v, ut) }, a: varv + 2, v: T.fin ? 9 : T.smatt ? 5 : 3, stil: (_, a, v) => mal(G.jacka, abs(a < 0.5 ? a : a - 1) < 0.012 && v > 0.02 ? 0.45 : 1), vikt, matt: [1.15, h], vand: true, ao: (_, v) => 1 - 0.15 * v })
       b.rut({ yta: (a, v, ut) => { rad(a, 1, ut, -0.05 * v); ut.y += 0.05 * v }, a: varv + 2, v: 1, stil: slat(0.012, 0.012, 0.014, 0.9), vikt, matt: [1, 0.05], ao: 0.4 })
       if (T.smatt) { // slag och knappar
@@ -122,7 +123,7 @@ function tillbehor(kjol: boolean, tarta: boolean) {
     {
       const r = slump(17), v0 = hangsnore(jyta, T.fin ? 0.016 : 0.02), hv: Vikt = (p, bi, w) => { const t = mjuk(1.46, 1.3, p.y); fast(B.brost, 0.75 + 0.05 * t, B.hals, 0.25 * (1 - t), B.halsduk, 0.2 * t)(p, bi, w) }
       const glans = (): Stil => { const l = r() < 0.35 ? 1 : 0.4 + 0.4 * r(); return r() < 0.55 ? { ...BLANK, farg: [0.95 * l, 0.62 * l, 0.17 * l] } : { ...BLANK, farg: [0.82 * l, 0.87 * l, 0.95 * l] } }
-      b.snore(v0, () => (T.fin ? 0.0035 : 0.017), T.fin ? 3 : 5, T.fin ? 32 : 14, mal(glans(), T.fin ? 0.4 : 1), hv, { langd: 0.7 })
+      b.snore(v0, (v) => (T.fin ? 0.0035 : 0.011 + 0.006 * sin(v * 150)), T.fin ? 3 : 5, T.fin ? 32 : 28, T.fin ? mal(glans(), 0.4) : () => mal(glans(), 0.25 + 0.75 * r()), hv, { langd: 0.7 })
       const d = new Vector3(), w = new Vector3()
       if (T.fin) for (let k = 0, n = T.runt > 24 ? 1100 : 760; k < n; k++) {
         const m = v0((k + r()) / n), L = 0.013 + 0.013 * r()
@@ -164,7 +165,7 @@ export function tartlada(b: Bygge, o: P3, vikt: Vikt, fontan = false) {
     return
   }
   const H: [number, number][] = [[-1, 1], [1, 1], [1, -1], [-1, -1]]
-  for (let k = 0; k < 4; k++) { const [x0, z0] = H[k], [x1, z1] = H[(k + 1) % 4]; b.rut({ yta: (a, v, ut) => { ut.set(o[0] + lin(x0, x1, a) * bx / 2, o[1] + (v - 0.5) * h, o[2] + lin(z0, z1, a) * d / 2) }, a: 8, v: [0, 0.18, 0.181, 0.8, 0.801, 1], stil: (_, a, v) => (v > 0.18 && v < 0.801 ? (((a * 4 + v * 1.4) % 1) < 0.42 ? RAND : KART) : slat(0.06, 0.05, 0.12, 0.6)), vikt, matt: [bx, h], oppen: true }) }
+  for (let k = 0; k < 4; k++) { const [x0, z0] = H[k], [x1, z1] = H[(k + 1) % 4]; for (const [fran, till, rand] of [[0, 0.18, 0], [0.18, 0.8, 1], [0.8, 1, 0]] as const) b.rut({ yta: (a, v, ut) => { ut.set(o[0] + lin(x0, x1, a) * bx / 2, o[1] + (lin(fran, till, v) - 0.5) * h, o[2] + lin(z0, z1, a) * d / 2) }, a: rand ? 8 : 1, v: rand ? 2 : 1, stil: rand ? (_, a, v) => (((a * 4 + v * 0.9) % 1) < 0.42 ? RAND : KART) : slat(0.06, 0.05, 0.12, 0.6), vikt, matt: [bx, h * (till - fran)], oppen: true }) }
   b.rut({ yta: (a, v, ut) => { ut.set(o[0] + (a - 0.5) * bx, o[1] + h / 2 + 0.002 * sin(a * PI * 5) * sin(v * PI * 4), o[2] + (0.5 - v) * d) }, a: 5, v: 4, stil: (_, a, v) => mal(TOPP, abs(((a * 5) % 1) - 0.5) < 0.4 && abs(((v * 4) % 1) - 0.5) < 0.4 ? 1 : 0.6), vikt, matt: [bx, d], oppen: true })
 }
 

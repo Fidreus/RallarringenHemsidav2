@@ -16,12 +16,12 @@ import { FOT, I, Skelett } from '../manniska/pose'
 import { Rorelser } from '../manniska/rorelse'
 import { kroppsmaterial } from '../manniska/yta'
 import type { Foljbar, Rorelse } from '../typer'
-import { ELD, Fest, NORRUT, RING, SNOAR, type Lada, type Person } from './festen'
+import { BORD, ELD, Fest, NORRUT, RING, SNOAR, type Lada, type Person } from './festen'
 import { type Grund, HUVUD, natFor, UTSEENDE } from './garderob'
 import { Gester } from './gester'
 import { Festljus } from './ljus'
 import { BIT, Luft } from './luft'
-import { Prylar } from './prylar'
+import { LYKTAN, Prylar } from './prylar'
 import { ritaSnon, Snosken, snohojd } from './snosken'
 
 export interface Firare {
@@ -40,8 +40,8 @@ const ANTAL: Record<Kvalitet, number> = { lag: 4, mellan: 7, hog: 9 }
 const GNISTOR: Record<Kvalitet, number> = { lag: 160, mellan: 420, hog: 700 }, GLES: Record<Kvalitet, number> = { lag: 12, mellan: 20, hog: 30 }
 /** Så djupt står de i den trampade snön. */
 const NERE = 0.02
-/** Styrkan i ljuset från elden, ett bloss och en stubin. */
-const ELDLJUS = 1.15, BLOSSLJUS = 0.4, STUBINLJUS = 0.1
+/** Styrkan i ljuset från elden, ett bloss, en stubin och lyktan på bordet. */
+const ELDLJUS = 1.15, BLOSSLJUS = 0.4, STUBINLJUS = 0.1, LYKTLJUS = 0.36
 /** För verktygen: festen som visas just nu, och ett sätt att låta den gå utan att rita. */
 export const prov: { fest: Fest | null; steg: ((dt: number) => void) | null } = { fest: null, steg: null }
 
@@ -120,9 +120,11 @@ export async function skapaFirare(ctx: Sammanhang): Promise<Firare> {
   const steg = (dt: number, kamera: Vector3 | null) => {
     tid += dt; fest.stega(dt)
     let ljusnr = 1, fastnr = 0
+    const nl = ljus.lykta > 0 ? ljus.lykta : ljus.n // så många nummer har elden, blossen och stubinen
     const flam = 0.82 + 0.1 * sin(tid * 9.1) + 0.08 * sin(tid * 14.7 + 1) + 0.06 * sin(tid * 23.3 + 2), gy = snohojd(ELD.x, ELD.z)
     ljus.p[0].set(ELD.x + 0.03 * sin(tid * 7.7), gy + 0.78 + 0.05 * sin(tid * 11.3), ELD.z + 0.03 * sin(tid * 8.9), ELDLJUS * flam)
-    for (let i = 1; i < ljus.n; i++) ljus.p[i].w = 0
+    for (let i = 1; i < nl; i++) ljus.p[i].w = 0
+    if (ljus.lykta > 0) ljus.p[ljus.lykta].set(LYKTAN[0], snohojd(BORD.x, BORD.z) + LYKTAN[1], LYKTAN[2], LYKTLJUS * (0.93 + 0.05 * sin(tid * 7.1) + 0.04 * sin(tid * 12.7 + 1)))
     for (const g of gaster) {
       const { p, r } = g, d = kamera ? Math.hypot(kamera.x - p.x, kamera.y - 1, kamera.z - p.z) : 5
       const gles = g.fjarran.visible ? d > GLES[kval] - 1.5 : d > GLES[kval]
@@ -144,7 +146,7 @@ export async function skapaFirare(ctx: Sammanhang): Promise<Firare> {
         g.spets.copy(g.gest.spets).applyMatrix4(W)
         const S = g.spets, spraka = 0.8 + 0.25 * rnd(), tand = mjuk(0, 0.02, p.bloss) * mjuk(1, 0.985, p.bloss)
         if (d < 160) gnistra(g, dt, d)
-        if (ljusnr < ljus.n) ljus.p[ljusnr++].set(S.x, S.y, S.z, BLOSSLJUS * spraka * tand)
+        if (ljusnr < nl) ljus.p[ljusnr++].set(S.x, S.y, S.z, BLOSSLJUS * spraka * tand)
         luft.fasta(fastnr++, BIT.glod, S.x, S.y, S.z, 0.011, 30 * tand); luft.fasta(fastnr++, BIT.halo, S.x, S.y, S.z, 0.26, (kval === 'lag' ? 0.7 : 0.32) * spraka * tand)
       } else { g.brann = false; g.skuld = 0 }
       // Andedräkten
@@ -161,7 +163,7 @@ export async function skapaFirare(ctx: Sammanhang): Promise<Firare> {
       if (l.tand < 0 || fest.tid > l.fran + 0.1) return
       const y = snohojd(l.x, l.z) + 0.17, x = l.x + 0.1 * Math.sin(l.yaw + 2.4), z = l.z + 0.1 * Math.cos(l.yaw + 2.4), n = Math.ceil(dt * GNISTOR[kval] * 0.5)
       for (let k = 0; k < n; k++) { const a = rnd() * 6.28, f = 0.5 + 1.3 * rnd(); luft.fod(BIT.gnista, x, y, z, Math.sin(a) * f, 0.6 + 1.2 * rnd(), Math.cos(a) * f, 0.08 + 0.14 * rnd(), 0.0013, 0.0008, rnd(), 13, 7, 6) }
-      if (ljusnr < ljus.n) ljus.p[ljusnr++].set(x, y + 0.05, z, STUBINLJUS * (0.7 + 0.5 * rnd()))
+      if (ljusnr < nl) ljus.p[ljusnr++].set(x, y + 0.05, z, STUBINLJUS * (0.7 + 0.5 * rnd()))
       luft.fasta(fastnr++, BIT.glod, x, y, z, 0.008, 20)
       if (rnd() < dt * 9) luft.fod(BIT.rok, x, y, z, 0.05, 0.4, 0.02, 2, 0.03, 0.25, rnd(), 0.12, 1.2, -0.1, 0, true)
     })

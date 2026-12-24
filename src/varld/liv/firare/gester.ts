@@ -188,8 +188,8 @@ export class Gester implements Tillagg {
     lagg(1, s * 0.27 + 0.14 * cos(a), 1.38 + 0.14 * sin(a), 0.43, 0.8 * cos(a), 0.8 * sin(a), 0.72)
     lagg(2, s * 0.17 + 0.22 * sin(a), 1.35 + 0.1 * sin(a * 2), 0.44, 0.75 * sin(a + 0.25), 0.25 + 0.55 * sin(a * 2 + 0.25), 0.72)
     lagg(3, A.x + s * 0.12 + 0.07 * sin(t * 2.3), A.y + 0.45 + 0.03 * sin(t * 3.1), 0.2, s * 0.15 + 0.42 * sin(t * 2.3 - 0.4), 1, 0.25)
-    // När glasen möts hålls blosset ut åt sidan, bort från de andras ansikten
-    const u = this.w[G.skal]; if (u > 0.002) { x = lin(x, s * 0.44, u); y = lin(y, 1.08, u); z = lin(z, 0.16, u); fx = lin(fx, s * 0.62, u); fy = lin(fy, 0.72, u); fz = lin(fz, 0.1, u) }
+    // När glasen möts hålls blosset högt, över de andras huvuden
+    const u = this.w[G.skal]; if (u > 0.002) { x = lin(x, A.x + s * 0.17, u); y = lin(y, A.y + 0.43, u); z = lin(z, 0.12, u); fx = lin(fx, s * 0.3, u); fy = lin(fy, 1, u); fz = lin(fz, 0.05, u) }
     this.hall(i, x, y, z, fx, fy, fz, 0.003, 0.32, -0.15); this.lager(P, i, w)
   }
 }
