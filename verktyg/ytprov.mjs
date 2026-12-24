@@ -208,8 +208,18 @@ if (gor('tolv')) {
   ok((await ljudet(s)).antal === 0, 'ljud: skapas före trycket')
   await knapp.click()
   ok((await blir('running')) && (await knapp.getAttribute('aria-pressed')) === 'true', 'ljud: går inte igång')
-  // Fräset när raketen går iväg, och sedan smällen
-  ok(await s.waitForFunction(() => window.__ljud.startade > 1 && window.__tabla.smallar.length, null, { timeout: 15000 }).then(() => true, () => false), `ljud: ${(await ljudet(s)).startade} ljud efter trycket, tablån: ${await s.evaluate(() => JSON.stringify([window.__tabla.tid, window.__tabla.smallar, window.__tabla.igang.filter((q) => q.nr)]))}`)
+  // Uppifrån, långt bort, hörs bara smällen. Nere på gatan hörs också fräset när raketen går iväg
+  const raket = async (var_, minst) => {
+    const fore = (await ljudet(s)).startade
+    const hordes = await s.waitForFunction(([n, m]) => window.__ljud.startade - n >= m && window.__tabla.smallar.length, [fore, minst], { timeout: 15000 }).then(() => true, () => false)
+    ok(hordes, `ljud ${var_}: ${(await ljudet(s)).startade - fore} av ${minst} ljud, ${await s.evaluate(() => Math.round(window.__varld.kamera.position.distanceTo({ x: -29, y: 1, z: -21 })))} m från raketen`)
+  }
+  await raket('uppifrån', 1)
+  await knapp.click(); await blir('suspended')
+  await s.getByRole('button', { name: 'Gå på gatan' }).click(); await s.waitForTimeout(2500)
+  await s.waitForFunction(() => !window.__tabla.igang.some((q) => q.nr), null, { timeout: 20000 })
+  await knapp.click()
+  await raket('på gatan', 2)
   ok((await ljudet(s)).antal === 1, 'ljud: flera ljudkällor')
   await s.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) })
   ok(await blir('suspended'), 'ljud: låter när fliken är gömd')

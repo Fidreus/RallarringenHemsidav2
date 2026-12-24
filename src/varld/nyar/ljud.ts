@@ -117,11 +117,17 @@ const klockband = (c: BaseAudioContext) => band(c, 5.5, 16000, (r, f) => {
   }
 }, 85)
 
+/** Alla ljud tar en femtedels sekund att räkna fram. De hör inte till någon viss ljudkälla, så gokarten kan låna dem som sidan redan gjort. */
+const allaBand = (c: BaseAudioContext) => ({
+  small: [11, 23, 37, 58].map((f) => smallband(c, f)), liten: litetband(c), duns: dunsband(c), sprak: sprakband(c), fras: frasband(c), klocka: klockband(c), brus: brusband(c)
+})
+let gjorda: ReturnType<typeof allaBand> | null = null
+
 export class Nyarsljud {
   #in: GainNode
   #rum: GainNode
   #fasta: AudioNode[]
-  #band: { small: AudioBuffer[]; liten: AudioBuffer; duns: AudioBuffer; sprak: AudioBuffer; fras: AudioBuffer; klocka: AudioBuffer; brus: AudioBuffer }
+  #band: ReturnType<typeof allaBand>
   #roster: Rost[] = []
   #tid = -1
   #nr = 0
@@ -142,10 +148,7 @@ export class Nyarsljud {
     rum.connect(eko).connect(hog)
     hog.connect(press).connect(tak).connect(ut)
     this.#fasta = [ing, rum, eko, hog, press, tak]
-    this.#band = {
-      small: [11, 23, 37, 58].map((f) => smallband(c, f)), liten: litetband(c), duns: dunsband(c), sprak: sprakband(c), fras: frasband(c), klocka: klockband(c),
-      brus: brusband(c)
-    }
+    this.#band = gjorda ??= allaBand(c)
   }
 
   /** Hur många ljud som är igång eller väntar på att nå fram. */

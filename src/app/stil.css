@@ -129,7 +129,7 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
 /* Guldkant, så att det syns vad som är nytt utan att ta över från gokarten. Bredden är densamma när det står Avbryt */
 .festen .tolv { border-color: var(--markor); color: var(--markor); }
 .festen .tolv::after { content: 'Tolvslaget'; display: block; height: 0; overflow: hidden; visibility: hidden; }
-.festen .tolv[data-pa] { background: var(--markor); color: var(--panel); }
+.festen .tolv[data-pa] { background: var(--text); border-color: var(--text); color: var(--panel); }
 .festen .ljud { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px 0 12px; }
 .festen .ljud svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
 .festen .ljud[data-pa] { background: var(--text); color: var(--panel); }
@@ -301,6 +301,7 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 .om a { color: inherit; text-decoration-color: var(--markor); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
 .om-topp { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px; }
 .om .knapp { min-height: 44px; padding: 0 16px 1px; }
+.om .smyg { margin-top: 10px; }
 .om .kvalitet { min-height: 44px; }
 .om .kvalitet select { min-height: 44px; }
 
