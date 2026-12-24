@@ -143,7 +143,7 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
 .nyklocka { position: absolute; right: 0; top: 0; display: flex; gap: 10px; padding: 9px 16px 11px; background: var(--panel); color: var(--text2); font-variant-numeric: tabular-nums; pointer-events: none; animation: fram 0.6s both; }
 .nyklocka b { min-width: 3.1em; text-align: right; font-weight: 600; color: var(--markor); }
 /* Medan bilden byggs om står tablån stilla, och beskedet om det ligger på samma ställe */
-.bild:has(.bygger) .nyklocka { display: none; }
+.bild:has(.bygger, .foljlista) .nyklocka { display: none; }
 
 /* Knappguiden och tangenterna man går med -------------------------------------- */
 .hjalp { position: absolute; inset: 16px; z-index: 1; display: flex; align-items: flex-end; gap: 14px; pointer-events: none; }
@@ -436,6 +436,9 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 .ram[data-helskarm] .rad { background: color-mix(in srgb, var(--panel) 97%, transparent); position: absolute; inset: auto 0 0; padding-inline: 20px; padding-bottom: max(6px, env(safe-area-inset-bottom)); transform: translateY(101%); transition: transform 0.35s ease; }
 /* "Avsluta helskärm" är längre, och med tre val i växeln behövs kanterna */
 @media (max-height: 480px) and (min-width: 600px) and (max-width: 720px) { .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) { padding-inline: 8px; } }
+/* Smal telefon: kanterna behövs, annars blir vyerna tre rader och guiden får inte plats. På de smalaste blir valet av bildkvalitet bara en pil, och det finns i Om sidan */
+@media (max-width: 380px) { .ram[data-helskarm] .rad { padding-inline: 10px; } }
+@media (max-width: 340px) { .ram[data-helskarm] .rad .kvalitet { display: none; } .ram[data-helskarm] .verktyg { justify-content: flex-end; } }
 .ram[data-helskarm][data-framme] .rad, .ram[data-helskarm] .rad:hover, .ram[data-helskarm] .rad:has(:focus-visible) { transform: none; }
 
 /* Mycket stor text: raden rullar, så att allt går att nå och bilden syns */
