@@ -8,6 +8,7 @@ import { AVFYRNING, FEST } from '../../nyar/platser'
 import type { V3 } from '../../nyar/typer'
 import { snodjup } from '../../../spel/gokart/bild/snodjup'
 import type { Vagg } from '../../gata/vaggar'
+import { VAGEN } from '../firare/festen'
 import { klamp, langd, mjuk, type Falt } from '../vagar'
 
 /** En raket rakt upp, en som välter och far iväg på sned, en rad smällare, en smällare i drivan bredvid en kompis, och hjärtat. */
@@ -43,6 +44,8 @@ export const PRYLAR = 20
 /** Smällarna i en rad: hur många, och hur långt det är mellan dem. */
 export const RAD = { antal: 7, glugg: 0.42 }
 
+/** Vägen från grannarna till avfyrningen, som den ena av dem går med en låda i famnen (firare/festen.ts), och så långt från den de andra håller sig. */
+export const GANGEN: readonly { x: number; z: number }[] = VAGEN.slice(1).flatMap((q, i) => [{ x: (q.x + VAGEN[i].x) / 2, z: (q.z + VAGEN[i].z) / 2 }, q]), GANGBREDD = 1.3
 /** Snöns yta. */
 export const mark = (x: number, z: number) => hojd(x, z) + Math.max(0, snodjup(x, z))
 
@@ -79,8 +82,8 @@ export class Busmark {
   }
   /** Fri himmel: inga grenar över. */
   himmel(x: number, z: number) { return !this.#kronor.some((q) => langd(q.x - x, q.z - z) < q.r + 0.7) }
-  /** Grannarnas plats på gräset, och där de skjuter från. */
-  gillet(x: number, z: number, m: number) { return langd(x - FEST.x, z - FEST.z) < FEST.r + m || langd(x - AVFYRNING.x, z - AVFYRNING.z) < AVFYRNING.r + m }
+  /** Grannarnas plats på gräset, där de skjuter från och vägen dit. */
+  gillet(x: number, z: number, m: number) { return langd(x - FEST.x, z - FEST.z) < FEST.r + m || langd(x - AVFYRNING.x, z - AVFYRNING.z) < AVFYRNING.r + m || GANGEN.some((q) => langd(x - q.x, z - q.z) < GANGBREDD + m) }
   /** Får det ställas här? `gata` = minsta avstånd till vägen, om det ska vara längre än vanligt. */
   duger(x: number, z: number, sort: Bussort, gata = 0) {
     const k = KRAV[sort], g = this.falt.gata(x, z)

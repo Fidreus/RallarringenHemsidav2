@@ -630,7 +630,7 @@ export class Regi {
       const w = (p as Fonsterplats).hang ? (p as Fonsterplats) : null, kant = klamp(((p as Fonsterplats).kant ?? 0) - 0.48, 0, 0.45) // ögonen sitter en halv meter upp
       for (let i = 0, n = 1 + Math.floor(r() * 2.6); i < n; i++) {
         // Varannan gång hoppar den upp och hänger i blecket, oftare när någon ser på
-        const upp = w && r() < (this.#ses(v) ? 0.88 : 0.55)
+        const upp = w && !this.nyar?.samlas(l) && r() < (this.#ses(v) ? 0.88 : 0.55)
         v.gor = upp ? 'siktar' : 'spanar'
         v.ror.hopp = upp ? 0 : kant
         yield* this.gor(v, 'spana', upp ? mellan(r, 1.6, 3.4) : mellan(r, 3, 7), inat)
@@ -1381,9 +1381,33 @@ export class Regi {
       else if (v.kvarForra - kvar >= 0.12) v.omtag = 0
       else if (kvar < 0.65) v.framme = true // nära nog, någon står där
       else if (v.omtag++ > 4) { v.framme = v.missade = true; this.#notera('fast', v) }
+      else if (this.nyar && v.hang && v.omtag > 1 && this.#backar(v, tx, tz)) v.omtag = 0
       else if (!this.#maka(v, tx, tz) && v.omtag > 1) { v.vag = null; this.#sok(v, this.nyar ? this.sokare.utvag(v.x, v.z, v.malPunkt.x, v.malPunkt.z, v.k.vana.r, 0.17) : null) } // på nyår först ett kliv ut från knuten den har fastnat på
       v.segt = 0; v.kvarForra = kvar
     }
+  }
+  /** Två nissar möts där bara en ryms, och båda ska fram: den ene backar till närmaste ställe där de går förbi varandra, och väntar där. Bara på nyår, då de springer om varandra mest. */
+  #backar(v: Varelse, tx: number, tz: number): boolean {
+    const F = this.falt, i = this.nissar.indexOf(v), o = this.nissar.find((q, k) => k < i && !q.framme && !q.fard && q.vag && v.avst(q) < 1.2 && (q.vag[q.i * 2] - q.x) * (tx - v.x) + (q.vag[q.i * 2 + 1] - q.z) * (tz - v.z) < 0)
+    if (!o) return false
+    const bak = mot(tx, tz, v.x, v.z)
+    for (let s = 0.5; s < 3.2; s += 0.25) for (const d of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.5, -1.5]) {
+      const x0 = v.x, z0 = v.z, x = x0 + Math.sin(bak + d) * s, z = z0 + Math.cos(bak + d) * s, forr = v.slutyaw, dit = mot(x0, z0, x, z)
+      if (F.fritt(x, z) < 0.5 || !F.rakt(x0, z0, x, z, v.k.r + 0.02) || this.nissar.some((q) => q !== v && langd(q.x - x, q.z - z) < 0.5)) continue
+      let t = 0
+      v.slutyaw = dit; v.stilla = 'ga'; this.#notera('nisse backar')
+      v.fard = () => {
+        const u = Math.min(1, ((t += this.#dt) * 1.1) / s)
+        v.x = x0 + (x - x0) * u; v.z = z0 + (z - z0) * u; v.ror.fart = u < 1 ? 1.1 : 0
+        if (u < 1) return false
+        v.stilla = 'sta'
+        if (t < s / 1.1 + 3 && !o.framme && v.avst(o) < 1.7) return false
+        if (v.slutyaw === dit || v.slutyaw === null) v.slutyaw = forr
+        return true
+      }
+      return true
+    }
+    return false
   }
   /** Någon står i vägen där det är trångt: den makar på sig. */
   #maka(v: Varelse, tx: number, tz: number) {

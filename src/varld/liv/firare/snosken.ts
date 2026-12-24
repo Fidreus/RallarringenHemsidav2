@@ -101,7 +101,8 @@ export class Snosken {
     // Nätet: bara de rutor där det är trampat eller når ljus
     const s = NAT[kval], nx = Math.ceil(BX / s), nz = Math.ceil(BZ / s), p: number[] = [], m: number[] = [], ix: number[] = [], hit = new Map<number, number>()
     const vikt = (x: number, z: number) => Math.max(trampat(x, z), mjuk(8, 5, Math.hypot(x - FEST.x, z - FEST.z)))
-    const horn = (i: number, j: number) => { const k = j * (nx + 1) + i; let n = hit.get(k); if (n === undefined) { const x = Math.min(X0 + BX, X0 + i * s), z = Math.min(Z0 + BZ, Z0 + j * s); hit.set(k, (n = m.length / 2)); p.push(x, 0, z); m.push(trampat(x, z), Math.min(mjuk(X0, X0 + 1, x), mjuk(X0 + BX, X0 + BX - 1, x), mjuk(Z0 + BZ, Z0 + BZ - 1, z)) * mjuk(8, 6, Math.hypot(x - FEST.x, z - FEST.z))) } return n }
+    // Ljuset når snön hos sällskapet, och där borta runt den som sitter vid lådan med tändaren och stubinen
+    const horn = (i: number, j: number) => { const k = j * (nx + 1) + i; let n = hit.get(k); if (n === undefined) { const x = Math.min(X0 + BX, X0 + i * s), z = Math.min(Z0 + BZ, Z0 + j * s); hit.set(k, (n = m.length / 2)); p.push(x, 0, z); m.push(trampat(x, z), Math.min(mjuk(X0, X0 + 1, x), mjuk(X0 + BX, X0 + BX - 1, x), mjuk(Z0 + BZ, Z0 + BZ - 1, z)) * Math.max(mjuk(8, 6, Math.hypot(x - FEST.x, z - FEST.z)), mjuk(3.4, 2.2, Math.hypot(x - AVFYRNING.x, z - AVFYRNING.z)))) } return n }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (vikt(X0 + (i + 0.5) * s, Z0 + (j + 0.5) * s) > 0.004) { const a = horn(i, j), b = horn(i + 1, j), c = horn(i + 1, j + 1), d = horn(i, j + 1); ix.push(a, d, b, b, d, c) }
     this.geo.setAttribute('position', new Float32BufferAttribute(p, 3)); this.geo.setAttribute('vikt', new Float32BufferAttribute(m, 2)); this.geo.setIndex(ix)
     this.mat = this.material(kval)

@@ -389,9 +389,10 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
     const nr = ++bygge
     setTimeout(() => {
       if (kastad || nr !== bygge) return
-      const gammal = regier.get(vilken())
+      const { foljs } = regi, fanns = regier.get(vilken()), gammal = fanns && (!nyar || fanns.nyar || !busmapp) ? fanns : undefined // gick nyårsregin inte att hämta sist görs ett nytt försök
       if (gammal) { regi = gammal; if (regi.lopp) regi.sattLopp(false); else regi.borja() } else regier.set(vilken(), (regi = nyRegi()))
       if (!regi.nyar) { (sigge as Djur | null)?.fonster(null); (katt12 as Djur | null)?.fonster(null); prylar?.gom() }
+      regi.foljs = foljs // den man följde sist i det här läget är kanske inte den man följer nu
       knyt(); if (lopp) regi.sattLopp(true); las()
     }, 60)
   }
