@@ -21,6 +21,7 @@ function Flyt() {
 }
 
 export function Om({ stang, nyar }: { stang(): void; /** Visar nyår, också när det är långt dit. */ nyar(): void }) {
+  const sedan = klocka.nu() - narmasteTolvslag(klocka.nu()), nyss = sedan > 0 && sedan < 30 * 864e5 // i januari är det inget att smygtitta på
   const ruta = useRef<HTMLDialogElement>(null), visas = useLager((s) => s.nyar)
   useEffect(() => {
     const d = ruta.current
@@ -40,7 +41,7 @@ export function Om({ stang, nyar }: { stang(): void; /** Visar nyår, också nä
         <p>Från den 29 december till och med nyårsdagen är natten djupare och himlen full av raketer. Grannarna är ute med tomtebloss, och nissarna är kvar och busar. På nyårsafton räknas det ner till tolvslaget, som kommer samtidigt för alla som tittar.</p>
         {visas
           ? <p>Med knappen Tolvslaget ser du det när du vill. Smällarna är tysta tills du slår på ljudet.</p>
-          : <button type="button" className="knapp smyg" onClick={() => { ruta.current?.close(); nyar() }}>{adress.nyarIgang || klocka.nu() > narmasteTolvslag(klocka.nu()) ? 'Visa nyår' : 'Smygtitta på nyår'}</button>}
+          : <button type="button" className="knapp smyg" onClick={() => { ruta.current?.close(); nyar() }}>{adress.nyarIgang || nyss ? 'Visa nyår' : 'Smygtitta på nyår'}</button>}
 
         <h3>Så rör du dig</h3>
         <dl>

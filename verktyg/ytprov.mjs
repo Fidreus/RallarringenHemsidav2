@@ -314,6 +314,13 @@ if (gor('tolv')) {
   await s.reload(); await s.waitForSelector('.vantan[data-klar]', { state: 'attached' })
   ok((await val()) === 'Dag,Jul,Nyår' && (await s.evaluate(() => document.documentElement.dataset.lage)) === 'dag', 'smygtitt: nyår försvinner när sidan laddas om')
   await s.context().close()
+  // I januari har nyår redan varit, och i mars är det långt kvar till nästa
+  await Promise.all([['2027-01-03T12:00', 'Visa nyår'], ['2027-03-03T12:00', 'Smygtitta på nyår']].map(async ([dag, vantat]) => {
+    const s = await oppna({ dag })
+    await s.getByRole('button', { name: 'Om sidan' }).click()
+    ok((await s.locator('.smyg').textContent()) === vantat, `smygtitt ${dag}: knappen heter ${await s.locator('.smyg').textContent()}`)
+    await s.context().close()
+  }))
 }
 // Dubbelt så stor text, som i telefonens inställningar: allt ska gå att nå, och bilden ska synas. Och starkare kontrast
 if (gor('stort')) await Promise.all([[1280, 720, 0], [390, 844, 1], [844, 390, 1]].map(async ([w, h, finger]) => {
