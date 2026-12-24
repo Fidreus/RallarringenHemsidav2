@@ -72,6 +72,7 @@ export class Tabla {
   #repris = 0 // klockslaget för en repris, 0 = ingen
   #program: { om: number; s: Bestallning }[] | null = null
   #i = 0
+  #smallt = new Int32Array(FLEST) // numret på det skott som senast smällde på varje plats. Att bara jämföra tiderna missade ibland en smäll i avrundningen
 
   constructor(fro = 20270101, private nu: () => number = () => klocka.nu()) { this.#r = slump(fro); this.ar = nyttAr(narmasteTolvslag(nu())) }
 
@@ -143,10 +144,11 @@ export class Tabla {
       this.#nasta = this.tid + (60 / (this.takt(nu) * this.mangd)) * (0.35 + this.#r() * 1.3)
       if (this.skede !== 'nedrakning' && this.skede !== 'tolvslag') this.#runtom()
     }
-    for (const q of this.igang) {
+    for (const [i, q] of this.igang.entries()) {
       if (!q.nr) continue
       const t = this.tid - q.start
-      if (t >= q.stig && t - dt < q.stig && smaller(q.slag)) {
+      if (t >= q.stig && this.#smallt[i] !== q.nr && smaller(q.slag)) {
+        this.#smallt[i] = q.nr
         this.smallar.push({ nr: q.nr, tid: this.tid, x: q.mx, y: q.my, z: q.mz, slag: q.slag, fran: q.fran, farg: q.farg, styrka: Math.min(1, STYRKA[q.slag] * Math.min(1.2, q.storlek / VANLIGT[q.slag][0])) * (Math.hypot(q.mx, q.mz) > FJARRAN ? 0.25 : 1) })
         if (this.smallar.length > 40) this.smallar.shift()
       }

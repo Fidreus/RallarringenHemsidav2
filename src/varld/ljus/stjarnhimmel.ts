@@ -53,14 +53,14 @@ const ANTAL: Record<Kvalitet, number> = { lag: 1800, mellan: 3200, hog: 4500 }
 
 export function skapaStjarnor(kval: Kvalitet) {
   const r = slump(1231), A: number[] = [], B: number[] = [], p = new Vector3(), pol = new Vector3(...VINTERGATSPOL)
-  // Skärmen har mindre omfång än ögat: en stjärna av magnitud 1 är här sex gånger ljusare än en av magnitud 4, inte sexton
-  const lagg = (q: Vector3, mag: number, bv: number) => { if (q.y > 0.015) { A.push(q.x, q.y, q.z, 2 * 10 ** (-0.27 * mag)); B.push(...farg(bv), r()) } }
+  // Skärmen har mindre omfång än ögat: en stjärna av magnitud 1 är här tio gånger ljusare än en av magnitud 4, inte sexton. Jämnare än så ser himlen ut som snöfall
+  const lagg = (q: Vector3, mag: number, bv: number) => { if (q.y > 0.015) { A.push(q.x, q.y, q.z, 2.5 * 10 ** (-0.335 * mag)); B.push(...farg(bv), r()) } }
   for (let i = 0; i < LJUSA.length; i += 4) lagg(riktning(LJUSA[i], LJUSA[i + 1], p), LJUSA[i + 2], LJUSA[i + 3])
   for (let n = 0; n < ANTAL[kval];) {
     const v = r() * Math.PI * 2, y = r(), c = Math.sqrt(1 - y * y), tat = Math.exp(-((p.set(Math.cos(v) * c, y, Math.sin(v) * c).dot(pol) / 0.2) ** 2))
     if (r() > 0.42 + 0.58 * tat) continue
     // Tre gånger så många för varje magnitud svagare, men aldrig så starka att de stör stjärnbilderna
-    lagg(p, 6.3 + Math.log10(0.05 + 0.95 * r()) / 0.48, -0.15 + r() ** 1.6 * 1.5); n++
+    lagg(p, 7 + Math.log10(0.02 + 0.98 * r()) / 0.48, -0.15 + r() ** 1.6 * 1.5); n++
   }
   const g = new InstancedBufferGeometry(), kort = new BufferGeometry()
   kort.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); kort.setIndex([0, 1, 2, 0, 2, 3])
@@ -69,14 +69,14 @@ export function skapaStjarnor(kval: Kvalitet) {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }), a = attribute('iA', 'vec4'), b = attribute('iB', 'vec4'), h = a.y
   // Vinkeln för en bildpunkt. På mycket täta skärmar är stjärnorna större än så, annars syns de knappt
   const punkt = max(screenSize.y, 1100).div(1100).mul(2).div(cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y.mul(screenSize.y))
-  const stor = smoothstep(0.4, 3, a.w).sqrt(), halv = mix(float(2.3), 8, stor), q = positionGeometry.xy, v = cameraViewMatrix.mul(vec4(a.xyz, 0)).xyz
+  const stor = smoothstep(0.4, 3, a.w).sqrt(), halv = mix(float(1.9), 6, stor), q = positionGeometry.xy, v = cameraViewMatrix.mul(vec4(a.xyz, 0)).xyz
   const k = cameraProjectionMatrix.mul(vec4(v.add(vec3(q.mul(halv).mul(punkt), 0)), 1))
   m.vertexNode = vec4(k.xy, k.w, k.w) // bakom allt annat, som himlen
   // Tindrar, mest lågt ner där ljuset går genom mycket luft. Där bleknar de också i diset
   const t = uTid.mul(b.w.mul(2.2).add(1.6)).add(b.w.mul(300)), tind = t.sin().mul(0.6).add(t.mul(2.7).add(1).sin().mul(0.4)).mul(mix(0.24, 0.08, smoothstep(0.15, 0.7, h))).add(1)
-  const styrka = varying(a.w.mul(tind).mul(smoothstep(0.015, 0.3, h))), d = varying(q.mul(halv)), bred = varying(mix(float(0.9), 1.7, stor)), gloria = varying(stor.mul(0.08)), l = d.length()
+  const styrka = varying(a.w.mul(tind).mul(smoothstep(0.015, 0.3, h))), d = varying(q.mul(halv)), bred = varying(mix(float(0.74), 1.15, stor)), gloria = varying(stor.mul(0.07)), l = d.length()
   // Kärnan stannar under glödens tröskel (bildkedja.ts). Över den skulle stjärnan blinka i den grova glöden när kameran rör sig
-  m.colorNode = varying(b.xyz).mul(exp(l.div(bred).pow(2).negate()).mul(styrka.min(0.86)).add(exp(l.mul(-0.75)).mul(gloria).mul(smoothstep(8, 5, l))))
+  m.colorNode = varying(b.xyz).mul(exp(l.div(bred).pow(2).negate()).mul(styrka.min(0.86)).add(exp(l.mul(-0.95)).mul(gloria).mul(smoothstep(6, 3.5, l))))
   const mesh = new Mesh(g, m)
   mesh.name = 'stjarnor'
   mesh.frustumCulled = false

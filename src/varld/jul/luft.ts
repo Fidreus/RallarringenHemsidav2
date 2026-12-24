@@ -46,7 +46,7 @@ export function snofall(kval: Kvalitet, rnd: () => number, ljus: [number, number
   const w = modelWorldMatrix.mul(vec4(p, 1)), vy = cameraViewMatrix.mul(w), dist = length(vy.xyz)
   const px = dist.mul(2).div(cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y.mul(screenSize.y))
   const kant = smoothstep(0.5, 0.36, p.sub(kam).div(B).abs().x.max(p.sub(kam).div(B).abs().z)), nara = smoothstep(0.6, 1.9, dist)
-  // Den klara nyårsnatten snöar det inte. Kvar är en flinga av tjugofem, små iskristaller som blänker till när de vrider sig
+  // Den klara nyårsnatten snöar det inte. Kvar är en flinga av tjugofem, små iskristaller som blänker till när de vrider sig i lampljuset. Mot himlen syns de inte: där ser de ut som stjärnor framför träden
   const synlig = kant.mul(nara).mul(step(-0.7, p.y)).mul(float(1).sub(undertak(p as Node<'vec3'>))).mul(step(C.w, mix(1, 0.04, uMidnatt)))
   const blank = t.mul(A.y.mul(2.5).add(1.6)).add(fas.mul(5)).sin().max(0).pow(6)
   const R0 = C.x.mul(mix(1, 0.5, uMidnatt)), R = max(R0, px.mul(0.62)), tunn = R0.div(R)
@@ -57,7 +57,7 @@ export function snofall(kval: Kvalitet, rnd: () => number, ljus: [number, number
   let varm: F = float(0) as unknown as F
   for (const [x, y, z, e] of ljus) { const d = p.sub(vec3(x, y, z)); varm = varm.add(float(e).div(dot(d, d).add(0.35))) as F }
   const q = varying(vec2(qx, qy)), r = length(q), form = smoothstep(1, 0.15, r.add(mx_noise_float(vec3(q.mul(1.6), varying(fas.mul(7)))).mul(0.32)))
-  const farg = varying(vec3(0.3, 0.36, 0.47).mul(nattdamp).add(vec3(...SKEN).mul(varm.min(float(1.6)))).mul(mix(1, blank.mul(2.2).add(0.15), uMidnatt)))
+  const farg = varying(vec3(0.3, 0.36, 0.47).mul(nattdamp).mul(mix(1, 0.12, uMidnatt)).add(vec3(...SKEN).mul(varm.min(float(1.6)))).mul(mix(1, blank.mul(2.2).add(0.15), uMidnatt)))
   m.colorNode = farg
   const tat = form.mul(varying(synlig.mul(tunn.mul(tunn)).mul(0.9)))
   m.opacityNode = tat.mul(uNatt)
