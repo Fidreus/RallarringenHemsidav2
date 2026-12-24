@@ -9,7 +9,7 @@ import { Ljudknapp, Omkopplare, Segment } from './Delar'
 import { useMenystyrning } from './fokus'
 import { Knapphjalp } from './Knapphjalp'
 import { Tavla } from './Tavla'
-import { GOMDA, HJALPOM, LAGE, LAGLISTA, ORDNING, SVAR, SVAROM, tidtext } from './text'
+import { GOMDA, HJALPOM, LAGE, LAGLISTA, NATTLOPP, ORDNING, SVAR, SVAROM, tidtext } from './text'
 import { Topplista } from './Topplista'
 
 const LAGVAL = LAGEN.map((l) => [l, LAGE[l].namn] as const)
@@ -49,7 +49,7 @@ function Hjalpark({ stang }: { stang(): void }) {
 }
 
 function Valark({ val, arstid, nyar, fel, r, hjalp, topp, franTopp }: { val: Val; arstid: 'dag' | 'jul'; nyar: boolean; fel: string | null; r: Arsrekord; hjalp(): void; topp(): void; franTopp: boolean }) {
-  const ref = useMenystyrning<HTMLFormElement>(spel.avsluta), f = FORARE[val.forare], mitt = egetBasta(val.forare, val, r), mest = egetBasta(val.forare, { ...val, lage: 'lopp' }, r) ?? egetBasta(val.forare, { ...val, lage: 'tid' }, r), ratt = val.hjalpratt && ` ${HJALPOM}`, omLaget = (l: Spellage) => LAGE[l].om + (l === 'fri' ? ` ${GOMDA[arstid]}.` : ''), tavla = <Tavla slag={LAGLISTA[val.lage]} arstid={arstid} />
+  const ref = useMenystyrning<HTMLFormElement>(spel.avsluta), f = FORARE[val.forare], mitt = egetBasta(val.forare, val, r), mest = egetBasta(val.forare, { ...val, lage: 'lopp' }, r) ?? egetBasta(val.forare, { ...val, lage: 'tid' }, r), ratt = val.hjalpratt && ` ${HJALPOM}`, omLaget = (l: Spellage) => (nyar && l === 'lopp' ? NATTLOPP : LAGE[l].om + (l === 'fri' ? ` ${GOMDA[arstid]}.` : '')), tavla = <Tavla slag={LAGLISTA[val.lage]} arstid={arstid} />
   // En gång i minuten så länge menyn är uppe: då dyker grannens nya tid upp av sig själv
   useEffect(() => {
     void topplista.hamta(arstid)

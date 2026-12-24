@@ -9,6 +9,8 @@ export const LAGE: Record<Spellage, { namn: string; om: string }> = {
   tid: { namn: 'Tidskörning', om: 'Ensam på banan mot klockan och ditt eget bästa varv.' },
   fri: { namn: 'Fri körning', om: 'Kör var du vill på gatan och leta efter tio gömda' }
 }
+/** På nyår står det här under Lopp: på telefon har affischens hörn, där det annars står Nattlopp, lämnat plats åt topplistan. */
+export const NATTLOPP = 'Nattlopp i tre varv mot fem andra, med paket att plocka på vägen.'
 export const SVAR: Record<Svarighet, string> = { lugn: 'Lugn', lagom: 'Lagom', vild: 'Vild' }
 /** Står under valet, så att den som aldrig kört vet var man börjar. */
 export const SVAROM: Record<Svarighet, string> = {
