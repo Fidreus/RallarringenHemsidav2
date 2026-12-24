@@ -177,6 +177,13 @@ export class Smyg {
     return bast
   }
 
+  /** Så stor del av sällskapet på gräset som syns härifrån, 0 till 1. De står i en ring några meter bred, och en björk mitt framför gömmer flera av dem. */
+  #sallskapet(alla: readonly Foljbar[], f: Foljbar, p: { x: number; y: number; z: number }, c: Vector3) {
+    const l = Math.hypot(c.x - p.x, c.z - p.z), sx = (c.z - p.z) / l, sz = (p.x - c.x) / l
+    let n = 0
+    for (const s of [-5.6, -4.4, -3.2, -2.2, -1.1, 0, 1.1, 2.2, 3.2, 4.4, 5.6]) if (this.#ser(alla, f, p.x + sx * s, p.y, p.z + sz * s, c.x, c.y - SJUNK, c.z)) n++
+    return n / 11
+  }
   #firar = (f: Foljbar) => tabla.skede === 'tolvslag' && (f.id === 'himlen' || f.id === 'firare')
 
   /** Väljer vem som ska visas härnäst och börjar åka dit från där kameran är. null = ingen syns från någonstans just nu. */
@@ -204,8 +211,8 @@ export class Smyg {
         // Den som ska upp i ett fönster syns bäst från sidan, lite bakifrån. Annars helst snett framifrån, med gatan i bakgrunden, fri sikt dit den är på väg, och utan att behöva vända sig om mitt i åkningen
         const fram = this.#iLuften(f) ? 1 : this.gang.fri(p.x + fx * 4, p.y, p.z + fz * 4, c.x, c.y, c.z, true)
         const s = fram * 0.9 - (this.#iLuften(f) ? Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - 0.15) * 2 : Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - (ruta ? -0.4 : 0.5)) * (ruta ? 1 : 0.4)) + Math.abs(Math.cos(v - gata)) * 0.45 - Math.abs(r - bas) * (r < bas ? 0.3 : 0.05) - Math.hypot(c.x - k.position.x, c.z - k.position.z) * 0.004 - Math.abs(varv(v + Math.PI - yaw)) * 0.12 - (this.#iLuften(f) ? 0 : this.#vaggen(c, p.x, p.z) * 0.9) + Math.random() * 0.3
-          // Himlen över avfyrningen bakom grannarna
-          + (firar ? 0.8 * Math.cos(v + Math.PI - Math.atan2(AVFYRNING.x - p.x, AVFYRNING.z - p.z)) : 0)
+          // Grannarna: hela sällskapet fritt från stammar, och himlen över avfyrningen bakom dem
+          + (firar ? 3 * this.#sallskapet(alla, f, p, c) + 0.8 * Math.cos(v + Math.PI - Math.atan2(AVFYRNING.x - p.x, AVFYRNING.z - p.z)) : 0)
         if (s > bast) { bast = s; this.#v = v; this.#r = r; this.#h = hh }
       }
       if (bast === -Infinity) continue

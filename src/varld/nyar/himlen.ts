@@ -21,7 +21,7 @@ const MARK: ReadonlySet<Slag> = new Set(['fontan', 'smallare', 'snopuff'])
 /** Punkten rör sig mjukt, sekunder, och aldrig fortare än så här, meter per sekund. */
 const MJUK = 1.3, FORT = 34
 /** Den som tittar upp ska inte behöva vänta längre än så här på nästa raket, sekunder. */
-const TOMT = [1.5, 4] as const
+const TOMT = [1, 3] as const
 
 export function skapaHimlen(pa: () => boolean, t: Tabla = tabla): Foljbar & { uppdatera(dt: number): void } {
   const plats = { ...HEM, yaw: 0 }, mal = { ...HEM }, dit = { ...HEM }, fart = { x: 0, y: 0, z: 0 }, r = slump(2359)

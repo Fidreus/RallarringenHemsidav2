@@ -7,6 +7,7 @@ import { MathUtils, Spherical, Vector3, type PerspectiveCamera } from 'three/web
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { hojd } from '../../varld/gata/hojd'
 import type { Foljbar } from '../../varld/liv/typer'
+import { AVFYRNING } from '../../varld/nyar/platser'
 import type { Lage } from '../../varld/typer'
 import type { Gang } from './ga'
 import { underTak } from './hinder'
@@ -14,7 +15,7 @@ import { Himmelsblick } from './himmel'
 
 /** Avstånd i meter och vinkel över marken i radianer när man börjar följa. */
 const AVSTAND: Record<Foljbar['id'], [avstand: number, over: number]> = {
-  sigge: [2.7, 0.24], katt12: [2.7, 0.24], vegas: [3.4, 0.24], nisse: [3.8, 0.2], tomte: [17, 0.16], skottare: [6.5, 0.24], lastare: [14.5, 0.25], v70: [8.5, 0.22], ladcykel: [6, 0.22], firare: [8, 0.34], himlen: [6, 0]
+  sigge: [2.7, 0.24], katt12: [2.7, 0.24], vegas: [3.4, 0.24], nisse: [3.8, 0.2], tomte: [17, 0.16], skottare: [6.5, 0.24], lastare: [14.5, 0.25], v70: [8.5, 0.22], ladcykel: [6, 0.22], firare: [8.4, 0.26], himlen: [6, 0]
 }
 /** Så lugnt vrider sig kameran när ingen rör den. Radianer per sekund. */
 const DRIV = 0.035
@@ -66,7 +67,7 @@ export class Foljare {
 
   #punkt = (ut: Vector3) => ut.set(this.vem.plats.x, this.vem.plats.y + (this.#utat === null ? this.vem.hojd * 0.12 : 0) + BUS.upp * this.#bus, this.vem.plats.z)
   /** Lodrät bildvinkel när kameran landar. */
-  get fov() { return this.#himmel?.fov ?? (this.k.aspect < 0.85 ? 58 : 42) }
+  get fov() { return this.#himmel?.fov ?? (this.k.aspect < 0.85 ? 58 : 42) + (this.vem.id === 'firare' ? 8 : 0) }
   /** Gick katten in, eller ut igen, sedan kameran ställde sig? Då ska den flytta sig mjukt till rätt sida av rutan. */
   get flyttad() { const ut = this.vem.utat?.() ?? null; return (ut === null) !== (this.#utat === null) || (ut !== null && Math.abs(varv(ut - this.#utat!)) > 0.5) }
 
@@ -77,7 +78,9 @@ export class Foljare {
       return { fran: this.#himmel.fran.clone(), mot: this.#himmel.mot(FRAM, new Vector3()) }
     }
     this.#utat = this.vem.utat?.() ?? null
-    const [r, over] = this.#utat === null ? AVSTAND[this.vem.id] : FONSTER, m = this.#punkt(this.#mot), bak = this.#utat ?? this.vem.plats.yaw + Math.PI - 0.7
+    const [r, over] = this.#utat === null ? AVSTAND[this.vem.id] : FONSTER, m = this.#punkt(this.#mot), { x, z, yaw } = this.vem.plats
+    // Grannarna på gräset ses från söder, med avfyrningen och himlen bakom dem och utan någon stam framför
+    const bak = this.#utat ?? (this.vem.id === 'firare' ? Math.atan2(x - AVFYRNING.x, z - AVFYRNING.z) + 0.22 : yaw + Math.PI - 0.7)
     this.#avstand = r
     this.#fritt = 1
     this.#sag = this.gang.redo
