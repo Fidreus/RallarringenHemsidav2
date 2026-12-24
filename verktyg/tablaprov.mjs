@@ -105,8 +105,8 @@ for (const dt of [1 / 60, 1 / 24, 0.25]) {
 // Skenet över snön: aldrig fler än tre blixtar på en sekund, varken under det stora fyrverkeriet eller en tät kväll, på någon plats eller nivå. En blixt är tio procent upp och ner igen (WCAG 2.3.1)
 {
   const PLATSER = [[-31, -1], [-50, 30], [0, -40], [-70, 90], [70, -100], [-90, -20]]
-  for (const [vad, start, sek, stora, dt] of [['tolvslaget', '2026-12-31T23:59:58', PROGRAM + 12, 2, 1 / 60], ['tolvslaget i hog', '2026-12-31T23:59:58', PROGRAM + 12, 3, 1 / 60], ['tolvslaget på en långsam mobil', '2026-12-31T23:59:58', PROGRAM + 12, 2, 1 / 20], ['natten efter', '2027-01-01T00:05:00', 600, 2, 1 / 30]]) {
-    const sken = new Sken(stora), bana = PLATSER.map(() => ({ lagst: 9, hogst: 0, upp: true, blixtar: [], flest: 0 })), st = { hogst: 0, hopp: 0 }
+  for (const [vad, start, sek, stora, dt, lugn = false] of [['tolvslaget', '2026-12-31T23:59:58', PROGRAM + 12, 2, 1 / 60], ['tolvslaget i hog', '2026-12-31T23:59:58', PROGRAM + 12, 3, 1 / 60], ['tolvslaget på en långsam mobil', '2026-12-31T23:59:58', PROGRAM + 12, 2, 1 / 20], ['tolvslaget för den som vill ha lugnt', '2026-12-31T23:59:58', PROGRAM + 12, 2, 1 / 60, true], ['natten efter', '2027-01-01T00:05:00', 600, 2, 1 / 30]]) {
+    const sken = new Sken(stora, lugn), bana = PLATSER.map(() => ({ lagst: 9, hogst: 0, upp: true, blixtar: [], flest: 0 })), st = { hogst: 0, hopp: 0 }
     let forra = null
     kor(start, sek, dt, (t) => {
       sken.stega(t, 0, 0)
@@ -122,10 +122,11 @@ for (const dt of [1 / 60, 1 / 24, 0.25]) {
         if (b.upp) { b.hogst = Math.max(b.hogst, y); if (y < b.hogst - 0.1) { b.upp = false; b.lagst = y; b.blixtar.push(t.tid); while (b.blixtar[0] < t.tid - 1) b.blixtar.shift(); b.flest = Math.max(b.flest, b.blixtar.length) } }
         else { b.lagst = Math.min(b.lagst, y); if (y > b.lagst + 0.1) { b.upp = true; b.hogst = y } }
       })
-    })
+    }, (t) => { if (lugn) t.mangd = 0.5 })
     const flest = Math.max(...bana.map((b) => b.flest))
     ska(`${vad}: ${flest} blixtar på en sekund`, flest <= 3)
     ska(`${vad}: snön blir ${st.hogst.toFixed(2)}`, st.hogst > 0.12 && st.hogst < 0.85)
+    if (lugn) ska(`${vad}: skenet stiger ${st.hopp.toFixed(3)} på en trettiondel`, st.hopp < 0.05)
     ska(`${vad}: skenet hoppar ${st.hopp.toFixed(2)} på en trettiondel`, st.hopp < 0.2)
     console.log(`skenet, ${vad}: som mest ${flest} blixtar på en sekund, ljusaste snön ${st.hogst.toFixed(2)}, brantast ${st.hopp.toFixed(3)} på en trettiondels sekund`)
   }
