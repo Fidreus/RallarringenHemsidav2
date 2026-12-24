@@ -346,7 +346,8 @@
 .rr-matare[data-mal] :is(.rr-info, .rr-karta) { opacity: 0; }
 /* På nyår smäller det på himlen just då. Remsan ligger på en rad längst ner, under karten, och reglagen har gjort sitt. */
 .rr[data-nyar] .rr-matare[data-mal] .rr-mitt { align-content: end; padding: 0 0 calc(var(--sn) + 1cqh); }
-.rr[data-nyar] .rr-matare[data-mal] .rr-rop { flex-direction: row; justify-content: center; align-items: baseline; gap: 0.5em; margin: 0; padding: 0.3em 0 0.4em; font-size: clamp(32px, 8.5cqmin, 84px); }
+.rr[data-nyar] .rr-matare[data-mal] .rr-rop { flex-direction: row; justify-content: center; align-items: baseline; gap: 0.5em; margin: 0; padding: 0.3em 0 0.4em; font-size: clamp(26px, 8.5cqmin, 84px); }
+.rr[data-nyar] .rr-matare[data-mal] .rr-rop span { font-size: max(0.52em, 17px); } /* i ett lågt fönster tar en stor remsa halva himlen */
 .rr[data-nyar] .rr-matare[data-mal] :is(.rr-fart, .rr-sak, .rr-tumratt, .rr-tumsak, .rr-tumsladd) { opacity: 0; }
 
 /* Tummarna ---------------------------------------------------------------------------------------------- */
