@@ -130,16 +130,18 @@ export default async function nyarsprov({ server, ny, ok, g, husytor, inne, kart
     kor(q, liv, 6.5, () => mt.mat())
     const nara = q.kam.position.distanceTo(new Vector3(FEST.x, 1, FEST.z)), folk = iBild(q, FEST.x, 1, FEST.z, 0.95)
     ok(liv.foljd === 'himlen' && nara < 20 && folk, `${vy}: tre sekunder före tolvslaget är kameran ${nara.toFixed(0)} m från grannarna, i bild: ${folk}`)
-    let smallar = 0, sedda = 0, nr = tabla.smallar.at(-1)?.nr ?? 0, grannar = 0, prov = 0, hem = q.kam.position.clone(), langst = 0
+    let smallar = 0, sedda = 0, nr = tabla.smallar.at(-1)?.nr ?? 0, grannar = 0, trangt = 0, prov = 0, hem = q.kam.position.clone(), langst = 0
     kor(q, liv, 61, (t) => {
       mt.mat()
       for (const k of tabla.smallar) if (k.nr > nr && k.fran === 'tolvslag' && Math.hypot(k.x - AVFYRNING.x, k.z - AVFYRNING.z) < 60) { nr = k.nr; smallar++; if (iBild(q, k.x, k.y, k.z, 1.1)) sedda++ }
       prov++; if (iBild(q, FEST.x, 1, FEST.z)) grannar++
+      if (underTak(q.kam.position, 0.7) || iKrona(...q.kam.position.toArray())) trangt++
       if (t > 18 && t < 60) { if (hem.t !== 1) { hem.copy(q.kam.position); hem.t = 1 } langst = Math.max(langst, hem.distanceTo(q.kam.position)) }
     })
     visa(`tolvslaget från ${vy} (${form.toFixed(2)}): ${sedda} av ${smallar} stora smällar i bild, grannarna i bild ${((grannar / prov) * 100).toFixed(0)} %, ryck ${mt.ryck.toFixed(1)} m/s och ${mt.vridryck.toFixed(1)}°/s, glider ${langst.toFixed(1)} m`)
     ok(sedda > smallar * 0.75, `${vy}, form ${form.toFixed(2)}: bara ${sedda} av ${smallar} av de stora smällarna är i bild`)
     ok(grannar === prov, `${vy}: grannarna är i bild ${grannar} av ${prov} gånger under första minuten`)
+    ok(!trangt, `${vy}: kameran går för nära ett tak eller genom en krona i ${trangt} bilder vid tolvslaget`)
     ok(langst < 2, `${vy}: kameran far ${langst.toFixed(1)} m när den skulle stanna`)
     ok(mt.ryck < 9 && mt.vridryck < 40, `${vy}: kameran rycker ${mt.ryck.toFixed(1)} m/s och ${mt.vridryck.toFixed(0)}°/s vid tolvslaget`)
     // Efter den första minuten går åkturen vidare, eller så letar kameran upp något annat
