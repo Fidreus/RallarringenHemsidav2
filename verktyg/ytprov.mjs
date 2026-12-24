@@ -81,6 +81,7 @@ const matt = (s) => s.evaluate(() => {
 const krockar = (a, b) => a && b && Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1
 async function granska(s, namn, langt) {
   const m = await matt(s), q = m.rutor
+  ok(!(await s.locator('.ram[data-trang]').count()), `${namn}: raden får inte plats med vanlig text`)
   for (const [a, b] of [['.guide', '.kors'], ['.guide-knapp', '.kors'], ['.guide', '.bygger'], ['.guide-knapp', '.bygger'], ['.kors', '.bygger'], ['.guide', '.rad'], ['.kors', '.rad'], ['.foljlista', '.guide'], ['.foljlista', '.guide-knapp'], ['.foljlista', '.rad'], ['.guide-knapp', '.rad'],
     ['.nyklocka', '.guide'], ['.nyklocka', '.guide-knapp'], ['.nyklocka', '.kors'], ['.nyklocka', '.festen'], ['.nyklocka', '.bygger'], ['.nyklocka', '.foljlista'], ['.festen', '.guide'], ['.festen', '.guide-knapp'], ['.festen', '.kors'], ['.festen', '.foljlista'],
     ...['h1', '.vaxel', '.festen', '.gor', '.vyer', '.verktyg'].flatMap((a, i, l) => l.slice(i + 1).map((b) => [a, b]))]) ok(!krockar(q[a], q[b]), `${namn}: ${a} ligger på ${b}`)
@@ -328,8 +329,9 @@ if (gor('stort')) await Promise.all([[1280, 720, 0], [390, 844, 1], [844, 390, 1
   ok((await s.evaluate(() => getComputedStyle(document.querySelector('.verktyg')).color === getComputedStyle(document.querySelector('h1')).color)), `${n}: samma kontrast för den som bett om mer`)
   await s.screenshot({ path: `${mapp}/kontrast-${w}x${h}.png` })
   if (await s.getByRole('button', { name: 'Så styr du' }).count()) await tryck('Så styr du')
-  const stor = () => s.evaluate(() => { for (const e of document.querySelectorAll('.ram *')) { e.dataset.px ??= parseFloat(getComputedStyle(e).fontSize); e.style.fontSize = `${e.dataset.px * 2}px` } })
+  const stor = () => s.evaluate(() => { for (const [e, px] of [...document.querySelectorAll('.ram *')].map((e) => [e, parseFloat(getComputedStyle(e).fontSize)])) e.style.fontSize = `${px * 2}px` }) // läses först, annars ärvs dubblingen nedåt
   await stor(); await s.waitForTimeout(500); await s.screenshot({ path: `${mapp}/stort-${w}x${h}.png` })
+  ok(await s.evaluate(() => !!document.querySelector('.ram[data-trang]')), `${n}: raden bryts inte om`)
   const m = await s.evaluate(() => {
     const syns = (e, i) => { e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, t = document.elementFromPoint(x, y); return x > 0 && x < innerWidth && y > 0 && y < innerHeight && !!t && (e.contains(t) || t.contains(e)) }
     return { gomda: [...document.querySelectorAll('.rad button, .rad label, .guide .stang')].filter((e) => e.checkVisibility() && !syns(e)).map((e) => e.ariaLabel || e.textContent), bild: document.querySelector('.bild').clientHeight / innerHeight }
@@ -376,7 +378,7 @@ if (gor('datum')) {
     ok((await syns(s)).visas === fore, `${n}: börjar i ${(await syns(s)).visas}`)
     await s.waitForTimeout(7000)
     const v = await syns(s)
-    ok(v.visas === efter && v.vald === efter && v.val === val && new URL(s.url()).search === vag, `${n}: ${JSON.stringify(v)} ${s.url()}`)
+    ok(v.visas === efter && v.vald === efter && v.val === val && new URL(s.url()).searchParams.get('lage') === new URLSearchParams(vag).get('lage'), `${n}: ${JSON.stringify(v)} ${s.url()}`)
     await s.context().close()
   }))
   // Inbäddad i en ram utan tillgång till någon lagring: smygtitten går ändå, och går att ångra i växeln

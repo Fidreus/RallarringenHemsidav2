@@ -441,8 +441,12 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 @media (max-width: 340px) { .ram[data-helskarm] .rad .kvalitet { display: none; } .ram[data-helskarm] .verktyg { justify-content: flex-end; } }
 .ram[data-helskarm][data-framme] .rad, .ram[data-helskarm] .rad:hover, .ram[data-helskarm] .rad:has(:focus-visible) { transform: none; }
 
-/* Mycket stor text: raden rullar, så att allt går att nå och bilden syns */
-.ram[data-hograd] .rad { max-height: 70dvh; overflow-y: auto; }
+/* Mycket stor text (se useHelskarm i App.tsx): allt bryts där det behövs, och raden rullar, så att allt går att nå och bilden syns. #app för att gå före alla skärmstorlekar */
+#app [data-trang] .rad { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; }
+#app [data-trang] .rad::before { display: none; }
+#app [data-trang] .rad > * { position: static; order: 0; flex: 0 1 auto; flex-wrap: wrap; min-width: 0; max-width: 100%; margin: 0; padding: 0; overflow: visible; mask-image: none; }
+#app [data-trang] :is(.gor, .festen) .knapp { flex: none; }
+#app [data-hograd] .rad { max-height: 70dvh; overflow-y: auto; }
 
 /* Spelet: raden är kvar i menyn (dag eller jul), och borta när man kör. */
 .ram[data-spel='kor'] { padding: 0; grid-template-rows: 1fr; }

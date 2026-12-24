@@ -33,8 +33,11 @@ function useHelskarm() {
   // Raden ligger då över bilden. Guiden, pilarna och listan håller sig ovanför den, hur många rader den än har (--radhojd i stil.css)
   useEffect(() => {
     const e = rad.current!, ram = e.parentElement!, o = new ResizeObserver(() => {
+      // Med mycket stor text går det inte ihop: då bryts allt där det behövs, och raden rullar i stället för att bilden försvinner
+      ram.removeAttribute('data-trang')
+      ram.toggleAttribute('data-trang', [e, ...e.children].some((d) => (getComputedStyle(d).overflowX === 'visible' ? d.scrollWidth > d.clientWidth + 1 : d.clientWidth < 40 && d.matches('.vyer'))))
+      ram.toggleAttribute('data-hograd', e.scrollHeight > innerHeight * 0.7)
       ram.style.setProperty('--radhojd', `${e.offsetHeight}px`)
-      ram.toggleAttribute('data-hograd', e.scrollHeight > innerHeight * 0.7) // med mycket stor text går raden att rulla, i stället för att bilden försvinner
     })
     o.observe(e)
     return () => o.disconnect()
