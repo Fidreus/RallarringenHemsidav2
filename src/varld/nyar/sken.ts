@@ -114,10 +114,11 @@ export class Sken {
       p.x = q.mx; p.y = q.my + 0.35; p.z = q.mz
       return u < 0 ? 0 : (q.slag === 'smallare' ? 16 : 1.5) * (this.lugn ? 0.4 : 1) * mjuk(0, 0.035, u) * Math.exp(-u / 0.085)
     }
-    if (t > 1.1 || u > 0) return 0
+    if ((t > 1.1 && !q.vag) || u > 0) return 0
     lage(q, t, p)
     p.y += 0.4
-    return 9 * mjuk(0, 0.06, t) * (1 - mjuk(0.15, 1.1, t))
+    // Den som far iväg på sned över snön lyser hela vägen
+    return 9 * mjuk(0, 0.06, t) * (1 - (q.vag ? mjuk(0.6, 0.8, t / q.stig) : mjuk(0.15, 1.1, t)))
   }
 
   /** En ledig plats, annars den som lyser närmast smällen. */
