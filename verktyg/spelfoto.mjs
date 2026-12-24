@@ -289,7 +289,8 @@ async function provkor(s) {
   console.log('\nnattlopp på nyår')
   const natt = () => i('({ skede: S.las().skede, nyar: S.las().nyar, arstid: S.las().arstid, ruta: !!document.querySelector(".rr[data-nyar]"), ljus: !!S.v.scen.getObjectByName("nattljus"), malet: S.tabla.igang.filter((q) => q.nr && q.fran === "malet").length })')
   const hamtad = () => i('performance.getEntriesByType("resource").some((r) => /gokart\\/bild\\/natt\\.ts/.test(r.name))')
-  await i('S.v.sattLage("jul", false)'); await i('S.vanta(() => S.g.bakom && S.las().arstid === "jul" && !S.las().nyar)')
+  // Börjar provet i dag är det redan jul här, med ett lopp i gång. Då händer inget av sattLage
+  await i('if (S.v.lage === "jul" && !S.v.nyar) S.spel.tillMenyn(); else S.v.sattLage("jul", false)'); await i('S.vanta(() => S.g.bakom && S.las().arstid === "jul" && !S.las().nyar)')
   const j = await natt()
   ok(!j.ljus && !j.ruta && (/lage=nyar/.test(grund) || !(await hamtad())), 'i jul finns inget av nattloppet, och det har inte ens hämtats')
   await i('S.v.sattLage("jul", true)'); await i('S.vanta(() => S.g.bakom && S.las().nyar)')
