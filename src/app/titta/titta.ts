@@ -4,10 +4,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { hojd } from '../../varld/gata/hojd'
 import type { Foljbar } from '../../varld/liv/typer'
 import type { Lage } from '../../varld/typer'
+import { tabla } from '../../varld/nyar/tabla'
 import type { Upplevelse, Varld } from '../../varld/varld'
 import { GAFOV, Gang, narmasteGata, traffa } from './ga'
-import { begransaKamera, begransaMal } from './hinder'
+import { begransaKamera, begransaMal, underTak } from './hinder'
 import { Foljare } from './folj'
+import { LYFT, lyftBlick, MINUT } from './himmel'
 import { husvy } from './hus'
 import { Smyg } from './smyg'
 import { tur } from './tur'
@@ -15,9 +17,11 @@ import { hittaVy, turFor, type Vy, type VyId } from './vyer'
 
 interface Pose { fran: Vector3; mot: Vector3; fov: number }
 /** `lyft` = meter som kameran stiger på vägen, så att långa åkningar går över taken. */
-interface Flykt { a: Pose; b: Pose; t: number; sek: number; lyft: number; /** Hur mycket kameran var fri från lyftet över hus och häckar när åkningen började, 0 till 1. */ fri: number; kurva(t: number): number }
+interface Flykt { a: Pose; b: Pose; t: number; sek: number; lyft: number; /** Hur mycket kameran var fri från lyftet över hus och häckar när åkningen började, 0 till 1. */ fri: number; /** Lyftet är uträknat så att vägen är fri: kameran hålls inte undan från husen dessutom. */ fritt: boolean; kurva(t: number): number }
 
 const mjukBadaVagar = (t: number) => t * t * t * (t * (6 * t - 15) + 10)
+/** Hur mycket bilden vrids när man drar, i OrbitControls mått. */
+const VRID = 0.55
 /** Ett tryck som varar kortare och rör sig mindre än så är ett klick, annars är det ett drag. */
 const KLICK = { ms: 400, px: 7 }
 /** Så länge räknas en skärmknapp som nedtryckt, även om man bara nuddar den. Millisekunder. */
@@ -33,19 +37,23 @@ const TANGENT: Record<string, Knapp> = {
   ShiftLeft: 'spring', ShiftRight: 'spring', NumpadAdd: 'in', NumpadSubtract: 'ut'
 }
 
+/** Så högt får blicken gå när besökaren styr själv: lutningen uppåt i radianer, och höjden på punkten man ser på. På nyår finns det mycket att se där uppe. */
+const UPPAT = { annars: 0.2, nyar: 0.95 }, MOTHOJD = { annars: 7, nyar: 40 }
+
 /** Åkturens början, med rätt bildvinkel för skärmens form. */
-function pose(v: Vy, form: number): Pose {
+function pose(v: Vy, form: number, nyar: boolean): Pose {
   // Bredare än 16:9: samma lodräta vinkel. Smalare: behåll bredden så gott det går.
   const hog = form < 0.85, fov = hog ? v.hog : v.fov, mall = hog ? 0.52 : 16 / 9, p: Pose = { fran: new Vector3(), mot: new Vector3(), fov: form >= mall ? fov : Math.min(hog ? 78 : 70, MathUtils.radToDeg(2 * Math.atan((Math.tan(MathUtils.degToRad(fov / 2)) * mall) / form))) }
   tur(turFor(v.id)).till(0, p.fran, p.mot)
+  if (nyar) lyftBlick(p.fran, p.mot, LYFT[turFor(v.id)])
   return p
 }
 
 /** Kamerans mål: ett hus på gatan, annars en av vyerna. */
-const plats = (vy: VyId | null, hus: number | null, lage: Lage, form: number): Pose => (hus && husvy(hus, form)) || pose(hittaVy(vy, lage), form)
+const plats = (vy: VyId | null, hus: number | null, lage: Lage, form: number, nyar: boolean): Pose => (hus && husvy(hus, form)) || pose(hittaVy(vy, lage), form, nyar)
 
-export function stallVy(k: PerspectiveCamera, id: VyId | null, hus: number | null, form: number) {
-  const p = plats(id, hus, 'jul', form)
+export function stallVy(k: PerspectiveCamera, id: VyId | null, hus: number | null, form: number, nyar = false) {
+  const p = plats(id, hus, 'jul', form, nyar)
   k.position.copy(p.fran)
   k.fov = p.fov
   k.lookAt(p.mot)
@@ -66,6 +74,13 @@ export class Titta implements Upplevelse {
   /** Ett klipp till nästa händelse är på väg, för den som bett om lugn. Annars flyger kameran dit. */
   #klipper = false
   #klippaus = 0
+  /** Tolvslaget: kameran har redan flugit dit, eller besökaren har valt något annat. */
+  #firat = false
+  /** Efter tolvslaget är kameran på väg tillbaka till åkturen. */
+  #hemat = false
+  /** Hur mycket av nyårets lyft av blicken i åkturerna som är gjort, 0 till 1. */
+  #upp = 0
+  #hogst = MOTHOJD.annars
   /** Den som ska följas men inte syns än: tomten är på väg. */
   #vantar: Foljbar['id'] | null = null
   #gang = new Gang()
@@ -103,15 +118,17 @@ export class Titta implements Upplevelse {
     this.#v = v
     const k = (this.#k = v.kamera), duk = v.duk, s = (this.#styr = new OrbitControls(k, duk))
     s.enableDamping = true
-    s.rotateSpeed = 0.55
+    s.rotateSpeed = VRID
     s.zoomSpeed = 0.8
     s.panSpeed = 0.8
     s.minDistance = 1.6
     s.maxDistance = 260
     s.minPolarAngle = 0.25
-    s.maxPolarAngle = Math.PI / 2 + 0.2
+    s.maxPolarAngle = Math.PI / 2 + UPPAT.annars
     this.#form = k.aspect
-    this.#satt(plats(this.#vy, this.#hus, v.lage, k.aspect))
+    this.#upp = v.nyar ? 1 : 0
+    this.#granser(0)
+    this.#satt(this.#plats())
     this.#byt(this.#vyLaget())
     this.val.andrat?.(this.#laget)
     this.#skapaRing()
@@ -131,18 +148,23 @@ export class Titta implements Upplevelse {
   }
 
   gaTill(vy: VyId | null, hus: number | null = null) {
+    // Kameran är redan där det händer, och går vidare därifrån när den första minuten är slut
+    if (vy === 'livet' && !hus && this.#smyg?.tolvslag && !this.#hemat) { this.#vy = vy; return }
+    // Den som väljer något annat medan det räknas ner eller smäller får det
+    if (this.#tolvtid) this.#firat = vy !== 'livet'
     this.#slappFoljd()
     this.#vy = vy
     this.#hus = hus
     this.#byt(this.#vyLaget())
     if (this.#smyg && this.#v.liv) { this.#flykt = null; return } // letar själv upp det som händer
-    this.#flyg(plats(vy, hus, this.#v.lage, this.#k.aspect))
+    this.#flyg(this.#plats())
   }
+  #plats = () => plats(this.#vy, this.#hus, this.#v.lage, this.#k.aspect, this.#v.nyar)
 
   /** Följer någon på gatan. Kameran stannar på samma sida, och besökaren kan vrida och zooma hela tiden. */
   folj(id: Foljbar['id']) {
     const f = this.#hitta(id)
-    if (!f) return
+    if (!f || (id === 'tomte' && this.#v.nyar)) return // på nyår har tomten åkt hem
     this.#rord()
     this.#slappFoljd()
     if (!f.finns()) {
@@ -151,10 +173,11 @@ export class Titta implements Upplevelse {
       this.#vantar = id
       return this.val.foljer?.(id)
     }
-    this.#folj = new Foljare(f, this.#k, this.#styr, this.#gang, this.#v.lage)
+    this.#folj = new Foljare(f, this.#k, this.#styr, this.#gang, this.#v.lage, this.#v.nyar, this.#lugn.matches)
     this.#byt('folj')
     this.val.foljer?.(id)
-    this.#flyg({ ...this.#folj.start(), fov: this.#k.aspect < 0.85 ? 58 : 42 })
+    const p = this.#folj.start()
+    this.#flyg({ ...p, fov: this.#folj.fov })
   }
   #hitta = (id: Foljbar['id']) => this.#v.liv?.foljbara.find((f) => f.id === id) ?? null
   #slappFoljd() {
@@ -162,6 +185,8 @@ export class Titta implements Upplevelse {
     this.#folj = this.#vantar = null
     this.#styr.enablePan = true
     this.#styr.maxDistance = 260
+    this.#styr.minPolarAngle = 0.25
+    this.#styr.rotateSpeed = VRID
     if (nagon) this.val.foljer?.(null)
   }
 
@@ -206,7 +231,7 @@ export class Titta implements Upplevelse {
   }
 
   /** Ställer åkturen u varv in på slingan. För verktygen. */
-  turTill(u: number, vy: VyId = 'hela') { this.#flykt = null; this.#vy = vy; this.#satt(pose(hittaVy(vy, this.#v.lage), this.#k.aspect)); this.#byt('tur'); this.#tur.till(u, this.#k.position, this.#styr.target); this.#k.lookAt(this.#styr.target) }
+  turTill(u: number, vy: VyId = 'hela') { this.#flykt = null; this.#vy = vy; this.#satt(pose(hittaVy(vy, this.#v.lage), this.#k.aspect, false)); this.#byt('tur'); this.#tur.till(u, this.#k.position, this.#styr.target); lyftBlick(this.#k.position, this.#styr.target, LYFT[this.#tur.id] * this.#upp); this.#k.lookAt(this.#styr.target) }
   get laget() { return this.#laget }
 
   uppdatera(dt: number) {
@@ -216,34 +241,39 @@ export class Titta implements Upplevelse {
       // Skärmen har vridits eller ändrat form: ta om utsnittet, om en vy är vald.
       this.#form = k.aspect
       if (this.#laget === 'gar') { if (this.#flykt) this.#flykt.b.fov = this.#gafov(); else { k.fov = this.#gafov(); k.updateProjectionMatrix() } } else if (this.#vy || this.#hus) {
-        const p = plats(this.#vy, this.#hus, this.#v.lage, k.aspect)
+        const p = this.#plats()
         if (this.#flykt) this.#flykt.b = p
         else if (this.#laget === 'tur') { if (!this.#smyg?.vem) { k.fov = p.fov; k.updateProjectionMatrix() } } else this.#satt(p)
       }
     }
     this.#visaRing()
+    this.#granser(dt)
+    this.#kollaTolvslaget()
     if (this.#vantar && this.#hitta(this.#vantar)?.finns()) this.folj(this.#vantar)
     if (this.#folj) {
       // Världen kan ha byggts om, och tomten flyger vidare
       const nu = this.#hitta(this.#folj.vem.id)
-      if (!nu?.finns()) { this.#slappFoljd(); this.#byt('fri') } else this.#folj.vem = nu
+      if (!nu?.finns()) {
+        const upp = this.#folj.vem.id === 'himlen'
+        this.#slappFoljd(); this.#byt('fri')
+        if (upp) this.#planaUt()
+      } else {
+        this.#folj.vem = nu
+        if (this.#folj.flyttad && !this.#klipper) { this.#flyg({ ...this.#folj.start(), fov: k.fov }, true) }
+      }
     }
     // Nissarna gömmer sig inte för en kamera som följer en av dem
-    this.#v.liv?.foljer?.(this.#folj?.vem.id ?? this.#smyg?.vem?.id ?? null)
+    this.#v.liv?.foljer?.(this.#folj?.vem.id ?? (this.#hemat ? null : this.#smyg?.vem?.id) ?? null)
     const f = this.#flykt
     if (f && this.#folj) this.#folj.landning(f.b.fran, f.b.mot, dt)
     if (f) {
       f.t = Math.min(1, f.t + dt / f.sek)
-      const u = f.kurva(f.t), mot = s.target.lerpVectors(f.a.mot, f.b.mot, u)
-      // Vrid runt målet i stället för att gå rakt: vägen blir en båge framför huset.
-      const p = this.#sf.setFromVector3(this.#tmp.subVectors(f.a.fran, f.a.mot)), r0 = p.radius, fi0 = p.phi, te0 = p.theta
-      this.#sf.setFromVector3(this.#tmp.subVectors(f.b.fran, f.b.mot))
-      this.#sf.set(r0 * (p.radius / r0) ** u, MathUtils.lerp(fi0, p.phi, u), te0 + (MathUtils.euclideanModulo(p.theta - te0 + Math.PI, 2 * Math.PI) - Math.PI) * u)
-      k.position.setFromSpherical(this.#sf).add(mot)
-      k.position.y += f.lyft * Math.sin(Math.PI * u) ** 2
+      const u = f.kurva(f.t), mot = s.target
+      this.#bage(f, u, k.position, mot)
       k.fov = MathUtils.lerp(f.a.fov, f.b.fov, u)
       k.updateProjectionMatrix()
       const rak = this.#tmp.copy(k.position)
+      if (f.fritt) { if (f.t === 1) this.#flykt = null; return k.lookAt(mot) }
       this.#hall()
       // Den som går står nära väggar och under tak, där kameran annars lyfts: lyftet tonas in och ut
       this.#ogon = Math.max(f.fri * (1 - MathUtils.smoothstep(u, 0, 0.3)), this.#laget !== 'fri' ? MathUtils.smoothstep(u, 0.7, 1) : 0)
@@ -262,7 +292,7 @@ export class Titta implements Upplevelse {
     if (this.#laget === 'tur') {
       const alla = this.#smyg && this.#v.liv?.foljbara
       if (this.#smyg && alla) this.#smyga(this.#smyg, alla, dt)
-      else if (!this.#lugn.matches) this.#tur.stega(dt, k.position, s.target)
+      else if (!this.#lugn.matches) { this.#tur.stega(dt, k.position, s.target); lyftBlick(k.position, s.target, LYFT[this.#tur.id] * mjukBadaVagar(this.#upp)) }
       k.lookAt(s.target)
       return
     }
@@ -271,7 +301,7 @@ export class Titta implements Upplevelse {
     if (z) s.dollyIn(Math.exp(-z * dt * 1.1)) // under 1 = närmare
     s.dampingFactor = 1 - Math.exp(-dt * 6)
     if (dt > 0) s.update()
-    const flytt = begransaMal(this.#tmp.copy(s.target)).sub(s.target)
+    const flytt = begransaMal(this.#tmp.copy(s.target), this.#hogst).sub(s.target)
     s.target.add(flytt)
     k.position.add(flytt)
     if (!this.#ogon) return this.#hall()
@@ -296,13 +326,14 @@ export class Titta implements Upplevelse {
   #vyLaget = (): Laget => (this.#vy && !this.#hus ? 'tur' : 'fri')
   #byt(l: Laget) {
     this.#smyg = null
+    this.#hemat = false
     if (l === 'tur') {
       const { id } = hittaVy(this.#vy, this.#v.lage)
       this.#tur = tur(turFor(id))
       this.#tur.borja()
       this.#klipper = false
       this.#klippaus = 0
-      if (id === 'livet') this.#smyg = new Smyg(this.#gang)
+      if (id === 'livet') { this.#smyg = new Smyg(this.#gang); this.#smyg.stilla = this.#lugn.matches }
     }
     if (l !== 'gar') this.#gang.stanna()
     this.#styr.enabled = l !== 'gar'
@@ -313,7 +344,8 @@ export class Titta implements Upplevelse {
   /** Smala skärmar behöver en högre bild för att man ska se något i sidled. */
   #gafov = () => (this.#k.aspect < 1 ? 74 : GAFOV)
 
-  #flyg(b: Pose) {
+  /** `fritt` = räkna ut lyftet efter husen som står i vägen, för korta flyttar tätt intill dem. */
+  #flyg(b: Pose, fritt = false) {
     if (this.#lugn.matches) {
       this.#flykt = null
       this.#mal()
@@ -321,6 +353,7 @@ export class Titta implements Upplevelse {
       void this.#v.overtona(() => { if (nr === this.#byte) this.#satt(b) }, 0.4)
       return
     }
+    if (this.#laget === 'tur') this.#upp = this.#v.nyar ? 1 : 0 // platsen den ska till är redan räknad med hela lyftet
     const a = this.#kopia({ fran: this.#k.position, mot: this.#mal(), fov: this.#k.fov })
     // Redan på plats i ögonhöjd: rikta bara om blicken, så att man kan börja gå direkt
     const nara = this.#laget === 'gar' && a.fran.distanceTo(b.fran) < 1.5
@@ -329,8 +362,31 @@ export class Titta implements Upplevelse {
     if (vag < 0.05) return this.#satt(b)
     // Högt redan? Då behövs mindre lyft.
     const lyft = Math.max(0, Math.min(34, (vag - 32) * 0.3) - 0.5 * Math.max(a.fran.y, b.fran.y))
-    this.#flykt = { a, b, t: 0, sek: nara ? 0.4 : MathUtils.clamp(1.6 + vag * 0.115, 1.8, this.#laget === 'gar' ? 4.2 : 6.5), lyft, fri: this.#ogon, kurva: mjukBadaVagar }
+    this.#flykt = { a, b, t: 0, sek: nara ? 0.4 : MathUtils.clamp(1.6 + vag * 0.115, 1.8, this.#laget === 'gar' ? 4.2 : 6.5), lyft, fri: this.#ogon, fritt, kurva: mjukBadaVagar }
+    if (fritt) this.#lyftOver(this.#flykt)
     this.#stanna() // annars läggs farten från draget före åkningen på när den landat
+  }
+  /** Var kameran är när den kommit u på vägen: runt målet i stället för rakt, så att det blir en båge framför huset. `mot` blir punkten den ser på. */
+  #bage({ a, b, lyft, fritt }: Flykt, u: number, ut: Vector3, mot: Vector3) {
+    mot.lerpVectors(a.mot, b.mot, u)
+    const p = this.#sf.setFromVector3(this.#tmp.subVectors(a.fran, a.mot)), r0 = p.radius, fi0 = p.phi, te0 = p.theta
+    p.setFromVector3(this.#tmp.subVectors(b.fran, b.mot))
+    p.set(r0 * (p.radius / r0) ** u, MathUtils.lerp(fi0, p.phi, u), te0 + (MathUtils.euclideanModulo(p.theta - te0 + Math.PI, 2 * Math.PI) - Math.PI) * u)
+    ut.setFromSpherical(p)
+    // Tätt intill ett hus går kameran rakt i stället, och vrider blicken medan den far: bågen kan gå in i väggen
+    if (fritt) { mot.lerpVectors(a.fran, b.fran, u).sub(ut); ut.add(mot) } else ut.add(mot)
+    ut.y += lyft * Math.sin(Math.PI * u) ** 2
+  }
+  /** Det minsta lyftet som tar kameran över husen på vägen. */
+  #lyftOver(f: Flykt) {
+    const p = new Vector3(), m = new Vector3(), N = 24
+    let minst = Infinity, bast = 0
+    for (f.lyft = 0; f.lyft < Math.min(minst, 10); f.lyft += 0.5) {
+      let inne = 0
+      for (let i = 1; i < N; i++) { this.#bage(f, i / N, p, m); if (underTak(p, 0.1)) inne++ }
+      if (f.lyft + inne * 3 < minst) { minst = f.lyft + inne * 3; bast = f.lyft }
+    }
+    f.lyft = bast
   }
   /** Punkten kameran ser på. Den som går har ingen, så då tas en rakt fram. */
   #mal() {
@@ -368,8 +424,13 @@ export class Titta implements Upplevelse {
     const k = this.#k, mot = this.#styr.target
     this.#klippaus -= dt
     if (this.#klipper || (g.vem && !g.stega(dt, alla, k, mot)) || this.#klippaus > 0) return
+    if (g.tolvslag && this.#vy !== 'livet') return this.#tillbaka(g)
     if (!g.nasta(alla, k)) { this.#klippaus = 2; return }
-    if (!this.#lugn.matches) return
+    if (this.#lugn.matches) this.#klipp(g, alla)
+  }
+  /** Den som bett om lugn får ett klipp i stället för en åkning. */
+  #klipp(g: Smyg, alla: readonly Foljbar[]) {
+    const k = this.#k, mot = this.#styr.target
     this.#klipper = true
     void this.#v.overtona(() => {
       this.#klipper = false
@@ -378,6 +439,50 @@ export class Titta implements Upplevelse {
       g.stega(0, alla, k, mot)
       k.lookAt(mot)
     }, 0.7).catch(() => { this.#klipper = false })
+  }
+
+  // Nyår -------------------------------------------------------------------------------------------
+
+  /** Räknar det ner, eller är det den första minuten på det nya året? */
+  get #tolvtid() { const { skede, kvar } = tabla; return !!this.#v.nyar && kvar !== null && (skede === 'nedrakning' || skede === 'tolvslag') && kvar > -MINUT }
+  /** När det räknas ner flyger en kamera som rör sig själv till den bästa platsen för tolvslaget. Den som styr själv, går på gatan eller följer någon får vara i fred. */
+  #kollaTolvslaget() {
+    if (!this.#tolvtid) { this.#firat = false; return }
+    const alla = this.#v.liv?.foljbara
+    if (this.#firat || this.#laget !== 'tur' || this.#klipper || !alla) return
+    this.#firat = true
+    const g = this.#smyg ?? new Smyg(this.#gang)
+    g.stilla = this.#lugn.matches
+    if (!g.tolvslaget(alla, this.#k)) return
+    this.#flykt = null
+    this.#klippaus = 0
+    this.#smyg = g
+    this.#hemat = false
+    if (this.#lugn.matches) this.#klipp(g, alla)
+  }
+  /** Nyår är slut för den som stod och tittade upp: blicken går ner till gatan igen. */
+  #planaUt() {
+    const k = this.#k, fran = begransaKamera(k.position.clone(), true), d = k.getWorldDirection(new Vector3()).setY(0).normalize()
+    this.#flyg({ fran, mot: d.multiplyScalar(26).add(fran).setY(hojd(d.x, d.z) + 2), fov: k.aspect < 1 ? 60 : 45 })
+  }
+  /** Efter den första minuten går åkturen vidare där den var. */
+  #tillbaka(g: Smyg) {
+    if (this.#hemat) { this.#smyg = null; this.#hemat = false; return }
+    const p = this.#plats()
+    this.#tur.nu(p.fran, p.mot)
+    lyftBlick(p.fran, p.mot, LYFT[this.#tur.id] * mjukBadaVagar(this.#upp))
+    if (this.#lugn.matches) { this.#smyg = null; return this.#flyg(p) }
+    this.#hemat = true
+    g.akTill(p.fran, p.mot, p.fov, this.#k)
+  }
+  /** På nyår får besökaren vrida blicken mot himlen, och åkturerna ser lite högre. Byts läget ändras det mjukt. */
+  #granser(dt: number) {
+    const { nyar } = this.#v, s = this.#styr, mot = (nu: number, mal: number, takt: number) => (dt ? nu + MathUtils.clamp(mal - nu, -dt * takt, dt * takt) : mal)
+    // En åktur som står still för den som bett om lugn flyttas med ett klipp, i samma stund som läget byts
+    if (this.#lugn.matches && this.#laget === 'tur' && !this.#smyg && !this.#flykt && this.#upp !== (nyar ? 1 : 0)) { this.#upp = nyar ? 1 : 0; this.#satt(this.#plats()) }
+    this.#upp = mot(this.#upp, nyar ? 1 : 0, 0.3)
+    this.#hogst = nyar ? MOTHOJD.nyar : mot(this.#hogst, MOTHOJD.annars, 8)
+    if (this.#folj?.vem.id !== 'himlen') s.maxPolarAngle = nyar ? Math.PI / 2 + UPPAT.nyar : mot(s.maxPolarAngle, Math.PI / 2 + UPPAT.annars, 0.4)
   }
 
   /** Ett drag eller ett hack på hjulet: åkningen stannar. På väg till någon att följa: hoppa dit i stället för att tappa den. */

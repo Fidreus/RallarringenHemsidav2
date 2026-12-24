@@ -112,11 +112,12 @@ export function friHojd(x: number, z: number) {
   return over
 }
 
-export function begransaMal(p: Vector3) {
+/** `hogst` = så många meter över marken punkten får ligga. */
+export function begransaMal(p: Vector3, hogst = MOT_Y[1]) {
   p.x = klam(p.x, gatan.x0 - UT, gatan.x1 + UT)
   p.z = klam(p.z, gatan.z0 - UT, gatan.z1 + UT)
   const y = hojd(p.x, p.z)
-  p.y = klam(p.y, y + MOT_Y[0], y + MOT_Y[1])
+  p.y = klam(p.y, y + MOT_Y[0], y + hogst)
   return p
 }
 

@@ -1,0 +1,281 @@
+// Nyårsdelen av gaprov.mjs: kameran mot himlen, vid tolvslaget, hos grannarna, framför katterna i fönstren och bakom nissarna som busar.
+// Figurerna är låtsade, men tablån, himlen och hela styrningen är de riktiga. Klockan är provets egen.
+const G = Math.PI / 180, varv = (v) => Math.atan2(Math.sin(v), Math.cos(v)), cet = (s) => Date.parse(`${s}+01:00`)
+
+export default async function nyarsprov({ server, ny, ok, g, husytor, inne, karta, Vector3, hojd, ingen, B, H }) {
+  const visa = process.env.VISA ? console.log : () => {}, las = (f) => server.ssrLoadModule(f)
+  const { tabla } = await las('/src/varld/nyar/tabla.ts'), { klocka } = await las('/src/varld/nyar/klocka.ts'), { skapaHimlen, utkik } = await las('/src/varld/nyar/himlen.ts'), { FEST, AVFYRNING } = await las('/src/varld/nyar/platser.ts')
+  const { UTSIKTER } = await las('/src/app/titta/himmel.ts'), { underTak, iKrona } = await las('/src/app/titta/hinder.ts'), { fonsterplatser, skapaFalt } = await las('/src/varld/liv/vagar.ts'), { MathUtils } = await las('three/webgpu')
+  // Samma slump varje gång, så att ett fel går att se om. FRO=7 ger en annan kväll
+  let fro = (Number(process.env.FRO ?? 1) * 2654435761) >>> 0
+  Math.random = () => { fro = (fro + 0x6d2b79f5) >>> 0; let t = Math.imul(fro ^ (fro >>> 15), 1 | fro); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32 }
+  const dt = 1 / 30, rikt = new Vector3(), m = new Vector3()
+  let nu = 0
+  const stall = (tid) => { nu = cet(tid); klocka.skift = nu - Date.now() }
+
+  /** En liten värld: himlen, grannarna, en nisse, en katt i ett fönster och en på gatan. */
+  function varld(q, o = {}) {
+    const himlen = skapaHimlen(() => q.t.prov.nyar)
+    const f = (id, x, z, over, hojden, intresse, mer = {}) => ({ id, namn: id, hojd: hojden, plats: { x, y: hojd(x, z) + over, z, yaw: 0 }, finns: () => true, gor: () => id, intresse: () => intresse, ...mer })
+    const liv = {
+      himlen, firare: f('firare', FEST.x, FEST.z, 1, 1.8, 0.8), nisse: f('nisse', -20, -14, 0.38, 0.75, 0.5, { bus: false, upptagen() { return this.bus }, vidFonster: () => null }), sigge: f('sigge', -30, 27, 0.2, 0.42, 0.4),
+      foljd: null, foljer(id) { liv.foljd = id }, tomte: { kom() { liv.ropad = true } }
+    }
+    liv.foljbara = [liv.sigge, liv.nisse, ...(o.utan ? [] : [liv.firare]), himlen]
+    q.t.prov.liv = liv
+    return liv
+  }
+  /** Ett steg som världen gör det: tablån, livet, kameran. */
+  const steg = (q, liv, d = dt) => { nu += d * 1000; klocka.skift = nu - Date.now(); tabla.stega(d); liv.himlen.uppdatera(d); q.t.uppdatera(d); q.kam.updateMatrixWorld() }
+  const kor = (q, liv, sek, se = () => {}) => { for (let i = 0; i < Math.round(sek / dt); i++) { steg(q, liv); se(i * dt) } }
+  /** Var i bilden en punkt hamnar: -1 till 1 åt varje håll, null bakom kameran. */
+  const bild = (q, x, y, z) => { q.kam.updateMatrixWorld(); q.kam.updateProjectionMatrix(); q.kam.getWorldDirection(rikt); if (m.set(x, y, z).sub(q.kam.position).dot(rikt) <= 0) return null; m.set(x, y, z).project(q.kam); return [m.x, m.y] }
+  const iBild = (q, x, y, z, kant = 1) => { const p = bild(q, x, y, z); return !!p && Math.abs(p[0]) < kant && Math.abs(p[1]) < kant }
+  const lutning = (q) => Math.asin(q.kam.getWorldDirection(rikt).y) / G
+  /** Horisontens plats i bilden, 0 = underkanten, 1 = överkanten. */
+  const horisont = (q) => 0.5 - Math.tan(lutning(q) * G) / Math.tan((q.kam.fov * G) / 2) / 2
+  const inomhus = (p) => p.y - hojd(p.x, p.z) < 2.4 && husytor.some((h) => inne(h, p.x, p.z))
+  /** Mäter hur mjukt kameran rör sig: största farten, hur mycket den ändras från en bild till nästa, och hur fort blicken vrids. */
+  const matare = (q) => {
+    const p = q.kam.position.clone(), d = q.kam.getWorldDirection(new Vector3()), e = new Vector3(), r = { fart: 0, ryck: 0, vrid: 0, vridryck: 0 }
+    let f0 = null, v0 = null
+    return Object.assign(r, { mat() { const f = p.distanceTo(q.kam.position) / dt, v = q.kam.getWorldDirection(e).angleTo(d) / dt / G; if (f0 !== null) { r.ryck = Math.max(r.ryck, Math.abs(f - f0)); r.vridryck = Math.max(r.vridryck, Math.abs(v - v0)) } r.fart = Math.max(r.fart, f); r.vrid = Math.max(r.vrid, v); r.nu = f; (r.spar ??= []).push([q.kam.position.x, q.kam.position.y, q.kam.position.z].map((a) => a.toFixed(1)).join()); f0 = f; v0 = v; p.copy(q.kam.position); d.copy(e) } })
+  }
+
+  // Himlen som något att titta på ------------------------------------------------------------------------------------------
+  {
+    stall('2026-12-31T21:00:00')
+    const h = skapaHimlen(() => true), p0 = { ...h.plats }
+    let fort = 0, ryck = 0, minst = 1, mest = 0, f0 = [0, 0, 0], traff = 0, small = 0, nr = 0
+    for (let i = 0; i < 30 * 600; i++) {
+      nu += dt * 1000; klocka.skift = nu - Date.now(); tabla.stega(dt); h.uppdatera(dt)
+      const f = ['x', 'y', 'z'].map((a) => (h.plats[a] - p0[a]) / dt); Object.assign(p0, h.plats)
+      fort = Math.max(fort, Math.hypot(...f)); ryck = Math.max(ryck, Math.hypot(...f.map((v, j) => v - f0[j]))); f0 = f
+      const s = h.intresse(); minst = Math.min(minst, s); mest = Math.max(mest, s)
+      const q = tabla.smallar.at(-1)
+      if (q && q.nr !== nr) { nr = q.nr; small++; if (Math.hypot(q.x - h.plats.x, q.z - h.plats.z) < 70) traff++ }
+    }
+    visa(`himlen: högst ${fort.toFixed(0)} m/s, ryck ${ryck.toFixed(1)}, intresse ${minst.toFixed(2)} till ${mest.toFixed(2)}, nära ${traff} av ${small} smällar`)
+    ok(fort < 62 && ryck < 6, `punkten i himlen far ${fort.toFixed(0)} m/s och rycker ${ryck.toFixed(1)}`)
+    ok(minst < 0.42 && mest > 0.6 && mest <= 1, `intresset för himlen går från ${minst.toFixed(2)} till ${mest.toFixed(2)}`)
+    ok(traff > small * 0.6, `punkten är nära bara ${traff} av ${small} smällar`)
+    stall('2026-12-31T23:59:58'); for (let i = 0; i < 240; i++) { nu += dt * 1000; klocka.skift = nu - Date.now(); tabla.stega(dt); h.uppdatera(dt) }
+    ok(h.intresse() === 1, `intresset vid tolvslaget är ${h.intresse()}`)
+    // Den som tittar upp behöver inte vänta länge på nästa raket, och den går upp där man tittar
+    stall('2026-12-30T17:00:00'); for (const q of tabla.igang) q.nr = 0
+    let tomt = 0, langst = 0
+    for (let i = 0; i < 30 * 240; i++) {
+      Object.assign(utkik, { kvar: 0.5, x: -14, z: 5, yaw: 222 * G, halv: 0.37 })
+      nu += dt * 1000; klocka.skift = nu - Date.now(); tabla.stega(dt); h.uppdatera(dt)
+      const syns = tabla.igang.some((q) => q.nr && Math.abs(varv(Math.atan2(q.mx + 14, q.mz - 5) - 222 * G)) < 24 * G)
+      tomt = syns ? 0 : tomt + dt; langst = Math.max(langst, tomt)
+    }
+    visa(`tomt framför den som tittar i högst ${langst.toFixed(1)} s`)
+    ok(langst < 8, `den som tittar mot himlen får vänta ${langst.toFixed(1)} s på en raket`)
+    utkik.kvar = 0
+  }
+  for (const { fran: [x, over, z], yaw } of UTSIKTER) {
+    const p = new Vector3(x, hojd(x, z) + over, z)
+    ok(over >= 3 && over <= 10 && !underTak(p, 1) && !iKrona(p.x, p.y, p.z) && !inomhus(p), `utsikten vid ${x},${z} är inne i något`)
+    // Inget tak rakt fram som är högre än kameran, och ingen trädkrona inom tio meter
+    for (const v of [-18, -9, 0, 9, 18]) for (let l = 1; l < 11; l++) { const q = new Vector3(x + Math.sin((yaw + v) * G) * l, p.y + l * 0.1, z + Math.cos((yaw + v) * G) * l); ok(!underTak(q, 0) && !iKrona(q.x, q.y, q.z), `utsikten vid ${x},${z} har något ${l} m framför sig`) }
+  }
+
+  // Livet på gatan under en kväll ---------------------------------------------------------------------------------------------
+  for (const form of [B / H, 0.5]) {
+    stall('2026-12-31T21:30:00')
+    const q = await ny('livet'), liv = varld(q), tid = {}, sm = {}
+    q.kam.aspect = form; q.kam.updateProjectionMatrix()
+    let forra = null, sedan = 0, byten = 0, smallar = 0, sedda = 0, nr = tabla.smallar.at(-1)?.nr ?? 0, fel = 0, tomt = 0
+    const stopp = [] // ett tal för varje gång himlen visas: antal smällar i bild, och längsta tiden utan någon
+    const mt = matare(q)
+    kor(q, liv, 420, () => {
+      mt.mat()
+      if (liv.foljd !== forra) { forra = liv.foljd; sedan = 0; byten++ } else sedan += dt
+      tid[forra] = (tid[forra] ?? 0) + dt
+      const p = q.kam.position, over = p.y - hojd(p.x, p.z)
+      if (inomhus(p)) fel++
+      if (forra === 'himlen' && sedan === 0) { stopp.push({ sedda: 0, tomt: 0, sek: 0 }); tomt = 0 }
+      if (forra === 'himlen') {
+        const a = stopp.at(-1)
+        a.sek += dt
+        const lyser = tabla.igang.some((b) => { const s = tabla.tid - b.start - b.stig; return b.nr && s > 0 && s < b.langd && iBild(q, b.mx, b.my, b.mz) })
+        tomt = lyser ? 0 : tomt + dt; a.tomt = Math.max(a.tomt, tomt)
+      }
+      if (sedan < 4.2) return
+      const s = (sm[forra] ??= { over: [99, 0], bort: [99, 0], hor: [9, -9], vrid: 0, fov: 0 }), f = liv.foljbara.find((a) => a.id === forra), lag = (a, v) => { a[0] = Math.min(a[0], v); a[1] = Math.max(a[1], v) }
+      lag(s.over, over); lag(s.hor, horisont(q)); if (f) lag(s.bort, Math.hypot(f.plats.x - p.x, f.plats.z - p.z))
+      if (forra === 'himlen') { const k = tabla.smallar.at(-1); if (k && k.nr !== nr) { nr = k.nr; smallar++; if (iBild(q, k.x, k.y, k.z)) { sedda++; stopp.at(-1).sedda++ } } }
+    })
+    const skriv = Object.entries(sm).map(([id, s]) => `${id} ${tid[id].toFixed(0)} s, ${s.over.map((v) => v.toFixed(1)).join('-')} m över, horisonten ${s.hor.map((v) => v.toFixed(2)).join('-')}${id === 'himlen' ? '' : `, ${s.bort.map((v) => v.toFixed(1)).join('-')} m bort`}`).join('\n  ')
+    visa(`livet på nyår, form ${form.toFixed(2)}: ${byten} byten på sju minuter, ryck ${mt.ryck.toFixed(1)} m/s och ${mt.vridryck.toFixed(1)}°/s på en bild, ${sedda} av ${smallar} smällar i bild, vid varje stopp ${stopp.map((a) => `${a.sedda} (tomt ${a.tomt.toFixed(0)} av ${a.sek.toFixed(0)} s)`).join(', ')}\n  ${skriv}`)
+    ok(!fel, `kameran är inne i ett hus i ${fel} bilder under livet på nyår`)
+    ok(tid.himlen > 60 && tid.himlen < 230 && tid.firare > 30 && tid.sigge > 15 && tid.nisse > 15, `livet på nyår fördelas ${JSON.stringify(tid)}`)
+    ok(sm.himlen.over[0] > 3 && sm.himlen.over[1] < 11, `himlen visas från ${sm.himlen.over} m`)
+    ok(sm.himlen.hor[0] > 0.12 && sm.himlen.hor[1] < 0.34, `horisonten ligger på ${sm.himlen.hor} när himlen visas`)
+    ok(sm.firare.bort[0] > 5.5 && sm.firare.bort[1] < 11, `grannarna visas från ${sm.firare.bort} m`)
+    // Det som smäller bakom ryggen får vara, men i bilden ska det hända något varje gång, och aldrig vara tomt länge
+    for (const a of stopp) if (a.sek > 15) ok(a.sedda > 1 && a.tomt < 8.5, `himlen visas i ${a.sek.toFixed(0)} s med ${a.sedda} smällar i bild, tom i ${a.tomt.toFixed(0)} s`)
+    ok(mt.ryck < 9 && mt.vridryck < 40, `livet på nyår rycker ${mt.ryck.toFixed(1)} m/s och ${mt.vridryck.toFixed(0)}°/s på en bild`)
+    q.t.stoppa()
+  }
+
+  // Tolvslaget ------------------------------------------------------------------------------------------------------------------
+  const TOLV = '2026-12-31T23:59:40'
+  for (const vy of ['hela', 'livet', 'langs', 'taken', 'granen']) for (const form of vy === 'hela' ? [B / H, 0.5] : [B / H]) {
+    stall('2026-12-31T23:59:10')
+    const q = await ny(vy), liv = varld(q), mt = matare(q)
+    q.kam.aspect = form
+    kor(q, liv, 40, () => mt.mat()) // 23.59.50: nedräkningen börjar
+    kor(q, liv, 6.5, () => mt.mat())
+    const nara = q.kam.position.distanceTo(new Vector3(FEST.x, 1, FEST.z)), folk = iBild(q, FEST.x, 1, FEST.z, 0.95)
+    ok(liv.foljd === 'himlen' && nara < 20 && folk, `${vy}: tre sekunder före tolvslaget är kameran ${nara.toFixed(0)} m från grannarna, i bild: ${folk}`)
+    let smallar = 0, sedda = 0, nr = tabla.smallar.at(-1)?.nr ?? 0, grannar = 0, prov = 0, hem = q.kam.position.clone(), langst = 0
+    kor(q, liv, 61, (t) => {
+      mt.mat()
+      for (const k of tabla.smallar) if (k.nr > nr && k.fran === 'tolvslag' && Math.hypot(k.x - AVFYRNING.x, k.z - AVFYRNING.z) < 60) { nr = k.nr; smallar++; if (iBild(q, k.x, k.y, k.z, 1.1)) sedda++ }
+      prov++; if (iBild(q, FEST.x, 1, FEST.z)) grannar++
+      if (t > 18 && t < 60) { if (hem.t !== 1) { hem.copy(q.kam.position); hem.t = 1 } langst = Math.max(langst, hem.distanceTo(q.kam.position)) }
+    })
+    visa(`tolvslaget från ${vy} (${form.toFixed(2)}): ${sedda} av ${smallar} stora smällar i bild, grannarna i bild ${((grannar / prov) * 100).toFixed(0)} %, ryck ${mt.ryck.toFixed(1)} m/s och ${mt.vridryck.toFixed(1)}°/s, glider ${langst.toFixed(1)} m`)
+    ok(sedda > smallar * 0.75, `${vy}, form ${form.toFixed(2)}: bara ${sedda} av ${smallar} av de stora smällarna är i bild`)
+    ok(grannar === prov, `${vy}: grannarna är i bild ${grannar} av ${prov} gånger under första minuten`)
+    ok(langst < 2, `${vy}: kameran far ${langst.toFixed(1)} m när den skulle stanna`)
+    ok(mt.ryck < 9 && mt.vridryck < 40, `${vy}: kameran rycker ${mt.ryck.toFixed(1)} m/s och ${mt.vridryck.toFixed(0)}°/s vid tolvslaget`)
+    // Efter den första minuten går åkturen vidare, eller så letar kameran upp något annat
+    const sett = new Set()
+    kor(q, liv, 90, () => { mt.mat(); sett.add(liv.foljd) })
+    if (vy === 'livet') { visa(`  sedan: ${[...sett].join(', ')}`); ok(sett.has('firare') && sett.has('himlen') && sett.size > 2, `efter tolvslaget visar livet på gatan bara ${[...sett]}`) }
+    else ok(liv.foljd === null && q.kam.position.distanceTo(hem) > 10 && mt.ryck < 9 && q.lag.at(-1) === 'tur', `${vy}: åkturen går inte vidare efter tolvslaget (${liv.foljd}, ${q.kam.position.distanceTo(hem).toFixed(0)} m, ryck ${mt.ryck.toFixed(1)})`)
+    q.t.stoppa()
+  }
+  // Den som styr själv, går, följer någon eller tittar på ett hus får vara i fred
+  for (const [namn, gor] of [['fri', (q) => { q.pek('pointerdown', 800, 400); q.pek('pointermove', 840, 400, 16); q.pek('pointerup', 840, 400, 500) }], ['gar', (q) => q.t.gaPaGatan({ x: -30, z: 27, yaw: 3 })], ['folj', (q) => q.t.folj('sigge')], ['fri', (q) => q.t.gaTill(null, 40)]]) {
+    stall(TOLV)
+    const q = await ny('hela'), liv = varld(q)
+    kor(q, liv, 0.5); gor(q); kor(q, liv, 20)
+    ok(q.lag.at(-1) === namn && (namn === 'folj' ? liv.foljd === 'sigge' : liv.foljd === null), `tolvslaget tar kameran från den som är i läget ${namn} (${q.lag.at(-1)}, ${liv.foljd})`)
+    q.t.stoppa()
+  }
+  {
+    // Tar man över mitt i, får man behålla kameran. Den hoppar inte, och man kan titta upp. "Livet på gatan" tar en tillbaka
+    stall(TOLV)
+    const q = await ny('livet'), liv = varld(q)
+    kor(q, liv, 34)
+    const a = q.kam.position.clone(), l0 = lutning(q); q.pek('pointerdown', 800, 400); kor(q, liv, 0.2)
+    ok(q.lag.at(-1) === 'fri' && a.distanceTo(q.kam.position) < 0.3 && Math.abs(lutning(q) - l0) < 1, `kameran hoppar ${a.distanceTo(q.kam.position).toFixed(1)} m och ${(lutning(q) - l0).toFixed(0)}° när man tar över vid tolvslaget`)
+    const mt = matare(q); mt.mat(); kor(q, liv, 3, () => mt.mat()); ok(mt.fart < 1 && mt.vrid < 3, `kameran far ${mt.fart.toFixed(1)} m/s och vrids ${mt.vrid.toFixed(0)}°/s när man just tagit över`)
+    for (let i = 1; i < 30; i++) { q.pek('pointermove', 800, 400 - i * 9, i * 16); steg(q, liv, 1 / 60) } q.pek('pointerup', 800, 140, 600); kor(q, liv, 1)
+    ok(q.lag.at(-1) === 'fri' && lutning(q) > 30, `det går bara att titta ${lutning(q).toFixed(0)}° upp`)
+    q.t.gaTill('livet'); kor(q, liv, 5); ok(liv.foljd === 'himlen' && iBild(q, FEST.x, 1, FEST.z), `livet på gatan går inte tillbaka till tolvslaget (${liv.foljd})`)
+    q.t.gaTill('langs'); kor(q, liv, 4); ok(liv.foljd === null, 'den som väljer Längs gatan under tolvslaget får det inte')
+    q.t.stoppa()
+  }
+  {
+    // Reprisen: knappen räknar ner och kameran flyger dit. Avbryts den går åkturen vidare
+    stall('2026-12-30T18:00:00')
+    const q = await ny('hela'), liv = varld(q)
+    kor(q, liv, 1); tabla.repris(); kor(q, liv, 9); ok(liv.foljd === 'himlen', 'reprisen flyttar inte kameran')
+    tabla.stoppaRepris(); kor(q, liv, 6); ok(liv.foljd === null && q.over() > 25, `kameran står kvar när reprisen avbryts (${q.over().toFixed(0)} m)`)
+    q.t.stoppa()
+  }
+
+  // Den som följer fyrverkerierna ------------------------------------------------------------------------------------------------
+  {
+    stall('2026-12-31T22:00:00')
+    const q = await ny('hela'), liv = varld(q), mt = matare(q)
+    kor(q, liv, 1); q.t.folj('himlen'); kor(q, liv, 8)
+    ok(q.lag.at(-1) === 'folj' && horisont(q) > 0.12 && horisont(q) < 0.34 && q.over() > 3 && q.over() < 11, `himlen följs från ${q.over().toFixed(1)} m, horisonten ligger på ${horisont(q).toFixed(2)}`)
+    mt.mat(); mt.fart = mt.vrid = 0; kor(q, liv, 40, () => mt.mat())
+    ok(mt.fart < 0.6 && mt.vrid < 13, `kameran mot himlen rör sig ${mt.fart.toFixed(1)} m/s och vrids ${mt.vrid.toFixed(0)}°/s av sig själv`)
+    const a = q.kam.position.clone(), yaw = () => Math.atan2(q.kam.getWorldDirection(rikt).x, rikt.z), y0 = yaw(), p0 = bild(q, -29, 60, -21)
+    q.pek('pointerdown', 400, 400); for (let i = 1; i < 25; i++) { q.pek('pointermove', 400 + i * 20, 400 + i * 6, i * 16); steg(q, liv, 1 / 60) } q.pek('pointerup', 880, 544, 500); kor(q, liv, 1)
+    const vred = varv(yaw() - y0) / G, upp = lutning(q)
+    ok(vred > 15 && a.distanceTo(q.kam.position) < 0.4, `ett drag åt höger vrider blicken ${vred.toFixed(0)}° åt vänster och flyttar kameran ${a.distanceTo(q.kam.position).toFixed(1)} m`)
+    ok(upp > 24, `ett drag neråt lyfter blicken till ${upp.toFixed(0)}°`)
+    const y1 = yaw(); kor(q, liv, 8); ok(Math.abs(varv(yaw() - y1)) < 45 * G && Math.abs(lutning(q) - upp) < 8, 'blicken stannar inte där besökaren vred den')
+    const f0 = q.kam.fov; for (let i = 0; i < 6; i++) { q.hjul(-120); steg(q, liv, 1 / 60) } kor(q, liv, 0.5); ok(q.kam.fov < f0 * 0.85, `hjulet zoomar från ${f0.toFixed(0)} till ${q.kam.fov.toFixed(0)}`)
+    // Byter man till jul finns himlen inte längre: kameran stannar, och blicken går mjukt ner till det vanliga
+    q.t.prov.nyar = false; const m2 = matare(q); m2.mat(); kor(q, liv, 4, () => m2.mat())
+    ok(q.lag.at(-1) === 'fri' && m2.vridryck < 30 && lutning(q) < 13, `från nyår till jul rycker blicken ${m2.vridryck.toFixed(0)}°/s och ligger sedan på ${lutning(q).toFixed(0)}°`)
+    q.t.stoppa()
+  }
+
+  // Katterna i fönstren -----------------------------------------------------------------------------------------------------------
+  {
+    const rutor = fonsterplatser(skapaFalt('jul')).filter((f) => (f.nr === 12 || f.nr === 66) && f.kant > 0.4), tal = { folj: 0, smyg: 0, langst: 0, trangt: [] }
+    for (const w of rutor) {
+      const s = Math.sin(w.yaw), c = Math.cos(w.yaw), ut = varv(w.yaw + Math.PI), x = w.x + s * 0.85, z = w.z + c * 0.85, x0 = w.x - s * 2.5, z0 = w.z - c * 2.5, y = hojd(w.x, w.z) + w.kant + 0.2
+      const rad = `katten i fönstret på ${w.nr} vid ${w.x.toFixed(1)},${w.z.toFixed(1)}`, syns = (q) => { const p = q.kam.position, fel = Math.abs(varv(Math.atan2(p.x - x, p.z - z) - ut)) / G, l = Math.hypot(p.x - x, p.z - z), o = [w.x + s * 0.2, w.z + c * 0.2]; tal.langst = Math.max(tal.langst, l); return { fel, l, fri: g.fri(o[0], y, o[1], p.x, p.y, p.z), ute: !inomhus(p) && !underTak(p, 0.05), mitt: iBild(q, x, y, z, 0.6) } }
+      const bra = (r) => r.fel < 52 && r.l > 1.4 && r.l < 6.5 && r.fri > 0.85 && r.ute && r.mitt, skriv = (r) => `${r.fel.toFixed(0)}° från rutan, ${r.l.toFixed(1)} m bort, fritt ${r.fri.toFixed(2)}, ute ${r.ute}, i bild ${r.mitt}`
+      for (const hur of ['folj', 'smyg']) {
+        stall('2026-12-30T18:00:00')
+        const q = await ny('hela'), liv = varld(q, { utan: true }), katt = liv.sigge
+        // Först ute framför huset, sedan springer den hem och sitter innanför rutan
+        let inomhusNu = false
+        Object.assign(katt, { utat: () => (inomhusNu ? ut : null), intresse: () => 1 }); Object.assign(katt.plats, { x: x0, z: z0, y: hojd(x0, z0) + 0.2, yaw: w.yaw })
+        liv.foljbara = hur === 'smyg' ? [katt] : liv.foljbara
+        if (hur === 'folj') q.t.folj('sigge'); else q.t.gaTill('livet')
+        kor(q, liv, 7)
+        inomhusNu = true; Object.assign(katt.plats, { x, y, z, yaw: ut })
+        const mt = matare(q)
+        let inne_ = 0
+        kor(q, liv, 7, () => { mt.mat(); if (inomhus(q.kam.position)) inne_++ })
+        const r = syns(q); tal[hur]++
+        if (!bra(r)) tal.trangt.push(`${hur}: ${rad}: ${skriv(r)}`)
+        if (process.env.FELSOK && (inne_ || mt.ryck > 6)) console.log(hur, rad, 'ut', (ut / G).toFixed(0), inne_, mt.ryck.toFixed(1), mt.spar.slice(0, 90).filter((_, i) => i % 3 === 0).join(' '))
+        ok(!inne_, `${hur}: kameran är inne i huset i ${inne_} bilder när ${rad} går in`)
+        ok(mt.ryck < 6, `${hur}: kameran rycker ${mt.ryck.toFixed(1)} m/s när ${rad} går in`)
+        if (hur === 'folj') {
+          // Besökaren kan vrida, men inte in genom väggen
+          q.pek('pointerdown', 300, 400); for (let i = 1; i < 40; i++) { q.pek('pointermove', 300 + i * 30, 400, i * 16); steg(q, liv, 1 / 60) } q.pek('pointerup', 1470, 400, 700)
+          let fel = 0, var_ = ''; kor(q, liv, 3, () => { if (inomhus(q.kam.position)) { fel++; var_ += `${q.kam.position.toArray().map((a) => a.toFixed(1))} ` } }); ok(!fel && syns(q).fel < 60, `${rad}: man kan vrida kameran in genom väggen (${syns(q).fel.toFixed(0)}°, ${var_})`)
+          inomhusNu = false; Object.assign(katt.plats, { x: x0, z: z0, y: hojd(x0, z0) + 0.2 }); kor(q, liv, 6); ok(Math.hypot(q.kam.position.x - x0, q.kam.position.z - z0) < 3.2 && !inomhus(q.kam.position), `${rad}: kameran följer inte med ut igen`)
+        }
+        q.t.stoppa()
+      }
+    }
+    visa(`katter i fönster: ${rutor.length} fönster på 12 och 66, som längst ${tal.langst.toFixed(1)} m bort, ${tal.trangt.length} dåliga platser\n  ${tal.trangt.join('\n  ')}`)
+    ok(rutor.length > 5 && !tal.trangt.length, `katten i fönstret syns inte: ${tal.trangt.slice(0, 4).join(' | ')}`)
+  }
+
+  // Nissen som busar ---------------------------------------------------------------------------------------------------------------
+  for (const hur of ['smyg', 'folj']) {
+    stall('2026-12-30T18:00:00')
+    const q = await ny('hela'), liv = varld(q, { utan: true }), n = liv.nisse, bort = () => Math.hypot(q.kam.position.x - n.plats.x, q.kam.position.z - n.plats.z)
+    liv.foljbara = [n, liv.sigge, liv.himlen]; n.intresse = () => 1; liv.sigge.intresse = () => 0.6
+    if (hur === 'smyg') q.t.gaTill('livet'); else q.t.folj('nisse')
+    kor(q, liv, 5); const vanligt = bort(), mt = matare(q)
+    n.bus = true; kor(q, liv, 17, () => mt.mat())
+    const under = bort(), p = bild(q, n.plats.x, n.plats.y, n.plats.z), topp = bild(q, n.plats.x, n.plats.y + 5, n.plats.z)
+    visa(`nissen busar (${hur}): från ${vanligt.toFixed(1)} till ${under.toFixed(1)} m, nissen ${p?.map((v) => v.toFixed(2))}, fem meter över den ${topp?.map((v) => v.toFixed(2))}`)
+    ok(liv.foljd === 'nisse', `${hur}: kameran åker från nissen innan det har smällt`)
+    ok(under > vanligt * 1.25 && p && Math.abs(p[0]) < 0.5 && p[1] > -0.95 && topp && topp[1] < 1.05, `${hur}: kameran är ${under.toFixed(1)} m från nissen som busar (${vanligt.toFixed(1)} annars), i bild ${p}, raketen ${topp}`)
+    ok(mt.ryck < 3, `${hur}: kameran rycker ${mt.ryck.toFixed(1)} m/s när nissen busar`)
+    n.bus = false; if (hur === 'smyg') { n.intresse = () => 0.3; kor(q, liv, 7); ok(liv.foljd !== 'nisse', 'kameran stannar kvar hos nissen när det är över') }
+    q.t.stoppa()
+  }
+
+  // Lite av varje -------------------------------------------------------------------------------------------------------------------
+  {
+    const q = await ny('hela'), liv = varld(q), { tur } = await las('/src/app/titta/tur.ts')
+    q.t.folj('tomte'); ok(!liv.ropad && q.lag.at(-1) === 'tur', 'tomten går att följa på nyår')
+    for (const vy of ['hela', 'langs', 'taken', 'granen']) { q.t.turTill(0.2, vy); const a = lutning(q), f = new Vector3(), r = new Vector3(); tur(vy).till(0.2, f, r); const b = Math.asin(r.sub(f).normalize().y) / G; ok(a - b > 2.5 && a - b < 11, `${vy}: blicken är bara ${(a - b).toFixed(1)}° högre på nyår`) }
+    q.t.stoppa()
+  }
+  {
+    // Mindre rörelse: kameran klipper, står still och far aldrig
+    ingen.matches = true
+    stall('2026-12-31T23:59:30')
+    const q = await ny('livet'), liv = varld(q)
+    let far = 0, klipp = 0, vrid = 0; const p = q.kam.position.clone(), d = q.kam.getWorldDirection(new Vector3()), sett = new Set()
+    for (let i = 0; i < 30 * 150; i++) {
+      steg(q, liv); if (i % 5 === 0) await null; await null
+      const l = p.distanceTo(q.kam.position) / dt, v = q.kam.getWorldDirection(rikt).angleTo(d) / dt / G; p.copy(q.kam.position); d.copy(rikt); sett.add(liv.foljd)
+      if (l > 60) klipp++; else { far = Math.max(far, l); if (liv.foljd === 'himlen' && l < 0.01) vrid = Math.max(vrid, v) }
+    }
+    visa(`mindre rörelse: ${klipp} klipp, som fortast ${far.toFixed(1)} m/s, vrider ${vrid.toFixed(1)}°/s mot himlen, visar ${[...sett]}`)
+    ok(klipp > 3 && far < 1.5 && vrid < 0.5 && sett.has('himlen'), `mindre rörelse: ${klipp} klipp, ${far.toFixed(1)} m/s, vrider ${vrid.toFixed(1)}°/s`)
+    q.t.stoppa(); ingen.matches = false
+  }
+}

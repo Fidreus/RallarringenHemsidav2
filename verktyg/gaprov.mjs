@@ -1,11 +1,12 @@
 // Provar gångläget utan webbläsare: går åt alla håll från hela gatan och kontrollerar att man varken hamnar i ett hus eller fastnar på gatan.
 // Kör sedan den riktiga styrningen (Titta) med låtsad skärm: klick, tangenter, hjul och åkningar vid varje hus.
-//   node verktyg/gaprov.mjs [dag|jul]
+//   node verktyg/gaprov.mjs [dag|jul|nyar]
+// Med nyar provas också blicken mot himlen, tolvslaget, grannarna på gräset, katterna i fönstren och nissarnas bus, med låtsade figurer och den riktiga tablån.
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
-const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..'), lage = process.argv[2] ?? 'dag'
+const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..'), visning = process.argv[2] ?? 'dag', nyar = visning === 'nyar', lage = nyar ? 'jul' : visning
 const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: `${rot}/node_modules/.vite-prov` })
 const { Gang, narmasteGata, traffa } = await server.ssrLoadModule('/src/app/titta/ga.ts'), { Vector3, PerspectiveCamera } = await server.ssrLoadModule('three/webgpu')
 const karta = JSON.parse(readFileSync(resolve(rot, 'data/gatukarta.json'), 'utf8')), k = new PerspectiveCamera(), g = new Gang(), fel = []
@@ -49,7 +50,7 @@ const B = 1600, H = 900
 async function ny(vy = 'hela', hus = null, vanta = true) {
   const duk = Object.assign(new Mal(), { style: {}, ownerDocument: doc, clientWidth: B, clientHeight: H, upp: doc, setPointerCapture() {}, releasePointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: B, height: H }) })
   const kam = new PerspectiveCamera(45, B / H, 0.1, 600), lag = [], t = new Titta({ vy, hus, andrat: (l) => lag.push(l) })
-  const prov = { kamera: kam, duk, lage, scen: new Scene(), varm: async () => {}, overtona: async (f) => f() }
+  const prov = { kamera: kam, duk, lage, nyar, scen: new Scene(), varm: async () => {}, overtona: async (f) => f() }
   t.starta(prov); t.prov = prov
   if (vanta) await new Promise((r) => setTimeout(r)) // väggarna finns redan i minnet
   const pek = (type, x, y, ms = 0) => duk.dispatchEvent({ type, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientX: x, clientY: y, pageX: x, pageY: y, timeStamp: ms, preventDefault() {} })
@@ -189,7 +190,8 @@ ok(sma < 6, `vid ${sma} hus går det inte att klicka sig bort från dörren`)
     q.t.stoppa()
   }
 }
-console.log(`${lage}: ${vaggar.length} väggar, ${stolpar.length} stolpar och ${husytor.length} slutna rum räknades på ${rakna.toFixed(0)} ms (allt ${laddtid.toFixed(0)} ms). ${start} promenader, ${steg} steg, ${tidSteg.toFixed(3)} ms per steg, i snitt ${(sum / start).toFixed(0)} m, kortast ${minst.toFixed(1)} m.`)
+if (nyar) await (await import('./gaprov_nyar.mjs')).default({ server, ny, ok, g, husytor, inne, karta, Vector3, hojd, ingen, B, H })
+console.log(`${visning}: ${vaggar.length} väggar, ${stolpar.length} stolpar och ${husytor.length} slutna rum räknades på ${rakna.toFixed(0)} ms (allt ${laddtid.toFixed(0)} ms). ${start} promenader, ${steg} steg, ${tidSteg.toFixed(3)} ms per steg, i snitt ${(sum / start).toFixed(0)} m, kortast ${minst.toFixed(1)} m.`)
 const unika = [...new Set(fel)]
 console.log(unika.length ? `${unika.length} fel:\n${unika.slice(0, 25).join('\n')}` : `Inga fel. ${prov} prov av styrningen.`)
 await server.close(); process.exit(unika.length ? 1 : 0)

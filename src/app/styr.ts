@@ -62,8 +62,8 @@ export const vadGor = (id: FoljId) => varld?.liv?.foljbara.find((f) => f.id === 
 /** Vilka som går att följa ändras med årstiden. */
 function kollaLivet() {
   if (!varld || las().fas !== 'klar') return
-  // Tomten går alltid att ropa på i jul, även när han inte syns
-  const liv = (varld.liv?.foljbara ?? []).filter((f) => f.finns() || (f.id === 'tomte' && las().lage === 'jul' && varld!.liv!.tomte)).map(({ id, namn }) => ({ id, namn })), nu = las().liv
+  // Tomten går alltid att ropa på i jul, även när han inte syns. På nyår har han åkt hem
+  const liv = (varld.liv?.foljbara ?? []).filter((f) => (f.id === 'tomte' ? !las().nyar && las().lage === 'jul' && !!varld!.liv!.tomte : f.finns())).map(({ id, namn }) => ({ id, namn })), nu = las().liv
   if (liv.length !== nu.length || liv.some((f, i) => f.id !== nu[i].id)) satt({ liv })
   if (livsstart && Date.now() > livsstart && liv.length) {
     livsstart = 0
@@ -97,7 +97,7 @@ export async function starta(el: HTMLElement) {
       behallare: el, lage: s.lage, nyar: s.nyar, kvalitet, webgpu: adress.webgpu,
       automatik: s.kvalitet === 'auto' && !foto,
       tathet: foto ? 1 : undefined,
-      stallKamera: (k) => stallVy(k, s.vy, s.hus, k.aspect),
+      stallKamera: (k) => stallVy(k, s.vy, s.hus, k.aspect, s.nyar),
       forlopp: (andel, vad) => nr === omgang && satt({ andel, vad }),
       forlorad: () => {
         if (nr !== omgang) return
