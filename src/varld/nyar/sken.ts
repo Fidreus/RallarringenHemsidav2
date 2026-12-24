@@ -30,6 +30,7 @@ export class Sken {
   damp = 1
   #minne: Minne[] = []
   #blixtar: number[] = []
+  #sma: number[] = [] // smällarna i snön: en matta av dem får inte blinka den heller
   #summa: number[]
   #n: number
   #forra = 0
@@ -52,13 +53,18 @@ export class Sken {
     const { lampor: L } = this, S = this.#summa, p = { x: 0, y: 0, z: 0 }
     for (const l of L) l.r = l.g = l.b = 0
     S.fill(0)
-    while (this.#blixtar.length && this.#blixtar[0] < t.tid - 1) this.#blixtar.shift()
+    for (const b of [this.#blixtar, this.#sma]) while (b.length && b[0] < t.tid - 1) b.shift()
     // Vilka som håller på står kvar på sin plats tills de slocknat, så att ljuset aldrig hoppar
     let bast = 0, nara: Igang | null = null, narl = 0
     t.igang.forEach((q, i) => {
       const u = t.tid - q.start - q.stig, m = (this.#minne[i] ??= { nr: 0, plats: 0, snabb: 0 })
       if (!q.nr) return
-      const lokal = this.#lokal(q, t.tid - q.start, p)
+      if (u >= 0 && m.nr !== q.nr && (q.slag === 'smallare' || q.slag === 'snopuff')) {
+        m.nr = q.nr
+        m.snabb = this.#sma.length < SNABBA ? 1 : 0.12
+        if (m.snabb === 1) this.#sma.push(t.tid)
+      }
+      const lokal = this.#lokal(q, t.tid - q.start, p) * (m.nr === q.nr && !STARK[q.slag] ? m.snabb : 1)
       if (lokal > 0) { const v = lokal / (30 + (p.x - kx) ** 2 + (p.z - kz) ** 2); if (v > bast) { bast = v; nara = q; narl = lokal } }
       if (u < 0 || !STARK[q.slag] || Math.hypot(q.mx, q.mz) > NARA) return
       if (m.nr !== q.nr) {

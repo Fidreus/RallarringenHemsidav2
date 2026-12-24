@@ -98,7 +98,7 @@ export function skapaRok(kval: Kvalitet, lampor: readonly Lampa[]) {
         nytt({ fodd: s.tid, x: s.x, y: s.y, z: s.z, vidd: 15 * k, stor: 3.2 * k + 0.6, liv: 15 + k * 9, tat: 0.2 }, s.nr)
         // Strimman efter raketen, från marken och upp
         const r = kval === 'lag' ? null : t.igang.find((a) => a.nr === s.nr)
-        if (r) { lage(r, r.stig * 0.05, p); lage(r, r.stig * 0.75, q); nytt({ fodd: s.tid - r.stig * 0.4, x: p.x, y: p.y, z: p.z, sx: q.x - p.x, sy: q.y - p.y, sz: q.z - p.z, vidd: 0.5, stor: 0.7, liv: 9, tat: 0.12 }, s.nr + 3) }
+        if (r) { lage(r, r.stig * 0.05, p); lage(r, r.stig * 0.75, q); nytt({ fodd: s.tid - r.stig * 0.4, x: p.x, y: p.y, z: p.z, sx: q.x - p.x, sy: q.y - p.y, sz: q.z - p.z, vidd: 0.7, stor: 0.8, liv: 9, tat: 0.075 }, s.nr + 3) }
       }
       for (const s of t.igang) {
         if (s.nr <= sistSkott) continue

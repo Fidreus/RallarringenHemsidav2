@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: `${rot}/node_modules/.vite-tablaprov` })
-const { Tabla, FLEST, PROGRAM, REPRIS, program, lage, smaller, hojd } = { ...(await server.ssrLoadModule('/src/varld/nyar/tabla.ts')), ...(await server.ssrLoadModule('/src/varld/gata/hojd.ts')) }, { Sken } = await server.ssrLoadModule('/src/varld/nyar/sken.ts'), { TRADGARDAR, RUNTOM, LANGTBORT } = await server.ssrLoadModule('/src/varld/nyar/ramper.ts'), { AVFYRNING, FEST } = await server.ssrLoadModule('/src/varld/nyar/platser.ts'), { arNyar, narmasteTolvslag, nyttAr } = await server.ssrLoadModule('/src/varld/nyar/klocka.ts')
+const { Tabla, FLEST, PROGRAM, REPRIS, program, lage, smaller, hojd } = { ...(await server.ssrLoadModule('/src/varld/nyar/tabla.ts')), ...(await server.ssrLoadModule('/src/varld/gata/hojd.ts')) }, { Sken } = await server.ssrLoadModule('/src/varld/nyar/sken.ts'), { packa, axeln, RADER } = await server.ssrLoadModule('/src/varld/nyar/former.ts'), { TRADGARDAR, RUNTOM, LANGTBORT } = await server.ssrLoadModule('/src/varld/nyar/ramper.ts'), { AVFYRNING, FEST } = await server.ssrLoadModule('/src/varld/nyar/platser.ts'), { arNyar, narmasteTolvslag, nyttAr } = await server.ssrLoadModule('/src/varld/nyar/klocka.ts')
 const fel = [], ska = (vad, ok) => { if (!ok) fel.push(vad) }, cet = (s) => Date.parse(`${s}+01:00`)
 /** Kör en tablå med egen klocka. `se` anropas efter varje steg. */
 function kor(start, sek, dt = 1 / 30, se = () => {}, fore = () => {}) {
@@ -38,6 +38,22 @@ ska('fel år', nyttAr(narmasteTolvslag(cet('2026-12-30T12:00:00'))) === 2027 && 
   ska(`${rakna.flest} samtidigt`, rakna.flest <= FLEST)
   ska('året', t.ar === 2027)
   console.log(`tolvslaget: ${rakna.skott} skott, ${rakna.small} smällar, som mest ${rakna.flest} samtidigt, fullt ${rakna.full} gånger`)
+}
+// En svag mobil ritar färre samtidigt (TAK i varld/nyar/index.ts), men nästan inget av programmet får falla bort
+for (const tak of [30, 36]) {
+  const { rakna } = kor('2026-12-31T23:59:58', PROGRAM + 5, 1 / 30, undefined, (t) => { t.tak = tak })
+  ska(`med högst ${tak} samtidigt faller ${rakna.full} av ${rakna.skott} bort`, rakna.full < rakna.skott * 0.02)
+}
+// Varje slag blir riktiga tal till shadern, och alla skott ryms i den minsta uniformbuffert som WebGL 2 lovar
+{
+  const t = kor('2026-12-30T20:00:00', 1).t, tal = new Float32Array(RADER * 4)
+  for (const slag of ['pion', 'krysantemum', 'palm', 'vide', 'ring', 'knaster', 'hjarta', 'komet', 'fontan', 'smallare', 'snopuff']) for (const vag of [undefined, [0, 1, 0, 3, 2, 0, 6, 1, 4]]) {
+    const nr = t.skjut({ slag, x: 3, z: -4, vag, fran: 'nisse' }), q = t.igang.find((s) => s.nr === nr)
+    packa(q, axeln(q, 20, 5), lage, tal.fill(NaN), 0)
+    ska(`${slag} ger tal som inte är tal`, tal.every(Number.isFinite))
+    q.nr = 0
+  }
+  ska(`${FLEST} skott tar ${FLEST * RADER * 16} byte`, FLEST * RADER * 16 <= 16384)
 }
 // Reprisen går när som helst, och tar slut av sig själv
 {
@@ -76,6 +92,9 @@ for (const dt of [1 / 60, 1 / 24, 0.25]) {
   }
   for (const [x, z] of TRADGARDAR) fritt('trädgården', x, z)
   for (const [x, z] of [...RUNTOM, ...LANGTBORT]) fritt('kvarteret', x, z)
+  // Vyn över hela gatan är det första besökaren ser: dit når ingen bomb
+  const { HELA } = await server.ssrLoadModule('/src/app/titta/tur.ts')
+  for (const [x, z] of [...TRADGARDAR, ...RUNTOM, ...LANGTBORT]) ska(`(${x}, ${z}) smäller ${Math.hypot(x - HELA.fran[0], z - HELA.fran[2]).toFixed(0)} m från vyn över hela gatan`, Math.hypot(x - HELA.fran[0], z - HELA.fran[2]) > 85)
   const egna = program().map((q) => q.s)
   for (const s of egna) { fritt('programmet', s.x, s.z); if (smaller(s.slag)) ska(`${s.slag} når ner till ${(s.my - s.storlek - hojd(s.mx, s.mz)).toFixed(0)} m över marken`, s.storlek === undefined || s.my - s.storlek - hojd(s.mx, s.mz) > 12) }
   ska('någon skjuter mitt bland grannarna', egna.every((s) => Math.hypot(s.x - FEST.x, s.z - FEST.z) > FEST.r + 8))
@@ -110,6 +129,18 @@ for (const dt of [1 / 60, 1 / 24, 0.25]) {
     ska(`${vad}: skenet hoppar ${st.hopp.toFixed(2)} på en trettiondel`, st.hopp < 0.2)
     console.log(`skenet, ${vad}: som mest ${flest} blixtar på en sekund, ljusaste snön ${st.hogst.toFixed(2)}, brantast ${st.hopp.toFixed(3)} på en trettiondels sekund`)
   }
+}
+// En matta av smällare alldeles intill kameran: samma gräns för det lilla ljuset vid marken
+{
+  const sken = new Sken(2), b = { lagst: 9, hogst: 0, upp: true, blixtar: [], flest: 0 }
+  kor('2026-12-30T20:00:00', 12, 1 / 60, (t, s) => {
+    if (s > 1 && Math.floor(s * 9) !== Math.floor((s - 1 / 60) * 9)) t.skjut({ slag: 'smallare', x: 2, z: 0, fran: 'nisse', stig: 0.3 })
+    sken.stega(t, 0, 0)
+    const l = sken.lampor.at(-1), y = Math.min(1, 0.05 + (0.27 * 0.35 / 1.5 ** 3) * l.g)
+    if (b.upp) { b.hogst = Math.max(b.hogst, y); if (y < b.hogst - 0.1) { b.upp = false; b.lagst = y; b.blixtar.push(t.tid); while (b.blixtar[0] < t.tid - 1) b.blixtar.shift(); b.flest = Math.max(b.flest, b.blixtar.length) } }
+    else { b.lagst = Math.min(b.lagst, y); if (y > b.lagst + 0.1) { b.upp = true; b.hogst = y } }
+  }, (t) => { t.mangd = 0 })
+  ska(`smällarna i snön: ${b.flest} blixtar på en sekund`, b.flest > 0 && b.flest <= 3)
 }
 await server.close()
 console.log(fel.length ? `FEL:\n  ${fel.join('\n  ')}` : 'Inga fel')
