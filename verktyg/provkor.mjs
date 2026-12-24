@@ -188,7 +188,7 @@ try {
     await visar('^\\d+$')
     const vy = await s.locator('.vyer [aria-pressed=true]').textContent()
     await visar('^[2-6]$'); await bild(s, '5-nedrakning')
-    await visar('^Gott nytt år 20\\d\\d$'); await s.waitForTimeout(6000); await bild(s, '5-tolvslaget')
+    await visar('^Gott nytt år 20\\d\\d$'); await s.waitForTimeout(2500); await bild(s, '5-tolvslaget')
     const antal = await s.evaluate(() => window.__kalla.state)
     await s.getByRole('button', { name: 'Avbryt tolvslaget' }).click()
     await s.getByRole('button', { name: 'Tolvslaget', exact: true }).waitFor()

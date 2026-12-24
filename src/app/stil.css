@@ -133,7 +133,7 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
 .festen .ljud { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px 0 12px; }
 .festen .ljud svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
 .festen .ljud[data-pa] { background: var(--text); color: var(--panel); }
-@media (hover: hover) { .festen .tolv:not(:disabled):hover { background: var(--markor); border-color: var(--markor); color: var(--panel); } }
+@media (hover: hover) { .festen .tolv:not(:disabled, [data-pa]):hover { background: var(--markor); border-color: var(--markor); color: var(--panel); } }
 
 /* Siffrorna i nedräkningen skrivs över himlen, och klockan den sista timmen hänger i hörnet av ramen. Inget av det går att ta på */
 .himlaskrift { position: absolute; left: 50%; top: 0; transform: translateX(-50%); pointer-events: none; }
