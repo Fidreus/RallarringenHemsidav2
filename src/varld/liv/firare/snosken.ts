@@ -155,5 +155,7 @@ export class Snosken {
   }
   kasta() { this.geo.dispose(); this.bild.dispose(); this.mat.dispose() }
 }
+/** Markens trianglar är stora och når upp till 29 mm över höjden mellan hörnen. Så mycket högre än kartan står hinnan och allt på den, annars sticker den mörka snön igenom i vassa flisor. */
+const MARGINAL = 0.012
 /** Snöns yta i världen. Bara barmarken innan snödjupet är läst. */
-export const snohojd = (x: number, z: number) => hojd(x, z) + snodjup(x, z)
+export const snohojd = (x: number, z: number) => hojd(x, z) + snodjup(x, z) + MARGINAL

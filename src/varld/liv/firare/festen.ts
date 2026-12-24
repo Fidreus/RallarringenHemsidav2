@@ -81,6 +81,8 @@ function runtom(fran: P2, till: P2): P2[] {
 const HOS = 0.62
 /** Här ställs lådorna, en i taget. Den äldsta är borta när platsen behövs igen. */
 export const LADPLATSER: readonly P2[] = [[0.1, 0.2], [-1.15, 0.75], [1.25, 0.6], [-0.55, -0.75], [0.8, -0.65]].map(([x, z]) => ({ x: AVFYRNING.x + x, z: AVFYRNING.z + z }))
+/** Fontänens topp över snön, i meter. */
+export const KON = 0.21
 /** Sekunder från att stubinen brinner tills det första skottet går. */
 export const STUBIN = 6.5
 /** Närmare en låda som skjuter får ingen vara. */
@@ -106,6 +108,8 @@ export class Fest {
   readonly folk: Person[]
   readonly lador: Lada[] = LADPLATSER.map((p, i) => ({ ...p, slag: 'tarta', yaw: i * 1.3, tand: -1, fran: 0, till: 0, syns: false }))
   tid = 0
+  /** Snöns höjd, som bara världen med alla nät vet. Utan den börjar fontänen spruta där tablån tror att marken är. */
+  snohojd: ((x: number, z: number) => number) | null = null
   /** Vad som händer, för den som väljer vad kameran ska visa. */
   handelse: 'pratar' | 'skal' | 'bloss' | 'tander' | 'tittar' | 'raknar' | 'tolvslag' = 'pratar'
   /** Han som tänder, medan han är ute. */
@@ -288,7 +292,7 @@ export class Fest {
         this.#vrid(p, mot(p, mitt), dt)
         if (a.t > 1.9 && l.tand < 0) {
           l.tand = this.tid; l.fran = this.tid + STUBIN
-          if (l.slag === 'tarta') l.till = l.fran + T.tarta(l.x, l.z, 12 + Math.floor(this.#r() * 8), 'folket', STUBIN); else { const langd = 11 + this.#r() * 5; T.skjut({ slag: 'fontan', x: l.x, z: l.z, fran: 'folket', langd, storlek: 2.6 + this.#r() }, STUBIN); l.till = l.fran + langd }
+          if (l.slag === 'tarta') l.till = l.fran + T.tarta(l.x, l.z, 12 + Math.floor(this.#r() * 8), 'folket', STUBIN); else { const langd = 11 + this.#r() * 5; T.skjut({ slag: 'fontan', x: l.x, y: this.snohojd ? this.snohojd(l.x, l.z) + KON : undefined, z: l.z, fran: 'folket', langd, storlek: 2.6 + this.#r() }, STUBIN); l.till = l.fran + langd }
         }
         if (a.t > 2.25) this.#till(a, 'hem', this.#hemvag(p))
         break

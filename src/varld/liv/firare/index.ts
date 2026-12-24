@@ -16,7 +16,7 @@ import { FOT, I, Skelett } from '../manniska/pose'
 import { Rorelser } from '../manniska/rorelse'
 import { kroppsmaterial } from '../manniska/yta'
 import type { Foljbar, Rorelse } from '../typer'
-import { BORD, ELD, Fest, NORRUT, RING, SNOAR, type Lada, type Person } from './festen'
+import { BORD, ELD, Fest, KON, NORRUT, RING, SNOAR, type Lada, type Person } from './festen'
 import { type Grund, HUVUD, natFor, UTSEENDE } from './garderob'
 import { Gester } from './gester'
 import { Festljus } from './ljus'
@@ -92,7 +92,7 @@ export async function skapaFirare(ctx: Sammanhang): Promise<Firare> {
   let lagd = false, tid = 0, forraTabla = tabla.tid, glodskuld = 0, rokskuld = 0
   /** Marken är färdig: allt ställs på snön. */
   const lagg = () => {
-    lagd = true; prylar.lagg(); sno.lagg()
+    lagd = true; prylar.lagg(); sno.lagg(); fest.snohojd = snohojd
     const a = (eldar.geometry as InstancedBufferGeometry).getAttribute('iA')
     prylar.lagor.forEach((l, i) => a.setXYZ(i, l.p.x, l.p.y, l.p.z)); a.needsUpdate = true
   }
@@ -161,7 +161,7 @@ export async function skapaFirare(ctx: Sammanhang): Promise<Firare> {
       const o = over(l), L = sno.lador[i]
       L.set(l.x, l.z, l.syns ? 1 - o : 0, l.syns && l.fran && fest.tid > l.fran ? mjuk(0, 6, fest.tid - l.fran) * (1 - o) : 0)
       if (l.tand < 0 || fest.tid > l.fran + 0.1) return
-      const y = snohojd(l.x, l.z) + 0.17, x = l.x + 0.1 * Math.sin(l.yaw + 2.4), z = l.z + 0.1 * Math.cos(l.yaw + 2.4), n = Math.ceil(dt * GNISTOR[kval] * 0.5)
+      const topp = l.slag === 'fontan', ut = topp ? 0.012 : 0.1, y = snohojd(l.x, l.z) + (topp ? KON + 0.01 : 0.17), x = l.x + ut * Math.sin(l.yaw + 2.4), z = l.z + ut * Math.cos(l.yaw + 2.4), n = Math.ceil(dt * GNISTOR[kval] * 0.5)
       for (let k = 0; k < n; k++) { const a = rnd() * 6.28, f = 0.5 + 1.3 * rnd(); luft.fod(BIT.gnista, x, y, z, Math.sin(a) * f, 0.6 + 1.2 * rnd(), Math.cos(a) * f, 0.08 + 0.14 * rnd(), 0.0013, 0.0008, rnd(), 13, 7, 6) }
       if (ljusnr < nl) ljus.p[ljusnr++].set(x, y + 0.05, z, STUBINLJUS * (0.7 + 0.5 * rnd()))
       luft.fasta(fastnr++, BIT.glod, x, y, z, 0.008, 20)
