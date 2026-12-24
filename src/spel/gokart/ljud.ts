@@ -64,7 +64,7 @@ const ROST: Record<ForarId, readonly [ton: number, ra: number]> = { rav: [1, 1],
 const MOTORER = 4 //    högst så många hörs samtidigt, spelarens egen inräknad
 const HORS = 34 //      meter. Längre bort är de andra tysta
 const SAMTIDIGA = 40 // korta toner som mest. Fler än så blir bara grötigt
-const SMALLAR = 0.5 // fyrverkerierna på nyår: under den egna motorn
+const SMALLAR = 0.5 // fyrverkerierna på nyår: de närmaste smällarna hamnar ungefär fem decibel under den egna motorn
 const BAKGRUND = 0.7 // motorer, däck och vind mot allt annat. Det som händer ska höras genom det som bara låter
 
 // Byggstenar ------------------------------------------------------------------------------------------

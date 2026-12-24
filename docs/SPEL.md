@@ -125,7 +125,7 @@ När sidan visar nyår (`v.nyar`) är spelet ett nattlopp. Reglerna, banan, tide
 - **Efter målgången** ställer sig kameran lågt bakom karten och ser upp mot saluten. Remsan "I mål" ligger längst ner, så att himlen är fri, och resultatet kommer först när saluten har brunnit ut, sex sekunder efter målgången.
 - **Tolvslaget** kan komma mitt i ett lopp. Då skjuter spelet inga egna raketer, bara fontänerna och en liten salut, och loppet blir exakt detsamma.
 - **Fri körning**: snitselbandet går en bit utanför grannarna som firar på gräset (`FEST` i `varld/nyar/platser.ts`). I loppet går banan aldrig dit.
-- **Smällarna hörs** med spelets eget ljud, svagare än motorn, och tystnar i pausen.
+- **Smällarna hörs** med spelets eget ljud, svagare än motorn (den egna saluten ungefär lika starkt), och tystnar i pausen.
 
 ## Så är koden delad
 

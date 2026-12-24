@@ -394,7 +394,8 @@ export class Gokart implements Upplevelse {
     this.#rita(s, l, h, dt, this.#rest / STEG)
     rorelse.skuggor = gar
     const ljud = this.#ljud
-    if (this.#natt) ljud.smallar(tabla, skede === 'paus' ? 0 : this.#bakom ? 0.6 : 1)
+    // Den egna saluten får höras lika starkt som motorn. Annars ligger smällarna under den
+    if (this.#natt) ljud.smallar(tabla, skede === 'paus' ? 0 : this.#bakom ? 0.6 : kor && this.#natt.mot ? 1.7 : 1)
     if (!kor) return
     ljud.gas = this.#sista && !this.val.dator ? this.#sista.gas : null
     ljud.uppdatera(l, h, dt, this.#rest / STEG)
