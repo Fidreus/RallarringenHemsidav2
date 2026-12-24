@@ -147,9 +147,10 @@ export default async function nyarsprov({ server, ny, ok, g, husytor, inne, kart
     ok(mt.ryck < 9 && mt.vridryck < 40, `${vy}: kameran rycker ${mt.ryck.toFixed(1)} m/s och ${mt.vridryck.toFixed(0)}°/s vid tolvslaget`)
     // Efter den första minuten går åkturen vidare, eller så letar kameran upp något annat
     const sett = new Set()
-    kor(q, liv, 90, () => { mt.mat(); sett.add(liv.foljd) })
+    let vag = 0
+    kor(q, liv, 90, () => { mt.mat(); sett.add(liv.foljd); vag = Math.max(vag, q.kam.position.distanceTo(hem)) }) // åkturen runt granen kommer tillbaka nära platsen, så det längsta avståndet räknas
     if (vy === 'livet') { visa(`  sedan: ${[...sett].join(', ')}`); ok(sett.has('firare') && sett.has('himlen') && sett.size > 2, `efter tolvslaget visar livet på gatan bara ${[...sett]}`) }
-    else ok(liv.foljd === null && q.kam.position.distanceTo(hem) > 10 && mt.ryck < 9 && q.lag.at(-1) === 'tur', `${vy}: åkturen går inte vidare efter tolvslaget (${liv.foljd}, ${q.kam.position.distanceTo(hem).toFixed(0)} m, ryck ${mt.ryck.toFixed(1)})`)
+    else ok(liv.foljd === null && vag > 10 && mt.ryck < 9 && q.lag.at(-1) === 'tur', `${vy}: åkturen går inte vidare efter tolvslaget (${liv.foljd}, ${vag.toFixed(0)} m, ryck ${mt.ryck.toFixed(1)})`)
     q.t.stoppa()
   }
   // Den som styr själv, går, följer någon eller tittar på ett hus får vara i fred
@@ -243,20 +244,86 @@ export default async function nyarsprov({ server, ny, ok, g, husytor, inne, kart
   }
 
   // Nissen som busar ---------------------------------------------------------------------------------------------------------------
-  for (const hur of ['smyg', 'folj']) {
+  // En nisse sätter ner en raket, tänder den, springer och gömmer sig, och raketen far trettio meter rakt upp. Allt ska synas, och sedan nissen igen
+  for (const hur of ['smyg', 'folj']) for (const form of [B / H, 0.5]) {
     stall('2026-12-30T18:00:00')
-    const q = await ny('hela'), liv = varld(q, { utan: true }), n = liv.nisse, bort = () => Math.hypot(q.kam.position.x - n.plats.x, q.kam.position.z - n.plats.z)
+    const q = await ny('hela'), liv = varld(q, { utan: true }), n = liv.nisse
+    q.kam.aspect = form
     liv.foljbara = [n, liv.sigge, liv.himlen]; n.intresse = () => 1; liv.sigge.intresse = () => 0.6
     if (hur === 'smyg') q.t.gaTill('livet'); else q.t.folj('nisse')
-    kor(q, liv, 5); const vanligt = bort(), mt = matare(q)
-    n.bus = true; kor(q, liv, 17, () => mt.mat())
-    const under = bort(), p = bild(q, n.plats.x, n.plats.y, n.plats.z), topp = bild(q, n.plats.x, n.plats.y + 5, n.plats.z)
-    visa(`nissen busar (${hur}): från ${vanligt.toFixed(1)} till ${under.toFixed(1)} m, nissen ${p?.map((v) => v.toFixed(2))}, fem meter över den ${topp?.map((v) => v.toFixed(2))}`)
-    ok(liv.foljd === 'nisse', `${hur}: kameran åker från nissen innan det har smällt`)
-    ok(under > vanligt * 1.25 && p && Math.abs(p[0]) < 0.5 && p[1] > -0.95 && topp && topp[1] < 1.05, `${hur}: kameran är ${under.toFixed(1)} m från nissen som busar (${vanligt.toFixed(1)} annars), i bild ${p}, raketen ${topp}`)
-    ok(mt.ryck < 3, `${hur}: kameran rycker ${mt.ryck.toFixed(1)} m/s när nissen busar`)
-    n.bus = false; if (hur === 'smyg') { n.intresse = () => 0.3; kor(q, liv, 7); ok(liv.foljd !== 'nisse', 'kameran stannar kvar hos nissen när det är över') }
+    kor(q, liv, 5); const vanligt = Math.hypot(q.kam.position.x - n.plats.x, q.kam.position.z - n.plats.z), mt = matare(q), { x, z } = n.plats, y = n.plats.y, X = x + 0.37, bort = 5.2
+    const vem = { x, z }, b = { sort: 'raket', lag: null, vem, offer: null, x: X, z, sta: { x, z }, hand: [x, 0, z], fas: 'satter', t: 0, nar: 0, stubin: 3.4, extra: 0, prylar: [], undan: new Map([[vem, { x: x - bort, z }]]), rikt: 0, bana: null, rak: true, syn: { x: X, y: hojd(X, z) + 0.4, z } }
+    n.bus = true; n.buset = () => b
+    const sedd = {}, gick = []
+    for (const [fas, sek] of [['satter', 0.9], ['tander', 1.2], ['stubin', 3.4], ['flyger', 1.9], ['jubel', 4.5]]) {
+      b.fas = fas
+      kor(q, liv, sek, (t) => {
+        b.t = t; mt.mat()
+        if (fas === 'stubin') vem.x = n.plats.x = x - bort * Math.min(1, Math.max(0, t - 0.3) / 1.6)
+        if (fas === 'flyger') b.syn.y = hojd(X, z) + 0.4 + 30 * (t / sek) ** 0.7
+        const s = (sedd[fas] ??= { plats: 0, vem: 0, syn: 0, n: 0 }); s.n++
+        if (iBild(q, X, hojd(X, z) + 0.3, z)) s.plats++; if (iBild(q, n.plats.x, y, z)) s.vem++; if (iBild(q, b.syn.x, b.syn.y, b.syn.z)) s.syn++
+        if (fas === 'flyger' && t > sek - 0.35) { s.sist = (s.sist ?? 0) + (iBild(q, b.syn.x, b.syn.y, b.syn.z) ? 1 : 0); s.sista = (s.sista ?? 0) + 1 }
+        gick.push(liv.foljd)
+        if (fas === 'jubel' && t < 0.05) s.small = iBild(q, b.syn.x, b.syn.y, b.syn.z)
+      })
+    }
+    const del = (fas, vad) => sedd[fas][vad] / sedd[fas].n, slut = iBild(q, n.plats.x, y, z), skriv = Object.entries(sedd).map(([fas, s]) => `${fas} plats ${s.plats}, nissen ${s.vem}, raketen ${s.syn} av ${s.n}`).join('; ')
+    visa(`nissen busar (${hur}, ${form.toFixed(2)}): ${vanligt.toFixed(1)} m bort, ryck ${mt.ryck.toFixed(1)} m/s och ${mt.vridryck.toFixed(1)}°/s, ${skriv}`)
+    ok(gick.every((id) => id === 'nisse'), `${hur}, form ${form.toFixed(2)}: kameran åker från nissen innan det har smällt`)
+    ok(del('satter', 'vem') > 0.8 && del('tander', 'vem') > 0.95 && del('tander', 'plats') > 0.95 && del('stubin', 'plats') > 0.95, `${hur}, form ${form.toFixed(2)}: man ser inte nissen tända (${skriv})`)
+    // Raketen är snabbare än blicken i början, men kameran hinner upp den innan den smäller
+    ok(sedd.flyger.sist === sedd.flyger.sista && sedd.jubel.small, `${hur}, form ${form.toFixed(2)}: raketen eller smällen är utanför bilden (${skriv})`)
+    ok(slut, `${hur}, form ${form.toFixed(2)}: kameran kommer inte tillbaka till nissen när det har smällt`)
+    ok(mt.ryck < 3 && mt.vridryck < 40, `${hur}, form ${form.toFixed(2)}: kameran rycker ${mt.ryck.toFixed(1)} m/s och ${mt.vridryck.toFixed(0)}°/s när nissen busar`)
+    n.bus = false; n.buset = () => null; if (hur === 'smyg') { n.intresse = () => 0.3; kor(q, liv, 7); ok(liv.foljd !== 'nisse', 'kameran stannar kvar hos nissen när det är över') }
     q.t.stoppa()
+  }
+
+  // Den riktiga gatan ------------------------------------------------------------------------------------------------------------
+  // Regin, tablån och kameran ihop, som på sidan. Nissarnas bus ska synas från det att de tänder tills det har smällt, från rätt avstånd och utan ryck
+  {
+    const { skapaLiv } = await las('/src/varld/liv/index.ts'), { Scene } = await las('three/webgpu')
+    stall('2026-12-31T21:30:00')
+    const riktig = await skapaLiv({ lage: 'jul', kvalitet: 'lag', nyar: true }), foljer = riktig.foljer.bind(riktig)
+    new Scene().add(riktig.grupp)
+    let tid = 0, foljd = null
+    riktig.foljer = (id) => { foljd = id; foljer(id) }
+    for (const [hur, form, sek] of [['livet', B / H, 240], ['livet', 0.5, 240], ['folj', B / H, 150]]) {
+      const q = await ny('hela'), sedda = new Map(), n = () => riktig.foljbara.find((f) => f.id === 'nisse')
+      q.t.prov.liv = riktig; q.kam.aspect = form
+      const steg = () => { nu += dt * 1000; klocka.skift = nu - Date.now(); tid += dt; tabla.stega(dt); riktig.uppdatera(dt, tid, q.kam); q.t.uppdatera(dt); q.kam.updateMatrixWorld() }
+      for (let i = 0; i < 30; i++) steg()
+      if (hur === 'folj') q.t.folj('nisse'); else q.t.gaTill('livet')
+      for (let i = 0; i < 4 / dt; i++) steg()
+      const mt = matare(q)
+      let fel = 0, krona = 0
+      for (let i = 0; i < sek / dt; i++) {
+        steg(); mt.mat()
+        const p = q.kam.position
+        if (inomhus(p)) fel++
+        if (mt.nu < 2.5 && iKrona(p.x, p.y, p.z)) krona++
+        const b = foljd === 'nisse' ? n()?.buset?.() : null
+        if (!b) continue
+        let s = sedda.get(b)
+        // De bus som kameran var framme vid när det tändes. Kommer den dit först när stubinen brinner räknas det som sent
+        if (!s && b.fas !== 'jubel' && b.fas !== 'avbrutet' && Math.hypot(b.x - p.x, b.z - p.z) < 13 && mt.nu < 6) sedda.set(b, (s = { sort: b.sort, sen: b.fas !== 'dit' && b.fas !== 'satter', tander: [0, 0], stubin: [0, 0], small: null, langst: 0 }))
+        if (!s) continue
+        const a = b.fas === 'tander' ? s.tander : b.fas === 'stubin' ? s.stubin : null
+        if (a) { a[1]++; if (iBild(q, b.x, hojd(b.x, b.z) + 0.3, b.z, 0.95) && (a === s.stubin || iBild(q, b.vem.x, hojd(b.vem.x, b.vem.z) + 0.4, b.vem.z, 0.95))) a[0]++; s.langst = Math.max(s.langst, Math.hypot(b.x - p.x, b.z - p.z)) }
+        if (b.fas === 'jubel' && b.t < 0.7 && !s.small) s.small = iBild(q, b.syn.x, b.syn.y, b.syn.z)
+      }
+      const klara = [...sedda.values()].filter((s) => s.small !== null && s.stubin[1]), tid_ = klara.filter((s) => !s.sen), bra = tid_.filter((s) => s.small && s.stubin[0] > s.stubin[1] * 0.9 && s.tander[0] > s.tander[1] * 0.5)
+      const skriv = klara.map((s) => `${s.sort}${s.sen ? ' (sent)' : ''} ${s.tander[0]}/${s.tander[1]}, ${s.stubin[0]}/${s.stubin[1]}, ${s.small ? 'smällen syns' : 'SMÄLLEN SYNS INTE'}, ${s.langst.toFixed(1)} m`).join(' | ')
+      visa(`riktiga gatan, ${hur} (${form.toFixed(2)}): ${bra.length} av ${tid_.length} bus syns från tändning till smäll, i en krona ${(krona * dt).toFixed(1)} s, ryck ${mt.ryck.toFixed(1)} m/s och ${mt.vridryck.toFixed(1)}°/s\n  ${skriv}`)
+      ok(tid_.length >= 2 && bra.length >= Math.floor(tid_.length * 0.75) && tid_.length * 2 >= klara.length, `${hur}, form ${form.toFixed(2)}: bara ${bra.length} av ${tid_.length} av nissarnas bus syns: ${skriv}`)
+      ok(klara.every((s) => s.langst < 11.5), `${hur}, form ${form.toFixed(2)}: kameran är för långt från nissarna: ${skriv}`)
+      // Den som följer en nisse tätt runt ett hörn kan skära hörnet i några bilder
+      ok(fel * dt < (hur === 'folj' ? 0.2 : 0.01) && krona * dt < 1, `${hur}, form ${form.toFixed(2)}: kameran är inne i ett hus i ${fel} bilder och står i en krona i ${krona}`)
+      ok(mt.ryck < 9 && mt.vridryck < 45, `${hur}, form ${form.toFixed(2)}: kameran rycker ${mt.ryck.toFixed(1)} m/s och ${mt.vridryck.toFixed(0)}°/s på den riktiga gatan`)
+      q.t.stoppa(); foljer(null)
+    }
+    riktig.kasta()
   }
 
   // Lite av varje -------------------------------------------------------------------------------------------------------------------

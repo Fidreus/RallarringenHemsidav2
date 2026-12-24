@@ -5,8 +5,9 @@
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three/webgpu'
 import { hojd } from '../../varld/gata/hojd'
 import type { Foljbar } from '../../varld/liv/typer'
-import { AVFYRNING } from '../../varld/nyar/platser'
+import { AVFYRNING, FEST } from '../../varld/nyar/platser'
 import { tabla } from '../../varld/nyar/tabla'
+import { Busblick, farUpp, mitten, tillSmallen } from './bus'
 import { narmasteGata, type Gang } from './ga'
 import { Himmelsblick, MINUT } from './himmel'
 import { friHojd, iBuske, iKrona, takSkymmer, underTak, vaxtSkymmer } from './hinder'
@@ -20,7 +21,7 @@ const OVAN = 2.7
 /** Och så långt bort, längs marken. */
 const BORT: Record<Foljbar['id'], number> = { sigge: 5, katt12: 5, vegas: 5.2, nisse: 5.6, skottare: 7.5, ladcykel: 7, v70: 9.5, lastare: 17, tomte: 17, firare: 7.8, himlen: 40 }
 /** När han som kör hjullastaren tar kaffe är det han som visas. */
-const bort = (f: Foljbar) => (f.id === 'lastare' && f.hojd < 2.5 ? 8 : BORT[f.id])
+const bort = (f: Foljbar, nyar: boolean) => (f.id === 'lastare' && f.hojd < 2.5 ? (nyar ? 6.4 : 8) : BORT[f.id])
 const RIKTNINGAR = 20
 /** Halva längden på det som är stort nog att skymma, meter. */
 const LANGD: Partial<Record<Foljbar['id'], number>> = { v70: 2.4, lastare: 4.2, ladcykel: 1.2 }
@@ -35,9 +36,18 @@ const HIMLEN = [13, 19] as const, VILA = 26
 /** Grannarna: kameran börjar så att hela sällskapet syns, och sjunker sedan så här många meter medan blicken lyfts mot himlen bakom dem. */
 const SJUNK = 1.7, LYFT = 0.12
 /** En katt innanför ett fönster syns bara framifrån: så långt från riktningen ut, radianer, och från de här avstånden och höjderna över den. */
-const FRAMFOR = 0.8, FONSTER = [[4.2, 0.5], [3.4, 0.4], [5.2, 0.8], [4, 1.2], [3.2, 1.1], [2.5, 0.35]] as const
+const FRAMFOR = 0.8, FONSTER = [[3.3, 0.4], [4.2, 0.5], [3.4, 0.4], [5.2, 0.8], [4, 1.2], [3.2, 1.1], [2.5, 0.35]] as const
 /** En nisse som tänder något: kameran backar så mycket och ser högre, så att även en raket på sned kommer med. */
-const BUS = { bak: 1.55, upp: 0.13, fov: 8 }
+const BUS = { bak: 1.12, upp: 0.08, fov: 8 }
+/** Så många meter över platsen hänger den då, nissarna är inte stora, och så nära platsen ska den som bär raketen vara för att det ska vara dags att åka dit. */
+const BUSOVAN = 1.9, NARA = 15
+/** När kameran landar ska det vara minst så här länge kvar till smällen, sekunder: helst innan den tänder, annars medan stubinen brinner. Så länge vilar nissarna mellan två bus, och så länge väntar kameran på smällen. */
+const HINNER = [3.9, 1.8] as const, BUSVILA = [6, 34] as const, BUSTID = 45
+/** Grannarna: bärs en tårta ut till avfyrningen stannar kameran hos sällskapet och ser det hända bakom dem, högst så här långt från mitten. */
+const FOLK = 2.2
+
+/** Så många meter åt sidan får åkningen svänga runt ett träd. */
+const SVANG = [0, 4, -4, 8, -8, 13, -13]
 
 const varv = (v: number) => Math.atan2(Math.sin(v), Math.cos(v))
 const mjuk = (t: number) => t * t * t * (t * (6 * t - 15) + 10)
@@ -105,15 +115,33 @@ export class Smyg {
   /** Hur mycket kameran har backat för en nisse som busar, 0 till 1, och om det är för trångt för att backa. */
   #bus = 0
   #trangt = false
+  #blick = new Busblick()
+  /** Buset som kameran har ställt sig för, och så mycket den lutade förra bilden innan blicken lyftes efter raketen. */
+  #valt: Busblick['bus'] = null
+  #lut = 0
+  /** Är det nyår? Bara då finns himlen att titta på. */
+  #nyar = false
+  /** Så långt åt sidan svänger åkningen, runt en trädkrona som står i vägen. */
+  #sving = new Vector3()
   constructor(private gang: Gang) {}
 
   get flyger() { return this.#u < 1 }
   /** Visas tolvslaget just nu? */
   get tolvslag() { return this.#tolv }
   /** Den som bett om lugn: inget glid när himlen visas. */
-  set stilla(v: boolean) { this.#himmel.stilla = v }
+  set stilla(v: boolean) { this.#himmel.stilla = this.#blick.stilla = v }
 
-  #intresse = (f: Foljbar) => f.intresse?.() ?? 0.4
+  #intresse = (f: Foljbar) => {
+    const b = f.buset?.()
+    // Ett bus är roligast av allt, om kameran hinner dit innan det smäller och nissen är på plats
+    if (!b) return f.intresse?.() ?? 0.4
+    const l = this.#langt(f, b), kvar = tillSmallen(b) + l * 0.6 - 1.2 - 0.155 * Math.hypot(b.x - this.#kam.x, b.z - this.#kam.z) ** 0.5
+    return l > NARA ? 0.45 : kvar > HINNER[0] ? 1.15 : kvar > HINNER[1] ? 0.6 : 0.3
+  }
+  /** Var kameran är just nu. */
+  #kam = new Vector3()
+  /** Så långt har den som bär raketen kvar till platsen. */
+  #langt = (f: Foljbar, b: NonNullable<ReturnType<NonNullable<Foljbar['buset']>>>) => (b.fas === 'dit' ? Math.hypot(f.plats.x - b.x, f.plats.z - b.z) : 0)
   /** Fri sikt förbi hus, häckar, granar och de andra bilarna på gatan? */
   #ser(alla: readonly Foljbar[], f: Foljbar, px: number, py: number, pz: number, x: number, y: number, z: number) {
     const ruta = f.utat?.() != null
@@ -128,14 +156,23 @@ export class Smyg {
   }
   /** Punkten som ska vara mitt i bilden: den som visas, eller mitt på släden med alla renarna. Får inte hela ekipaget plats är tomten viktigast. */
   #mitt(f: Foljbar, k: PerspectiveCamera) {
-    if (!this.#iLuften(f)) return f.plats
+    if (!this.#iLuften(f)) return this.#punkt(f)
     const { x, y, z, yaw } = f.plats, l = k.aspect < 1 ? 1.5 : 4.5, m = this.#ekipage
     m.x = x + Math.sin(yaw) * l; m.y = y; m.z = z + Math.cos(yaw) * l; m.yaw = yaw
     return m
   }
+  /** Den som visas, eller platsen där nissen tänder, eller sällskapet på gräset. */
+  #punkt(f: Foljbar) {
+    if (f.id === 'nisse' && this.#nyar) return this.#blick.punkt
+    if (f.id !== 'firare') return f.plats
+    const { x, y, z, yaw } = f.plats, o = this.#folk, l = Math.hypot(x - FEST.x, z - FEST.z), s = Math.min(1, FOLK / (l || 1))
+    o.x = FEST.x + (x - FEST.x) * s; o.z = FEST.z + (z - FEST.z) * s; o.y = y - hojd(x, z) + hojd(o.x, o.z); o.yaw = yaw
+    return o
+  }
+  #folk = { x: 0, y: 0, z: 0, yaw: 0 }
   /** Härifrån räknas sikten: den som visas, eller strax utanför rutan om den sitter innanför ett fönster. */
   #oga(f: Foljbar) {
-    const ut = f.utat?.() ?? null, p = f.plats
+    const ut = f.utat?.() ?? null, p = this.#punkt(f)
     if (ut === null) return p
     const o = this.#ruta
     for (let l = 0.3; l < 3; l += 0.15) if (!underTak(o.set(p.x + Math.sin(ut) * l, p.y, p.z + Math.cos(ut) * l), 0.3)) break
@@ -144,7 +181,7 @@ export class Smyg {
   #ruta = new Vector3()
   /** Högt över marken finns inget som skymmer. */
   #iLuften = (f: Foljbar) => f.id === 'tomte'
-  #ut(f: Foljbar, v: number, r: number, h: number, ut: Vector3, fran: { x: number; y: number; z: number } = f.plats) {
+  #ut(f: Foljbar, v: number, r: number, h: number, ut: Vector3, fran: { x: number; y: number; z: number } = this.#punkt(f)) {
     ut.set(fran.x + Math.sin(v) * r, fran.y + h, fran.z + Math.cos(v) * r)
     ut.y = Math.max(ut.y, hojd(ut.x, ut.z) + 1.6)
     return ut
@@ -163,7 +200,7 @@ export class Smyg {
     if (d && !this.#ser(alla, f, d.x, d.y, d.z, p.x, p.y, p.z)) return false
     const o = this.#oga(f)
     // Rutan ska synas med lite marginal, inte precis över kanten på en häck
-    if (o !== f.plats && !this.#ser(alla, f, o.x, o.y - 0.3, o.z, p.x, p.y, p.z)) return false
+    if (o === this.#ruta && !this.#ser(alla, f, o.x, o.y - 0.3, o.z, p.x, p.y, p.z)) return false
     return !underTak(p, 0.7) && !iKrona(p.x, p.y, p.z) && this.#ser(alla, f, o.x, o.y, o.z, p.x, p.y, p.z)
   }
 
@@ -172,7 +209,7 @@ export class Smyg {
     let bast: Foljbar | null = null, poang = -1
     for (const f of alla) {
       if (!f.finns() || (f.id === 'tomte' && Math.hypot(f.plats.x + 20, f.plats.z + 10) > TOMTEN)) continue
-      const sedan = this.#tid - (this.#sett.get(f.id) ?? -200), fest = this.#firar(f), p = (fest && this.#fest > 1 ? 0.2 : 1) * this.#intresse(f) * MathUtils.smoothstep(sedan, 4, fest ? VILA : 70) + Math.random() * 0.12
+      const sedan = this.#tid - (this.#sett.get(f.id) ?? -200), fest = this.#firar(f), vila = f.buset?.() ? BUSVILA : [4, fest ? VILA : 70], p = (fest && this.#fest > 1 ? 0.2 : 1) * this.#intresse(f) * MathUtils.smoothstep(sedan, vila[0], vila[1]) + Math.random() * 0.12
       if (p > poang) { poang = p; bast = f }
     }
     return bast
@@ -185,10 +222,27 @@ export class Smyg {
     for (const s of [-5.6, -4.4, -3.2, -2.2, -1.1, 0, 1.1, 2.2, 3.2, 4.4, 5.6]) if (this.#ser(alla, f, p.x + sx * s, p.y, p.z + sz * s, c.x, c.y - SJUNK, c.z)) n++
     return n / 11
   }
+  /** Hur bra syns buset härifrån: den som tänder, dit de springer och gömmer sig, och himlen som raketen far upp i. */
+  #buspoang(alla: readonly Foljbar[], f: Foljbar, b: NonNullable<Busblick['bus']>, c: Vector3, k: PerspectiveCamera) {
+    const m = mitten(b), yaw = Math.atan2(m.x - c.x, m.z - c.z), bred = Math.atan(Math.tan(MathUtils.degToRad(k.aspect < 1 ? 34 : 27)) * k.aspect) * 0.88
+    let n = 0, antal = 0, krona = 0
+    const se = (x: number, z: number, w: number) => {
+      const l = Math.hypot(x - c.x, z - c.z)
+      antal += w
+      if (l > 3.4 && Math.abs(varv(Math.atan2(x - c.x, z - c.z) - yaw)) < bred && this.#ser(alla, f, x, hojd(x, z) + 0.5, z, c.x, c.y, c.z)) n += w
+      return l
+    }
+    for (const [v, q] of b.undan) if (se(q.x, q.z, v === b.vem || v === b.offer ? 2 : 1) < 2.6) return -9 // står i vägen för den som springer
+    if (b.fas === 'dit') se(f.plats.x, f.plats.z, 1)
+    if (farUpp(b)) for (let i = 1; i < 8; i++) { const u = (i / 8) ** 1.6; if (iKrona(c.x + (b.x - c.x) * u, c.y + 28 * u, c.z + (b.z - c.z) * u)) krona++ }
+    return (2 * n) / antal - Math.min(1, krona * 0.5) + (b.sort === 'sned' ? 0.4 * Math.abs(Math.sin(b.rikt - yaw)) : 0)
+  }
   #firar = (f: Foljbar) => tabla.skede === 'tolvslag' && (f.id === 'himlen' || f.id === 'firare')
 
   /** Väljer vem som ska visas härnäst och börjar åka dit från där kameran är. null = ingen syns från någonstans just nu. */
   nasta(alla: readonly Foljbar[], k: PerspectiveCamera): Foljbar | null {
+    this.#nyar = alla.some((q) => q.id === 'himlen' && q.finns())
+    this.#kam.copy(k.position)
     for (let forsok = 0; forsok < 4; forsok++) {
       const f: Foljbar | null = this.#igen ? this.vem : this.#valj(alla)
       this.#igen = this.#upp = this.#tolv = false
@@ -197,7 +251,9 @@ export class Smyg {
       this.#fest = this.#firar(f) ? this.#fest + 1 : 0
       if (f.id === 'himlen') { this.#himmel.valj(f.plats, k); return this.#seUpp(f, k) }
       const utat = f.utat?.() ?? null, firar = f.id === 'firare', bus = this.#busar(alla, f)
-      const p = this.#mitt(f, k), fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), gata = narmasteGata(p.x, p.z).yaw, ruta = !!f.vidFonster?.(), bas = bort(f) * (k.aspect < 1 ? 1.1 : 1), h = f.hojd / 2 + OVAN, c = this.#mal
+      const nytt = bus ? f.buset?.() ?? null : null, b = nytt && this.#langt(f, nytt) <= NARA ? nytt : null
+      if (f.id === 'nisse') this.#blick.borja(f, !!b)
+      const p = this.#mitt(f, k), fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), gata = narmasteGata(p.x, p.z).yaw, ruta = !!f.vidFonster?.(), bas = bort(f, this.#nyar) * (k.aspect < 1 ? 1.1 : 1) * (b ? BUS.bak : 1), h = b ? BUSOVAN : f.hojd / 2 + OVAN, c = this.#mal
       const start = Math.random() * 2 * Math.PI, yaw = Math.atan2(k.getWorldDirection(c).x, c.z)
       let bast = -Infinity
       for (let i = 0; i < RIKTNINGAR; i++) for (const [r, hh] of utat !== null ? FONSTER : [[bas, h], [bas * 1.25, h + 0.4], [bas * 0.8, h]]) {
@@ -213,14 +269,17 @@ export class Smyg {
         const fram = this.#iLuften(f) ? 1 : this.gang.fri(p.x + fx * 4, p.y, p.z + fz * 4, c.x, c.y, c.z, true)
         const s = fram * 0.9 - (this.#iLuften(f) ? Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - 0.15) * 2 : Math.abs(Math.sin(v) * fx + Math.cos(v) * fz - (ruta ? -0.4 : 0.5)) * (ruta ? 1 : 0.4)) + Math.abs(Math.cos(v - gata)) * 0.45 - Math.abs(r - bas) * (r < bas ? 0.3 : 0.05) - Math.hypot(c.x - k.position.x, c.z - k.position.z) * 0.004 - Math.abs(varv(v + Math.PI - yaw)) * 0.12 - (this.#iLuften(f) ? 0 : this.#vaggen(c, p.x, p.z) * 0.9) + Math.random() * 0.3
           // Grannarna: hela sällskapet fritt från stammar, och himlen över avfyrningen bakom dem
+          + (b ? this.#buspoang(alla, f, b, c, k) : 0)
           + (firar ? 3 * this.#sallskapet(alla, f, p, c) + 0.8 * Math.cos(v + Math.PI - Math.atan2(AVFYRNING.x - p.x, AVFYRNING.z - p.z)) : 0)
         if (s > bast) { bast = s; this.#v = v; this.#r = r; this.#h = hh }
       }
       if (bast === -Infinity) continue
       this.vem = f
       this.#utat = utat
-      this.#bus = bus && this.#duger(alla, f, this.#ut(f, this.#v, this.#r * BUS.bak, this.#h, c, p)) ? 1 : 0
+      if (b) this.#r /= BUS.bak
+      this.#bus = bus && (b || this.#duger(alla, f, this.#ut(f, this.#v, this.#r * BUS.bak, this.#h, c, p))) ? 1 : 0
       this.#trangt = !!bus && !this.#bus
+      this.#valt = b
       this.#sida = this.#v - p.yaw
       this.#t = this.#skymd = 0
       this.#last = false
@@ -274,12 +333,16 @@ export class Smyg {
     const a = this.#a, d = k.getWorldDirection(this.#prov)
     a.fran.copy(k.position)
     a.yaw = Math.atan2(d.x, d.z); a.lut = Math.asin(MathUtils.clamp(d.y, -1, 1)); a.fov = k.fov
-    const vag = Math.hypot(b.x - a.fran.x, b.z - a.fran.z), N = 28, krav: number[] = []
-    for (let i = 1; i < N; i++) { const u = mjuk(i / N), x = MathUtils.lerp(a.fran.x, b.x, u), z = MathUtils.lerp(a.fran.z, b.z, u); krav.push(hojd(x, z) + friHojd(x, z) - MathUtils.lerp(a.fran.y, b.y, u)) }
+    const vag = Math.hypot(b.x - a.fran.x, b.z - a.fran.z), N = 28
     let minst = Infinity
-    for (let l = vag < 9 ? 0 : Math.min(5, vag * 0.1); l < 27; l += 1.5) {
-      const kostnad = krav.reduce((s, m, i) => s + (hopp((i + 1) / N) * l < m ? 6 : 0), l)
-      if (kostnad < minst) { minst = kostnad; this.#lyft = l }
+    // På nyår står grannar och nissar bland de höga träden på gräset: då får den svänga runt en krona också
+    for (const s of this.#nyar && vag > 9 ? SVANG : [0]) {
+      const krav: number[] = [], sx = ((b.z - a.fran.z) / (vag || 1)) * s, sz = ((a.fran.x - b.x) / (vag || 1)) * s
+      for (let i = 1; i < N; i++) { const u = mjuk(i / N), h = hopp(i / N), x = MathUtils.lerp(a.fran.x, b.x, u) + sx * h, z = MathUtils.lerp(a.fran.z, b.z, u) + sz * h; krav.push(hojd(x, z) + friHojd(x, z) - MathUtils.lerp(a.fran.y, b.y, u)) }
+      for (let l = vag < 9 ? 0 : Math.min(5, vag * 0.1); l < 27; l += 1.5) {
+        const kostnad = krav.reduce((s, m, i) => s + (hopp((i + 1) / N) * l < m ? 6 : 0), l) + Math.abs(s) * 0.5
+        if (kostnad < minst) { minst = kostnad; this.#lyft = l; this.#sving.set(sx, 0, sz) }
+      }
     }
     a.langd = Math.max(4, this.#r)
     this.#u = 0
@@ -300,16 +363,23 @@ export class Smyg {
       this.#blicka(k, mot, h.yaw, h.lut, h.langd, h.fov)
       return this.#u === 1
     }
-    const f = alla.find((q) => q.id === this.vem?.id)
-    if (!f?.finns()) return true
+    // Går den som visas in medan kameran är på väg dit flyger den färdigt först: att tvärstanna i luften ser ut som ett fel
+    const f = alla.find((q) => q.id === this.vem?.id) ?? null, klar = this.#nyar && this.#u < 1 && !this.#upp
+    if (!f || (!f.finns() && !klar)) return true
     this.vem = f
     if (this.#upp) return this.#stegaUpp(dt, alla, f, k, mot)
     // Katten gick in, eller ut igen: samma katt, men från rätt sida
     const ut = f.utat?.() ?? null
-    if ((ut === null) !== (this.#utat === null) || (ut !== null && Math.abs(varv(ut - this.#utat!)) > 0.5)) return (this.#igen = true)
+    if ((ut === null) !== (this.#utat === null) || (ut !== null && Math.abs(varv(ut - this.#utat!)) > 0.5)) { if (!klar) return (this.#igen = true) }
     const bus = this.#busar(alla, f), firar = f.id === 'firare' ? MathUtils.smoothstep(this.#t, 3.5, 12) : 0
     if (this.#bus || bus) this.#bus += ((bus && !this.#trangt ? 1 : 0) - this.#bus) * (1 - Math.exp(-dt * 1.6))
-    const p = this.#mitt(f, k), luft = this.#iLuften(f), fov = this.#fov(k), far = this.#far.set(0, 0, 0)
+    const fov = this.#fov(k), nisse = this.#nyar && f.id === 'nisse', b = nisse ? f.buset?.() ?? null : null
+    if (nisse) {
+      // Börjar den busa medan kameran är där flyttar den sig till det bästa hållet. Är det långt dit får någon annan visas under tiden
+      if (b && bus && b !== this.#valt && this.#u === 1 && Math.abs(this.#vfart) * this.#rnu < 0.8 && !this.#blick.ror && tillSmallen(b) > 2.2) { const l = this.#langt(f, b); if (l <= NARA) return (this.#igen = true); if (l > NARA * 1.7) return true }
+      this.#blick.stega(dt, f, k.position, this.#lut, MathUtils.degToRad(fov))
+    }
+    const p = this.#mitt(f, k), luft = this.#iLuften(f), far = this.#far.set(0, 0, 0)
     // Farten, men inte om den flyttats i ett hopp
     if (dt > 0) far.set(p.x - this.#forr.x, p.y - this.#forr.y, p.z - this.#forr.z).divideScalar(dt)
     if (far.length() > 40) far.set(0, 0, 0)
@@ -320,7 +390,7 @@ export class Smyg {
     ;[this.#ankar.x, this.#fart.x] = fjader(this.#ankar.x, this.#ankar.x + dx * drag, this.#fart.x, tid, dt, far.x * v)
     ;[this.#ankar.z, this.#fart.z] = fjader(this.#ankar.z, this.#ankar.z + dz * drag, this.#fart.z, tid, dt, far.z * v)
     ;[this.#ankar.y, this.#fart.y] = fjader(this.#ankar.y, p.y, this.#fart.y, 0.7, dt, luft ? far.y : 0)
-    ;[this.#vnu, this.#vfart] = fjader(this.#vnu, this.#v, this.#vfart, luft ? 1.1 : 0.7, dt)
+    ;[this.#vnu, this.#vfart] = fjader(this.#vnu, this.#v, this.#vfart, luft || this.#nyar ? 1.1 : 0.7, dt)
     const hem = this.#ut(f, this.#vnu, this.#rnu, this.#h - SJUNK * firar, this.#mal, this.#ankar)
     if (!this.#flytta(dt, hem, k)) {
       k.position.x += Math.sin(this.#t * 0.31) * 0.05; k.position.y += Math.sin(this.#t * 0.83) * 0.02 // den svävar
@@ -329,22 +399,29 @@ export class Smyg {
     const takt = this.#u < 1 ? 12 : luft ? 9 : 4, q = this.#ser2
     q.set(efter(q.x, p.x, takt, dt, far.x), efter(q.y, p.y, takt, dt, luft ? far.y : 0), efter(q.z, p.z, takt, dt, far.z))
     // På vägen vrids kameran mot det den kommer att se när den är framme, inte mot det den flyger förbi
-    const s = this.#ser2, o = this.#u < 1 ? hem : k.position, vag = Math.max(0.5, Math.hypot(s.x - o.x, s.z - o.z))
-    this.#blicka(k, mot, Math.atan2(s.x - o.x, s.z - o.z), Math.atan2(s.y - o.y, vag) + MathUtils.degToRad(fov) * this.#under, Math.hypot(vag, s.y - o.y), fov)
+    const s = this.#prov.copy(this.#ser2), o = this.#u < 1 ? hem : k.position
+    if (nisse) s.add(this.#blick.ut)
+    const vag = Math.max(0.5, Math.hypot(s.x - o.x, s.z - o.z))
+    this.#lut = Math.atan2(s.y - o.y, vag) + MathUtils.degToRad(fov) * this.#under
+    this.#blicka(k, mot, Math.atan2(s.x - o.x, s.z - o.z), this.#lut + (nisse ? this.#blick.upp : 0), Math.hypot(vag, s.y - o.y), fov)
     if (this.#u < 1) return false
 
     this.#kolla -= dt
     if (this.#kolla > 0) return false
     this.#kolla = 0.25
+    this.#kam.copy(k.position)
     if (!luft) this.#vidare(alla, f, k.position)
+    // Mitt i en sväng runt den som visas får ingen ny åkning börja: det blir ett ryck
+    if (this.#nyar && Math.abs(this.#vfart) * this.#rnu > 0.8 && this.#skymd < 3) return false
     if (this.#skymd > (bus ? 4 : SKYMD) || vag > this.#r * 2 + 4 || (luft && Math.hypot(p.x + 20, p.z + 10) > TOMTEN * 1.3)) return true
-    if (f.upptagen?.() && this.#t < this.#tak) { this.#slut = Math.max(this.#slut, this.#t + EFTER); return false }
+    if (f.upptagen?.() && this.#t < (b && tillSmallen(b) >= 0 ? BUSTID : this.#tak)) { this.#slut = Math.max(this.#slut, this.#t + EFTER); return false }
+    if (nisse && this.#blick.ror) return false
     return this.#nog(alla, f)
   }
   /** Har kameran varit här länge nog, eller händer det något mycket roligare någon annanstans? */
   #nog(alla: readonly Foljbar[], f: Foljbar) {
     if (this.#t < KORTAST) return false
-    const nu = this.#intresse(f)
+    const nu = f.intresse?.() ?? 0.4
     return this.#t > this.#slut || (this.#t > KORTAST + 2 && alla.some((q) => q !== f && q.finns() && this.#intresse(q) > nu + 0.35 && this.#tid - (this.#sett.get(q.id) ?? -200) > 30))
   }
   /** Flyttar kameran mot platsen. true = på väg, false = framme. */
@@ -353,6 +430,7 @@ export class Smyg {
       this.#u = Math.min(1, this.#u + dt / this.#sek)
       k.position.lerpVectors(this.#a.fran, hem, mjuk(this.#u))
       k.position.y += this.#lyft * hopp(this.#u)
+      k.position.addScaledVector(this.#sving, hopp(this.#u))
       return true
     }
     this.#t += dt
@@ -384,6 +462,7 @@ export class Smyg {
   /** Är platsen dit kameran är på väg upptagen eller skymd går den runt till närmaste fria sida. Finns ingen står den kvar tills det blivit för länge. */
   #vidare(alla: readonly Foljbar[], f: Foljbar, nu: Vector3) {
     const q = new Vector3(), utat = this.#utat, dit = (v: number, r = this.#rnu) => (utat === null || Math.abs(varv(v - utat)) < FRAMFOR + 0.05) && this.#duger(alla, f, this.#ut(f, v, r, this.#h - (f.id === 'firare' ? SJUNK : 0), q)) && this.gang.fri(nu.x, nu.y, nu.z, q.x, q.y, q.z, utat === null) === 1
+      && !(this.#nyar && [0.3, 0.6].some((u) => { this.#ut(f, MathUtils.lerp(this.#vnu, v, u), r, this.#h, q); return iKrona(q.x, q.y, q.z) || underTak(q, 0.3) })) // och inte genom en krona på vägen dit
     if (this.#busar(alla, f)) this.#trangt = !dit(this.#v, this.#r * BUS.bak)
     const o = this.#oga(f)
     this.#skymd = this.#ser(alla, f, o.x, o.y, o.z, nu.x, nu.y, nu.z) ? 0 : this.#skymd + (underTak(nu, 0.1) ? 0.7 : 0.25)

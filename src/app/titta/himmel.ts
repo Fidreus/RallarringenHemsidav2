@@ -19,9 +19,13 @@ export const UTSIKTER: readonly Utsikt[] = [
   { fran: [-47, 7, 27], yaw: 75 }, //        mot 14 och 12, med skogen bakom
   { fran: [-37, 7, 29], yaw: 135 } //        mot 16 och 18
 ]
-/** Tolvslaget. Det börjar nära grannarna på gräset medan alla räknar ner, och när det smäller backar kameran sakta uppåt längs gatan tills hela himlen är med. */
+/**
+ * Tolvslaget. Det börjar nära grannarna på gräset medan alla räknar ner, och när det smäller backar kameran sakta tills hela himlen är med.
+ * Den står öster om de höga björkarna, så att sällskapet, granen, husen och gatan syns fritt och raketerna går upp mot öppen himmel.
+ * På en hög skärm är bilden smal: då siktar den lite längre åt väster, så att grannarna är med. fov = vågrät och hög skärm.
+ */
 const TOLV = {
-  nara: { fran: [-26.3, 3.2, 12.5] as P3, yaw: 194, over: 0.3 }, bort: { fran: [-25.6, 7.3, 32] as P3, yaw: 188, over: 0.245 },
+  nara: { fran: [-20, 2.6, 13] as P3, yaw: 208, over: 0.28, fov: [62, 76] }, bort: { fran: [-17, 4.4, 19] as P3, yaw: 202, over: 0.2, fov: [78, 88] }, hog: 4,
   /** Sekunder från tolvslaget när den börjar backa, och hur länge. */
   fran: -2.5, sek: 12
 }
@@ -74,7 +78,7 @@ export class Himmelsblick {
   }
   /** Platsen för tolvslaget. */
   tolvslaget(kvar: number, k: PerspectiveCamera) {
-    this.#borja(TOLV.nara.yaw * G, k)
+    this.#borja((TOLV.nara.yaw + (k.aspect < 1 ? TOLV.hog : 0)) * G, k)
     this.#tolv = true
     this.#T = -kvar
     this.stega(0, null, k, kvar)
@@ -119,11 +123,11 @@ export class Himmelsblick {
   /** Läget beror bara på klockan, så att alla som tittar ser samma sak. Klockan läses ojämnt, så takten är bildens egen med en mjuk rättning. */
   #backa(dt: number, klockan: number, k: PerspectiveCamera) {
     const fel = klockan - this.#T - dt, T = (this.#T += dt + (Math.abs(fel) > 1.5 ? fel : fel * (1 - Math.exp(-dt * 0.6))))
-    const { nara: a, bort: b } = TOLV, u = this.stilla ? 1 : mjuk((T - TOLV.fran) / TOLV.sek), hog = k.aspect < 1, sen = this.stilla ? 0 : Math.max(0, T - 6)
+    const { nara: a, bort: b } = TOLV, u = this.stilla ? 1 : mjuk((T - TOLV.fran) / TOLV.sek), hog = k.aspect < 1 ? 1 : 0, sen = this.stilla ? 0 : Math.max(0, T - 6)
     const x = MathUtils.lerp(a.fran[0], b.fran[0], u), z = MathUtils.lerp(a.fran[2], b.fran[2], u)
     this.fran.set(x, hojd(x, z) + MathUtils.lerp(a.fran[1], b.fran[1], u) + 0.008 * sen, z)
-    this.yaw = MathUtils.lerp(a.yaw, b.yaw, u) * G + (this.stilla ? 0 : 0.03 * Math.sin(this.#t * 0.09))
-    this.fov = MathUtils.lerp(hog ? 70 : 58, hog ? 84 : 73, u)
+    this.yaw = (MathUtils.lerp(a.yaw, b.yaw, u) + TOLV.hog * hog) * G + (this.stilla ? 0 : 0.03 * Math.sin(this.#t * 0.09))
+    this.fov = MathUtils.lerp(a.fov[hog], b.fov[hog], u)
     this.lut = lutning(this.fov, MathUtils.lerp(a.over, b.over, u))
     tittarUpp(this.fran.x, this.fran.z, this.yaw, halva(this.fov, k))
   }

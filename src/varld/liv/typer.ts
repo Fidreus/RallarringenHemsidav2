@@ -124,6 +124,8 @@ export interface Foljbar {
   vidFonster?(): Readonly<{ x: number; y: number; z: number }> | null
   /** Syns den bara från ett håll, som en katt innanför ett fönster: riktningen ut från väggen i radianer (yaw), annars null. Kameran ställer sig framför. */
   utat?(): number | null
+  /** Nissens bus på nyår, om den är mitt i ett: var det tänds, hur långt det har kommit och dit alla tittar (liv/nyar.ts). */
+  buset?(): Readonly<import('./nyar').Bus> | null
 }
 
 export interface Liv extends Del {

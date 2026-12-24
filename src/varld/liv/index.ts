@@ -243,6 +243,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
     // Språnget är det roligaste. Har den redan hängt ett tag är det mesta över när kameran kommer fram
     intresse: () => { const h = nisse?.hang; return nisse && regi.nyar?.mitti(nisse) ? 0.95 : nisse?.gor === 'firar' || nisse?.gor === 'räknar ner' ? 0.85 : h?.igang ? (h.fas < HOPPAR ? 0.95 : h.fas === HANGER && h.langd - h.t > 4 ? 0.8 : 0.6) : ({ springer: 0.6, spanar: 0.6, siktar: 0.95, 'tittar på': 0.7, antecknar: 0.65, vinkar: 0.7, 'gömmer sig': 0.75 })[nisse?.gor ?? ''] ?? 0.4 },
     upptagen: () => !!nisse?.hang?.igang || (!!nisse && !!regi.nyar?.mitti(nisse)),
+    buset: () => bus(nisse),
     vidFonster() { const w = nisse && regi.fonstret(nisse); if (!w) return null; uppe.x = w.x + Math.sin(w.yaw) * 0.37; uppe.y = w.hang!.y; uppe.z = w.z + Math.cos(w.yaw) * 0.37; return uppe }
   })
   till(tomte, { id: 'tomte', namn: 'Tomten', plats: tomte?.plats ?? punkt(), hojd: 3, finns: () => jul() && !nyar && !!tomte?.plats.flyger, gor: () => 'Tomten flyger över gatan och kollar läget', intresse: () => 1 })
