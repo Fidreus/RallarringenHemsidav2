@@ -9,7 +9,7 @@ import type { Camera } from 'three/webgpu'
 import { mix, normalWorldGeometry, vec3 } from 'three/tsl'
 import type { Sammanhang, StudioScen } from '../typer'
 import { skapaNyar } from './index'
-import { FARG, tabla, type Bestallning } from './tabla'
+import { FARG, smaller, tabla, type Bestallning } from './tabla'
 import type { Slag, V3 } from './typer'
 
 type Val = { farg?: keyof typeof FARG; farg2?: keyof typeof FARG; storlek?: number; sned?: boolean }
@@ -32,7 +32,7 @@ export default (ctx: Sammanhang): StudioScen => {
     // Allt smäller samtidigt, och tiden står still
     const langst = Math.max(...tabla.igang.map((s) => (s.nr ? s.stig : 0)))
     for (const s of tabla.igang) if (s.nr) s.start = tabla.tid - t - s.stig
-    for (const s of tabla.igang) if (s.nr && t > 0) tabla.smallar.push({ nr: s.nr, tid: tabla.tid - t, x: s.mx, y: s.my, z: s.mz, slag: s.slag, fran: s.fran, farg: s.farg, styrka: 0.9 })
+    for (const s of tabla.igang) if (s.nr && t > 0 && smaller(s.slag)) tabla.smallar.push({ nr: s.nr, tid: tabla.tid - t, x: s.mx, y: s.my, z: s.mz, slag: s.slag, fran: s.fran, farg: s.farg, styrka: 0.9 })
     fast = tabla.tid
     return langst
   }

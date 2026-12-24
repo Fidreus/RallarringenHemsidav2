@@ -129,10 +129,10 @@ export function skapaStjarnor(kval: Kvalitet, lugn: boolean) {
       // Gnistorna i svansen sjunker medan de falnar
       p.assign(P0.xyz.add(ut(s)).add(T.vec3(vind.x.mul(0.3), -1.15, vind.z.mul(0.3)).mul(a))); langs.assign(ut(s.add(0.012)).sub(ut(s.sub(0.012).max(0))).add(T.vec3(0, 0.02, 0)))
       const mjukt = r(8).sub(0.5).mul(0.24), byt = (v: Nod): Nod => T.mix(P2.xyz, P3.xyz, T.max(inre, T.smoothstep(0.42, 0.66, v.add(mjukt)).mul(P6.w)))
-      const huvud = T.exp(a.div(-0.045)).mul(T.step(tau, liv)).mul(P5.y).mul(T.smoothstep(1, 0.72, alder)).mul(alder.mul(-0.45).add(1)), sv = P5.z.mul(T.exp(a.div(svans).mul(-2.3))).mul(T.smoothstep(1.02, 0.7, vid)), tand = T.exp(tau.mul(-5.5)).toVar()
-      farg.assign(T.mix(T.mix(byt(vid), GULD, P5.w.pow(3).mul(0.8).mul(T.smoothstep(0.02, 0.12, a))), VITT, tand.mul(0.75)))
+      const huvud = T.exp(a.div(-0.045)).mul(T.step(tau, liv)).mul(P5.y).mul(T.smoothstep(1, 0.72, alder)).mul(alder.mul(-0.45).add(1)), sv = P5.z.mul(T.exp(a.div(svans).mul(-2.3))).mul(T.smoothstep(1.02, 0.7, vid)), tand = T.exp(tau.mul(-7)).toVar()
+      farg.assign(T.mix(T.mix(byt(vid), GULD, P5.w.pow(3).mul(0.8).mul(T.smoothstep(0.02, 0.12, a))), VITT, tand.mul(0.6)))
       // De första hundradelarna ligger alla stjärnor på samma punkt och skulle tillsammans bländas till en vit sol: ljuset växer med bollen
-      glans.assign(huvud.add(sv).mul(tand.mul(1.6).add(1)).mul(T.smoothstep(0, 0.2, tau).mul(0.93).add(0.07)).mul(syns).mul(uDamp.sqrt()).mul(T.mix(f(1), f(0.8), inre))); glitter.assign(P5.w.mul(T.smoothstep(0, 0.1, a))); cell.assign(s.mul(24).add(r2.mul(4000)))
+      glans.assign(huvud.add(sv).mul(tand.mul(1.2).add(1)).mul(T.smoothstep(0, 0.3, tau).mul(0.95).add(0.05)).mul(syns).mul(uDamp.sqrt()).mul(T.mix(f(1), f(0.8), inre))); glitter.assign(P5.w.mul(T.smoothstep(0, 0.1, a))); cell.assign(s.mul(24).add(r2.mul(4000)))
       bredd.assign(P5.x.mul(a.div(svans).mul(P5.w).mul(0.8).add(1)))
       // De som ligger kvar i snön efter en smällare studsar inte genom marken
       p.y.assign(T.select(liten.greaterThan(0.5), p.y.max(P0.y.add(0.02)), p.y))

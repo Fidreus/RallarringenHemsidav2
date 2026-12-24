@@ -4,6 +4,7 @@
  */
 import { BufferAttribute, DataTexture, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicNodeMaterial, RGBAFormat, UnsignedByteType, Vector4 } from 'three/webgpu'
 import * as TSL from 'three/tsl'
+import { hojd } from '../gata/hojd'
 import { uMidnatt, uVind } from '../miljo'
 import { slump } from '../slump'
 import type { Kvalitet } from '../typer'
@@ -94,8 +95,8 @@ export function skapaRok(kval: Kvalitet, lampor: readonly Lampa[]) {
           if (kval !== 'lag') nytt({ fodd: s.tid + 0.1, x: s.x, y: s.y + 0.3, z: s.z, vidd: 0.5, stor: 0.4, liv: 5, tat: 0.2, mark: s.y }, s.nr + 7)
           continue
         }
-        const k = Math.max(0.35, s.styrka) // de långt bort får små moln, de syns knappt
-        nytt({ fodd: s.tid, x: s.x, y: s.y, z: s.z, vidd: 15 * k, stor: 3.2 * k + 0.6, liv: 15 + k * 9, tat: 0.2 }, s.nr)
+        const k = Math.max(0.25, s.styrka) // de långt bort får små moln, de syns knappt
+        nytt({ fodd: s.tid, x: s.x, y: s.y, z: s.z, vidd: 15 * k, stor: 3.2 * k + 0.6, liv: 15 + k * 9, tat: 0.2, mark: s.y < 25 ? hojd(s.x, s.z) : -1000 }, s.nr)
         // Strimman efter raketen, från marken och upp
         const r = kval === 'lag' ? null : t.igang.find((a) => a.nr === s.nr)
         // Den som far iväg på sned lämnar tussar där den gått
