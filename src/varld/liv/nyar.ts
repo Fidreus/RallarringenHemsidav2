@@ -85,8 +85,8 @@ export class Nyarsregi {
   /** Nedräkning och tolvslag: då står alla stilla och tittar upp. */
   get still() { return this.T.skede === 'nedrakning' || this.T.skede === 'tolvslag' }
 
-  /** Ska bilen stå still? Alla gör det vid tolvslaget, och annars den som har en raket farande längs marken framför sig. */
-  haller(b: Punkt) { return this.still || this.bus.some((q) => !!q.bana && (q.fas === 'flyger' || q.fas === 'stubin') && this.#vidBanan(q.bana, b) < 11) }
+  /** Ska bilen stå still? Alla gör det vid tolvslaget, och annars den som har en raket farande längs marken framför sig. Den som kör fort bromsar tidigare. */
+  haller(b: Punkt & { v: number }) { return this.still || this.bus.some((q) => !!q.bana && (q.fas === 'flyger' || q.fas === 'stubin') && this.#vidBanan(q.bana, b) < 11 + Math.max(0, b.v - 4) * 2) }
 
   borja() {
     const { R, I, T } = this, { sigge, katt12, vegas } = R, kord = this.#lopp // ett lopp är just slut
