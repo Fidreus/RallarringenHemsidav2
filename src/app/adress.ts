@@ -42,11 +42,19 @@ const { lage, nyar } = urVisning(ettAv<Visning>('lage', VISNINGAR, hash.visning 
 const vy = ettAv<VyId>('vy', VYER.map((v) => v.id), 'hela')
 /** Vyn man möts av. Under julen är det "Livet på gatan", efter en kort titt över hela gatan (livsstart, se styr.ts). */
 const standardvy = (l: Lage): VyId => (l === 'jul' && sasong !== 'dag' ? 'livet' : 'hela')
+/** Den som smygtittat på nyår i förväg har kvar valet resten av besöket, också om sidan laddas om. */
+const SMYG = 'rallarringen-nyar'
+const smygtittat = () => { try { return sessionStorage.getItem(SMYG) === '1' } catch { return false } }
+export function visaNyarsvalet() {
+  if (adress.nyarIgang) return
+  adress.nyarIgang = true
+  try { sessionStorage.setItem(SMYG, '1') } catch { /* spärrad lagring */ }
+}
 export const adress = {
   lage,
   nyar,
   /** Nyår går att välja under nyårshelgen, och för den som bett om det. */
-  nyarIgang: nyar || arNyar(klocka.nu()),
+  nyarIgang: nyar || arNyar(klocka.nu()) || smygtittat(),
   /** Någon har bett om just den årstiden. Då står den kvar i adressen, så att en delad länk visar samma sak också när säsongen byts. */
   lageValt: q.has('lage') || !!hash.visning,
   /** Husnumret som kameran står framför. */

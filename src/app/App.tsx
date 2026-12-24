@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
 import { spel, useSpel } from '../spel/gokart/lager'
 import { adress, visningen, type Visning } from './adress'
 import { useBakat } from './bakat'
@@ -10,13 +10,16 @@ import { satt, useLager, type Fas } from './lager'
 import { Om } from './Om'
 import { Ritning } from './Ritning'
 import { Spelram } from './Spelram'
-import { foljHash, forsokIgen, forsokSpelet, gaPaGatan, hamtaSpel, oppnaSpel, starta, stoppa, valjHus, valjLage, valjVy } from './styr'
+import { foljHash, forsokIgen, forsokSpelet, gaPaGatan, hamtaSpel, oppnaSpel, starta, stoppa, tolvslaget, valjHus, valjLage, valjVy, vaxlaLjud } from './styr'
 import { vyerFor } from './titta/vyer'
 
 /** Telefon, på höjden eller tvären: kartan och listorna täcker hela bilden. */
 const smal = () => matchMedia('(max-width: 720px), (max-height: 480px)').matches
 
 const NAMN: Record<Visning, string> = { dag: 'Dag', jul: 'Jul', nyar: 'Nyår' }
+
+/** Nedräkningen och ljudet hämtas först när nyår visas. Går de inte att hämta klarar sig sidan utan. */
+const Nyar = lazy((): Promise<{ default: ComponentType<{ spelar: boolean }> }> => import('./nyar/Nyar').catch(() => ({ default: () => null })))
 
 const FEL: Partial<Record<Fas, { text: string; knapp?: string }>> = {
   saknas: { text: 'Den här webbläsaren kan inte visa bilden. Uppdatera den, eller prova Chrome, Edge, Firefox eller Safari.', knapp: 'Försök igen' },
@@ -61,7 +64,7 @@ function useBlink(pa: boolean) {
 
 export function App() {
   const bild = useRef<HTMLDivElement>(null)
-  const { fas, andel, vad, lage, nyar, vy, hus, liv, folj, laget, byter, bygger, besked, spelfel } = useLager()
+  const { fas, andel, vad, lage, nyar, vy, hus, liv, folj, laget, byter, bygger, besked, spelfel, repris, ljud } = useLager()
   const spelar = useSpel((s) => s.oppet), skede = useSpel((s) => s.skede)
   const [om, sattOm] = useState(false), [karta, sattKarta] = useState(false), [lista, sattLista] = useState(false)
   const skarm = useHelskarm(), harKort = useRef(false)
@@ -102,6 +105,7 @@ export function App() {
     <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || undefined} data-spel={spelar ? (skede === 'meny' ? 'meny' : 'kor') : undefined}>
       <main className="bild">
         <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spelar ? 'Gokartspelet Rallarrallyt' : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${nyar ? 'på nyår' : lage === 'jul' ? 'i juletid' : 'på dagen'}. ${laget === 'gar' ? 'Pil upp och ner går, pil åt sidan vrider. Escape tar dig upp över gatan igen.' : 'Piltangenterna tar dig ner på gatan. Zooma med plus och minus.'}`} />
+        {nyar && fas === 'klar' && adress.ui && <Suspense><Nyar spelar={spelar} /></Suspense>}
         {spelar && fas === 'klar' && <Spelram />}
         {spelfel && !spelar && fas === 'klar' && (
           <div className="fel spelfel" role="alert">
@@ -148,6 +152,13 @@ export function App() {
           ))}
           {!!liv.length && <button type="button" data-pa={!!folj || undefined} aria-expanded={lista} disabled={fas !== 'klar'} onClick={() => { sattKarta(false); sattLista(!lista) }}>{folj ? `Följer ${liv.find((f) => f.id === folj)?.namn ?? ''}` : 'Följ någon'}</button>}
         </nav>}
+        {nyar && !spelar && <div className="festen">
+          <button type="button" className="knapp tolv" disabled={fas !== 'klar'} data-pa={repris || undefined} aria-label={repris ? 'Avbryt tolvslaget' : 'Tolvslaget'} onClick={(e) => { sattKarta(false); sattLista(false); void tolvslaget(); slapp(e.currentTarget) }}>{repris ? 'Avbryt' : 'Tolvslaget'}</button>
+          <button type="button" className="knapp ljud" disabled={fas !== 'klar'} data-pa={ljud || undefined} aria-pressed={ljud} aria-label="Ljud från fyrverkerierna" onClick={(e) => { vaxlaLjud(); slapp(e.currentTarget) }}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 9.500v5h3.700l5.300 4.200V5.300L7.200 9.500z" /><path d={ljud ? 'M15.700 9.200a4.300 4.300 0 0 1 0 5.600M18.300 6.600a8 8 0 0 1 0 10.800' : 'M16 9.500l5 5M21 9.500l-5 5'} /></svg>
+            <span>Ljud</span>
+          </button>
+        </div>}
         {!spelar && <div className="gor">
           <button type="button" className="knapp" disabled={fas !== 'klar'} data-pa={laget === 'gar' || undefined} onClick={(e) => { sattKarta(false); sattLista(false); gaPaGatan(); slapp(e.currentTarget) }}>{laget === 'gar' ? 'Sluta gå' : 'Gå på gatan'}</button>
           <button type="button" className="knapp" disabled={fas !== 'klar'} aria-expanded={karta} onClick={() => { sattLista(false); sattKarta(!karta) }}>{hus ? `Hus nr ${hus}` : 'Hitta ditt hus'}</button>
@@ -159,7 +170,7 @@ export function App() {
           <button type="button" onClick={() => sattOm(true)}>Om sidan</button>
         </div>}
       </header>
-      {om && <Om stang={() => sattOm(false)} />}
+      {om && <Om stang={() => sattOm(false)} nyar={() => { sattOm(false); void valjLage('nyar') }} />}
     </div>
   )
 }

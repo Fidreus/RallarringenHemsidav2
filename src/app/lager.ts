@@ -31,13 +31,17 @@ export interface Lager {
   byter: boolean
   /** Världen byggs om till en annan kvalitet. `andel` visar hur långt det kommit. */
   bygger: boolean
+  /** Tolvslaget visas i repris just nu: knappen avbryter det. */
+  repris: boolean
+  /** Ljudet från fyrverkerierna. Avstängt tills någon slår på det. */
+  ljud: boolean
   /** Spelet gick inte att hämta eller visa. */
   spelfel: boolean
   /** Läses upp av skärmläsare. */
   besked: string
 }
 export const useLager = create<Lager>(() => ({
-  fas: 'laddar', andel: 0, vad: 'Startar', lage: adress.lage, nyar: adress.nyar, vy: adress.hus || adress.folj ? null : adress.vy, hus: adress.hus, liv: [], folj: null, laget: 'tur', nedtryckt: new Set(), kvalitet: adress.kvalitet, niva: null, byter: false, bygger: false, spelfel: false, besked: ''
+  fas: 'laddar', andel: 0, vad: 'Startar', lage: adress.lage, nyar: adress.nyar, vy: adress.hus || adress.folj ? null : adress.vy, hus: adress.hus, liv: [], folj: null, laget: 'tur', nedtryckt: new Set(), kvalitet: adress.kvalitet, niva: null, byter: false, bygger: false, repris: false, ljud: false, spelfel: false, besked: ''
 }))
 export const satt = useLager.setState
 export const las = useLager.getState

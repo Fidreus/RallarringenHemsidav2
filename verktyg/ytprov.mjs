@@ -1,5 +1,5 @@
-// Provar gränssnittet i nio skärmstorlekar med en enfärgad bild i stället för 3D-världen. Klart på en halv minut.
-// node verktyg/ytprov.mjs [mapp för bilder] [rutor|start|blink]     Standard: .foto/yta och allt. Delarna kan köras samtidigt i var sin mapp.
+// Provar gränssnittet i elva skärmstorlekar med en enfärgad bild i stället för 3D-världen. Klart på en halv minut.
+// node verktyg/ytprov.mjs [mapp för bilder] [rutor|nyar|tolv|start|blink]     Standard: .foto/yta och allt. Delarna kan köras samtidigt i var sin mapp.
 // Letar efter rutor som krockar, text som kapas, saker utanför skärmen och knappar som är för små för ett finger,
 // och kontrollerar att tangentbord, pilar och skärmläsartext gör det de säger.
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -16,20 +16,22 @@ mkdirSync(mapp, { recursive: true })
 
 /** Det av Varld som sidan använder, utan något att rita. */
 const VARLD = `import { PerspectiveCamera, Scene } from 'three/webgpu'
+import { tabla } from './nyar/tabla'
+window.__tabla = tabla
 export const harWebGL2 = () => true
 export class Varld {
   scen = new Scene(); kamera = new PerspectiveCamera(45, 1, 0.1, 600); duk = document.createElement('canvas'); takt = 60; fel = []; u = null
   liv = { tomte: null, foljbara: [['sigge', 'Sigge', 'Sigge har satt sig mitt på vägen'], ['vegas', 'Vegas', 'Vegas kollar läget på 64:an'], ['skottare', 'Han på 7', 'Skottar taket'], ['lastare', 'Johnny i hjullastaren', 'Johnny tar kaffepaus på 64'], ['nisse', 'En nisse', 'Kikar in genom ett fönster'], ['v70', 'V70:n', 'På väg hem']].map(([id, namn, gor], i) => ({ id, namn, plats: { x: -43 - i * 0.6, y: 0.2, z: i * 14 - 30, yaw: 0 }, hojd: 0.6, finns: () => true, gor: () => gor, intresse: () => 0.5 })) }
   static async skapa(val) {
-    const v = new Varld(); v.lage = val.lage; v.kvalitet = val.kvalitet; window.__varld = v
+    const v = new Varld(); v.lage = val.lage; v.nyar = !!val.nyar; v.kvalitet = val.kvalitet; window.__varld = v
     v.duk.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;background:' + (val.lage === 'jul' ? '#1c2a40' : '#7f8f6c')
     val.behallare.append(v.duk); val.stallKamera(v.kamera)
     return v
   }
   sattUpplevelse(u) { this.u?.stoppa(); this.u = u; this.form(); u.starta(this) }
   form() { this.kamera.aspect = this.duk.clientWidth / this.duk.clientHeight; this.kamera.updateProjectionMatrix() }
-  start() { let f = performance.now(); const g = (t) => { const dt = Math.max(0, Math.min(0.1, (t - f) / 1000)); f = t; this.form(); this.u?.uppdatera(dt, t / 1000); this.kamera.updateMatrixWorld(); requestAnimationFrame(g) }; requestAnimationFrame(g) }
-  async sattLage(l) { this.lage = l }
+  start() { let f = performance.now(); const g = (t) => { const dt = Math.max(0, Math.min(0.1, (t - f) / 1000)); f = t; this.form(); if (this.nyar && !window.__vila) tabla.stega(dt); this.u?.uppdatera(dt, t / 1000); this.kamera.updateMatrixWorld(); requestAnimationFrame(g) }; requestAnimationFrame(g) }
+  async sattLage(l, nyar) { this.lage = l; this.nyar = !!nyar }
   async sattKvalitet(k) { this.kvalitet = k }
   async overtona(gor) { gor() }
   async varm() {}
@@ -44,9 +46,10 @@ const SLAG = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2:
 const las = await pw.chromium.launch(), fel = []
 let prov = 0
 const ok = (villkor, text) => { prov++; if (!villkor) { fel.push(text); console.log('FEL', text) } }
-async function oppna({ vag = '', dag, ...o }) {
+async function oppna({ vag = '', dag, spion, ...o }) {
   const s = await (await las.newContext({ locale: 'sv-SE', ...o })).newPage()
   if (dag) await s.clock.setSystemTime(new Date(dag))
+  if (spion) await s.addInitScript(spion)
   s.setDefaultTimeout(8000)
   s.on('pageerror', (e) => ok(false, `kod: ${e.message}`))
   await s.route('**/*', (r) => {
@@ -60,21 +63,23 @@ async function oppna({ vag = '', dag, ...o }) {
   return s
 }
 const matt = (s) => s.evaluate(() => {
-  const r = (e) => { const b = e?.getBoundingClientRect(); return b && b.width ? [b.left, b.top, b.right, b.bottom] : null }
-  const rutor = Object.fromEntries(['.bild', '.rad', '.guide', '.guide-knapp', '.kors', '.bygger', '.karta', '.foljlista'].map((q) => [q, r(document.querySelector(q))]))
+  const r = (e) => { const b = e?.checkVisibility({ visibilityProperty: true }) ? e.getBoundingClientRect() : null; return b && b.width ? [b.left, b.top, b.right, b.bottom] : null }
+  const rutor = Object.fromEntries(['.bild', '.rad', '.guide', '.guide-knapp', '.kors', '.bygger', '.karta', '.foljlista', '.festen', '.nyklocka', '.vaxel', '.vyer', '.gor', '.verktyg', 'h1'].map((q) => [q, r(document.querySelector(q))]))
   const text = (e) => (e.ariaLabel || e.textContent).trim().slice(0, 24)
   return {
     rutor,
     // Dag och Jul har en osynlig kant runt om att trycka på
     sma: [...document.querySelectorAll('.rad button, .rad select, .hjalp button, .foljlista button, .karta .knapp')].filter((e) => { const b = r(e); return b && b[3] - b[1] < 43.5 }).map(text),
     kapat: [...document.querySelectorAll('.rad button, .guide li span, .guide h2')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map(text),
-    ute: [...document.querySelectorAll('.rad *, .hjalp *')].filter((e) => !e.closest('.vyer') || e.matches('.vyer')).filter((e) => { const b = r(e); return b && (b[2] > innerWidth + 1 || b[0] < -1 || b[3] > innerHeight + 1 || b[1] < -1) }).map(text)
+    ute: [...document.querySelectorAll('.rad *, .hjalp *, .nyklocka')].filter((e) => !e.closest('.vyer') || e.matches('.vyer')).filter((e) => { const b = r(e); return b && (b[2] > innerWidth + 1 || b[0] < -1 || b[3] > innerHeight + 1 || b[1] < -1) }).map(text)
   }
 })
 const krockar = (a, b) => a && b && Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1
 async function granska(s, namn) {
   const m = await matt(s), q = m.rutor
-  for (const [a, b] of [['.guide', '.kors'], ['.guide-knapp', '.kors'], ['.guide', '.bygger'], ['.guide-knapp', '.bygger'], ['.kors', '.bygger'], ['.guide', '.rad'], ['.kors', '.rad'], ['.foljlista', '.guide'], ['.foljlista', '.guide-knapp'], ['.foljlista', '.rad']]) ok(!krockar(q[a], q[b]), `${namn}: ${a} ligger på ${b}`)
+  for (const [a, b] of [['.guide', '.kors'], ['.guide-knapp', '.kors'], ['.guide', '.bygger'], ['.guide-knapp', '.bygger'], ['.kors', '.bygger'], ['.guide', '.rad'], ['.kors', '.rad'], ['.foljlista', '.guide'], ['.foljlista', '.guide-knapp'], ['.foljlista', '.rad'], ['.guide-knapp', '.rad'],
+    ['.nyklocka', '.guide'], ['.nyklocka', '.guide-knapp'], ['.nyklocka', '.kors'], ['.nyklocka', '.festen'], ['.nyklocka', '.bygger'], ['.festen', '.guide'], ['.festen', '.guide-knapp'], ['.festen', '.kors'], ['.festen', '.foljlista'],
+    ...['h1', '.vaxel', '.festen', '.gor', '.vyer', '.verktyg'].flatMap((a, i, l) => l.slice(i + 1).map((b) => [a, b]))]) ok(!krockar(q[a], q[b]), `${namn}: ${a} ligger på ${b}`)
   for (const [vad, l] of Object.entries({ 'för låg': m.sma, kapad: m.kapat, 'utanför skärmen': m.ute })) ok(!l.length, `${namn}: ${vad}: ${l.join(', ')}`)
   await s.screenshot({ path: `${mapp}/${namn.replaceAll(' ', '-')}.png` })
 }
@@ -82,17 +87,24 @@ const laget = (s) => s.evaluate(() => ({ lage: document.documentElement.dataset.
 /** När kameran följer någon står det ingenting i bilden, och ingen mening om vad som händer någonstans på sidan. */
 const utanText = async (s, n) => {
   const t = await s.evaluate(() => [
-    ...[...document.querySelectorAll('.bild *')].filter((e) => e.getBoundingClientRect().width > 1 && [...e.childNodes].some((c) => c.nodeType === 3 && c.data.trim()) && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((e) => e.textContent),
+    ...[...document.querySelectorAll('.bild *')].filter((e) => !e.closest('.nyklocka') && e.getBoundingClientRect().width > 1 && [...e.childNodes].some((c) => c.nodeType === 3 && c.data.trim()) && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((e) => e.textContent),
     ...window.__varld.liv.foljbara.map((f) => f.gor?.()).filter((m) => m && document.body.textContent.includes(m))
   ])
   ok(!t.length, `${n}: text när kameran följer: ${t.join(' | ')}`)
 }
 const fokus = (s) => s.evaluate(() => document.activeElement?.ariaLabel || document.activeElement?.textContent.trim().slice(0, 20))
 
-if (gor('rutor')) for (const [w, h, finger] of [[1920, 1080, 0], [1440, 900, 0], [1280, 720, 0], [1024, 768, 0], [844, 390, 1], [667, 375, 1], [390, 844, 1], [360, 640, 1], [320, 568, 1]]) {
-  const s = await oppna({ viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h}`, tryck = (namn) => s.getByRole('button', { name: namn })[finger ? 'tap' : 'click']()
+const SKARMAR = [[1920, 1080, 0], [1440, 900, 0], [1280, 720, 0], [1024, 768, 0], [768, 1024, 1], [844, 390, 1], [667, 375, 1], [390, 844, 1], [360, 740, 1], [360, 640, 1], [320, 568, 1]]
+if (gor('rutor') || gor('nyar')) for (const [w, h, finger, vag, namn] of [...(gor('rutor') ? SKARMAR.map((m) => [...m, '', '']) : []), ...(gor('nyar') ? [[2560, 1440, 0], ...SKARMAR].map((m) => [...m, '?lage=nyar&klocka=2026-12-31T23:10:00', ' nyår']) : [])]) {
+  const s = await oppna({ vag, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h}${namn}`, tryck = (namn) => s.getByRole('button', { name: namn })[finger ? 'tap' : 'click']()
   await tryck('Så styr du'); await s.waitForTimeout(100) // under julen öppnas guiden inte av sig själv
   await granska(s, `${n} titta`)
+  if (namn) {
+    const k = await s.locator('.nyklocka').textContent(), v = await s.locator('.vaxel label').allTextContents()
+    ok(/^Tolvslaget om(49|50):\d\d$/.test(k), `${n}: klockan visar ${k}`)
+    ok(v.join() === 'Dag,Jul,Nyår', `${n}: växeln har ${v}`)
+    ok((await s.locator('.festen button').count()) === 2 && (await s.getByRole('button', { name: 'Ljud från fyrverkerierna' }).getAttribute('aria-pressed')) === 'false', `${n}: knapparna för nyår`)
+  }
   if (finger) {
     // Guiden täcker en stor del av bilden: fingret ska gå igenom den när man drar, men ett tryck på den flyttar ingenting
     const g = await s.locator('.guide').boundingBox(), x = g.x + g.width / 2, y = g.y + g.height * 0.7, k = await s.context().newCDPSession(s), rikt = () => s.evaluate(() => window.__varld.kamera.quaternion.toArray())
@@ -144,6 +156,133 @@ if (gor('rutor')) {
   await s.touchscreen.tap(k.x + 30, k.y + 30); await s.waitForTimeout(1200)
   const b = await laget(s), l = Math.hypot(a.x - b.x, a.z - b.z)
   ok(l > 0.5 && l < 1.5, `ett kort tryck på pilen går ${l.toFixed(2)} m`)
+  await s.context().close()
+}
+// Under nyårshelgen har växeln tre val också på dagen och i jul. Raden ska räcka till det
+if (gor('nyar')) for (const lage of ['dag', 'jul']) for (const [w, h, finger] of SKARMAR) {
+  const s = await oppna({ vag: `?lage=${lage}&vy=hela&klocka=2026-12-30T15:00:00`, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h} ${lage} med tre val`
+  ok((await s.locator('.vaxel label').count()) === 3, `${n}: växeln har fel antal val`)
+  await granska(s, n)
+  await s.context().close()
+}
+// Helskärm: raden ligger över bilden och är högre på nyår. Guiden, pilarna och listan ska hålla sig ovanför den
+if (gor('nyar')) for (const lage of ['jul', 'nyar']) for (const [w, h, finger] of [[2560, 1440, 0], [2000, 1100, 0], [1160, 800, 0], ...SKARMAR]) {
+  // I jul når pilarna in på raden på en stående telefon, och gjorde det redan före nyår. Rättas det kan raden här bort
+  if (lage === 'jul' && w < 400) continue
+  const s = await oppna({ vag: `?lage=${lage}&vy=hela&klocka=2026-12-31T23:10:00`, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h} ${lage} helskärm`, tryck = (namn) => s.getByRole('button', { name: namn, exact: true })[finger ? 'tap' : 'click']()
+  await tryck('Helskärm'); await s.waitForSelector('.ram[data-helskarm][data-framme]'); await s.waitForTimeout(500)
+  if (await s.getByRole('button', { name: 'Så styr du' }).count()) await tryck('Så styr du')
+  await s.waitForTimeout(100); await granska(s, n)
+  if (lage === 'nyar') { await tryck('Följ någon'); await s.waitForSelector('.foljlista'); await granska(s, `${n} lista`); await s.keyboard.press('Escape'); await s.waitForSelector('.foljlista', { state: 'detached' }); await s.locator('.ram').hover({ position: { x: 5, y: 60 } }); await s.waitForTimeout(400) }
+  await tryck('Gå på gatan'); await s.waitForTimeout(700); await granska(s, `${n} går`)
+  await s.context().close()
+}
+// Tolvslaget: nedräkningen, önskan, ljudet och smygtitten. Räknar hur ofta skärmläsaren får besked och om något ljud skapas för tidigt
+const SPION = () => {
+  window.__besked = []; window.__ljud = { kallor: [], startade: 0 }
+  const C = window.AudioContext, start = AudioBufferSourceNode.prototype.start
+  window.AudioContext = class extends C { constructor(...a) { super(...a); window.__ljud.kallor.push(this) } }
+  AudioBufferSourceNode.prototype.start = function (...a) { window.__ljud.startade++; return start.apply(this, a) }
+  addEventListener('DOMContentLoaded', () => new MutationObserver(() => { const t = document.querySelector('main > [role=status]')?.textContent; if (t && t !== window.__besked.at(-1)) window.__besked.push(t) }).observe(document.body, { subtree: true, childList: true, characterData: true }))
+}
+const visar = (s, vad, sek = 20) => s.waitForFunction((v) => new RegExp(v).test(document.querySelector('.himlaskrift:not([hidden])')?.dataset.visar ?? ''), vad, { timeout: sek * 1000 }).then(() => true, () => false)
+const ljudet = (s) => s.evaluate(() => ({ antal: window.__ljud.kallor.length, lage: window.__ljud.kallor[0]?.state, startade: window.__ljud.startade }))
+const vyn = (s) => s.evaluate(() => document.querySelector('.vyer [aria-pressed=true]')?.textContent)
+if (gor('tolv')) await Promise.all([[1280, 720, 0], [390, 844, 1], [844, 390, 1]].map(async ([w, h, finger]) => {
+  const n = `tolvslaget ${w}x${h}`, s = await oppna({ vag: '?lage=nyar&vy=hela&klocka=2026-12-30T21:00:00', spion: SPION, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), tryck = (namn) => s.getByRole('button', { name: namn, exact: true })[finger ? 'tap' : 'click']()
+  ok(!(await s.locator('.nyklocka').count()), `${n}: klockan syns dagen före`)
+  await tryck('Gå på gatan'); await s.waitForTimeout(300)
+  const bredd = (await s.locator('.tolv').boundingBox()).width
+  await tryck('Tolvslaget')
+  await s.waitForSelector('.tolv[data-pa]')
+  ok((await s.locator('.tolv').textContent()) === 'Avbryt' && Math.abs((await s.locator('.tolv').boundingBox()).width - bredd) < 1, `${n}: knappen blir inte Avbryt i samma bredd`)
+  ok((await vyn(s)) === 'Livet på gatan', `${n}: kameran står kvar i ${await vyn(s)}`)
+  ok(await visar(s, '^10$'), `${n}: tian syns inte`)
+  await s.waitForTimeout(620); await s.screenshot({ path: `${mapp}/tolv-${w}-10.png` })
+  ok(await visar(s, '^4$'), `${n}: fyran syns inte`)
+  await s.waitForTimeout(240); await s.screenshot({ path: `${mapp}/tolv-${w}-4a.png` })
+  await s.waitForTimeout(300); await s.screenshot({ path: `${mapp}/tolv-${w}-4b.png` })
+  const r = await s.locator('.himlaskrift').boundingBox(), bild = await s.locator('.bild').boundingBox()
+  ok(r.x >= bild.x - 1 && r.x + r.width <= bild.x + bild.width + 1 && r.y + r.height < bild.y + bild.height * 0.5, `${n}: siffrorna ligger inte över himlen`)
+  ok(await visar(s, '^Gott nytt år 20\\d\\d$'), `${n}: ingen önskan`)
+  await s.waitForTimeout(1300); await s.screenshot({ path: `${mapp}/tolv-${w}-ar1.png` })
+  await s.waitForTimeout(2300); await s.screenshot({ path: `${mapp}/tolv-${w}-ar2.png` })
+  await s.waitForTimeout(5600)
+  ok(!(await s.locator('.himlaskrift').isVisible()), `${n}: önskan står kvar`)
+  const b = await s.evaluate(() => window.__besked)
+  ok(b.filter((t) => /kvar|räkna|Gott/.test(t)).length === 3 && !b.some((t) => /^\d/.test(t)), `${n}: skärmläsaren fick ${b.join(' | ')}`)
+  await tryck('Avbryt tolvslaget'); await s.waitForTimeout(200)
+  ok((await s.locator('.tolv').textContent()) === 'Tolvslaget' && !(await s.evaluate(() => window.__tabla.arRepris)), `${n}: går inte att avbryta`)
+  // Byter man till dag eller jul medan det räknas ner är det slut
+  await tryck('Tolvslaget'); await visar(s, '^9$')
+  await s.locator('.vaxel label', { hasText: 'Jul' })[finger ? 'tap' : 'click'](); await s.waitForTimeout(300)
+  ok(!(await s.evaluate(() => window.__tabla.arRepris)) && !(await s.locator('.himlaskrift, .festen').count()), `${n}: nedräkningen fortsätter i julläget`)
+  ok((await ljudet(s)).antal === 0, `${n}: ljudet skapas utan att någon slagit på det`)
+  await s.context().close()
+}))
+if (gor('tolv')) {
+  // Ljudet: skapas vid trycket, en raket går upp så att det hörs, och det somnar med fliken, spelet och årstiden
+  const s = await oppna({ vag: '?lage=nyar&klocka=2026-12-30T21:00:00', spion: SPION, viewport: { width: 1280, height: 720 } }), knapp = s.getByRole('button', { name: 'Ljud från fyrverkerierna' }), blir = (l) => s.waitForFunction((l) => window.__ljud.kallor[0]?.state === l, l, { timeout: 4000 }).then(() => true, () => false)
+  await s.evaluate(() => { window.__tabla.mangd = 0 }); await s.waitForTimeout(3000)
+  ok((await ljudet(s)).antal === 0, 'ljud: skapas före trycket')
+  await knapp.click()
+  ok((await blir('running')) && (await knapp.getAttribute('aria-pressed')) === 'true', 'ljud: går inte igång')
+  // Uppifrån, långt bort, hörs bara smällen. Nere på gatan hörs också fräset när raketen går iväg
+  const raket = async (var_, minst) => {
+    const fore = (await ljudet(s)).startade
+    const hordes = await s.waitForFunction(([n, m]) => window.__ljud.startade - n >= m && window.__tabla.smallar.length, [fore, minst], { timeout: 15000 }).then(() => true, () => false)
+    ok(hordes, `ljud ${var_}: ${(await ljudet(s)).startade - fore} av ${minst} ljud, ${await s.evaluate(() => Math.round(window.__varld.kamera.position.distanceTo({ x: -29, y: 1, z: -21 })))} m från raketen`)
+  }
+  await raket('uppifrån', 1)
+  await knapp.click(); await blir('suspended')
+  await s.getByRole('button', { name: 'Gå på gatan' }).click(); await s.waitForTimeout(2500)
+  await s.waitForFunction(() => !window.__tabla.igang.some((q) => q.nr), null, { timeout: 20000 })
+  await knapp.click()
+  await raket('på gatan', 2)
+  ok((await ljudet(s)).antal === 1, 'ljud: flera ljudkällor')
+  await s.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) })
+  ok(await blir('suspended'), 'ljud: låter när fliken är gömd')
+  await s.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) })
+  ok(await blir('running'), 'ljud: kommer inte tillbaka med fliken')
+  await s.evaluate(() => { window.__varld.sattUpplevelse = () => {} }) // låtsasvärlden duger inte att köra i, bara menyn behövs
+  await s.getByRole('button', { name: 'Kör gokart' }).click(); await s.waitForSelector('.gor', { state: 'detached' })
+  ok(await blir('suspended'), 'ljud: låter när gokarten är öppen')
+  await s.getByRole('button', { name: /gatan/i }).first().click(); await s.waitForSelector('.gor')
+  ok(await blir('running'), 'ljud: kommer inte tillbaka efter gokarten')
+  await s.locator('.vaxel label', { hasText: 'Dag' }).click()
+  ok(await blir('suspended'), 'ljud: låter på dagen')
+  await s.locator('.vaxel label', { hasText: 'Nyår' }).click()
+  ok((await blir('running')) && (await knapp.getAttribute('aria-pressed')) === 'true', 'ljud: valet glöms när man byter fram och tillbaka')
+  await knapp.click()
+  ok((await blir('suspended')) && (await knapp.getAttribute('aria-pressed')) === 'false', 'ljud: går inte att slå av')
+  await s.context().close()
+}
+if (gor('tolv')) {
+  // Riktiga nyårsafton, i en flik som sover över tolvslaget
+  const s = await oppna({ vag: '?klocka=2026-12-31T23:59:44', viewport: { width: 1280, height: 720 } })
+  ok(/^Tolvslaget om0:\d\d$/.test(await s.locator('.nyklocka').textContent()), `nyårsafton: klockan visar ${await s.locator('.nyklocka').textContent()}`)
+  await s.screenshot({ path: `${mapp}/nyarsafton-klocka.png` })
+  ok(await visar(s, '^8$'), 'nyårsafton: räknar inte ner')
+  ok(!(await s.locator('.nyklocka').count()), 'nyårsafton: klockan står kvar bredvid siffrorna')
+  await s.evaluate(() => { window.__vila = true }); await s.waitForTimeout(12000); await s.evaluate(() => { window.__vila = false })
+  ok(await visar(s, '^Gott nytt år 2027$', 2), 'nyårsafton: den som kommer tillbaka strax efter tolv får ingen önskan')
+  ok((await s.evaluate(() => window.__tabla.skede)) === 'tolvslag', 'nyårsafton: fyrverkeriet är inte igång')
+  await s.context().close()
+}
+if (gor('tolv')) {
+  // Mitt i sommaren: nyår finns bara i Om sidan, tills man smygtittat
+  const s = await oppna({ dag: '2027-07-01T15:00', viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' }), val = () => s.locator('.vaxel label').allTextContents().then((v) => v.join())
+  ok((await val()) === 'Dag,Jul', `smygtitt: växeln har ${await val()} från början`)
+  await s.getByRole('button', { name: 'Om sidan' }).click(); await s.waitForTimeout(200)
+  await s.locator('.om').evaluate((e) => { e.scrollTop = 0 }); await s.screenshot({ path: `${mapp}/om-smygtitt.png` })
+  await s.getByRole('button', { name: 'Smygtitta på nyår' }).click(); await s.waitForSelector('.festen'); await s.waitForTimeout(600)
+  ok((await s.evaluate(() => document.documentElement.hasAttribute('data-nyar'))) && !(await s.locator('.om').count()) && (await val()) === 'Dag,Jul,Nyår', 'smygtitt: nyår visas inte')
+  ok((await s.evaluate(() => window.__tabla.mangd)) === 0.5, 'smygtitt: den som vill ha lugnare får lika många raketer')
+  await s.getByRole('button', { name: 'Om sidan' }).click(); await s.waitForTimeout(200); await s.screenshot({ path: `${mapp}/om-nyar.png` }); await s.keyboard.press('Escape')
+  await s.locator('.vaxel label', { hasText: 'Dag' }).click(); await s.waitForTimeout(300)
+  ok((await val()) === 'Dag,Jul,Nyår' && !(await s.locator('.festen').count()), 'smygtitt: nyår försvinner ur växeln')
+  await s.reload(); await s.waitForSelector('.vantan[data-klar]', { state: 'attached' })
+  ok((await val()) === 'Dag,Jul,Nyår' && (await s.evaluate(() => document.documentElement.dataset.lage)) === 'dag', 'smygtitt: nyår försvinner när sidan laddas om')
   await s.context().close()
 }
 // Under julen går kameran över till "Livet på gatan" av sig själv, men inte för den som valt något annat

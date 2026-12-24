@@ -161,6 +161,46 @@ try {
     await lugn(s)
     return (await s.locator('.vyer [aria-pressed=true]').textContent()) === 'Hela gatan'
   })
+  // Nyår finns i växeln under helgen, och annars sedan man smygtittat från "Om sidan"
+  await steg('Om sidan: smygtitta på nyår, och sedan finns det i växeln', async () => {
+    await s.getByRole('button', { name: 'Om sidan' }).click()
+    await s.getByRole('button', { name: /^(Smygtitta på nyår|Visa nyår)$/ }).click()
+    await s.locator('.om').waitFor({ state: 'detached' }); await s.locator('.festen').waitFor(); await lugn(s)
+    await bild(s, '5-nyar')
+    const val = (await s.locator('.vaxel label').allTextContents()).join(', ')
+    if (val !== 'Dag, Jul, Nyår' || !(await s.evaluate(() => window.__varld.nyar && 'nyar' in document.documentElement.dataset)) || !s.url().includes('lage=nyar')) throw new Error(`${val}, ${s.url()}`)
+    return val
+  })
+  await steg('ljudknappen: tyst från början, på och av', async () => {
+    await s.evaluate(() => { const C = window.AudioContext; window.AudioContext = class extends C { constructor(...a) { super(...a); window.__kalla = this } } })
+    const k = s.getByRole('button', { name: 'Ljud från fyrverkerierna' }), pa = () => k.getAttribute('aria-pressed'), blir = (l) => s.waitForFunction((l) => window.__kalla?.state === l, l)
+    if ((await pa()) !== 'false') return false
+    await k.click(); await blir('running')
+    if ((await pa()) !== 'true') return false
+    await k.click(); await blir('suspended')
+    const slut = await pa()
+    await k.click() // på under tolvslaget
+    return slut === 'false'
+  })
+  await steg('Tolvslaget: nedräkning, gott nytt år och avbryt', async () => {
+    const visar = (v) => s.waitForFunction((v) => new RegExp(v).test(document.querySelector('.himlaskrift:not([hidden])')?.dataset.visar ?? ''), v)
+    await s.getByRole('button', { name: 'Tolvslaget', exact: true }).click()
+    await visar('^\\d+$')
+    const vy = await s.locator('.vyer [aria-pressed=true]').textContent()
+    await visar('^[2-6]$'); await bild(s, '5-nedrakning')
+    await visar('^Gott nytt år 20\\d\\d$'); await s.waitForTimeout(2500); await bild(s, '5-tolvslaget')
+    const antal = await s.evaluate(() => window.__kalla.state)
+    await s.getByRole('button', { name: 'Avbryt tolvslaget' }).click()
+    await s.getByRole('button', { name: 'Tolvslaget', exact: true }).waitFor()
+    await s.locator('.himlaskrift').waitFor({ state: 'hidden' })
+    return /^(Livet på|Hela) gatan$/.test(vy) && antal === 'running' ? vy : false
+  })
+  await steg('tillbaka till dag: knapparna för nyår är borta och det är tyst', async () => {
+    await s.locator('.vaxel label', { hasText: 'Dag' }).click(); await lugn(s)
+    await s.waitForFunction(() => window.__kalla.state === 'suspended')
+    await s.getByRole('button', { name: 'Hela gatan' }).click(); await s.waitForTimeout(3000)
+    return !(await s.locator('.festen').count()) && !(await s.evaluate(() => window.__varld.nyar || 'nyar' in document.documentElement.dataset))
+  })
   await steg('byte av bildkvalitet', async () => {
     const nu = await s.evaluate(() => window.__varld.kvalitet), ny = nu === 'lag' ? 'mellan' : 'lag'
     await s.getByRole('combobox').selectOption(ny)
@@ -255,12 +295,13 @@ try {
     await bild(m, '10-mobil')
     return avstand(a, await kamera(m)) < 0.01 && (await m.locator('.vyer [aria-pressed=true]').textContent()) === 'Längs gatan'
   })
-  await steg('mobil: inget sticker ut i sidled och knapparna är minst 44 px höga', async () => m.evaluate(() => {
+  const ryms = () => m.evaluate(() => {
     const ute = [...document.querySelectorAll('.rad *')].filter((e) => { if (e.closest('.vyer') && !e.matches('.vyer')) return false // går att dra i sidled
        const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1 })
     const laga = [...document.querySelectorAll('.rad button')].filter((e) => e.getBoundingClientRect().height < 43.5)
     return !ute.length && !laga.length
-  }))
+  })
+  await steg('mobil: inget sticker ut i sidled och knapparna är minst 44 px höga', ryms)
   await steg('mobil: tryck på gatan går dit, och pilen går framåt', async () => {
     await m.getByRole('button', { name: 'Hela gatan' }).tap()
     await m.waitForFunction(() => window.__varld.kamera.position.y > 45)
@@ -285,6 +326,17 @@ try {
     const a = await kamera(m), c = await m.context().newCDPSession(m), t = (type, x) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 300 }] })
     await t('touchStart', 180); for (let x = 180; x > 90; x -= 15) await t('touchMove', x); await t('touchEnd', 90)
     return avstand(a, await stilla(m)) > 0.2
+  })
+  await steg('mobil: nyår får också plats, och tolvslaget syns', async () => {
+    await m.getByRole('button', { name: 'Om sidan' }).tap()
+    await m.getByRole('button', { name: /^(Smygtitta på nyår|Visa nyår)$/ }).tap()
+    await m.locator('.festen').waitFor(); await lugn(m)
+    if (!(await ryms())) return false
+    await m.getByRole('button', { name: 'Tolvslaget', exact: true }).tap()
+    await m.waitForFunction(() => /^[2-8]$/.test(document.querySelector('.himlaskrift:not([hidden])')?.dataset.visar ?? ''))
+    await bild(m, '12-mobil-nyar')
+    await m.locator('.vaxel label', { hasText: 'Jul' }).tap(); await lugn(m)
+    return !(await m.locator('.festen, .himlaskrift').count())
   })
   await m.context().close()
   }
