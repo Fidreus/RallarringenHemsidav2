@@ -48,15 +48,16 @@ const SLAG = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2:
 const las = await pw.chromium.launch(), fel = []
 let prov = 0
 const ok = (villkor, text) => { prov++; if (!villkor) { fel.push(text); console.log('FEL', text) } }
-async function oppna({ vag = '', dag, spion, ram, ...o }) {
+async function oppna({ vag = '', dag, spion, ram, trog, ...o }) {
   const s = await (await las.newContext({ locale: 'sv-SE', ...o })).newPage()
   if (dag) await s.clock.setSystemTime(new Date(dag))
   if (spion) await s.addInitScript(spion)
   s.setDefaultTimeout(8000)
   s.on('pageerror', (e) => ok(false, `kod: ${e.message}`))
-  await s.route('**/*', (r) => {
+  await s.route('**/*', async (r) => {
     const p = new URL(r.request().url()).pathname, f = p === '/' ? '/index.html' : p
     if (ram && p === '/ram') return r.fulfill({ contentType: 'text/html', body: `<!doctype html><style>iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0 }</style><iframe sandbox="allow-scripts" src="/"></iframe>` })
+    if (trog && f.endsWith('.woff2')) await new Promise((r) => setTimeout(r, trog))
     try { return r.fulfill({ contentType: SLAG[f.split('.').pop()] ?? 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: readFileSync(ut + f) }) } catch { return r.fulfill({ status: 404 }) }
   })
   await s.goto('http://prov.local/' + (ram ? 'ram' : vag))
@@ -340,6 +341,12 @@ if (gor('stort')) await Promise.all([[1280, 720, 0], [390, 844, 1], [844, 390, 1
   ok(m.bild > 0.2, `${n}: bilden får bara ${Math.round(m.bild * 100)} % av höjden`)
   await s.context().close()
 }))
+// Kommer typsnittet sent är texten först bredare. Raden ska inte bli kvar som den var då
+if (gor('stort')) await Promise.all([[667, 375, 1], [640, 360, 1], [960, 540, 0], [390, 844, 1]].flatMap((m) => ['dag', 'nyar'].map(async (lage) => {
+  const [w, h, finger] = m, s = await oppna({ vag: `?lage=${lage}&vy=hela&klocka=2026-12-30T15:00:00`, trog: 1500, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger })
+  await s.waitForTimeout(1500); await granska(s, `sent typsnitt ${w}x${h} ${lage}`)
+  await s.context().close()
+})))
 // Datumen gäller i Växjö, var besökaren än är. Samma ögonblick prövas från tre håll
 const VAXEL = { dag: 'Dag,Jul', jul: 'Dag,Jul', nyar: 'Dag,Jul,Nyår' }
 const syns = (s) => s.evaluate(() => { const r = document.documentElement; return { visas: 'nyar' in r.dataset ? 'nyar' : r.dataset.lage, vald: document.querySelector('.vaxel input:checked').value, val: [...document.querySelectorAll('.vaxel label')].map((l) => l.textContent).join() } })

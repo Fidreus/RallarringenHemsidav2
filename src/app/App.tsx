@@ -32,15 +32,19 @@ function useHelskarm() {
   const [pa, sattPa] = useState(false), [framme, sattFramme] = useState(true), rad = useRef<HTMLElement>(null)
   // Raden ligger då över bilden. Guiden, pilarna och listan håller sig ovanför den, hur många rader den än har (--radhojd i stil.css)
   useEffect(() => {
-    const e = rad.current!, ram = e.parentElement!, o = new ResizeObserver(() => {
+    const e = rad.current!, ram = e.parentElement!, matt = () => {
       // Med mycket stor text går det inte ihop: då bryts allt där det behövs, och raden rullar i stället för att bilden försvinner
-      ram.removeAttribute('data-trang')
+      ram.removeAttribute('data-trang'); ram.removeAttribute('data-hograd')
       ram.toggleAttribute('data-trang', [e, ...e.children].some((d) => (getComputedStyle(d).overflowX === 'visible' ? d.scrollWidth > d.clientWidth + 1 : d.clientWidth < 40 && d.matches('.vyer'))))
       ram.toggleAttribute('data-hograd', e.scrollHeight > innerHeight * 0.7)
       ram.style.setProperty('--radhojd', `${e.offsetHeight}px`)
-    })
+    }
+    // Växeln följer textens storlek, också när raden själv är lika stor. Och reservtypsnittet är bredare än det riktiga
+    const o = new ResizeObserver(matt)
     o.observe(e)
-    return () => o.disconnect()
+    o.observe(e.querySelector('.vaxel')!)
+    document.fonts.addEventListener('loadingdone', matt)
+    return () => { o.disconnect(); document.fonts.removeEventListener('loadingdone', matt) }
   }, [])
   useEffect(() => {
     const andra = () => sattPa(!!document.fullscreenElement)
