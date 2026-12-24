@@ -132,6 +132,8 @@ export class Tur {
     this.#s = (this.#s + dt * this.fart * t * t * (3 - 2 * t)) % this.langd
     this.#ge(this.#s, fran, mot)
   }
+  /** Var turen är just nu, för den som ska tillbaka till den. Sedan sätter den sig i rörelse mjukt igen. */
+  nu(fran: Vector3, mot: Vector3) { this.#tid = 0; this.#ge(this.#s, fran, mot) }
   /** Ställer kameran u varv in på slingan, 0 till 1. */
   till(u: number, fran: Vector3, mot: Vector3) {
     this.#s = (u % 1) * this.langd
