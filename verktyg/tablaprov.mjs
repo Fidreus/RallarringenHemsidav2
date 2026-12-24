@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: `${rot}/node_modules/.vite-tablaprov` })
-const { Tabla, FLEST, PROGRAM, REPRIS, program, lage, smaller, hojd } = { ...(await server.ssrLoadModule('/src/varld/nyar/tabla.ts')), ...(await server.ssrLoadModule('/src/varld/gata/hojd.ts')) }, { Sken } = await server.ssrLoadModule('/src/varld/nyar/sken.ts'), { packa, axeln, RADER } = await server.ssrLoadModule('/src/varld/nyar/former.ts'), { TRADGARDAR, RUNTOM, LANGTBORT } = await server.ssrLoadModule('/src/varld/nyar/ramper.ts'), { AVFYRNING, FEST } = await server.ssrLoadModule('/src/varld/nyar/platser.ts'), { arNyar, narmasteTolvslag, nyttAr } = await server.ssrLoadModule('/src/varld/nyar/klocka.ts'), { slump } = await server.ssrLoadModule('/src/varld/slump.ts')
+const { Tabla, FLEST, PROGRAM, REPRIS, program, lage, smaller, hojd } = { ...(await server.ssrLoadModule('/src/varld/nyar/tabla.ts')), ...(await server.ssrLoadModule('/src/varld/gata/hojd.ts')) }, { Sken, SMALLHOJD } = await server.ssrLoadModule('/src/varld/nyar/sken.ts'), { packa, axeln, RADER } = await server.ssrLoadModule('/src/varld/nyar/former.ts'), { TRADGARDAR, RUNTOM, LANGTBORT } = await server.ssrLoadModule('/src/varld/nyar/ramper.ts'), { AVFYRNING, FEST } = await server.ssrLoadModule('/src/varld/nyar/platser.ts'), { arNyar, narmasteTolvslag, nyttAr } = await server.ssrLoadModule('/src/varld/nyar/klocka.ts'), { slump } = await server.ssrLoadModule('/src/varld/slump.ts')
 const fel = [], ska = (vad, ok) => { if (!ok) fel.push(vad) }, cet = (s) => Date.parse(`${s}+01:00`)
 /** Kör en tablå med egen klocka. `se` anropas efter varje steg. */
 function kor(start, sek, dt = 1 / 30, se = () => {}, fore = () => {}) {
@@ -156,7 +156,7 @@ for (const dt of [1 / 60, 1 / 24, 0.25]) {
   kor('2026-12-30T20:00:00', 12, 1 / 60, (t, s) => {
     if (s > 1 && Math.floor(s * 9) !== Math.floor((s - 1 / 60) * 9)) t.skjut({ slag: 'smallare', x: 2, z: 0, fran: 'nisse', stig: 0.3 })
     sken.stega(t, 0, 0)
-    const l = sken.lampor.at(-1), y = Math.min(1, 0.05 + (0.27 * 0.35 / 1.5 ** 3) * l.g)
+    const l = sken.lampor.at(-1), y = Math.min(1, 0.05 + (0.27 * SMALLHOJD / 1.5 ** 3) * l.g)
     if (b.upp) { b.hogst = Math.max(b.hogst, y); if (y < b.hogst - 0.1) { b.upp = false; b.lagst = y; b.blixtar.push(t.tid); while (b.blixtar[0] < t.tid - 1) b.blixtar.shift(); b.flest = Math.max(b.flest, b.blixtar.length) } }
     else { b.lagst = Math.min(b.lagst, y); if (y > b.lagst + 0.1) { b.upp = true; b.hogst = y } }
   }, (t) => { t.mangd = 0 })

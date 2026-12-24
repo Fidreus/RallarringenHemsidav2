@@ -13,6 +13,8 @@ export interface Lampa { x: number; y: number; z: number; r: number; g: number; 
 /** Ljusstyrka när en smäll på 18 meter lyser som mest. Snön rakt under en smäll på 60 meters höjd blir då klart färgad. */
 const FULL = 2500
 const STARK: Record<Slag, number> = { pion: 1, krysantemum: 1.1, palm: 0.95, vide: 1.05, ring: 0.8, knaster: 0.95, hjarta: 0.75, komet: 0, fontan: 0, smallare: 0, snopuff: 0 }
+/** Så högt över snön skenet från en smällare sitter, i meter. Tätt över snön blir det en vit fläck i stället för ett sken. */
+export const SMALLHOJD = 0.9
 /** En del av ljuset är vitt: krutet i smällen och hettan i stjärnorna. Snön färgas, men målas inte. */
 const VITT = [1, 0.92, 0.8] as const, VITT_DEL = 0.2
 /** Så många snabba blixtar ryms på en sekund. */
@@ -113,8 +115,8 @@ export class Sken {
     }
     const u = t - q.stig
     if (q.slag === 'smallare' || q.slag === 'snopuff') {
-      p.x = q.mx; p.y = q.my + 0.35; p.z = q.mz
-      return u < 0 ? 0 : (q.slag === 'smallare' ? 10 : 1.5) * (this.lugn ? 0.4 : 1) * mjuk(0, 0.035, u) * Math.exp(-u / 0.085)
+      p.x = q.mx; p.y = q.my + SMALLHOJD; p.z = q.mz
+      return u < 0 ? 0 : (q.slag === 'smallare' ? 5 : 1.5) * (this.lugn ? 0.4 : 1) * mjuk(0, 0.035, u) * Math.exp(-u / 0.085)
     }
     if ((t > 1.1 && !q.vag) || u > 0) return 0
     lage(q, t, p)

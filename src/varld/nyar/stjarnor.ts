@@ -71,7 +71,7 @@ export function skapaStjarnor(kval: Kvalitet, lugn: boolean) {
       T.If(mark.greaterThan(0.5), () => {
         const pa = T.smoothstep(0, 0.6, t).mul(T.smoothstep(langd, langd.sub(1.2), t))
         p.assign(kontroll(T.int(0)).add(T.vec3(0, storlek.mul(i.mul(0.45).add(0.08)), 0))); fram.assign(0.5)
-        bredd.assign(T.mix(f(0.34), storlek.mul(0.75), i)); glans.assign(T.mix(f(5), f(0.22), i).mul(pa).mul(t.mul(31).sin().mul(0.07).add(1))); farg.assign(T.mix(VITT, P2.xyz, i.mul(0.7).add(0.15)))
+        bredd.assign(T.mix(f(0.2), storlek.mul(0.75), i)); glans.assign(T.mix(f(1.3), f(0.22), i).mul(pa).mul(t.mul(31).sin().mul(0.07).add(1))); farg.assign(T.mix(GNISTA, P2.xyz, i.mul(0.6).add(0.25)))
       }).ElseIf(tau.lessThan(0), () => {
         const huvud = bana(t.div(stig)).add(vobbel(t)), tand = T.exp(t.mul(-13))
         p.assign(T.mix(huvud, kontroll(T.int(0)), i)); fram.assign(i.mul(0.45))
@@ -84,7 +84,7 @@ export function skapaStjarnor(kval: Kvalitet, lugn: boolean) {
         const tand = T.smoothstep(0, lugn ? 0.12 : 0.05, tau)
         p.assign(P0.xyz.sub(T.vec3(0, T.mix(tau.mul(1.6), f(-0.12), liten), 0))); fram.assign(liten.mul(0.55))
         const blixt = T.exp(tau.mul(T.mix(f(-9), f(-20), liten))).mul(tand).mul(P5.y.mul(0.8).min(4.5)).mul(uDamp), sken = T.smoothstep(0, 0.2, tau).mul(T.exp(tau.div(langd).mul(-1.6))).mul(T.smoothstep(langd, langd.mul(0.6), tau)).mul(kval === 'lag' ? 0.065 : 0.045).mul(liten.oneMinus()).mul(uDamp)
-        bredd.assign(T.mix(T.mix(storlek.mul(0.36), storlek.mul(0.6).max(0.4), liten), T.mix(storlek.mul(1.7), storlek.mul(1.9), liten), i)); glans.assign(T.mix(blixt.mul(lugn ? 0.3 : 1), T.mix(sken, blixt.mul(0.05), liten), i))
+        bredd.assign(T.mix(T.mix(storlek.mul(0.36), storlek.mul(0.6).max(0.4), liten), T.mix(storlek.mul(1.7), storlek.mul(1.9), liten), i)); glans.assign(T.mix(blixt.mul(lugn ? 0.3 : 1).mul(T.mix(f(1), f(0.4), liten)), T.mix(sken, blixt.mul(0.05), liten), i))
         farg.assign(T.mix(T.mix(VITT, P2.xyz, 0.35), P2.xyz, i))
       })
     }).ElseIf(mark.greaterThan(0.5), () => {
@@ -94,7 +94,7 @@ export function skapaStjarnor(kval: Kvalitet, lugn: boolean) {
       const rikt = T.vec3(v.cos().mul(lut.sin()), lut.cos(), v.sin().mul(lut.sin())), kast = (b: Nod): Nod => rikt.mul(v0.mul(f(1).sub(T.exp(b.mul(broms).negate())).div(broms))).sub(T.vec3(0, b.mul(b).mul(4.3), 0)).add(vind.mul(b).mul(b).mul(0.2))
       const kvar = a.div(varv).toVar(), b = T.max(a.sub(P4.z.mul(u)), 0).toVar(), har = kast(b).toVar(), start = kontroll(T.int(0))
       p.assign(start.add(T.vec3(har.x, har.y.max(0.02), har.z))); langs.assign(kast(b.add(0.02)).sub(kast(b.sub(0.02))))
-      bredd.assign(P5.x); farg.assign(T.mix(VITT, P2.xyz, kvar.mul(1.5).min(1)))
+      bredd.assign(P5.x); farg.assign(T.mix(T.mix(VITT, GNISTA, 0.4), P2.xyz, kvar.mul(1.8).min(1)))
       glans.assign(P5.y.mul(kvar.oneMinus().pow(1.3)).mul(T.exp(u.mul(-1.4))).mul(T.step(0, fodd)).mul(T.step(fodd, langd.sub(0.4))).mul(T.smoothstep(langd.sub(0.4), langd.sub(1.8), fodd).mul(0.7).add(0.3)))
     }).ElseIf(tau.lessThan(0).or(form.greaterThan(3.5)), () => {
       // Raketens svans: gnistor som lämnats längs banan, bromsas och faller
@@ -109,8 +109,8 @@ export function skapaStjarnor(kval: Kvalitet, lugn: boolean) {
         const slapp = f(1).sub(T.exp(a.mul(-5))).toVar(), langst = T.mix(r(7).mul(0.3).add(0.1), r(7).mul(0.45).add(0.15), komet).mul(k.oneMinus().max(0.2))
         const har = bana(v).add(vobbel(fodd)).add(ut.mul(ut.length()).mul(sprid).mul(slapp.add(a.mul(0.5)))).sub(rikt.mul(slapp.mul(0.9))).add(vind.mul(a).mul(0.35)).sub(T.vec3(0, a.mul(a).mul(1.7), 0))
         p.assign(har.sub(rikt.mul(langst.mul(u)))); langs.assign(rikt)
-        bredd.assign(T.mix(f(0.036), f(0.075), komet)); farg.assign(T.mix(T.mix(T.mix(VITT, GNISTA, k.mul(3).add(0.25).min(1)), T.mix(P2.xyz, GULD, k), komet.mul(0.75)), GLOD, k.mul(k)))
-        glans.assign(T.step(0, a).mul(T.step(a, liv)).mul(styrka).mul(k.oneMinus().max(0).pow(1.4)).mul(4).mul(T.exp(u.mul(-1.2))).mul(r(8).mul(0.9).add(0.35)))
+        bredd.assign(T.mix(f(0.032), f(0.05), komet).mul(r(6).mul(0.6).add(0.7))); farg.assign(T.mix(T.mix(T.mix(VITT, GNISTA, k.mul(3).add(0.25).min(1)), T.mix(P2.xyz, GULD, k), komet.mul(0.75)), GLOD, k.mul(k)))
+        glans.assign(T.step(0, a).mul(T.step(a, liv)).mul(styrka).mul(k.oneMinus().max(0).pow(1.4)).mul(4.6).mul(T.exp(u.mul(-1.2))).mul(r(8).mul(0.9).add(0.35)))
       })
     }).Else(() => {
       // Stjärnorna. Riktningen först, efter formen

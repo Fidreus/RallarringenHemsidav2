@@ -41,7 +41,7 @@ const U: Record<Slag, Utseende> = {
   knaster: { form: FORM.boll, broms: 2.9, tyngd: 5.5, svans: 0.3, antal: 0.9, bredd: 0.13, huvud: 2.6, ljus: 1.4, glitter: 0.7, sprid: 0.28, mitt: 0, skifte: 0.2, ojamn: 0.2, sprak: 1 },
   hjarta: { form: FORM.hjarta, broms: 3, tyngd: 5, svans: 0.1, antal: 0.7, bredd: 0.17, huvud: 2.4, ljus: 1.5, glitter: 0, sprid: 0.02, mitt: 0, skifte: 0.45, ojamn: 0.15 },
   komet: { form: FORM.ingen, broms: 1, tyngd: 0, svans: 0, antal: 1, bredd: 0.12, huvud: 6, ljus: 3, glitter: 0, sprid: 0, mitt: 0, skifte: 0, ojamn: 0 },
-  fontan: { form: FORM.ingen, broms: 0.9, tyngd: 9.8, svans: 0.1, antal: 1, bredd: 0.01, huvud: 7, ljus: 3.5, glitter: 0, sprid: 0.24, mitt: 0, skifte: 0, ojamn: 0.5 },
+  fontan: { form: FORM.ingen, broms: 0.9, tyngd: 9.8, svans: 0.1, antal: 1, bredd: 0.01, huvud: 4.8, ljus: 3.5, glitter: 0, sprid: 0.24, mitt: 0, skifte: 0, ojamn: 0.5 },
   smallare: { form: FORM.boll, broms: 9, tyngd: 5, svans: 0.05, antal: 0.3, bredd: 0.011, huvud: 9, ljus: 6, glitter: 0, sprid: 0.7, mitt: 0, skifte: 0.6, ojamn: 0.6 },
   snopuff: { form: FORM.boll, broms: 3.2, tyngd: 9.8, svans: 0.05, antal: 0.6, bredd: 0.02, huvud: 0.2, ljus: 0.15, glitter: 0, sprid: 0.8, mitt: 0, skifte: 0, ojamn: 0.5 }
 }
