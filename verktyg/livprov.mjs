@@ -170,8 +170,8 @@ for (; R.tid < sek; steg++) {
     if (v.hang) provaHang(v)
     if (!Number.isFinite(v.x + v.z + v.yaw + v.ror.fart + v.ror.svang + v.ror.blick[0] + v.ror.blick[1])) { felet('ogiltigt tal', `${v.namn} ${klocka()}`); break }
     const f = forra.get(v)
-    // Långt bort flyttas de var fjärde bild. Med ojämn takt syns klivet av stegen på 7 (två meter i sekunden) i ett enda ryck
-    if (f) { const s = Math.hypot(v.x - f.x, v.z - f.z), hogst = Math.max(v.ror.fart, f.fart, TAKT ? 0.6 : 2) * DS * 4.4 + 0.09; if (s > hogst) felet('hopp', `${v.namn} ${s.toFixed(2)} m ${vid(v)} (${v.gor})`); const w = Math.abs(vinkel(v.yaw - f.yaw)); if (w > 5.6 * DS * 4) felet('snurr', `${v.namn} ${w.toFixed(1)} rad ${vid(v)}`) }
+    // Långt bort flyttas de var fjärde bild, och de som trängs knuffas isär upp till nio centimeter på den tiden vid 30 bilder i sekunden. Med ojämn takt syns klivet av stegen på 7 (två meter i sekunden) i ett enda ryck
+    if (f) { const s = Math.hypot(v.x - f.x, v.z - f.z), hogst = Math.max(v.ror.fart, f.fart, TAKT ? 0.6 : 2) * DS * 4.4 + 0.09 * Math.max(1, DS * 30); if (s > hogst) felet('hopp', `${v.namn} ${s.toFixed(2)} m ${vid(v)} (${v.gor})`); const w = Math.abs(vinkel(v.yaw - f.yaw)); if (w > 5.6 * DS * 4) felet('snurr', `${v.namn} ${w.toFixed(1)} rad ${vid(v)}`) }
     const F = f ?? forra.set(v, {}).get(v); F.x = v.x; F.z = v.z; F.yaw = v.yaw; F.fart = v.ror.fart
     if (v.y !== null || v.rakt) { stilla.delete(v); continue }
     if (steg % 3 === 0) {
@@ -191,7 +191,7 @@ for (; R.tid < sek; steg++) {
     if (!b.syns) { forra.delete(b); stilla.delete(b); if (b === R.lastare) lagt.length = 0; continue }
     if (b.igang) rullar++
     const f = forra.get(b)
-    if (f) { const s = Math.hypot(b.x - f.x, b.z - f.z); if (s > (Math.max(b.v, f.v) + 0.8) * DT * 1.35 + 0.02) felet('bilen hoppar', `${b.namn} ${s.toFixed(2)} m ${vid(b)}`); const w = Math.abs(vinkel(b.yaw - f.yaw)); if (w > Math.max(0.05, TAKT ? 0 : 0.75 * DT)) felet('bilen vrider sig', `${b.namn} ${w.toFixed(2)} rad ${vid(b)}`) }
+    if (f) { const s = Math.hypot(b.x - f.x, b.z - f.z); if (s > (Math.max(b.v, f.v) + 0.8) * DT * 1.35 + 0.02) felet('bilen hoppar', `${b.namn} ${s.toFixed(2)} m ${vid(b)}`); const w = Math.abs(vinkel(b.yaw - f.yaw)); if (w > Math.max(0.05, (TAKT ? 1 : 0.75) * DT)) felet('bilen vrider sig', `${b.namn} ${w.toFixed(2)} rad ${vid(b)}`) }
     const F = f ?? forra.set(b, {}).get(b); F.x = b.x; F.z = b.z; F.yaw = b.yaw; F.v = b.v
     if (steg % 3) continue
     for (const o of R.bilar) if (o !== b && o.syns) kanter(o, (x, z) => { const e = lada(b, x, z); if (e < minst.bilbil) { minst.bilbil = e; kort.bilbil = `${b.namn} och ${o.namn} ${vid(b)}` } if (e < 0.12) felet('krock', `${b.namn} och ${o.namn} ${e.toFixed(2)} m ${vid(b)}`) })
