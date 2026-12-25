@@ -40,7 +40,7 @@ Skriver ägaren "snabb version" räcker det att bygga, prova det som ändringen 
 | Rör ändringen | Kör |
 |---|---|
 | allt | `npm run typecheck` och `node verktyg/provkor.mjs` (klickar igenom hela sidan) |
-| livet på gatan | `node verktyg/livprov.mjs dag`, `jul` och `nyar`, `node verktyg/lovprov.mjs`, `node verktyg/firarprov.mjs` |
+| livet på gatan | `node verktyg/livprov.mjs dag`, `jul` och `nyar`, `node verktyg/lovprov.mjs`, `node verktyg/klippprov.mjs`, `node verktyg/firarprov.mjs` |
 | kameran | `node verktyg/gaprov.mjs dag`, `jul` och `nyar` |
 | hur något ser ut | `node verktyg/granser.mjs hog mellan lag`, och budgetlarmen i `serie.mjs` |
 | knappar och rutor | `node verktyg/ytprov.mjs` |
