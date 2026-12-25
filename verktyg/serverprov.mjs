@@ -15,6 +15,7 @@ import { granser, privat, skapaPlatser, skapaSparr, tolka, varifran } from '../s
 import { skapaLager } from '../server/lager.mjs'
 import { idDuger, LISTOR, MINST } from '../server/regler.mjs'
 
+if (process.platform === 'win32') { console.log('Servern provas som i Linux: kör det här i WSL. Inget är provat.'); process.exit(2) }
 const rot = resolve(fileURLToPath(new URL('..', import.meta.url))), mapp = mkdtempSync(join(tmpdir(), 'serverprov-')), dist = join(mapp, 'dist'), t0 = Date.now()
 let fel = 0
 const ok = (villkor, text) => { if (!villkor) fel++; console.log(`  ${villkor ? 'ok  ' : 'FEL '} ${text}`) }

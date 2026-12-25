@@ -1,15 +1,12 @@
 // Räknar hur många texturer varje shader använder och stoppar det som inte går att rita på en vanlig dator eller telefon (se riktig.mjs).
 // node verktyg/granser.mjs [hog mellan lag]     PROV_ADRESS väljer en annan server än port 5173, DUMPA=mapp sparar shaders som går över.
-import { createRequire } from 'node:module'
 import { writeFileSync } from 'node:fs'
 import { taLas } from './las.mjs'
+import { startaLasare } from './lasare.mjs'
 import { riktigaGranser } from './riktig.mjs'
-const require = createRequire(import.meta.url)
-let pw
-try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
-const GRANS = 16, nivaer = process.argv.slice(2), adress = process.env.PROV_ADRESS ?? 'http://localhost:5173/'
+const GRANS = 16, nivaer = process.argv.slice(2), adress = (process.env.PROV_ADRESS ?? 'http://localhost:5173/').replace(/\/?$/, '/')
 await taLas()
-const b = await pw.chromium.launch()
+const b = await startaLasare()
 let over = 0
 for (const kvalitet of nivaer.length ? nivaer : ['hog', 'mellan', 'lag']) {
   const s = await b.newPage({ viewport: { width: 320, height: 180 } })

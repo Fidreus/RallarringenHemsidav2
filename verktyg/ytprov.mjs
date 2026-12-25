@@ -3,14 +3,12 @@
 // Letar efter rutor som krockar, text som kapas, saker utanför skärmen och knappar som är för små för ett finger,
 // och kontrollerar att tangentbord, pilar och skärmläsartext gör det de säger.
 import { mkdirSync, readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
 import { taLas } from './las.mjs'
-const require = createRequire(import.meta.url), rot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-let pw
-try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
+import { pw } from './lasare.mjs'
+const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const mapp = resolve(process.argv[2] ?? `${rot}/.foto/yta`), ut = `${mapp}/bygge`
 const bara = process.argv[3]?.split(','), gor = (del) => !bara || bara.includes(del)
 mkdirSync(mapp, { recursive: true })
@@ -38,7 +36,7 @@ export class Varld {
   async varm() {}
   kasta() { this.duk.remove() }
 }`
-const slapp = await taLas() // delar lås med de andra verktygen: högst två webbläsare samtidigt. Bygger först när det är dess tur, så att det är den senaste koden som provas
+const slapp = await taLas() // samma kö som de andra verktygen. Bygger först när det är dess tur, så att det är den senaste koden som provas
 await build({
   root: rot, logLevel: 'error', build: { outDir: ut, emptyOutDir: true, minify: false },
   plugins: [{ name: 'latsasvarld', enforce: 'pre', resolveId: (s) => (/varld\/varld$/.test(s) ? `${rot}/src/varld/latsasvarld.js` : null), load: (id) => (id.endsWith('/latsasvarld.js') ? VARLD : null) }]

@@ -2,21 +2,19 @@
 // node verktyg/provkor.mjs [adress] [mapp för bilder] [dator|mobil]     Standard: http://localhost:5173/index.html, .foto/provkor och båda delarna
 // Delarna går att köra samtidigt i var sin mapp.
 // PROV_TOM=1 byter ut de tunga delarna mot tomma, för att snabbt prova bara gränssnittet (kräver dev-servern).
-// Använder samma lås som foto.mjs, så att högst två webbläsare körs samtidigt.
-import { createRequire } from 'node:module'
+// Väntar på sin tur i samma kö som de andra verktygen (las.mjs).
 import { riktigaGranser } from './riktig.mjs'
 import { mkdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { taLas } from './las.mjs'
-const require = createRequire(import.meta.url)
-let pw
-try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
-const [adress = 'http://localhost:5173/index.html', mapp = new URL('../.foto/provkor', import.meta.url).pathname, bara] = process.argv.slice(2)
+import { startaLasare } from './lasare.mjs'
+const [adress = 'http://localhost:5173/index.html', mapp = fileURLToPath(new URL('../.foto/provkor', import.meta.url)), bara] = process.argv.slice(2)
 mkdirSync(mapp, { recursive: true })
 const slapp = await taLas()
 
 const TID = Number(process.env.PROV_TID ?? 120) * 1000
 const fel = [], prov = []
-const lasare = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const lasare = await startaLasare()
 
 async function oppna(o = {}) {
   const { vag = '', ...rest } = o

@@ -5,21 +5,18 @@
 // FOTO_ADRESS väljer en annan server än port 5173, FOTO_TID längsta väntan i sekunder. FOTO_DELAR=1 skriver ut trianglar och ritanrop per del.
 // lage är dag, jul eller nyar. På nyår låter FOTO_TABLA=SEK tablån (varld/nyar) gå så många sekunder före varje bild, så att något är i luften.
 // Skriver ut det som går över budgeten i src/app/budget.ts.
-// Varje bild sparas direkt som <mapp>/<namn>.png. Delar lås med foto.mjs: högst två webbläsare samtidigt.
-import { createRequire } from 'node:module'
+// Varje bild sparas direkt som <mapp>/<namn>.png. Väntar på sin tur i samma kö som de andra verktygen (las.mjs).
 import { riktigaGranser } from './riktig.mjs'
 import { mkdirSync } from 'node:fs'
 import { taLas } from './las.mjs'
-const require = createRequire(import.meta.url)
-let pw
-try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
+import { startaLasare } from './lasare.mjs'
 const [mapp, grund = '', matt = '960x540', ...tagningar] = process.argv.slice(2)
 if (!tagningar.length) { console.error('node verktyg/serie.mjs mapp "kvalitet=hog" 960x540 namn:lage:kam[:bilder] ...'); process.exit(2) }
 const [b, h] = matt.split('x').map(Number), lista = tagningar.map((t) => { const [namn, lage, kam, bilder] = t.split(':'); return { namn, lage, kam, bilder: Number(bilder ?? (/kvalitet=(lag|mellan)/.test(grund) ? 3 : 12)) } })
 mkdirSync(mapp, { recursive: true })
 const slapp = await taLas()
 let kod = 0
-const lasare = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const lasare = await startaLasare()
 try {
   const s = await lasare.newPage({ viewport: { width: b, height: h } }), grans = Number(process.env.FOTO_TID ?? 240) * 1000
   await s.addInitScript(riktigaGranser)

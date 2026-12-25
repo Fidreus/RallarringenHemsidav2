@@ -4,9 +4,10 @@
 // 3. Rutor, lack och smådelar förenklas var för sig. 4. Hjulen blir enkla skivor med fälgens medelfärg, och en mörk kärna innanför plåten gör att det aldrig går att se rakt igenom.
 // Ett material räcker: COLOR_0 = roten ur färgen + råhet, TEXCOORD_0 = metall och lack (bilens egen färg läggs i när världen byggs), TEXCOORD_1 = snö och frost.
 import { readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { MeshoptSimplifier as M } from 'three/addons/libs/meshopt_simplifier.module.js'
 
-const mapp = new URL('../public/tillgangar/modeller/bilar/', import.meta.url).pathname, MODELLER = ['mini', 'xc60', 'passat', 'passatgte', 'model3', 'modelY'], ANTAL = Number(process.argv[2] ?? 1600)
+const mapp = fileURLToPath(new URL('../public/tillgangar/modeller/bilar/', import.meta.url)), MODELLER = ['mini', 'xc60', 'passat', 'passatgte', 'model3', 'modelY'], ANTAL = Number(process.argv[2] ?? 1600)
 const TYP = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, TAL = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }, HELT = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 }
 
 /** Näten i en GLB: namn, läge i meter, normal, färg och uv som flyttal. */

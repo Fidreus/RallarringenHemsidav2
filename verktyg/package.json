@@ -1,0 +1,11 @@
+{
+  "name": "rallarringen-verktyg",
+  "private": true,
+  "description": "Webbläsaren till proven. Ligger för sig, så att den inte följer med när sidan byggs för servern.",
+  "scripts": {
+    "webblasare": "playwright install chromium"
+  },
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

@@ -5,7 +5,6 @@
 // Låtsasservern följer kontraktet i docs/SPEL.md och kan gå ner, hänga sig och svara skräp.
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { createServer as webbserver } from 'node:http'
-import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, createServer } from 'vite'
@@ -262,9 +261,7 @@ process.exit(fel ? 1 : 0)
 
 /** Rutorna i en tom sida, med riktiga tryck. Ett låtsaslopp går i mål genom samma väg som ett riktigt. */
 async function rutorna(mapp, baraTavlan) {
-  const require = createRequire(import.meta.url), ut = `${mapp}/bygge`
-  let pw
-  try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
+  const { pw } = await import('./lasare.mjs'), ut = `${mapp}/bygge`
   mkdirSync(mapp, { recursive: true })
   const SIDA = `import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'

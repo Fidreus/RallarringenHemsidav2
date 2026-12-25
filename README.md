@@ -7,6 +7,7 @@ Sidan väljer årstid själv: jul från första advent till och med 13 januari, 
 `npm ci` och `npm run dev` startar sidan på http://localhost:5173/. `npm run build` kontrollerar typerna och bygger den.
 
 - [docs/BYGGDELAR.md](docs/BYGGDELAR.md): hur världen är byggd, hur nyår fungerar och alla prov.
+- [docs/LOKALT.md](docs/LOKALT.md): så görs en egen dator i ordning för att bygga vidare och köra proven.
 - [docs/SPEL.md](docs/SPEL.md): gokartspelet.
 - [docs/GATAN.md](docs/GATAN.md), [docs/HUSEN.md](docs/HUSEN.md) och [docs/UNDERLAG.md](docs/UNDERLAG.md): gatan, husen och underlaget de är mätta ur.
 - `data/hus.json`: hustyp, färg och detaljer per adress. Redigeras för hand.

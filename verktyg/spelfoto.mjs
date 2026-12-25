@@ -7,13 +7,10 @@
 // Alla bilder läggs också ihop på en karta, <mapp>/karta.png.
 // node verktyg/spelfoto.mjs --prov ["kvalitet=lag"]   provar bildtakter, paus, byte av årstid, läckor, att livet på gatan får besked och att gatan är som förut efteråt
 // Delar lås med de andra verktygen. FOTO_ADRESS väljer server, FOTO_TID längsta väntan i sekunder.
-import { createRequire } from 'node:module'
 import { riktigaGranser } from './riktig.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { taLas } from './las.mjs'
-const require = createRequire(import.meta.url)
-let pw
-try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
+import { startaLasare } from './lasare.mjs'
 const arg = process.argv.slice(2), prov = arg[0] === '--prov'
 if (prov) arg.splice(0, 1, '.foto/spel/prov-ut')
 const [mapp, grund = 'kvalitet=lag', matt = prov ? '480x270' : '640x360', ...rest] = arg
@@ -76,7 +73,7 @@ const V = `(() => { const sigge = (l, k, d) => { const S = l.sigge, f = S && (S.
 } })()`
 
 let kod = 0
-const lasare = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] })
+const lasare = await startaLasare(['--autoplay-policy=no-user-gesture-required'])
 try {
   const s = await lasare.newPage({ viewport: { width: b, height: h }, locale: 'sv-SE', hasTouch: !!val.pek, isMobile: !!val.pek }), t0 = Date.now(), klocka = () => ((Date.now() - t0) / 1000).toFixed(1)
   await s.addInitScript(riktigaGranser)

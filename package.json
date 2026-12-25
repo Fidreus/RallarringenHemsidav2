@@ -9,7 +9,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "karta": "node scripts/bygg-karta.mjs"
+    "karta": "node scripts/bygg-karta.mjs",
+    "verktyg": "npm ci --prefix verktyg --no-audit --no-fund && npm run webblasare --prefix verktyg",
+    "dator": "node verktyg/dator.mjs"
   },
   "dependencies": {
     "@fontsource-variable/familjen-grotesk": "^5.3.1",

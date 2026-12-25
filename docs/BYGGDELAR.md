@@ -80,4 +80,6 @@ Prov utan webbläsare: `node verktyg/livprov.mjs dag` (vägen, taket, röret) oc
 
 `node verktyg/granser.mjs hog mellan lag` går genom dag, jul och nyår och räknar texturerna i varje shader. Fler än 16 går inte att rita på en vanlig dator.
 
-Verktygen delar på två lås i `.foto/`, så att högst två webbläsare körs samtidigt. `FOTO_ADRESS` väljer en annan server än `http://localhost:5173/` och `FOTO_TID` den längsta väntan i sekunder.
+Verktygen startar webbläsaren genom `verktyg/lasare.mjs`, som använder datorns grafikkort när det finns ett (se [LOKALT.md](LOKALT.md)), och delar på låsen i `.foto/`, så att bara så många som datorn orkar körs samtidigt.
+
+`node verktyg/scen.mjs` tar bilder med ett eget litet program som styr kameran, klockan och livet på gatan. Hur det används står överst i filen. `FOTO_ADRESS` väljer en annan server än `http://localhost:5173/` och `FOTO_TID` den längsta väntan i sekunder.

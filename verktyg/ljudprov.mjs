@@ -2,12 +2,12 @@
 // node verktyg/ljudprov.mjs [mapp]     Med en mapp sparas proven som wav-filer där.
 // Först med en låtsad ljudkälla i Node, sedan räknas ljudet fram på riktigt i en webbläsare utan bild. Delar lås med de andra verktygen.
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, createServer } from 'vite'
 import { taLas } from './las.mjs'
-const require = createRequire(import.meta.url), rot = resolve(dirname(fileURLToPath(import.meta.url)), '..'), mapp = process.argv[2]
+import { pw } from './lasare.mjs'
+const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..').replaceAll('\\', '/'), mapp = process.argv[2]
 const fel = [], ska = (vad, ok) => { if (!ok) { fel.push(vad); console.log('FEL', vad) } }
 const cet = (s) => Date.parse(`${s}+01:00`)
 
@@ -128,8 +128,6 @@ const kod = (await build({
   root: rot, logLevel: 'error', configFile: `${rot}/vite.config.ts`, build: { write: false, minify: false, lib: { entry: 'ljudprov-start', formats: ['es'] } },
   plugins: [{ name: 'start', enforce: 'pre', resolveId: (s) => (s.endsWith('ljudprov-start') ? '\0start' : null), load: (id) => (id === '\0start' ? `export { Nyarsljud } from '${rot}/src/varld/nyar/ljud.ts'; export { Tabla } from '${rot}/src/varld/nyar/tabla.ts'` : null) }]
 }))[0].output.find((o) => o.type === 'chunk').code
-let pw
-try { pw = require('playwright') } catch { pw = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright') }
 const slapp = await taLas(), lasare = await pw.chromium.launch()
 if (mapp) mkdirSync(mapp, { recursive: true })
 try {
