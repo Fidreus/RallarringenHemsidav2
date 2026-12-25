@@ -69,7 +69,8 @@ export function palsmaterial(kval: Kvalitet, ruta = false) {
     bas.assign(T.mix(bas, pf, arPals)); bas.mulAssign(uNatt.mul(band).mul(-0.6).add(1))
     alfa.assign(T.mix(1, T.smoothstep(-0.3, 0.3, langd.sub(h)).mul(T.float(1).sub(h.mul(0.5))), arPals.mul(T.step(0.001, h)).mul(T.step(0.0005, d.x))))
     // Ögat: iris med mörk ring, pupill som är en springa i dagsljus och nästan rund i skymningen, och en liten blänk
-    const e = kam.xy, r = T.length(e), pup = T.smoothstep(1.08, 0.92, T.length(e.div(T.vec2(T.mix(a.z, a.y, uNatt), T.mix(0.74, a.y, uNatt.max(T.step(0.4, a.z))))))), iris = bas.mul(T.mix(1.25, 0.55, T.smoothstep(0.35, 0.95, r))).mul(T.smoothstep(1.02, 0.88, r)).mul(T.mx_noise_float(T.vec3(T.atan(e.y, e.x).mul(6), r.mul(2), 1)).mul(0.25).add(1))
+    // Räknas ut för hela djuret. På svansen, nosen och halsbandet är e exakt (0, 0), och atan(0, 0) blir ett ogiltigt tal på riktiga grafikkort: då blir de svarta. Därför skjuts x en aning
+    const e = kam.xy, r = T.length(e), pup = T.smoothstep(1.08, 0.92, T.length(e.div(T.vec2(T.mix(a.z, a.y, uNatt), T.mix(0.74, a.y, uNatt.max(T.step(0.4, a.z))))))), iris = bas.mul(T.mix(1.25, 0.55, T.smoothstep(0.35, 0.95, r))).mul(T.smoothstep(1.02, 0.88, r)).mul(T.mx_noise_float(T.vec3(T.atan(e.y, e.x.add(1e-5)).mul(6), r.mul(2), 1)).mul(0.25).add(1))
     const rak = T.pow(T.float(1).sub(kant), 5), blank = T.smoothstep(0.965, 0.985, T.normalView.dot(T.normalize(T.vec3(-0.32, 0.46, 0.83))))
     bas.assign(T.mix(bas, T.mix(iris, T.vec3(0.004), pup), oga))
     glod.addAssign(T.mix(bas.mul(0.2), f.xyz.mul(f.xyz).mul(0.06), pup).mul(rak).mul(uNatt).add(blank.mul(T.mix(0.9, 0.35, uNatt))).mul(oga))
