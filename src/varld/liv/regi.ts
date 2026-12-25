@@ -187,7 +187,8 @@ export class Regi {
   readonly takfalt = TAK7.falt.map(() => ({ u: 0, nar: -1e3 }))
   /** Luften ur lövblåsen på 7, i världen. Bara när det inte är snö: annars är styrkan 0. */
   readonly blas: Blas = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1, styrka: 0 }
-  readonly #svep = { vill: SVEP.mark as readonly [number, number, number], mitt: 0, ut: 0, takt: 0.9, fas: 0, gas: 0, varvar: 0 }
+  readonly #svep = { vill: SVEP.mark as readonly [number, number, number], mitt: 0, ut: 0, takt: 0.9, fas: 0, gas: 0, varvar: 0, undan: 0 }
+  readonly #prov7: Blas = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1, styrka: 0 }
   /** Hur långt på varvet han har kommit. Den som måste kliva undan för en bil tar om samma rad, inte allt. */
   #blasrad = 0
   readonly #pataket = { lutning: 0, kant: 0, fall: STEGE7.y0, gir: 0 }
@@ -288,7 +289,7 @@ export class Regi {
     const t = this.#vid12(0.1, 0.75); katt12.stall(t.x, t.z, UTE12); katt12.syns = true; katt12.ror.hallning = 'ligg'; this.satt(katt12, this.#katt12(), 0)
     const [vx, vz] = HEM66; vegas.stall(vx, vz, UTE66); vegas.syns = true; vegas.ror.hallning = 'sitt'; this.satt(vegas, this.#vegas(), 0)
     { const p = this.lage === 'jul' ? this.#vid7(-4.6, 1.3) : this.#vid7(-1, 0.75); skottare.stall(p.x, p.z, husut(7)); skottare.syns = true; this.satt(skottare, this.#pa7(), 0) }
-    this.blas.styrka = this.#svep.gas = this.#svep.varvar = this.#blasrad = 0
+    this.blas.styrka = this.#svep.gas = this.#svep.varvar = this.#svep.undan = this.#blasrad = 0
     this.#delaIn()
     const [cx, cz] = this.#ficka62.v70; this.v70.stall(cx, cz, this.#in62); this.v70.syns = true
     const [bx, bz] = this.#ficka62.cykel; this.ladcykel.stall(bx, bz, this.#in62); this.ladcykel.syns = true
@@ -1083,6 +1084,17 @@ export class Regi {
     v.ror.fart = 0; v.stilla = 'sta'
   }
   /** Lövblåsen: hur taket lutar under honom, vart röret pekar, och var i världen det blåser. Inget av det hoppar, för både figuren och löven följer det. */
+  /** Så långt åt sidan han måste hålla röret för att inte stöta i en vägg, när någon har trängt honom intill den. null = det går inte alls. */
+  #fritt7(sving: number) {
+    const v = this.skottare, P = this.#prov7, s = Math.sin(v.yaw), c = Math.cos(v.yaw), at = this.#svep.undan < 0 ? -1 : 1
+    for (let i = 0; i < 17; i++) {
+      const u = Math.ceil(i / 2) * 0.13 * (i & 1 ? at : -at)
+      if (i && Math.abs(sving + u) > 1.1) continue
+      munstycke(sving + u, 0, 0, P)
+      if (this.falt.fritt(v.x + P.x * c + P.z * s, v.z - P.x * s + P.z * c) > 0.14) return u
+    }
+    return null
+  }
   #luften(dt: number) {
     const v = this.skottare, R = v.ror, S = this.#svep, B = this.blas, pa = v.syns && R.hallning === 'blas', [mitt, ut, takt] = S.vill, e = 1 - Math.exp(-dt * 3.6)
     let lx = 0, lz = 0
@@ -1095,9 +1107,11 @@ export class Regi {
     } else if (v.y === null) R.tak = undefined
     S.mitt += ((pa ? mitt : 0) - S.mitt) * e; S.ut += ((pa ? ut : 0) - S.ut) * e; S.takt += (takt - S.takt) * e
     S.fas = (S.fas + dt * S.takt * TVA) % TVA
-    R.svep = S.mitt + S.ut * Math.sin(S.fas)
+    const sving = S.mitt + S.ut * Math.sin(S.fas), u = pa && v.y === null ? this.#fritt7(sving) : 0
+    if (u !== null) S.undan += (u - S.undan) * (1 - Math.exp(-dt * 10))
+    R.svep = (R.svep ?? 0) + klamp(sving + S.undan - (R.svep ?? 0), -5 * dt, 5 * dt)
     // Gasen: på och av på ett par tiondelar, och den går aldrig riktigt jämnt
-    S.gas = klamp(S.gas + (pa ? dt / 0.3 : -dt / 0.4))
+    S.gas = klamp(S.gas + (pa && u !== null ? dt / 0.3 : -dt / 0.4))
     const varv = (0.93 + 0.07 * Math.sin(this.tid * 2.1) * Math.sin(this.tid * 0.77 + 1)) * (this.tid < S.varvar ? 0.3 + 0.7 * Math.cos((S.varvar - this.tid) * 5.5) ** 2 : 1)
     B.styrka = v.syns ? mjuk(S.gas) * varv : 0
     munstycke(R.svep, lx, lz, B)
