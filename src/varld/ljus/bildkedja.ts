@@ -33,6 +33,9 @@ class Rorelse extends VelocityNode {
   }
 }
 
+/** Skymningen räknas i halv storlek. Fyra grannar runt mitten, i dess bildpunkter. */
+const GRANNAR = [[1.5, 0.5], [-0.5, 1.5], [-1.5, -0.5], [0.5, -1.5]] as const
+
 /** Så långt får kameran flytta (meter) och vrida sig (radianer) på en bild innan det kan vara ett hopp. Kom den redan i full fart är det ingen överraskning. */
 const HOPP = 1, HOPPVINKEL = (10 * Math.PI) / 180, RYCK = 2.5
 
@@ -62,7 +65,14 @@ export function skapaBild(r: WebGPURenderer, scen: Scene, kamera: Camera, ctx: S
     skymd.useTemporalFiltering = true
     // Texturen läses direkt, inte genom skymningens nod: då väntar färgpasset inte på den, och får förra bildens.
     const forra = texture((skymd as unknown as { _aoRenderTarget: { texture: Texture } })._aoRenderTarget.texture)
-    farg.contextNode = builtinAOContext(mix(float(1), forra.sample(screenUV.sub(fart.xy.mul(vec2(0.5, -0.5)))).r, uSkymd))
+    // Skymningen har få prov och är kornig. Tidsfiltret räcker inte på släta ytor i halvskugga, som en kind: där jämnas den ut mellan grannarna, som i mellan.
+    const jamn = Fn(() => {
+      const mitt = screenUV.sub(fart.xy.mul(vec2(0.5, -0.5))).toVar(), p = vec2(2).div(screenSize)
+      let s = forra.sample(mitt).r.mul(2)
+      for (const [x, y] of GRANNAR) s = s.add(forra.sample(mitt.add(p.mul(vec2(x, y)))).r)
+      return s.div(6)
+    })
+    farg.contextNode = builtinAOContext(mix(float(1), jamn(), uSkymd))
     slat = new Utjamning(farg.getTextureNode('output') as never, djup as never, farg.getTextureNode('velocity') as never, kamera, skymd.getTextureNode() as never)
     ljusbild = farg.getTextureNode('output') as unknown as V4
     // TRAA mjukar upp fina linjer (springor i panelen, fogar). Lite skärpa tillbaka, begränsad så att kanter inte får ljusa ränder.
@@ -87,7 +97,7 @@ export function skapaBild(r: WebGPURenderer, scen: Scene, kamera: Camera, ctx: S
     const jamn = Fn(() => {
       const t = skymd.getTextureNode(), p = vec2(2).div(screenSize)
       let s = t.sample(screenUV).r.mul(2)
-      for (const [x, y] of [[1.5, 0.5], [-0.5, 1.5], [-1.5, -0.5], [0.5, -1.5]]) s = s.add(t.sample(screenUV.add(p.mul(vec2(x, y)))).r)
+      for (const [x, y] of GRANNAR) s = s.add(t.sample(screenUV.add(p.mul(vec2(x, y)))).r)
       return s.div(6)
     })
     bild = Fn(() => { const c = ljusbild.toVar(), l = max(c.r, max(c.g, c.b)); return vec4(c.rgb.mul(mix(float(1), jamn(), uAo.mul(smoothstep(1, 0.5, l)))), 1) })() as unknown as V4
