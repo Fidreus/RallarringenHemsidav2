@@ -15,6 +15,8 @@ export interface Sammanhang {
 export interface Del {
   grupp: Object3D
   sattLage?(lage: Lage): void
+  /** Bygger det som syns först i det andra läget, lite i taget medan bilden går, så att den inte stannar mitt i bytet. */
+  forbered?(): Promise<void>
   /** Bygger det som bara finns på nyår, första gången det behövs. Ger det nya, som ska vara dolt: världen bygger dess shaders innan det visas. */
   forberedNyar?(): Promise<Object3D[] | void>
   /** Nyår av eller på. Anropas efter sattLage om båda ändras, och bara när det ändras. */

@@ -4,10 +4,12 @@
  */
 import { Bone, Matrix4, Quaternion, Skeleton, Vector3 } from 'three/webgpu'
 import { cos, klamp, lin, max, sin, sqrt, type P3 } from './form'
-import { ARMSTEG, B, BENSTEG, ca, LED, MUGG, OVERARM, sa, SKYFFEL, UNDERARM } from './kropp'
+import { ARMSTEG, B, BENSTEG, ca, LED, MUGG, OVERARM, sa, SKYFFEL, SLANGBEN, UNDERARM } from './kropp'
+import { BLASVILA, enhetRam, slangben, utanpa, type Ram } from './blasare'
 
-/** Var i raden allt ligger. Armar: handled 3, handens vridning 4, armbågens riktning 3, fingrar, tumme. Fötter: ankelns x, sulans y, ankelns z när foten står platt, gir, nick (hälen upp), knä utåt, tå. */
-export const I = { bak: 0, bakV: 3, rygg: 6, huvud: 9, axlar: 12, arm: 14, fot: 38, skyffel: 52, skyffelS: 59, last: 60, mugg: 61, muggS: 68, slang: 69, antal: 71 } as const
+/** Var i raden allt ligger. Armar: handled 3, handens vridning 4, armbågens riktning 3, fingrar, tumme. Fötter: ankelns x, sulans y, ankelns z när foten står platt, gir, nick (hälen upp), knä utåt, tå.
+ *  skyffel = det som bärs i händerna, lövblåsens rör på sommaren. rull = fötternas lutning åt sidan på ett tak, hall = 1 när högerhanden håller om rörets handtag. */
+export const I = { bak: 0, bakV: 3, rygg: 6, huvud: 9, axlar: 12, arm: 14, fot: 38, skyffel: 52, skyffelS: 59, last: 60, mugg: 61, muggS: 68, slang: 69, rull: 71, hall: 73, antal: 74 } as const
 export const ARM = 12, FOT = 7
 /** Var i raden vridningar (kvaternioner) ligger: de blandas på sitt eget sätt. */
 const KVAT = [I.arm + 3, I.arm + ARM + 3, I.skyffel + 3, I.mugg + 3]
@@ -169,6 +171,24 @@ export class Skelett {
     this.skelett = new Skeleton(this.ben, vila.map((p) => new Matrix4().makeTranslation(-p.x, -p.y, -p.z)))
   }
   private vila: Vector3[]
+  /** Lövblåsen på ryggen: hur enheten skakar och gungar mot bröstet, meter och radianer. */
+  readonly skak = [0, 0, 0, 0, 0]
+  private blas = false
+  private enhet: Ram = { p: new Vector3(), q: new Quaternion() }; private ror: Ram = { p: new Vector3(), q: new Quaternion() }; private delar: Ram[] = SLANGBEN.map(() => ({ p: new Vector3(), q: new Quaternion() }))
+  /** Byter mellan vinterns redskap och lövblåsen. Den är byggd på plats, så benen som bär den vilar på andra ställen. */
+  redskap(blas: boolean) {
+    this.blas = blas
+    const inv = this.skelett.boneInverses, V = BLASVILA
+    for (const [i, r] of [[B.mugg, V.enhet], [B.skyffel, V.ror], ...SLANGBEN.map((n, k) => [n, V.slang[k]] as const)] as const) { if (blas) inv[i].compose(r.p, r.q, ETT).invert(); else inv[i].makeTranslation(-this.vila[i].x, -this.vila[i].y, -this.vila[i].z) }
+  }
+  private stallBlas(P: Pose) {
+    const L = this.bal, { enhet: E, ror: R, delar: D, skak: k } = this
+    enhetRam(L.pBrost, L.qBrost, E)
+    E.p.add(_a.set(k[0], k[1], k[2]).applyQuaternion(L.qBrost)); E.q.multiply(vrid(k[3], 0, k[4], _q))
+    R.p.fromArray(P, I.skyffel); R.q.fromArray(P, I.skyffel + 3)
+    slangben(E, R, D); utanpa(E, D)
+    this.satt(B.mugg, E.p, E.q); this.satt(B.skyffel, R.p, R.q); SLANGBEN.forEach((n, i) => this.satt(n, D[i].p, D[i].q))
+  }
   private satt(i: number, p: Vector3, q: Quaternion, s: Vector3 = ETT) { this.ben[i].matrixWorld.compose(p, q, s) }
 
   stall(P: Pose) {
@@ -200,10 +220,12 @@ export class Skelett {
       ram(_a.subVectors(_W, _E).normalize(), _n, _qb).multiply(SMALVILA[i])
       this.satt(B.larH + k, _S, _qh.copy(L.qBack).slerp(_qa, 0.5)); this.satt(B.lar + k, _S, _qa)
       this.satt(B.knaH + k, _E, _qh.copy(_qa).slerp(_qb, 0.5)); this.satt(B.smal + k, _E, _qb)
-      vrid(nick, gir, 0, _qh); this.satt(B.fot + k, _W, _qh)
+      vrid(nick, gir, P[I.rull + i], _qh); this.satt(B.fot + k, _W, _qh)
       _d.subVectors(TA[i], ANKEL[i]).applyQuaternion(_qh).add(_W); this.satt(B.ta + k, _d, _qh.multiply(_q.setFromAxisAngle(_X, P[f + 6])))
     }
+    L.pahuvud(0, 1.595, 0.105, this.mun); this.framat.set(0, 0, 1).applyQuaternion(L.qHuvud)
     // Redskapen
+    if (this.blas) { this.stallBlas(P); return }
     const sk = I.skyffel
     _d.fromArray(P, sk); _qh.fromArray(P, sk + 3); this.satt(B.skyffel, _d, _qh, _s.setScalar(max(1e-4, P[I.skyffelS])))
     this.blad.set(...SKYFFEL.blad).applyQuaternion(_qh).add(_d); this.satt(B.last, this.blad, _qh, _s.setScalar(max(1e-4, P[I.last])))
@@ -212,7 +234,6 @@ export class Skelett {
     // Halsdukens ände och huvan släpar efter lite, och hänger rakare än ryggen
     _qa.copy(L.qBrost).multiply(vrid(P[I.slang], 0, P[I.slang + 1], _q)); _d.subVectors(V[B.halsduk], VILA.brost).applyQuaternion(L.qBrost).add(L.pBrost); this.satt(B.halsduk, _d, _qa)
     _qa.copy(L.qBrost).multiply(vrid(-P[I.slang] * 0.5, 0, 0, _q)); _d.subVectors(V[B.huva], VILA.brost).applyQuaternion(L.qBrost).add(L.pBrost); this.satt(B.huva, _d, _qa)
-    L.pahuvud(0, 1.595, 0.105, this.mun); this.framat.set(0, 0, 1).applyQuaternion(L.qHuvud)
   }
 }
 /** Hur högt bäckenet kan vara utan att benet i foten i blir för kort. */

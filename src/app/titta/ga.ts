@@ -5,6 +5,7 @@ import { tomma } from '../../varld/bilar/platser'
 import { hojd } from '../../varld/gata/hojd'
 import type { Stolpe, Vagg } from '../../varld/gata/vaggar'
 import type { Lage } from '../../varld/typer'
+import type { Tomt7 } from './tomt7'
 
 export const OGON = 1.68
 export const GAFOV = 62
@@ -78,14 +79,19 @@ export class Gang {
   #rum: number[][][] = []
   #lage: Lage | null = null
   #vantaTill = 0
+  /** Tomten på 7 med taken, för kameran som följer han som blåser löv. Bara utan snö. */
+  tomt7: Tomt7 | null = null
 
   /** Hämtar husen, häckarna och allt annat som står i vägen. Tills det kommit går det att gå överallt. */
   async laddaVaggar(lage: Lage) {
     if (this.#lage === lage || performance.now() < this.#vantaTill) return
     this.#lage = lage
+    this.tomt7 = null
     try {
       const { vaggarOchStolpar } = await import('../../varld/gata/vaggar')
+      const tomt = lage === 'dag' ? await (await import('./tomt7')).tomt7() : null
       if (this.#lage !== lage) return
+      this.tomt7 = tomt
       const { vaggar, stolpar, husytor } = vaggarOchStolpar(lage), rutor = new Map<number, Ruta>()
       const lagg = (x0: number, x1: number, z0: number, z1: number, gor: (r: Ruta) => void) => {
         for (let i = Math.floor((x0 - 1) / RUTA); i <= (x1 + 1) / RUTA; i++) for (let j = Math.floor((z0 - 1) / RUTA); j <= (z1 + 1) / RUTA; j++) {

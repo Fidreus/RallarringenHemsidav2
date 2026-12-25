@@ -48,6 +48,19 @@ I `serie.mjs` är läget `nyar`, och `FOTO_TABLA=20` låter tablån gå 20 sekun
 
 `FOTO_TABLA=20 node verktyg/serie.mjs mapp "kvalitet=mellan&tid=5&klocka=2026-12-31T23:59:50" 960x540 tolv:nyar:gatan`
 
+## Lövblåsen på 7
+
+Med snö skottar han på 7 allt på tomten. Utan snö blåser han löv, över hela tomten och taket.
+
+- **Regin** (`varld/liv/regi.ts`) väljer efter läget: `#skottaren` i jul, `#blasaren` på dagen. Ett varv tar drygt fem minuter: uppfarten, gången, taket och sedan runt huset.
+- **Munstycket** räknas på ett enda ställe, `varld/liv/blas.ts`. Figuren lägger röret där, regin säger det i världen (`regi.blas`) och löven flyger därifrån.
+- **Figuren** byter kläder och redskap med `uSno`. Lövblåsen (`manniska/blasare.ts`) ligger i samma nät som kroppen.
+- **Löven** (`varld/liv/lov/`) är ett ritanrop. `sim.ts` räknar bara dem som rör sig, och `ytor.ts` vet var mark, tak, väggar och häckar är. De som blåsts bort krymper undan efter en stund och nya singlar ner.
+- **Kameran** som följer honom (`app/titta/rundblick.ts`) väljer själv en fri sida och lyfter sig över det som skymmer. `app/titta/tomt7.ts` vet hur högt husen och häckarna når.
+- **Bytet mellan jul och dag** ska inte hacka. En del som har något tungt att bygga till det andra läget gör det i `forbered()`, som världen kör i bakgrunden en stund efter start.
+
+Prov utan webbläsare: `node verktyg/livprov.mjs dag` (vägen, taket, röret) och `node verktyg/lovprov.mjs` (löven).
+
 ## Studion
 
 `npm run dev`, sedan till exempel:

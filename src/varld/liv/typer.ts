@@ -1,6 +1,6 @@
 /**
  * Livet på gatan: katterna på 12, Vegas på 66, nissarna och tomten, V70:n och lådcykeln på 62, hjullastaren från 64 som plogar gatan,
- * han på 7 som skottar allt, och andra bilar som kör förbi.
+ * han på 7 som skottar allt på vintern och blåser löv på sommaren, och andra bilar som kör förbi.
  * Figurerna (djur, nissar, fordon, manniska) vet hur de ser ut och rör sig. Regin (regi.ts) vet var de är och vad de vill, utan three.
  * index.ts sätter ihop dem till en del av världen.
  */
@@ -12,6 +12,8 @@ import type { Hang } from './nissar/hang'
 export type Hallning = 'ga' | 'spring' | 'sta' | 'sitt' | 'ligg' | 'tvatta' | 'stracka' | 'spana' | 'smyg' | 'anteckna' | 'vinka'
   // Människor: skottar framför sig, skottar ner från ett tak, dricker kaffe stående, sitter på cykeln, sitter i en förarhytt, klättrar på stege
   | 'skotta' | 'skottatak' | 'fika' | 'cykla' | 'kora' | 'klattra'
+  // Han på 7 när det inte är snö: blåser löv med röret i höger hand, gående eller stående, på marken och på taket
+  | 'blas'
   // Nissar: hoppar upp och hänger i fönsterblecket för att kunna titta in
   | 'hanga'
   // Nissar på nyår: tänder något i snön, hukar sig med händerna för öronen, hoppar av glädje, skakar av sig snö
@@ -37,8 +39,13 @@ export interface Rorelse {
   hand?: readonly [x: number, y: number, z: number] | null
   /** Bara 'hanga': underkantens höjd över marken, avståndet till väggen och hur långt i rörelsen den har kommit. Regin för klockan. */
   fonster?: Hang
-  /** Bara 'skottatak' och 'klattra': lutning = takets fall framåt i radianer (stegens lutning från lodlinjen), kant = meter framåt till takfoten, fall = meter ner från takfoten till marken. */
-  tak?: { lutning: number; kant?: number; fall?: number }
+  /** Bara 'blas': dit röret pekar från kroppens riktning, radianer åt vänster. Regin sveper det fram och tillbaka, se blas.ts. */
+  svep?: number
+  /**
+   * På taket och stegen: lutning = takets fall framåt i radianer (stegens lutning från lodlinjen), kant = meter framåt till takfoten, fall = meter ner från takfoten till marken.
+   * gir = åt vilket håll taket faller, som yaw i världen, för den som går åt ett annat håll än nerför. Finns den gäller lutningen ditåt.
+   */
+  tak?: { lutning: number; kant?: number; fall?: number; gir?: number }
 }
 
 /** Ett djur eller en människa. Origo på marken mellan fötterna (sittande: under sätet), +z framåt, meter. Regin flyttar och vrider `grupp`. */
@@ -48,6 +55,8 @@ export interface Figur {
   uppdatera(dt: number, r: Readonly<Rorelse>, avstand: number): void
   /** En bils strålkastare träffar den: styrkan 0 till 1, och riktningen mot lyktorna i världen. */
   lys?(styrka: number, x: number, y: number, z: number): void
+  /** Bygger kläderna för den andra årstiden i förväg. */
+  forbered?(): Promise<void>
   kasta(): void
 }
 export type Skapa = (ctx: Sammanhang) => Figur | Promise<Figur>

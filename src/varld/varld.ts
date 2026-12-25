@@ -2,7 +2,7 @@
  * Sätter ihop hela världen: renderare, scen, ljus, delar och bildkedja. Känner inte till gränssnittet.
  * Det som händer i världen (titta runt, senare bilspel) är en `Upplevelse` som styr kameran.
  */
-import { PerspectiveCamera, Scene, WebGPURenderer, type Light, type Material, type Mesh, type Object3D } from 'three/webgpu'
+import { Mesh, PerspectiveCamera, Scene, WebGPURenderer, type Light, type Material, type Object3D } from 'three/webgpu'
 import { DynamicLighting } from 'three/addons/lighting/DynamicLighting.js'
 import { skapaBilar } from './bilar'
 import { GATUDELAR } from './gata'
@@ -14,7 +14,7 @@ import { skapaBild, skapaLjus } from './ljus'
 import { skapaLiv } from './liv'
 import type { Liv } from './liv/typer'
 import { skapaMark } from './mark'
-import { sattMiljo, uMidnatt, uNatt, uSno, uTid } from './miljo'
+import { sattMiljo, SKUGGLAGER, uMidnatt, uNatt, uSno, uTid } from './miljo'
 import { tabla } from './nyar/tabla'
 import { skapaOppningar } from './oppningar'
 import { alltLaddat, foljFiler, halvaTexturer, julenVantar, talamod } from './texturer'
@@ -355,13 +355,23 @@ export class Varld {
   }
 
   async #iBakgrunden() {
-    const nr = this.#bygge, kedja = this.#kedja, grupper = this.#foremal(true), matning = this.#matning
+    const nr = this.#bygge, kedja = this.#kedja, matning = this.#matning
     if (!kedja) return
     this.#matning = null // det här hackar lite, och ska inte räknas
+    for (const { id, del } of [...this.#delar]) { try { await del.forbered?.() } catch (e) { this.#notera(id, e) } }
+    if (nr !== this.#bygge) return
+    const grupper = this.#foremal(true)
     this.#skymd?.visa()
     await this.#kompilera(new Set(grupper.flat()))
     // I skymningen ritas inga skuggkartor, så deras shaders är inte byggda än.
     const kastare = this.lage === 'jul' ? this.#foremal(false).map((g) => g.filter((o) => o.castShadow)).filter((g) => g.length) : []
+    // Det som är gömt i snön men har en egen skugga på dagen får en dubbelgångare så länge, på lagret som bara solens skuggkartor ser
+    const dubbla = !kastare.length ? [] : grupper.flat().filter((o) => o.userData.egenSkugga).map((o) => {
+      const d = new Mesh((o as Mesh).geometry, (o as Mesh).material)
+      d.castShadow = d.receiveShadow = true; d.frustumCulled = false; d.layers.set(SKUGGLAGER)
+      this.scen.add(d)
+      return d
+    })
     for (let i = 0; i < kastare.length && nr === this.#bygge && !this.#borta; i += 4) {
       const nu = new Set(kastare.slice(i, i + 4).flat()), vila = kastare.flat().filter((o) => !nu.has(o))
       vila.forEach((o) => { o.castShadow = false })
@@ -372,6 +382,7 @@ export class Varld {
       } finally { vila.forEach((o) => { o.castShadow = true }) }
       await andrum()
     }
+    dubbla.forEach((d) => { d.removeFromParent() })
     if (matning && nr === this.#bygge) this.#mat(6)
   }
 

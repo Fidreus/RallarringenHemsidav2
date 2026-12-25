@@ -269,7 +269,10 @@ export class Titta implements Upplevelse {
         if (upp) this.#planaUt()
       } else {
         this.#folj.vem = nu
-        if (this.#folj.flyttad && !this.#klipper) { this.#flyg({ ...this.#folj.start(), fov: k.fov }, true) }
+        // Mannen på 7 är någon annanstans när snön kommer eller går, och har en annan kamera
+        const bytt = nu.id === 'skottare' && this.#folj.lage !== this.#v.lage
+        if (bytt) { this.#folj.lage = this.#v.lage; void this.#gang.laddaVaggar(this.#v.lage) }
+        if ((bytt || this.#folj.flyttad) && !this.#klipper) { this.#flyg({ ...this.#folj.start(), fov: k.fov }, true) }
       }
     }
     // Nissarna gömmer sig inte för en kamera som följer en av dem

@@ -1,5 +1,5 @@
 /**
- * Människorna på gatan, i vinterkläder. Ett skinnat nät per människa (kläder, ansikte, händer, skyffel och mugg i samma ritanrop)
+ * Människorna på gatan, i vinterkläder och några av dem i sommarkläder. Ett skinnat nät per människa (kläder, ansikte, händer, skyffel och mugg i samma ritanrop)
  * och ett ritanrop för det som svävar: skuggfläck, andedräkt, ånga och snö från skyffeln. Alla delar två material och samma skelett.
  *
  *   const m = skapaManniska(ctx, 'skottare'); scen.add(m.grupp)
@@ -8,6 +8,7 @@
  * Origo på marken mellan fötterna, +z framåt. Snön kastas åt vänster (+x).
  * 'kora' och 'sitt': sitsens ovansida är 0,45 m över origo, ratten 0,40 m framför och 0,83 m upp.
  * 'cykla': sadel 0,95 m, vevlager 0,30 m upp och 0,18 m fram, handtag 1,10 m upp, 0,55 m fram och 0,28 m åt sidan. Styrstammen 0,65 m fram.
+ * 'blas': röret följer r.svep och munstycke() i ../blas.ts. På ett tak säger r.tak = { lutning, gir } hur det faller, åt vilket håll han än går.
  * Ligger gruppen i ett objekt med userData.vev eller userData.ratt (radianer) följer fötterna veven och händerna styret.
  */
 import { Group, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type MeshBasicNodeMaterial, type MeshStandardNodeMaterial } from 'three/webgpu'
@@ -16,9 +17,10 @@ import { uNatt, uSno } from '../../miljo'
 import { solriktning } from '../../plats'
 import { slump } from '../../slump'
 import type { Kvalitet, Sammanhang } from '../../typer'
+import { fotyta7, i7 } from '../regi'
 import type { Figur, Rorelse } from '../typer'
 import { max, min } from './form'
-import { byggManniska, byggStege, byggTakfalt, type Falt, harSkyffel, harSommar, skalaFor, type Roll } from './kropp'
+import { byggManniska, byggStege, byggTakfalt, type Falt, harBlas, harSkyffel, harSommar, skalaFor, type Roll } from './kropp'
 import { FOT, I, Skelett } from './pose'
 import { Rorelser } from './rorelse'
 import { Svav } from './svav'
@@ -50,8 +52,8 @@ function form(roll: Roll, k: Kvalitet | 'fjarran', sommar: boolean) {
   f.antal++
   return f.geo
 }
-function lamnaForm(roll: Roll, k: Kvalitet | 'fjarran', sommar: boolean) {
-  const n = roll + k + sommar, f = former.get(n)
+function lamnaForm(n: string) {
+  const f = former.get(n)
   if (f && !--f.antal) { f.geo.dispose(); former.delete(n) }
 }
 
@@ -62,12 +64,18 @@ let nummer = 0
 
 export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
   const kval = ctx.kvalitet, mat = lana(kval), grupp = new Group(), inre = new Group(), sk = new Skelett(), fro = ++nummer * 131 + roll.length, ror = new Rorelser(sk, harSkyffel(roll), fro, skalaFor(roll)), rnd = slump(fro + 7)
-  let sommar = harSommar(roll) && ctx.lage !== 'jul' // vilka kläder den har på sig
+  let sommar = harSommar(roll) && ctx.lage !== 'jul', borta = false // sommar = vilka kläder den har på sig
+  /** Garderoben: näten den har lånat. De för den andra årstiden ligger kvar, så att nästa byte går fort. */
+  const mina = new Map<string, BufferGeometry>()
+  const hamta = (k: Kvalitet | 'fjarran', s: boolean) => { const n = k + s; let g = mina.get(n); if (!g) mina.set(n, (g = form(roll, k, s))); return g }
+  /** Skyffel på vintern, lövblås på sommaren. */
+  const redskap = () => ror.redskap(harSkyffel(roll) && !sommar, harBlas(roll) && sommar)
+  redskap()
   grupp.name = `människa ${roll}`
   inre.scale.setScalar(skalaFor(roll))
   grupp.add(inre)
   const nat = (k: Kvalitet | 'fjarran'): SkinnedMesh => {
-    const m = new SkinnedMesh(form(roll, k, sommar), mat.kropp)
+    const m = new SkinnedMesh(hamta(k, sommar), mat.kropp)
     m.name = `liv människa ${roll}`
     m.bindMode = 'detached' // benen räknas i figurens egna mått
     m.skeleton = sk.skelett
@@ -82,7 +90,13 @@ export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
   grupp.add(svav.mesh)
   const p = new Vector3(), v = new Vector3(), forra = new Vector3(), bladfart = new Vector3()
   const luftnara = kval === 'lag' ? 20 : 90 // längre bort ritas bara kroppen
-  let takgir = 0, snoSkuld = 0, andSkuld = 0, rokSkuld = 0
+  /** Var gruppen stod förra bilden. */
+  const stod = new Vector3(NaN)
+  if (harBlas(roll)) ror.takyta = (x, z) => {
+    const k = inre.scale.x, v = grupp.rotation.y, s = Math.sin(v), c = Math.cos(v), p = grupp.position, [X, Z] = i7({ x: p.x + (x * c + z * s) * k, z: p.z + (z * c - x * s) * k })
+    return (fotyta7(X, Z) - p.y) / k
+  }
+  let takgir = 0, dammSkuld = 0, snoSkuld = 0, andSkuld = 0, rokSkuld = 0
   const tathet = kval === 'lag' ? 0.45 : kval === 'mellan' ? 1 : 1.6
 
   return {
@@ -91,14 +105,21 @@ export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
       const syns = avstand < 160, gles = fjarran.visible ? avstand > GLES[kval] - 1.5 : avstand > GLES[kval]
       nara.visible = syns && !gles; fjarran.visible = syns && gles; svav.mesh.visible = avstand < luftnara
       if (harSommar(roll) && sommar !== (uSno.value as number) < 0.5) {
-        for (const [m, k] of [[nara, kval], [fjarran, 'fjarran']] as const) { m.geometry = form(roll, k, !sommar); lamnaForm(roll, k, sommar) }
-        sommar = !sommar
+        sommar = !sommar; redskap()
+        nara.geometry = hamta(kval, sommar); fjarran.geometry = hamta('fjarran', sommar)
       }
       const f = grupp.parent?.userData
       ror.vev = typeof f?.vev === 'number' ? f.vev : null; ror.ratt = typeof f?.ratt === 'number' ? f.ratt : null
+      if (r.tak?.gir !== undefined) grupp.updateWorldMatrix(true, false) // lutningen ska stämma med hur han är vänd nu, inte i förra bilden
       const g = grupp.matrixWorld.elements, gir = Math.atan2(g[8], g[10])
       if (r.hallning === 'skottatak') takgir = gir
-      ror.fallgir = takgir - gir; ror.sno = uSno.value as number
+      ror.fallgir = (r.tak?.gir ?? takgir) - gir; ror.sno = uSno.value as number
+      // På taket och runt hörnen går han inte alltid åt det håll han är vänd: fötterna ska stå still ändå
+      if (sommar && harBlas(roll) && dt > 0) {
+        const { x, z } = grupp.position, v = grupp.rotation.y, s = Math.sin(v), c = Math.cos(v), a = (x - stod.x) / dt, b = (z - stod.z) / dt
+        ror.mark = Math.hypot(a, b) < 6 ? [a * s + b * c, a * c - b * s] : null // NaN första gången
+        stod.set(x, 0, z)
+      } else ror.mark = null
       ror.uppdatera(dt, r)
       const u = (gles ? fjarran : nara).userData.liv
       u.x = ror.liv[0]; u.y = ror.liv[1]; u.z = ror.liv[2]
@@ -157,12 +178,32 @@ export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
           }
         }
       }
+      if (h.blast > 0 && nara2 && dt > 0) {
+        // Där luften tar i marken virvlar det upp damm, och en och annan smula far i väg. Löven sköter lov/
+        const [lx, lz] = ror.lut
+        dammSkuld += min(dt, 0.05) * tathet * 34 * h.blast
+        while (dammSkuld > 1) {
+          dammSkuld--
+          const q = rnd(), a = rnd() - 0.5, c = rnd(), l = 0.35 + 1.9 * c * c, m = ror.mynning
+          // En punkt på marken l meter framför munstycket, i kroppens ram
+          p.set(m.x + m.dx * l + m.dz * a * 0.5 * l, 0, m.z + m.dz * l - m.dx * a * 0.5 * l); p.y = 0.03 - lx * p.x - lz * p.z; p.applyMatrix4(W)
+          v.set(m.dx + m.dz * a * 0.7, 0, m.dz - m.dx * a * 0.7); v.y = -lx * v.x - lz * v.z; v.transformDirection(W)
+          const s = (2.6 - 0.9 * l) * (0.6 + 0.6 * rnd())
+          if (q < 0.3) svav.fod(BIT.klump, p.x, p.y, p.z, v.x * s * 1.3, v.y * s + 0.5 + 1.3 * rnd(), v.z * s * 1.3, 0.5 + 0.4 * rnd(), 0.004 + 0.007 * c, 0.004 + 0.007 * c, rnd(), p.y - 0.02, 1)
+          else svav.fod(q < 0.8 ? BIT.damm : BIT.puff, p.x, p.y + 0.03, p.z, v.x * s, v.y * s + 0.25 + 0.35 * rnd(), v.z * s, 0.7 + 0.8 * rnd(), 0.05, 0.22 + 0.22 * rnd(), rnd(), p.y - 1, 0.085 * h.blast)
+        }
+      }
       forra.copy(sk.blad).applyMatrix4(W)
       svav.uppdatera(dt)
     },
+    async forbered() {
+      if (!harSommar(roll)) return
+      for (const k of [kval, 'fjarran'] as const) { await new Promise((r) => setTimeout(r)); if (!borta) hamta(k, !sommar) }
+    },
     kasta() {
+      borta = true
       grupp.removeFromParent()
-      lamnaForm(roll, kval, sommar); lamnaForm(roll, 'fjarran', sommar)
+      for (const n of mina.keys()) lamnaForm(roll + n)
       sk.skelett.dispose(); svav.kasta(); lamna(kval)
     }
   }

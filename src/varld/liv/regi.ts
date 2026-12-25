@@ -5,6 +5,7 @@
  */
 import { hojd } from '../gata/hojd'
 import { slump } from '../slump'
+import { munstycke, type Blas } from './blas'
 import { snodjup } from '../../spel/gokart/bild/snodjup'
 import type { Kvalitet, Lage } from '../typer'
 import { Hang, harLykta, HOPPAR, nisskala } from './nissar/hang'
@@ -128,6 +129,35 @@ export const TAK7 = {
 }
 /** Snöns höjd på takets framsida på 7, Z meter ut mot gatan. */
 export const takhojd7 = (Z: number) => NIVA7 + STEGE7.y0 + TAK * (STEGE7.takfot - Z) + SNO7
+/** Den minsta av två, med en rundad övergång där de är nästan lika. */
+const rundmin = (a: number, b: number, k: number) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - (h * h * k) / 4 }
+/** Frontespisens nock och takfoten på baksidan av 7, i husets ram (gata/husA/form.ts). */
+const NOCK7 = 3.16, BAK7 = -11.16
+/** Två fall som möts i en nock med nockpannor på. */
+const nocken = (a: number, b: number) => rundmin(a, b, 0.5) + 0.065 * Math.max(0, 1 - (a - b) * (a - b)) ** 2
+/** Takets översida på 7 utan snö, i världens höjd: båda fallen och frontespisen. Nockarna och ränndalen är lite rundade, så att han inte hackar till när han går över dem. */
+export const takyta7 = (X: number, Z: number) => {
+  const huvud = nocken(STEGE7.takfot - Z, Z - BAK7)
+  return NIVA7 + STEGE7.y0 + TAK * (Z < -5 ? huvud : -rundmin(-huvud, -nocken(X + STEGE7.takfot, 2 * NOCK7 + STEGE7.takfot - X), 0.4)) // bakom huvudnocken finns ingen frontespis
+}
+/** Takets yta under en sko, i världens höjd: fallen möts skarpt, och på nockarna ligger pannorna som en rund rygg. takyta7 är vägen hans kropp tar över samma tak. */
+export const fotyta7 = (X: number, Z: number) => {
+  const kam = (a: number, b: number) => { const d = Math.abs(a - b) / 2; return TAK * Math.min(a, b) + (0.07 + TAK * d - 5.5 * d * d) * mjuk((0.19 - d) / 0.09) }, huvud = kam(STEGE7.takfot - Z, Z - BAK7)
+  return NIVA7 + STEGE7.y0 + (Z < -5 ? huvud : Math.max(huvud, kam(X + STEGE7.takfot, 2 * NOCK7 + STEGE7.takfot - X)))
+}
+/** Hur han blåser från den punkten: 0 = går bara, 1 = snett nerför, 2 = åt båda sidor. */
+type Takvag = readonly (readonly [X: number, Z: number, blas: 0 | 1 | 2])[]
+/** Hans väg över taket med lövblåsen. Röret är i höger hand, så taket ska falla åt höger: framsidan åt +X, över nocken vid gaveln, baksidan åt -X, och ett varv till lite längre ner. Sist ut på frontespisen. */
+const TAKVAG: Record<'varvet' | 'ner', Takvag> = {
+  varvet: [
+    [9.2, -0.7, 0], [7.4, -2.1, 0], [7.1, -2.9, 1], [9.3, -3, 1], [9.7, -5.2, 1], [9.4, -6.2, 1], [4.9, -6.3, 1], [3.4, -7.1, 1], [1.9, -6.3, 1], [0.5, -6.2, 1], [0.2, -5.2, 1], [0.6, -4.6, 1],
+    [9.2, -4.6, 1], [9.7, -5.4, 1], [9.5, -8.5, 1], [0.6, -8.5, 1], [0.2, -7, 1], [0.4, -4.7, 1], [2.4, -4.1, 0], [NOCK7, -3.5, 2], [NOCK7, 2.2, 0]],
+  ner: [[NOCK7, -3.3, 0], [4.3, -4, 0], [6.3, -3.8, 0], [6.9, -1.4, 0]]
+}
+/** Dit han ställer sig längst ner på framsidan och blåser ut över takfoten. */
+const TAKFOTEN = [[6.9, -1.4], [8.1, -1.1], [9.5, -1.2]] as const
+/** Så håller han röret: mitten av svepet i radianer åt vänster, hur långt det går åt varje håll, och varv i sekunden. Längs taket pekar det snett ner för fallet, på frontespisens nock åt båda sidor. Smalt mellan häckarna. */
+const SVEP = { mark: [0, 0.55, 0.9], smal: [0.2, 0.32, 0.9], tak: [-0.5, 0.5, 0.9], nock: [0, 0.9, 0.5], takfot: [0, 0.45, 0.9], still: [0, 0.1, 0.6] } as const satisfies Record<string, readonly [number, number, number]>
 /** Så många nissar. Fler än 13 ryms inte i flockens buffert (FLEST i nissar/skelett.ts): de skulle springa omkring utan att ritas. */
 export const NISSAR: Record<Kvalitet, number> = { lag: 8, mellan: 12, hog: 13 }
 
@@ -155,6 +185,12 @@ export class Regi {
   farKora: (i: number) => boolean = () => true
   /** Hur långt ner varje fält på taket på 7 är skottat, och när det skedde. */
   readonly takfalt = TAK7.falt.map(() => ({ u: 0, nar: -1e3 }))
+  /** Luften ur lövblåsen på 7, i världen. Bara när det inte är snö: annars är styrkan 0. */
+  readonly blas: Blas = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1, styrka: 0 }
+  readonly #svep = { vill: SVEP.mark as readonly [number, number, number], mitt: 0, ut: 0, takt: 0.9, fas: 0, gas: 0, varvar: 0 }
+  /** Hur långt på varvet han har kommit. Den som måste kliva undan för en bil tar om samma rad, inte allt. */
+  #blasrad = 0
+  readonly #pataket = { lutning: 0, kant: 0, fall: STEGE7.y0, gir: 0 }
   /** Lastaren jobbar på uppfarten på 64, eller är på väg in till kanten. */
   get lastarenVid64() { return this.#jobbar && !!this.lastare.ben?.zon }
   /** Vem som sitter i sätet just nu. */
@@ -221,7 +257,7 @@ export class Regi {
     const jul = lage === 'jul', antal = jul ? NISSAR[kvalitet] : 0
     for (let i = 0; i < antal; i++) { const v = new Varelse(`nisse${i}`, KROPP.nisse, slump(900 + i * 17)); v.hang = v.ror.fonster = new Hang(nisskala(i), harLykta(i)); this.nissar.push(v) }
     this.skottare.ror.takt = 2
-    this.alla = [this.sigge, this.katt12, this.vegas, this.forare, this.cyklist, ...(jul ? [this.skottare] : []), ...this.nissar]
+    this.alla = [this.sigge, this.katt12, this.vegas, this.forare, this.cyklist, this.skottare, ...this.nissar]
     this.#varv = { medurs: varvet('medurs', 'norr', 'soder'), moturs: varvet('moturs', 'soder', 'norr') }
     // Bara fönster som går att nå från gatan: en trädgård med stängd grind får vara ifred
     const p0 = slingpunkt(0.3)
@@ -251,7 +287,8 @@ export class Regi {
     sigge.stall(-24.9, 17.2, -2.4); sigge.syns = true; sigge.ror.hallning = 'sitt'; this.satt(sigge, this.#sigge(true), 0)
     const t = this.#vid12(0.1, 0.75); katt12.stall(t.x, t.z, UTE12); katt12.syns = true; katt12.ror.hallning = 'ligg'; this.satt(katt12, this.#katt12(), 0)
     const [vx, vz] = HEM66; vegas.stall(vx, vz, UTE66); vegas.syns = true; vegas.ror.hallning = 'sitt'; this.satt(vegas, this.#vegas(), 0)
-    if (this.lage === 'jul') { const p = this.#vid7(-4.6, 1.3); skottare.stall(p.x, p.z, husut(7)); skottare.syns = true; this.satt(skottare, this.#skottaren(), 0) }
+    { const p = this.lage === 'jul' ? this.#vid7(-4.6, 1.3) : this.#vid7(-1, 0.75); skottare.stall(p.x, p.z, husut(7)); skottare.syns = true; this.satt(skottare, this.#pa7(), 0) }
+    this.blas.styrka = this.#svep.gas = this.#svep.varvar = this.#blasrad = 0
     this.#delaIn()
     const [cx, cz] = this.#ficka62.v70; this.v70.stall(cx, cz, this.#in62); this.v70.syns = true
     const [bx, bz] = this.#ficka62.cykel; this.ladcykel.stall(bx, bz, this.#in62); this.ladcykel.syns = true
@@ -833,6 +870,8 @@ export class Regi {
   }
 
   // --- Han på 7 -----------------------------------------------------------------------------------------------------------------------------
+  /** Med snö skottar han, utan snö blåser han löv. */
+  #pa7() { return this.lage === 'jul' ? this.#skottaren() : this.#blasaren() }
   /** En punkt på takets framsida: X längs huset, Z ut mot gatan. */
   #tak(X: number, Z: number) { const p = husram(7)!(X, Z); return { x: p[0], y: takhojd7(Z), z: p[1] } }
   *#paTak(v: Varelse, X: number, Z: number, fart: number, yaw: number | null, fran: [number, number]): Manus {
@@ -871,16 +910,9 @@ export class Regi {
       if (this.nyar && !this.nyar.lugnt(200)) { const p = this.#vid7(-2, 6.2); yield* this.ga(v, p.x, p.z, 2.4, 'ga', ute); v.gor = 'pustar'; yield () => this.nyar!.lugnt(200); continue } // ingen står på ett tak vid tolvslaget
       if (r() < 0.4) { const p = this.#vid7(-2, 6.2); yield* this.ga(v, p.x, p.z, 2.4, 'ga', ute); v.gor = 'pustar'; yield* this.gor(v, 'sta', mellan(r, 2, 4), this.#nyfiken(v)) }
       // Upp på taket
-      // Klättraren är 12 cm utanför stegen, och stegen lutar mot takfoten. Där linjen når takets lutning kliver han över
-      const S = STEGE7, Z0 = S.fot + 0.12, fot = this.#vid7(S.X, Z0 + 0.35), F = R(S.X, Z0), y0 = hojd(F[0], F[1]), t0 = Math.tan(S.lut), H = (NIVA7 + S.y0 + SNO7 - y0 + TAK * (S.takfot - Z0)) / (1 - TAK * t0), Z1 = Z0 - H * t0, langs = ute + Math.PI
+      const S = STEGE7, { fot, Z1, langs, klattra, avSteget } = this.#stegen(v, SNO7)
       yield* this.ga(v, fot.x, fot.z, 3.2, 'spring', langs)
       if (v.missade || v.avst(fot) > 0.6) { yield* this.gor(v, 'sta', 1); continue }
-      const klattra = (upp: boolean) => {
-        let t = 0
-        const N = H / Math.cos(S.lut) / 0.95
-        v.rakt = true; v.vag = null; v.framme = true; v.slutyaw = langs; v.stilla = 'klattra'; v.ror.tak = { lutning: S.lut }
-        v.fard = () => { t += this.#dt; const u = klamp(t / N), h = H * (upp ? u : 1 - u), p = R(S.X, Z0 - h * t0), e = 1 - Math.exp(-this.#dt * 9); v.x += (p[0] - v.x) * e; v.z += (p[1] - v.z) * e; v.y = y0 + h; v.ror.fart = upp ? 0.95 : -0.95; return u >= 1 }
-      }
       v.gor = 'stegen'; klattra(true)
       yield () => !v.fard
       v.gor = 'taket'; this.#notera('7 taket')
@@ -899,11 +931,179 @@ export class Regi {
       yield* till(8.6, -3.4, null); yield* till(S.X, Z1, langs)
       v.gor = 'stegen'; klattra(false)
       yield () => !v.fard
-      // Kliver ner och åt sidan, dit det finns plats att gå
-      { let t = 0; const x = v.x, z = v.z; v.y = null; v.stilla = 'ga'; v.fard = () => { t += this.#dt * 2.4; const u = mjuk(t); v.x = x + (fot.x - x) * u; v.z = z + (fot.z - z) * u; v.ror.fart = 0.5; return t >= 1 } }
+      avSteget()
       yield () => !v.fard
       v.rakt = false; v.ror.fart = 0; v.stilla = 'sta'
     }
+  }
+  /** Stegen mot takfoten. Klättraren är 12 cm utanför den, och den lutar mot taket. Där linjen når takets lutning, med så mycket snö på, kliver han över: Z1. */
+  #stegen(v: Varelse, sno: number) {
+    const S = STEGE7, R = husram(7)!, Z0 = S.fot + 0.12, fot = this.#vid7(S.X, Z0 + 0.35), F = R(S.X, Z0), y0 = hojd(F[0], F[1]), t0 = Math.tan(S.lut), H = (NIVA7 + S.y0 + sno - y0 + TAK * (S.takfot - Z0)) / (1 - TAK * t0), langs = husut(7) + Math.PI
+    const klattra = (upp: boolean) => {
+      let t = 0
+      const N = H / Math.cos(S.lut) / 0.95
+      v.rakt = true; v.vag = null; v.framme = true; v.slutyaw = langs; v.stilla = 'klattra'; v.ror.tak = { lutning: S.lut }
+      v.fard = () => { t += this.#dt; const u = klamp(t / N), h = H * (upp ? u : 1 - u), p = R(S.X, Z0 - h * t0), e = 1 - Math.exp(-this.#dt * 9); v.x += (p[0] - v.x) * e; v.z += (p[1] - v.z) * e; v.y = y0 + h; v.ror.fart = upp ? 0.95 : -0.95; return u >= 1 }
+    }
+    /** Kliver ner och åt sidan, dit det finns plats att gå. */
+    const avSteget = () => { let t = 0; const x = v.x, z = v.z; v.y = null; v.stilla = 'ga'; v.fard = () => { t += this.#dt * 2.4; const u = mjuk(t); v.x = x + (fot.x - x) * u; v.z = z + (fot.z - z) * u; v.ror.fart = 0.5; return t >= 1 } }
+    return { fot, Z1: Z0 - H * t0, langs, klattra, avSteget }
+  }
+  /**
+   * Sommar: samma man, med en lövblås på ryggen och lika bråttom. Uppfarten och gången ut mot gatan, upp på taket och runt det, och sedan runt hela huset,
+   * bakåt till vänster, åt höger på baksidan och framåt på gräset, så att allt samlas vid häcken i främre högra hörnet. Det som kom ner från taket följer med.
+   */
+  *#blasaren(): Manus {
+    const v = this.skottare, r = v.slump, ute = husut(7), S = STEGE7, blast = this.#svep
+    const P = (X: number, Z: number) => this.#vid7(X, Z)
+    /** Mellan husväggen och muren står stegen: den som ska förbi går runt på utsidan. */
+    const dit = function* (this: Regi, p: Punkt, yaw: number): Manus {
+      const a = i7(v), b = i7(p)
+      if (Math.min(a[1], b[1]) > -4 && Math.max(a[1], b[1]) < 5 && (a[0] > 9.6 ? b[0] < 8.2 && b[0] > 4.3 : a[0] < 8.2 && a[0] > 4.3 && b[0] > 9.6)) { const q = P(8.9, 3.75); yield* this.ga(v, q.x, q.z, 3.4, 'spring') }
+      yield* this.ga(v, p.x, p.z, 3.4, 'spring', yaw)
+      v.slutyaw = yaw // stod han redan åt det hållet innan han sprang är den glömd
+    }.bind(this)
+    /** Har vänt sig dit han ska: först då drar han på. */
+    const vand = () => (v.slutyaw === null || Math.abs(vinkel(v.slutyaw - v.yaw)) < 0.45) && Math.abs(v.ror.svang) < 1.5
+    /** En rad: springer dit den börjar, drar på och går den med röret svepande framför sig. Står något i vägen hoppar han över den. */
+    const rad = function* (this: Regi, vad: string, ...hor: [number, number][]): Manus {
+      const l = hor.map(([X, Z]) => P(X, Z))
+      for (let i = 1; i < l.length; i++) if (!this.falt.rakt(l[i - 1].x, l[i - 1].z, l[i].x, l[i].z, 0.32)) return
+      v.gor = vad
+      yield* dit(l[0], mot(l[0].x, l[0].z, l[1].x, l[1].z))
+      if (v.missade) return
+      blast.vill = vad === 'gången' ? SVEP.smal : SVEP.mark
+      yield vand
+      yield* this.gor(v, 'blas', mellan(r, 0.35, 0.7))
+      this.#langs(v, l.slice(1), mellan(r, 1.28, 1.42), 'blas')
+      yield 'framme'
+      yield* this.gor(v, 'blas', mellan(r, 0.2, 0.5))
+      v.stilla = 'sta'
+      yield () => blast.gas < 0.2 // släpper gasen innan han vänder, annars går röret genom häcken
+    }.bind(this)
+    /** Mellan stegen och taket kliver han runt stegens topp med ansiktet mot nocken: bakåt när han ska ner. */
+    const kliv = function* (this: Regi, X: number, Z: number): Manus {
+      const [X0, Z0] = i7(v), R = husram(7)!, y0 = v.y! - takyta7(X0, Z0), fram = Math.sign(Z0 - Z)
+      let t = 0
+      v.stilla = 'ga'
+      v.fard = () => { t += this.#dt / 1.1; const u = mjuk(t), x = X0 + (X - X0) * u, z = Z0 + (Z - Z0) * u, p = R(x, z), l = langd(p[0] - v.x, p[1] - v.z); v.x = p[0]; v.z = p[1]; v.y = takyta7(x, z) + y0 * (1 - u); v.ror.fart = (fram * l * 0.75) / Math.max(1e-3, this.#dt); return t >= 1 }
+      yield () => !v.fard
+      v.ror.fart = 0; v.stilla = 'sta'
+    }.bind(this)
+    const taket = function* (this: Regi): Manus {
+      const { fot, Z1, langs, klattra, avSteget } = this.#stegen(v, 0)
+      yield* this.ga(v, fot.x, fot.z, 3.2, 'spring', langs)
+      if (v.missade || v.avst(fot) > 0.6) return
+      v.gor = 'stegen'; v.slutyaw = langs
+      yield vand
+      klattra(true)
+      yield () => !v.fard
+      v.gor = 'taket'; this.#notera('7 taket')
+      yield* kliv(9.3, 0.3)
+      yield* this.#overTaket(v, TAKVAG.varvet)
+      // Längst ut på frontespisen, mitt för gatan
+      blast.vill = SVEP.nock; v.slutyaw = ute
+      yield* this.gor(v, 'blas', mellan(r, 2.4, 3.4))
+      yield* this.#overTaket(v, TAKVAG.ner)
+      for (const [X, Z] of TAKFOTEN) {
+        yield* this.#overTaket(v, [[X, Z, 0]])
+        blast.vill = SVEP.takfot; v.slutyaw = ute; v.stilla = 'sta'
+        yield vand
+        yield* this.gor(v, 'blas', mellan(r, 1.8, 2.6))
+      }
+      yield* this.#overTaket(v, [[9.45, 0.3, 0]])
+      // Vänder sig utåt mot gaveln, bort från stegen: åt andra hållet går röret genom den
+      v.slutyaw = ute + 1.9
+      yield () => Math.abs(vinkel(v.slutyaw! - v.yaw)) < 0.7
+      v.slutyaw = langs
+      yield vand
+      yield* kliv(S.X, Z1)
+      v.gor = 'stegen'; klattra(false)
+      yield () => !v.fard
+      avSteget()
+      yield () => !v.fard
+      v.rakt = false; v.ror.fart = 0; v.stilla = 'sta'
+    }.bind(this)
+    /** Varvar upp den ett par gånger först, som alla gör. */
+    const igang = function* (this: Regi): Manus { yield* dit(P(-1, 0.95), ute); v.gor = 'uppfarten'; yield vand; blast.vill = SVEP.still; blast.varvar = this.tid + 1.7; yield* this.gor(v, 'blas', 1.9) }.bind(this)
+    const klart = function* (this: Regi, vad: string, vila = 0): Manus { this.#notera(vad); if (r() < vila) yield* this.#pustar(v) }.bind(this)
+    const varvet: (() => Manus)[] = [
+      // Först längs porten, sedan ut mot gatan rad för rad
+      igang, () => rad('uppfarten', [-0.9, 0.9], [-3.7, 0.9]), () => rad('uppfarten', [-4.8, 0.95], [-4.6, 6]), () => rad('uppfarten', [-2.8, 1], [-2.8, 6.1]),
+      // Det som ligger mellan köket och häcken får komma ut på uppfarten innan den sista raden tar det
+      () => rad('uppfarten', [4.4, 3.7], [0.6, 3.7]), () => rad('uppfarten', [-1, 1], [-1.1, 6.1]), () => klart('7 uppfarten'),
+      () => rad('gången', [5.1, 1], [5.1, 4.9]), () => klart('7 gången'),
+      taket,
+      () => rad('baksidan', [-4.8, 2.8], [-5.4, -0.6], [-5.4, -7], [-5.3, -14.1]), () => rad('baksidan', [-5.2, -14.6], [6, -14.4], [13.1, -14.3], [16.6, -12.3]),
+      () => rad('baksidan', [0.9, -12.9], [6.2, -12.8], [8.2, -11.5], [12, -11.4]), () => rad('baksidan', [0.8, -11.3], [8.5, -11.35], [12.6, -11.2], [17, -10.6]), () => rad('baksidan', [10.7, -9.5], [11.8, -8.2], [16.2, -8.2]), () => klart('7 baksidan', 0.4),
+      () => rad('gräsmattan', [15.6, -12], [15.5, -4], [15.4, 2.6]), () => rad('gräsmattan', [17.2, -12.2], [17.1, 2.4]), () => rad('gräsmattan', [18.9, -11.4], [18.6, -4.6], [18.2, -2.4], [18.1, 2]),
+      () => rad('gräsmattan', [5.4, 3.2], [7.4, 3.35], [9.6, 3.65], [11, 2.3], [14.4, 2.05], [17, 3.1]),
+      // Under stegen, sådan är han
+      () => rad('gräsmattan', [5.4, 0.65], [9.7, 0.65], [10.6, 1.1], [14.9, 1.2], [16.9, 2.6]), () => klart('7 gräsmattan', 0.45)
+    ]
+    for (;; this.#blasrad = (this.#blasrad + 1) % varvet.length) yield* varvet[this.#blasrad]()
+  }
+  *#pustar(v: Varelse): Manus { v.gor = 'pustar'; yield* this.gor(v, 'sta', mellan(v.slump, 2, 4), this.#nyfiken(v)) }
+  /** Går en väg som redan är känd, hörn för hörn, i stället för den som sökaren hade valt. */
+  #langs(v: Varelse, l: Punkt[], fart: number, gang: Hallning) {
+    const m = l[l.length - 1]
+    this.sand(v, m.x, m.z, fart, gang)
+    if (v.fraga) v.fraga.avbruten = true
+    v.fraga = null; v.i = 0; v.vag = new Float32Array(l.flatMap((p) => [p.x, p.z]))
+  }
+  /** Går en väg på taket på 7 med rundade hörn, och blåser där vägen säger det. Uppför går det lite saktare. */
+  *#overTaket(v: Varelse, vag: Takvag): Manus {
+    const R = husram(7)!, blast = this.#svep, l: [number, number, number][] = [], p: Takvag = [[...i7(v), 0], ...vag]
+    for (let i = 0; i < p.length; i++) {
+      const [X, Z, b] = p[i]
+      if (!i || i === p.length - 1) { l.push([X, Z, i ? p[i - 1][2] : b]); continue }
+      const [ax, az, f] = p[i - 1], [bx, bz] = p[i + 1], a = langd(ax - X, az - Z), c = langd(bx - X, bz - Z), ra = Math.min(0.6, a / 2) / (a || 1), rc = Math.min(0.6, c / 2) / (c || 1)
+      for (let n = 0; n <= 6; n++) { const t = n / 6, u = (1 - t) * (1 - t) * ra, w = t * t * rc; l.push([X + (ax - X) * u + (bx - X) * w, Z + (az - Z) * u + (bz - Z) * w, t < 0.5 ? f : b]) }
+    }
+    const S = [0]
+    for (let i = 1; i < l.length; i++) S.push(S[i - 1] + langd(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]))
+    const L = S[S.length - 1], y0 = (v.y ?? 0) - takyta7(l[0][0], l[0][1])
+    if (L < 0.05) return
+    let s = 0, i = 1, fart = 0, t = 0
+    const vid = (s: number, i: number) => { while (i < l.length - 1 && S[i] < s) i++; const u = klamp((s - S[i - 1]) / (S[i] - S[i - 1] || 1)); return [l[i - 1][0] + (l[i][0] - l[i - 1][0]) * u, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * u, i] as const }
+    v.rakt = true; v.framme = true; v.vag = null
+    v.fard = () => {
+      const [X, Z, n] = vid(s, i), [fx, fz] = vid(Math.min(L, s + 0.35), n), a = R(X, Z), b = R(fx, fz), brant = klamp((takyta7(fx, fz) - takyta7(X, Z)) / (0.35 * TAK)), at = L - s > 0.1 ? mot(a[0], a[1], b[0], b[1]) : v.slutyaw ?? v.yaw
+      const vill = Math.min(1.35 * (1 - 0.22 * brant) * (1 - 0.88 * mjuk((Math.abs(vinkel(at - v.yaw)) - 0.5) / 0.9)), Math.sqrt(3 * (L - s)) + 0.06)
+      i = n; v.slutyaw = at; t += this.#dt
+      fart += klamp(vill - fart, -4 * this.#dt, 2.4 * this.#dt); s = Math.min(L, s + fart * this.#dt)
+      const [x, z] = vid(s, i), q = R(x, z), h = l[i][2]
+      v.ror.fart = langd(q[0] - v.x, q[1] - v.z) / Math.max(1e-3, this.#dt)
+      v.x = q[0]; v.z = q[1]; v.y = takyta7(x, z) + y0 * Math.exp(-t * 6)
+      v.stilla = h ? 'blas' : 'ga'
+      if (h) blast.vill = h === 2 ? SVEP.nock : SVEP.tak
+      return s >= L - 0.01
+    }
+    yield () => !v.fard
+    v.ror.fart = 0; v.stilla = 'sta'
+  }
+  /** Lövblåsen: hur taket lutar under honom, vart röret pekar, och var i världen det blåser. Inget av det hoppar, för både figuren och löven följer det. */
+  #luften(dt: number) {
+    const v = this.skottare, R = v.ror, S = this.#svep, B = this.blas, pa = v.syns && R.hallning === 'blas', [mitt, ut, takt] = S.vill, e = 1 - Math.exp(-dt * 3.6)
+    let lx = 0, lz = 0
+    if (v.y !== null && v.gor === 'taket') {
+      // Lutningen räknas över ett steg, som fötterna står
+      const T = this.#pataket, [X, Z] = i7(v), a = (takyta7(X - 0.3, Z) - takyta7(X + 0.3, Z)) / 0.6, b = (takyta7(X, Z - 0.3) - takyta7(X, Z + 0.3)) / 0.6, l = langd(a, b)
+      T.lutning = Math.atan(l); if (l > 0.03) T.gir = vinkel(husut(7) + Math.atan2(a, b))
+      T.kant = Math.max(0, (takyta7(X, Z) - NIVA7 - STEGE7.y0) / TAK)
+      R.tak = T; lx = l * Math.sin(T.gir - v.yaw); lz = l * Math.cos(T.gir - v.yaw)
+    } else if (v.y === null) R.tak = undefined
+    S.mitt += ((pa ? mitt : 0) - S.mitt) * e; S.ut += ((pa ? ut : 0) - S.ut) * e; S.takt += (takt - S.takt) * e
+    S.fas = (S.fas + dt * S.takt * TVA) % TVA
+    R.svep = S.mitt + S.ut * Math.sin(S.fas)
+    // Gasen: på och av på ett par tiondelar, och den går aldrig riktigt jämnt
+    S.gas = klamp(S.gas + (pa ? dt / 0.3 : -dt / 0.4))
+    const varv = (0.93 + 0.07 * Math.sin(this.tid * 2.1) * Math.sin(this.tid * 0.77 + 1)) * (this.tid < S.varvar ? 0.3 + 0.7 * Math.cos((S.varvar - this.tid) * 5.5) ** 2 : 1)
+    B.styrka = v.syns ? mjuk(S.gas) * varv : 0
+    munstycke(R.svep, lx, lz, B)
+    const s = Math.sin(v.yaw), c = Math.cos(v.yaw), { x, z, dx, dz } = B
+    B.x = v.x + x * c + z * s; B.z = v.z - x * s + z * c; B.y += v.y ?? hojd(v.x, v.z)
+    B.dx = dx * c + dz * s; B.dz = -dx * s + dz * c
   }
 
   // --- Trafiken ----------------------------------------------------------------------------------------------------------------------------
@@ -1201,6 +1401,7 @@ export class Regi {
       const n = this.nyar && v.hang && !v.fard && !v.hang.igang ? Math.ceil(d / 0.09) : 1
       for (let j = 0; j < n; j++) this.#lev(v, d / n)
     }
+    if (this.lage === 'dag') this.#luften(dt)
   }
   /** Möter någon lastaren på infarten saktar den in och håller ut åt höger: plogen är bredare än filen. */
   #mote(b: Bil) {
@@ -1255,8 +1456,18 @@ export class Regi {
     else if (v === this.vegas) this.satt(v, this.#vegas(false), 0)
     else if (v === this.katt12) this.satt(v, this.#katt12(), 0)
     else if (v === this.sigge) this.satt(v, this.#sigge(), 0)
-    else if (v === this.skottare) this.satt(v, this.#skottaren(), 0)
+    else if (v === this.skottare) this.satt(v, this.#pa7(), 0)
     else if (v === this.forare) this.satt(v, this.nyar ? this.nyar.johnny(this.#fikaplats) : this.#fikar(this.#fikaplats), 0)
+  }
+  /** Fick luften från lövblåsen på sig: springer undan med vinden, sätter sig och blänger, och tvättar sig noga. */
+  *#puffad(v: Varelse): Manus {
+    const m = this.skottare, a = mot(m.x, m.z, v.x, v.z)
+    let p: Punkt | null = null
+    for (const d of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) { const q = this.falt.plats(v.x + Math.sin(a + d) * 5, v.z + Math.cos(a + d) * 5, 0.34, 1); if (q && this.falt.rakt(v.x, v.z, q.x, q.z, 0.3)) { p = q; break } }
+    v.gor = 'blåst'; v.stilla = 'sta'; this.#notera('katt i blåsten')
+    if (p) yield* this.ga(v, p.x, p.z, 4.2, 'spring', mot(p.x, p.z, m.x, m.z))
+    yield* this.gor(v, 'sitt', mellan(v.slump, 2.5, 4), { x: m.x, y: hojd(m.x, m.z) + 1.5, z: m.z }); yield* this.gor(v, 'tvatta', mellan(v.slump, 3, 6))
+    this.#omigen(v)
   }
   /** Hör han en bil och är nära gatan går han gärna och sätter sig mitt i den. */
   *#satterSig(b: Bil): Manus {
@@ -1269,6 +1480,10 @@ export class Regi {
   #moten() {
     const { sigge: s, katt12: k, vegas: v, lastare: t } = this
     if (this.lopp || this.nyar) return
+    if (this.blas.styrka > 0.6) for (const q of [s, k, v]) {
+      const B = this.blas, x = q.x - B.x, z = q.z - B.z, l = x * B.dx + z * B.dz
+      if (q.syns && !q.vikt && q.y === null && this.skottare.y === null && l > 0 && l < 3 && Math.abs(x * B.dz - z * B.dx) < 0.45 + l * 0.5) this.satt(q, this.#puffad(q), 1)
+    }
     if (s.syns && !s.vikt && !k.vikt && this.tid > this.#halsade && s.avst(k) < 7.5 && this.falt.gata(s.x, s.z) > 0.8 && this.falt.gata(k.x, k.z) > 0.8 && this.falt.fritt(s.x, s.z) > 0.9) { // inte med nosen i häcken
       this.#halsade = this.tid + 110
       this.sand(s, s.x, s.z, 1); s.stilla = 'sta'
@@ -1320,7 +1535,7 @@ export class Regi {
       if (b && (v.klamd += dt) > 0.15) { v.klamd = 0; this.satt(v, this.#undan(v, b), 3) } else if (!b) v.klamd = 0
       // Står två för nära varandra tar den ene ett steg åt sidan
       if (v.framme && (this.#bild + ((v.k.r * 100 + v.x) | 0)) % 20 === 0) for (const o of this.alla) if (o !== v && o.syns && o.y === null && o.framme && v.avst(o) < v.k.r + o.k.r - 0.03) { this.#maka(v, v.x, v.z); break }
-      R.hallning = v.snurr ? 'ga' : R.fart > 0.25 && !v.snurr ? v.gang : v.framme ? v.stilla : 'sta'
+      R.hallning = v.snurr ? 'ga' : R.fart > 0.25 && !v.snurr ? v.gang : v.framme ? v.stilla : v.gang === 'blas' ? 'blas' : 'sta'
       return
     }
     const n = w.length / 2
@@ -1370,7 +1585,7 @@ export class Regi {
     if (v.i < n - 1 && R.fart > 1.6) { const a = Math.abs(vinkel(mot(tx, tz, w[v.i * 2 + 2], w[v.i * 2 + 3]) - mot(v.x, v.z, tx, tz))); if (a > 0.5) vill = Math.min(vill, Math.sqrt(1.4 * 1.4 + 2 * acc * narmast)) }
     R.fart += klamp(vill - R.fart, -acc * 1.7 * dt, acc * dt)
     this.#fram(v, dt)
-    R.hallning = R.fart < 0.12 ? (v.vantar ? 'spana' : v.gang === 'skotta' ? 'skotta' : 'sta') : v.gang === 'spring' && R.fart < 1.5 && v.k !== KROPP.nisse ? 'ga' : v.gang
+    R.hallning = R.fart < 0.12 ? (v.vantar ? 'spana' : v.gang === 'skotta' || v.gang === 'blas' ? v.gang : 'sta') : v.gang === 'spring' && R.fart < 1.5 && v.k !== KROPP.nisse ? 'ga' : v.gang
     // Har den kört fast? Ny väg, och till slut ett nytt mål
     if (v.vantar) return
     v.segt += dt; v.restid += dt; v.tappat += dt; if (kvar > v.resa) v.resa = kvar
@@ -1521,11 +1736,11 @@ export class Regi {
       if (this.falt.gata(v.x, v.z) < 1.5) { const p = this.falt.plats(v.x, v.z, 0.36, 9, 1.7); if (p) v.stall(p.x, p.z, v.yaw) }
       this.satt(v, this.#askadare(v), 1)
     }
-    // Han på 7 skottar vidare, men inte ända ut till banan
+    // Han på 7 skottar eller blåser vidare, men inte ända ut till banan
     const s = this.skottare
     if (s.syns && s.y === null && !s.fard) {
       if (this.falt.gata(s.x, s.z) < 1.6) { const p = this.falt.plats(s.x, s.z, 0.36, 9, 1.7); if (p) s.stall(p.x, p.z, s.yaw) }
-      this.satt(s, this.#skottaren(), 0)
+      this.satt(s, this.#pa7(), 0)
     }
   }
   /** Åskådare: väljer en plats vid kanten på sin sida av gatan och följer kartarna med blicken. */
@@ -1576,7 +1791,9 @@ const SMAL: Zon = (() => { const [x, z] = ur66(22.8, 10.5); return { x, z, r: 9.
 const HEM66 = ur66(-3.1, 6.35)
 /** Uppfarten och gången på 7, där han skottar: där står ingen nisse i vägen. */
 const SKOTT7 = (() => { const h = husram(7)!, o = h(0, 0), x = h(1, 0), z = h(0, 1); return { o, x: [x[0] - o[0], x[1] - o[1]], z: [z[0] - o[0], z[1] - o[1]] } })()
-function iSkottet(p: Punkt) { const { o, x, z } = SKOTT7, a = p.x - o[0], b = p.z - o[1], X = a * x[0] + b * x[1], Z = a * z[0] + b * z[1]; return X > -6 && X < 10 && Z > -0.2 && Z < 7 }
+/** En punkt i världen till ramen för 7: X längs huset, Z ut mot gatan. */
+export function i7(p: Punkt): [number, number] { const { o, x, z } = SKOTT7, a = p.x - o[0], b = p.z - o[1]; return [a * x[0] + b * x[1], a * z[0] + b * z[1]] }
+function iSkottet(p: Punkt) { const [X, Z] = i7(p); return X > -6 && X < 10 && Z > -0.2 && Z < 7 }
 /** Slingan medurs, 0 till 1. */
 const MITT = new Kurva(SLINGA, 1.5)
 const mp = { x: 0, z: 0, rikt: 0, krok: 0 }

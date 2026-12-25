@@ -1,6 +1,7 @@
 // Provar gångläget utan webbläsare: går åt alla håll från hela gatan och kontrollerar att man varken hamnar i ett hus eller fastnar på gatan.
 // Kör sedan den riktiga styrningen (Titta) med låtsad skärm: klick, tangenter, hjul och åkningar vid varje hus.
 //   node verktyg/gaprov.mjs [dag|jul|nyar]
+// Med dag följs också han som blåser löv på 7 ett helt varv.
 // Med nyar provas också blicken mot himlen, tolvslaget, grannarna på gräset, katterna i fönstren och nissarnas bus, med låtsade figurer och den riktiga tablån.
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -187,6 +188,55 @@ ok(sma < 6, `vid ${sma} hus går det inte att klicka sig bort från dörren`)
     const p = q.kam.position
     if (process.env.VISA) console.log(`följer på trappan, väggarna efter ${vantan} s: ${inomhus} bilder inne i ett hus, landar ${Math.hypot(p.x - x, p.z - z).toFixed(1)} m bort`)
     ok(!inomhus && g.fri(x, y, z, p.x, p.y, p.z) > 0.8, `kameran är inne i ett hus i ${inomhus} bilder när den börjar följa katten på trappan (väggarna efter ${vantan} s)`)
+    q.t.stoppa()
+  }
+}
+// --- Han som blåser löv på 7 ------------------------------------------------------------------------------------------
+// Ett helt varv, runt huset och över taket, med den som följer honom och med "Livet på gatan". Sikten mäts mot taken och väggarna som löven stannar mot, inte mot kamerans egen karta
+if (lage === 'dag') {
+  const { Regi } = await server.ssrLoadModule('/src/varld/liv/regi.ts'), { iRam, ytorna } = await server.ssrLoadModule('/src/varld/liv/lov/ytor.ts'), { tak, hinder } = ytorna(), dt = 1 / 30, slump = Math.random
+  const over = (t, X, Z) => (X > t.x0 && X < t.x1 && Z > t.z0 && Z < t.z1 ? Math.min(t.p[0] + t.p[1] * X + t.p[2] * Z, t.q ? t.q[0] + t.q[1] * X + t.q[2] * Z : 99) : null)
+  /** Vad står punkten i? `forr` = höjden över varje tak i punkten innan: byter den tecken gick linjen genom det. */
+  const iNagot = (X, y, Z, forr) => {
+    let hogst = -99, genom = null
+    tak.forEach((t, i) => { const h = over(t, X, Z); if (h !== null) { hogst = Math.max(hogst, h); if (forr[i] !== undefined && forr[i] * (y - h) < 0) genom = t.namn } forr[i] = h === null ? undefined : y - h })
+    if (genom) return genom
+    for (const h of hinder) {
+      if (h.slag === 'kulle' || h.slag === 'rund' || y < h.y0 || y > Math.min(h.y1, h.slag !== 'hus' ? 99 : h.over ? hogst - 0.05 : 3.2)) continue // grannarnas hus är låga här, och lådorna i listan har ingen höjd
+      const x = X - h.x, z = Z - h.z
+      if (Math.abs(x * h.c + z * h.s) < h.l && Math.abs(z * h.c - x * h.s) < h.b) return h.slag
+    }
+    return null
+  }
+  const skymd = (a, b) => { const [X0, Z0] = iRam(a.x, a.z), [X1, Z1] = iRam(b.x, b.z), n = Math.ceil(a.distanceTo(b) / 0.08), forr = []; for (let i = 1; i <= n; i++) { const u = i / n, s = iNagot(X0 + (X1 - X0) * u, a.y + (b.y - a.y) * u, Z0 + (Z1 - Z0) * u, forr); if (s) return s } return null }
+  for (const satt of ['folj', 'livet']) {
+    let fro = 7919; Math.random = () => (fro = (fro * 48271) % 2147483647) / 2147483647 // samma varv varje gång
+    const regi = new Regi('dag', 'mellan', {}), v = regi.skottare, han = { id: 'skottare', namn: 'Han på 7', hojd: 1.8, plats: { x: 0, y: 0, z: 0, yaw: 0 }, finns: () => v.syns, gor: () => v.gor, intresse: () => 0.6 }, q = await ny('hela'), mal = new Vector3(), fore = new Vector3(), rikt = new Vector3(), rikt0 = new Vector3()
+    const flytta = () => Object.assign(han.plats, { x: v.x, y: (v.y ?? hojd(v.x, v.z)) + 0.95, z: v.z, yaw: v.yaw })
+    flytta(); q.t.prov.liv = { foljbara: [han], tomte: null }
+    if (satt === 'folj') q.t.folj('skottare'); else q.t.gaTill('livet')
+    let bilder = 0, dold = 0, nu = 0, langst = 0, var_ = '', inuti = 0, fort = 0, sving = 0, bort = 0, hogt = 0
+    for (let i = 0; i < 30 * 336; i++) {
+      regi.stega(dt, q.kam.position); flytta(); fore.copy(q.kam.position); q.t.uppdatera(dt); q.kam.updateMatrixWorld(); q.kam.getWorldDirection(rikt)
+      const fart = fore.distanceTo(q.kam.position) / dt, vrid = (rikt.angleTo(rikt0) / dt) * 57.3; rikt0.copy(rikt)
+      if (i < 240) continue
+      if (v.gor === 'taket') hogt += dt
+      if (satt === 'folj') { fort = Math.max(fort, fart); sving = Math.max(sving, vrid) }
+      if (i % 3) continue
+      bilder++
+      mal.set(han.plats.x, han.plats.y + 0.15, han.plats.z)
+      const s = skymd(mal, q.kam.position), [X, Z] = iRam(q.kam.position.x, q.kam.position.z), p = mal.clone().project(q.kam)
+      if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1) bort++
+      if (iNagot(X, q.kam.position.y, Z, []) || q.over() < 0.9 || (q.kam.position.y < 5 && tak.some((t) => (over(t, X, Z) ?? -99) > q.kam.position.y))) inuti++
+      if (s) { dold++; nu += 0.1; if (nu > langst) { langst = nu; var_ = `bakom ${s} vid ${iRam(mal.x, mal.z).map((c) => c.toFixed(1))}` } } else nu = 0
+    }
+    Math.random = slump
+    const text = `${satt === 'folj' ? 'följer' : 'livet hos'} han som blåser löv: skymd ${((100 * dold) / bilder).toFixed(1)} % av varvet, längst ${langst.toFixed(1)} s ${var_}, ur bild ${((100 * bort) / bilder).toFixed(1)} %, kameran i något ${inuti} gånger av ${bilder}` + (satt === 'folj' ? `, ${fort.toFixed(1)} m/s, vrider ${sving.toFixed(0)}°/s` : '')
+    if (process.env.VISA) console.log(text)
+    ok(hogt > 40, `han är bara ${hogt.toFixed(0)} s på taket på ett varv`)
+    ok(satt === 'folj' ? dold < bilder * 0.03 && langst < 2 && !bort && !inuti && fort < 11 && sving < 100 : dold < bilder * 0.05 && langst < 4.5 && bort < bilder * 0.05 && !inuti, text)
+    // Hjulet zoomar, och avståndet som besökaren valde står sig fast kameran själv går runt, lyfter sig och går närmare
+    if (satt === 'folj') { const l = () => q.kam.position.distanceTo(mal.set(han.plats.x, han.plats.y, han.plats.z)), l0 = l(); for (let i = 0; i < 12; i++) { q.hjul(120); q.t.uppdatera(1 / 60) } q.kor(3); ok(l() > l0 * 1.5 && q.lag.at(-1) === 'folj', `zoomar från han som blåser löv: ${l0.toFixed(1)} till ${l().toFixed(1)} m, läget är ${q.lag.at(-1)}`) }
     q.t.stoppa()
   }
 }

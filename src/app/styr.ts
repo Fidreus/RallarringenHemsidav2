@@ -73,7 +73,7 @@ function kollaLivet() {
   foljSasongen()
   // Tomten går alltid att ropa på i jul, även när han inte syns. På nyår har han åkt hem
   const liv = (varld.liv?.foljbara ?? []).filter((f) => (f.id === 'tomte' ? !las().nyar && las().lage === 'jul' && !!varld!.liv!.tomte : f.finns())).map(({ id, namn }) => ({ id, namn })), nu = las().liv
-  if (liv.length !== nu.length || liv.some((f, i) => f.id !== nu[i].id)) satt({ liv })
+  if (liv.length !== nu.length || liv.some((f, i) => f.id !== nu[i].id || f.namn !== nu[i].namn)) satt({ liv })
   if (livsstart && Date.now() > livsstart && liv.length) {
     livsstart = 0
     if (las().vy === 'hela' && las().laget === 'tur' && !useSpel.getState().oppet) valjVy('livet')

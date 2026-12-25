@@ -2,6 +2,7 @@
 //   node verktyg/livprov.mjs [dag|jul|nyar] [sekunder] [lag|mellan|hog] [bilder per sekund] [frö]
 // Nyår börjar tjugo i tolv på nyårsafton, så att tolvslaget kommer mitt i, och efter en stund begärs en repris. Där provas också buset: hur ofta, alla sorter, och att inget skott kommer nära hus, folk, djur, bilar eller kameran.
 // Grannarna på gräset går med, så att ingen springer in i den som ska tända. Sist kommer det som händer en flik i bakgrunden: sidan sover förbi tolvslaget, och lopp, repriser och omstarter avlöser varandra.
+// I sommarvyn provas han på 7 med lövblåsen: att han inte går utanför taket, in i skorstenen eller på takfönstret, att röret och luften aldrig hoppar eller går genom något, och hur mycket av tomten och taket som luften når.
 // Slumpen är densamma varje gång, men en annan bildtakt eller ett annat frö ger en annan timme: prova gärna 24, 30, 47 och 60. Bildtakten 0 är ojämn, som en dator med mycket att göra.
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -151,6 +152,56 @@ function provaNyar() {
   } else bus.still = 0
 }
 
+// --- Lövblåsen på 7, när det inte är snö: taket han går på, röret han sveper med, luften ur det och hur mycket av tomten den når, med husets egna mått ---------
+const FO = await server.ssrLoadModule('/src/varld/gata/husA/form.ts'), VA = await server.ssrLoadModule('/src/varld/liv/vagar.ts'), { STRALE } = await server.ssrLoadModule('/src/varld/liv/blas.ts'), sju = formerna().find((f) => f.nr === 7), ram7 = VA.husram(7), [O7, OX, OZ] = [ram7(0, 0), ram7(1, 0), ram7(0, 1)]
+const i7 = (x, z) => [(x - O7[0]) * (OX[0] - O7[0]) + (z - O7[1]) * (OX[1] - O7[1]), (x - O7[0]) * (OZ[0] - O7[0]) + (z - O7[1]) * (OZ[1] - O7[1])]
+/** Takets översida i världen, och hur långt innanför kanten punkten är: huvudtaket och frontespisens. Utanför är minus. */
+const tak7 = (X, Z) => { const { F, h } = sju, inom = (x0, x1, z0, z1) => Math.min(X - x0, x1 - X, Z - z0, z1 - Z), a = inom(-FO.Q, FO.B + FO.Q, -FO.DJ - FO.UT, FO.UT), b = inom(F.x0, F.x1, F.z0, F.z1), ya = FO.takhojd(Z), yb = FO.H + FO.TAN * Math.min(X - F.x0, F.x1 - X); return { kant: Math.max(a, b, Z < FO.UT && Z > F.z0 ? Math.min(X - F.x0, FO.B + FO.Q - X, 9) : -9), y: h.niva + Math.max(a > 0 || b <= 0 ? ya : -9, b > 0 ? yb : -9) } }
+const RUTA = 0.4, ytan = { mark: new Map(), tak: new Map() }, lov = { f: null, kant: 9, skorsten: 9, fonster: 9, under: 9, vagg: 9, svep: 0, till: 0 }
+if (!jul) {
+  // Det som går att gå på, räknat utåt från uppfarten, innanför häckarna
+  const inom = (X, Z) => X > -6.1 && X < 19 && Z < (X < 0.2 ? 6 : 4.65) && Z > -16 && Z > -16 + (X - 13.3) * 0.42 && !(X > -3.95 && X < 0.05 && Z > -10.4 && Z < 0.2), ko = [[-7, 7]], n = (i, j) => i * 1000 + j
+  for (let i; ko.length;) { const [a, b] = ko.pop(), X = a * RUTA, Z = b * RUTA, p = ram7(X, Z); if (ytan.mark.has(n(a, b)) || !inom(X, Z) || fritt(...p) < 0.05) continue; ytan.mark.set(n(a, b), { X, Z, x: p[0], z: p[1], ja: false }); for (i of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ko.push([a + i[0], b + i[1]]) }
+  for (let a = -2; a < 28; a++) for (let b = -29; b < 9; b++) { const X = a * RUTA, Z = b * RUTA, t = tak7(X, Z); if (t.kant > 0) ytan.tak.set(n(a, b), { X, Z, y: t.y, ja: false }) }
+}
+function provaLov() {
+  const v = R.skottare, B = R.blas, f = lov.f, [X, Z] = i7(v.x, v.z), paTaket = v.y !== null && v.gor === 'taket'
+  if (jul) { if (B.styrka || v.ror.svep !== undefined || v.ror.hallning === 'blas') felet('blåser löv i snön', klocka()); return }
+  if (!Number.isFinite(B.x + B.y + B.z + B.dx + B.dy + B.dz + B.styrka + v.ror.svep) || Math.abs(Math.hypot(B.dx, B.dy, B.dz) - 1) > 1e-6 || B.styrka < 0 || B.styrka > 1) felet('luften är trasig', klocka())
+  if (paTaket) {
+    const t = tak7(X, Z), vidStegen = Math.abs(X - 8.75) < 0.8 && Z > -0.4 && Z < 1.1
+    if (!vidStegen) { lov.kant = Math.min(lov.kant, t.kant); if (t.kant < 0.6) felet('för nära takets kant', `${t.kant.toFixed(2)} m, X ${X.toFixed(2)} Z ${Z.toFixed(2)} ${klocka()}`) }
+    // Nocken är rundad: där står han lite lägre än pannorna mitt under honom
+    if ((v.y - t.y > 0.08 || v.y - t.y < -0.1) && !vidStegen) felet('inte på taket', `${(v.y - t.y).toFixed(2)} m fel, X ${X.toFixed(2)} Z ${Z.toFixed(2)} ${klocka()}`)
+    for (const s of sju.skorsten) { const d = Math.hypot(X - s.x, Z - s.z); lov.skorsten = Math.min(lov.skorsten, d); if (d < 0.8) felet('i skorstenen', `${d.toFixed(2)} m ${klocka()}`) }
+    for (const w of sju.h.tak.takfonster) { const d = Math.hypot(Math.max(0, Math.abs(X - w.X) - w.b / 2), Math.max(0, Math.abs(Z - w.Z) - (w.l / 2) * 0.79)); lov.fonster = Math.min(lov.fonster, d); if (d < 0.4) felet('på takfönstret', `${d.toFixed(2)} m ${klocka()}`) }
+    const T = v.ror.tak
+    if (T?.gir === undefined || T.kant === undefined || T.lutning < 0 || T.lutning > 0.72) felet('takets lutning saknas', `${JSON.stringify(T)} ${klocka()}`)
+  } else if (v.y === null && v.ror.tak) felet('taket följer med ner', klocka())
+  const y = v.y ?? hojd(v.x, v.z)
+  // Är kameran långt bort flyttas han var fjärde bild, som alla andra
+  const T = Math.hypot(v.x - kam.x, v.z - kam.z) + Math.max(0, kam.y - 20) > 118 ? DS * 4.4 : DT
+  if (f) {
+    const dy = Math.abs(y - f.y), ds = Math.abs(v.ror.svep - f.svep), db = Math.hypot(B.x - f.B.x, B.y - f.B.y, B.z - f.B.z), dg = Math.abs(B.styrka - f.B.styrka)
+    if (dy > 1.4 * T + 0.03) felet('hoppar i höjd', `${dy.toFixed(3)} m på en bild, ${v.gor} ${klocka()}`)
+    lov.svep = Math.max(lov.svep, ds / DT)
+    if (ds > 5.5 * DT + 0.01) felet('röret hoppar', `${ds.toFixed(2)} rad ${klocka()}`)
+    if (dg > 9 * DT + 0.01) felet('gasen hoppar', `${dg.toFixed(2)} ${klocka()}`)
+    if (B.styrka > 0.05 && db > (3 + 1.4 * (5.5 + Math.abs(v.ror.svang))) * T + 0.03) felet('luften hoppar', `${db.toFixed(2)} m ${v.gor} ${klocka()}`)
+  }
+  const blaser = v.ror.hallning === 'blas'
+  if (blaser || lov.nyss) lov.till = R.tid; else if (B.styrka > 0 && R.tid - lov.till > 0.5 + DT) felet('blåser fast han inte gör det', `${v.ror.hallning} ${klocka()}`)
+  if (B.styrka > 0.05) {
+    const [bX, bZ] = i7(B.x, B.z), t = tak7(bX, bZ), under = B.y - (v.y !== null && t.kant > 0 ? t.y : hojd(B.x, B.z))
+    lov.under = Math.min(lov.under, under)
+    if (under < 0.05) felet('röret under ytan', `${under.toFixed(2)} m, X ${bX.toFixed(2)} Z ${bZ.toFixed(2)} ${v.gor} ${klocka()}`)
+    if (v.y === null) { const d = fritt(B.x, B.z); if (d < lov.vagg) { lov.vagg = d; lov.var = `X ${bX.toFixed(1)} Z ${bZ.toFixed(1)}` } if (d < -0.12) felet('röret i väggen', `${d.toFixed(2)} m, X ${bX.toFixed(2)} Z ${bZ.toFixed(2)} ${v.gor} ${klocka()}`) }
+    // Det som luften når: fram till den första väggen, och på taket inte över en nock
+    if (B.styrka > 0.5 && steg % 4 === 0) { const h = Math.hypot(B.dx, B.dz), [tX, tZ] = i7(B.x + B.dx / h, B.z + B.dz / h), ux = tX - bX, uz = tZ - bZ, langst = STRALE.langd * (paTaket ? h : 1), c = Math.cos(STRALE.vinkel); for (const q of (paTaket ? ytan.tak : ytan.mark).values()) { if (q.ja) continue; const a = q.X - bX, b = q.Z - bZ, l = Math.hypot(a, b); if (l > langst || a * ux + b * uz < l * c) continue; q.ja = [0.2, 0.4, 0.6, 0.8].every((u) => paTaket ? tak7(bX + a * u, bZ + b * u).y < t.y + (q.y - t.y) * u + 0.45 : fritt(B.x + (q.x - B.x) * u, B.z + (q.z - B.z) * u) > 0) } }
+  }
+  lov.nyss = blaser; lov.f = { y, svep: v.ror.svep, B: { ...B } }
+}
+
 // Kameran går runt som en besökare: högt upp, nere på gatan, och bredvid nissarna
 const kam = { x: 104, y: 58, z: -168 }, forra = new Map(), stilla = new Map(), minst = { bilbil: 9, bildjur: 9, varandra: 9, vagg: 9, bilvagg: 9 }, forsta = {}, sagda = new Map(), kort = {}
 const missar = new Map()
@@ -186,6 +237,7 @@ for (; R.tid < sek; steg++) {
     if (v.framme || v.vantar || v.paus > R.tid || Math.hypot(v.x - s.x, v.z - s.z) > 0.4) { s.x = v.x; s.z = v.z; s.t = R.tid } else if (R.tid - s.t > 12) { felet('fastnat', `${v.namn} ${vid(v)} (${v.gor}) på väg till ${v.malPunkt.x.toFixed(1)},${v.malPunkt.z.toFixed(1)}`); s.t = R.tid }
   }
   if (nyar) provaNyar()
+  provaLov()
   let rullar = 0
   for (const b of R.bilar) {
     if (!b.syns) { forra.delete(b); stilla.delete(b); if (b === R.lastare) lagt.length = 0; continue }
@@ -225,9 +277,12 @@ if (nyar) {
   if (bus.langst > 75) felet('för långt mellan busen', `${bus.langst.toFixed(0)} s`)
   if ((n['bus avbrutet'] ?? 0) > (n.bus ?? 0) * 0.2) felet('för många avbrutna bus', `${n['bus avbrutet']} av ${n.bus}`)
 } else for (const [k, m] of [['sigge på vägen', 20], ['sigge stoppar', 5], ['sigge hälsar på', 6], ['sigge hemma', 3], ['katt12 på trappan', 8], ['katt12 smyger', 6], ['vegas vaktar', 15], ['vegas går rundan', 2], ['vegas utflykter', 12], ['v70 hem', 3], ['lastaren fikat', 3], ['lådcykeln en runda', 3], ['besöksbil', 18], ['besök parkerar', 2]]) krav(k, m)
+if (!jul) for (const k of ['7 uppfarten', '7 gången', '7 taket', '7 baksidan', '7 gräsmattan']) krav(k, 8)
 if (jul && !nyar) for (const [k, m] of [['lastaren plogat uppfarten', 3], ['nisse hänger', kval === 'lag' ? 80 : 120], ['nisse antecknar vad den såg', kval === 'lag' ? 60 : 90], ['nisse framme', 200], ['nisse gömmer sig', 20], ['nisse antecknar', 100], ['nisse vinkar', 40], ['7 uppfarten', 8], ['7 taket', 8]]) krav(k, m)
 if (!nyar && (n['vegas till 64'] ?? 0) * 2 < (n['vegas utflykter'] ?? 0)) felet('vegas', `bara ${n['vegas till 64']} av ${n['vegas utflykter']} utflykter till 64`)
-for (const k of ['sigge', 'vegas', 'lastare', ...(jul ? ['skottare', 'nissar'] : [])]) if (!forsta[k]) felet('första minuten', `${k} saknas`)
+const andel = (m) => { let n = 0; for (const q of m.values()) if (q.ja) n++; return (100 * n) / m.size }
+if (!jul && sek >= 600) for (const [k, m] of Object.entries(ytan)) if (andel(m) < 85) felet('blåser inte hela tomten', `${k} ${andel(m).toFixed(0)} procent`)
+for (const k of ['sigge', 'vegas', 'lastare', 'skottare', ...(jul ? ['nissar'] : [])]) if (!forsta[k]) felet('första minuten', `${k} saknas`)
 if (sek >= 600) { // Ett lopp mitt i allt: ingen på gatan, och sedan tillbaka
   R.sattLopp(true); fest?.lopp(true)
   kor(90, () => { if (nyar) himlen(DT); R.stega(DT, kam); if (nyar) { for (const q of tabla.igang) if (q.nr && q.fran === 'nisse' && !bus.skott.has(q.nr)) { bus.skott.set(q.nr, q.slag); if (R.falt.gata(q.x, q.z) < 3) felet('bus på banan', `${q.slag} ${vid(q)}`) } } if (R.bilar.some((b) => b.syns)) felet('lopp', 'en bil är kvar'); for (const v of R.alla) if (v.syns && v.y === null && R.falt.gata(v.x, v.z) < 1.4) felet('lopp', `${v.namn} ${R.falt.gata(v.x, v.z).toFixed(1)} m från gatan ${vid(v)}`) })
@@ -278,6 +333,7 @@ if (nyar && sek >= 600) { // Fliken har sovit, klockan har ställts om, ett lopp
 console.log(`${vad}, ${kval}: ${(sek / 60).toFixed(0)} min på ${((performance.now() - t0) / 1000).toFixed(0)} s. Bygget ${byggt.toFixed(0)} ms. Regin ${(tid / steg).toFixed(3)} ms per bild i snitt, längst ${varst.toFixed(1)} ms, ${over} av ${steg} över 4 ms. ${R.sokare.sokningar} sökningar, ${(R.sokare.rutor / Math.max(1, R.sokare.sokningar)).toFixed(0)} rutor var.`)
 console.log(`Minsta avstånd: ${Object.entries(minst).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}\n  ${Object.values(kort).join('\n  ')}`)
 if (jul) console.log(`I fönstren: ${hangt.alla} hopp (${(hangt.alla / Math.max(1, sek / 60)).toFixed(1)} i minuten, ${hangt.missar} missade första gången, ${hangt.avbrutna} avbrutna) i ${hangt.fonster.size} olika fönster på ${hangt.hus.size} hus, blecket ${hangt.lagst.toFixed(2)} till ${hangt.hogst.toFixed(2)} m upp`)
+else console.log(`Lövblåsen på 7: luften når ${andel(ytan.mark).toFixed(0)} procent av ${(ytan.mark.size * RUTA * RUTA).toFixed(0)} m² mark och ${andel(ytan.tak).toFixed(0)} procent av taket. Närmast takets kant ${lov.kant.toFixed(2)} m, skorstenen ${lov.skorsten.toFixed(2)} m, takfönstret ${lov.fonster.toFixed(2)} m. Röret högst ${lov.svep.toFixed(1)} rad/s och minst ${(lov.under * 100).toFixed(0)} cm över ytan, ${lov.vagg.toFixed(2)} m från närmaste vägg eller häck (${lov.var})`)
 console.log(`Hjullastaren: ledvinkeln högst ${(tungt.ledvinkel * 57.3).toFixed(1)} grader, hjulen spårar på ${(tungt.spar * 100).toFixed(1)} cm när (${tungt.sparvid ?? ''}), närmast en vägg ${tungt.vagg.toFixed(2)} m ${tungt.var}`)
 if (nyar) {
   const g = bus.smallar.slice(1).map((t, i) => t - bus.smallar[i]).sort((a, b) => a - b), slag = {}
