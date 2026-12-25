@@ -7,7 +7,7 @@ import type { Kvalitet } from '../../typer'
 import { markhojd, niva } from '../../mark/hojd'
 import { hojd } from '../hojd'
 import { ovardat, vallruta } from '../vall'
-import { F, MITT, RADIE, avstRekt, klamp, mjuk, urRam, type Hal, type Karta } from './former'
+import { F, MITT, NARA66, RADIE, TVARS, andraSidan, avstRekt, klamp, mjuk, urRam, type Hal, type Karta } from './former'
 import { lutningar, snotjocklek } from './sno'
 
 /** Husramens höjd: marken i världen, avläst i husramens koordinater. */
@@ -15,6 +15,8 @@ export const hojdRam = (X: number, Z: number) => { const w = urRam(X, Z); return
 
 /** Bitar inne i hålet som den färdiga ytan lämnar öppna (hela meter): infarten till nr 62, entrén till nr 68 och golvkanten på nr 64. De ligger en hårsmån lägre, så att den färdiga ytan vinner där båda finns. */
 const LAPPAR: Hal[] = [{ x0: 32, x1: 38, z0: -2, z1: 8 }, { x0: -21, x1: -13, z0: -6, z1: 2 }, { x0: 18, x1: 28, z0: -3, z1: 3 }]
+/** Andra sidan gatan (former.ts), en rad för varje meter, från drygt en meter ut i gatan. Där är det den här marken som gäller, i sin rätta höjd. */
+for (let z = NARA66.z0; z < NARA66.z1; z++) { const x1 = Math.min(NARA66.x1, Math.ceil(-(TVARS.c - 2.2 + (z + 1) * TVARS.z) / TVARS.x)); if (x1 > NARA66.x0) LAPPAR.push({ x0: NARA66.x0, x1, z0: z, z1: z + 1 }) }
 
 const HALV = 512, FIN = 0.25 // halva rutnätets sida, och den minsta rutan
 export interface Marknat { gata: BufferGeometry[]; sten: BufferGeometry[]; gront: BufferGeometry[]; horn: number }
@@ -33,6 +35,7 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
       if (ute && (i & 1 || j & 1)) { const m = (j & ~1) * nx + (i & ~1); slag[n] = slag[m]; vagnara[n] = vagnara[m]; continue }
       const r = ute ? 1.8 : 0.9, v = k.prov(F.asfalt, X, Z), h = Math.max(k.prov(F.marksten, X, Z), k.prov(F.sten, X, Z), k.prov(F.tra, X, Z))
       slag[n] = ute ? (v > -1.27 ? 1 : 0) | (h > -1.27 ? 2 : 0) | (Math.max(v, h) < 1.26 ? 4 : 0) : (v > -r ? 1 : 0) | (h > -0.76 ? 2 : 0) | (v < r && h < 0.8 ? 4 : 0) // stenens kant är rak, asfaltens krokig
+      if (v > 0.9 && avstRekt(X, Z, hal) < 0) slag[n] &= ~1 // under den färdiga körbanan
       if (v > -0.8) vagnara[n] = 0
       if (ute) continue
       const kant = v < 0 ? -v : v
@@ -141,7 +144,7 @@ export async function skapaNat(k: Karta, kval: Kvalitet, paus: () => Promise<voi
     if (v % 4000 === 3999) await paus()
     const X = PX[v * 2], Z = PX[v * 2 + 1], ut = avstRekt(X, Z, hal), e = 0.5
     // Gräset runt nr 66 ligger någon centimeter högre och är lite ojämnt: samma höjd vid skarven, utjämnat på fyra meter
-    const y = (ut < -0.01 ? niva(X, Z) - 0.012 : hojdRam(X, Z)) + (ut >= 0 && ut < 4 ? markhojd(klamp(X, hal.x0 + 0.01, hal.x1 - 0.01), klamp(Z, hal.z0 + 0.01, hal.z1 - 0.01)) * mjuk(4, 0, ut) * mjuk(0.1, -0.3, k.prov(F.asfalt, X, Z)) : 0)
+    const y = (ut < -0.01 && !andraSidan(X, Z) ? niva(X, Z) - 0.012 : hojdRam(X, Z)) + (ut >= 0 && ut < 4 ? markhojd(klamp(X, hal.x0 + 0.01, hal.x1 - 0.01), klamp(Z, hal.z0 + 0.01, hal.z1 - 0.01)) * mjuk(4, 0, ut) * mjuk(0.1, -0.3, k.prov(F.asfalt, X, Z)) : 0)
     pos[v * 3] = X; pos[v * 3 + 1] = y; pos[v * 3 + 2] = Z
     // Normalen ur höjdfunktionen: sömlös över hålets kant och över rutor av olika storlek
     const ax = (hojdRam(X - e, Z) - hojdRam(X + e, Z)) / (2 * e), az = (hojdRam(X, Z - e) - hojdRam(X, Z + e)) / (2 * e), l = Math.sqrt(ax * ax + az * az + 1)

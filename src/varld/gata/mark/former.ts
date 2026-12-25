@@ -18,6 +18,13 @@ const iRam = (p: readonly number[]): P2 => tillRam(p[0], p[1])
 export interface Hal { x0: number; x1: number; z0: number; z1: number }
 /** Den färdiga ytan runt nr 66: NARA i mark/former.ts. */
 export const NARA66: Hal = { x0: -25, x1: 38, z0: -14, z1: 22 }
+/** Gatans mittlinje framför nr 10 till 14, som är rak där: (x, z) · normalen + c = meter in på andra sidan. */
+export const TVARS = { x: -0.585, z: 0.811, c: -17.308 } as const
+/**
+ * Andra sidan gatan, sett från nr 66. Den ligger delvis i rutan ovan, men där är bara körbanan den färdiga ytans: gräset, plattorna, rabatterna och kanten mot
+ * gatan framför nr 10 till 14 ritas här, ur tomternas data som på resten av gatan. Då finns ingen skarv i gräset vid rutans kant.
+ */
+export const andraSidan = (x: number, z: number) => x * TVARS.x + z * TVARS.z + TVARS.c > 0
 
 export { klamp }
 export const mjuk = (a: number, b: number, v: number) => { const t = klamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
@@ -35,6 +42,8 @@ const EGNA_YTOR: { slag: Yta; farg?: string; poly: P2[] }[] = [
   { slag: 'asfalt', poly: [[-52, -212], [-40, -214], [-28.4, -205], [-30, -197], [-52, -199]] },
   { slag: 'rabatt', farg: '#3A342A', poly: DAMM }, { slag: 'sten', poly: [[-94.3, 16.4], [-90.9, 15.6], [-90.9, 12.4], [-94.3, 12.4]] }, { slag: 'sten', poly: [[-90.6, 14.95], [-79.2, 12.9], [-79.1, 13.4], [-90.5, 15.45]] }
 ]
+/** Plattgången på nr 12 går ända fram till kantstenen (drönarfotot). I tomternas data slutar den en knapp meter innan. */
+const GANG12: P2[] = [[-34.06, 41.16], [-33.1, 39.52], [-34.68, 38.6], [-35.64, 40.24]]
 /** Kantsten i ljus betong mot gatan, som punkter ungefär på kanten. De dras till asfaltens kant. h = höjd över asfalten. */
 export const KANTSTEN: { linje: P2[]; h: number }[] = [
   { linje: [[-57.6, 79.2], [-53, 70]], h: 0.05 },
@@ -340,7 +349,7 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
         const k = n * 4, v = M[k + q]
         if (v < golv || v > 164) continue
         for (let g = 0; g < 20; g++) if (M[k + ring[g] + q] < golv) continue igen
-        if (avstRekt(X[i], Z[j], hal) < 8 && f === 0) continue
+        if (f === 0 && avstRekt(X[i], Z[j], hal) < 8 && !andraSidan(X[i], Z[j])) continue // där går asfalten ihop med den färdiga ytans
         for (let g = 0; g < na; g++) if (andra[g][0][k + andra[g][1]] > 137) continue igen
         M[k + q] = 165
         for (let g = 0; g < na; g++) if (andra[g][0][k + andra[g][1]] > 91) andra[g][0][k + andra[g][1]] = 91
@@ -369,7 +378,7 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
   }
   // Mellan uppfarterna och körbanan är det asfalt, inte gräs: en meterbred remsa som är lagd för sig, med en skarv mot gatan (syns i filmen)
   const infarter: P2[][] = [], sparr: { p: P2[]; x0: number; x1: number; z0: number; z1: number }[] = []
-  const remsa = (a: P2, c: P2, nx: number, nz: number, hackar: P2[][], skarv: boolean, egen?: P2[]) => {
+  const remsa = (a: P2, c: P2, nx: number, nz: number, hackar: P2[][], skarv: boolean, egen?: P2[], uppfart = false) => {
     const l = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.max(3, Math.round(l / 0.25))
     let rad: [number, number, number][] = []
     const klar = () => {
@@ -385,7 +394,7 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
     for (let i = 0; i <= n; i++) {
       const t = i / n, x = a[0] + (c[0] - a[0]) * t, z = a[1] + (c[1] - a[1]) * t
       let till = -1
-      if (avstRekt(x, z, hal) > 0.1) for (let d = 0.04; d <= 1.7; d += 0.04) {
+      if (avstRekt(x, z, hal) > 0.1 || (uppfart && andraSidan(x, z))) for (let d = 0.04; d <= 1.7; d += 0.04) {
         const X = x + nx * d, Z = z + nz * d
         if (d > 0.1 && sparr.some((s) => s.p !== egen && X > s.x0 && X < s.x1 && Z > s.z0 && Z < s.z1 && imot(X, Z, s.p))) break
         if (hackar.some((l) => l.some((q, e) => e > 0 && Math.hypot(X - klampP(q, l[e - 1], X, Z)[0], Z - klampP(q, l[e - 1], X, Z)[1]) < 0.12))) break
@@ -406,7 +415,7 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
       let nx = (c[1] - a[1]) / l, nz = -(c[0] - a[0]) / l
       const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2
       if (imot(mx + nx * 0.05, mz + nz * 0.05, y.poly)) { nx = -nx; nz = -nz }
-      if (prov(F.asfalt, mx + nx * 0.9, mz + nz * 0.9) > -1.2) remsa(a, c, nx, nz, hackar, t.nr < 58 || t.nr > 62, y.poly)
+      if (prov(F.asfalt, mx + nx * 0.9, mz + nz * 0.9) > -1.2) remsa(a, c, nx, nz, hackar, t.nr < 58 || t.nr > 62, y.poly, y.slag === 'marksten')
     }
     yield
   }
@@ -441,7 +450,7 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
     const { i0, i1, j0, j1 } = ruta
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const n = j * b + i
-      if (D2[n] > 1.5 || avstRekt(X[i], Z[j], hal) < 0) continue
+      if (D2[n] > 1.5 || (avstRekt(X[i], Z[j], hal) < 0 && !andraSidan(X[i], Z[j]))) continue
       let d = 9, e = 0, tt = 0, sx = 0
       for (let q = 1; q < rad.length; q++) { const a = rad[q - 1], c = rad[q], ex = c[0] - a[0], ez = c[1] - a[1], wx = X[i] - a[0], wz = Z[j] - a[1], t = klamp((wx * ex + wz * ez) / (ex * ex + ez * ez)), m = Math.hypot(wx - ex * t, wz - ez * t); if (m < d) { d = m; e = q; tt = t; sx = wx * -ez + wz * ex } }
       if (!fri[e - 1] || !fri[e] || (e === 1 && tt === 0) || (e === rad.length - 1 && tt === 1)) continue
@@ -454,6 +463,7 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
     }
     yield
   }
+  { const q = bit(GANG12, 'sten', '#A5A19A', 12); mala(q.p, F.sten, q.id) } // först nu när kanten ligger fast, och sist av alla så att de andras nummer och kulörer är som förut
   // Små gräsöar som blivit kvar mellan stenläggning och gata finns inte: där är det asfalt
   {
     const sedd = new Uint8Array(b * h), kvar: number[] = [], oar: number[] = [], bar = (n: number) => { const q = n * 4; return A[q] > 0 && A[q] < 128 && A[q + 1] < 128 && A[q + 2] < 128 && A[q + 3] < 128 && B[q] < 128 && B[q + 1] < 128 }, ruta1 = inne * inne, steg4 = [1, -1, b, -b]
@@ -507,6 +517,8 @@ function* bygg(kval: Kvalitet, hal: Hal): Generator<void, Karta> {
     dorrgangar.push({ nr: x.nr, dorr: p, mitt: gang(p, ut), ut })
   }
   yield* fyll(F.skottat)
+  // Framför nr 12 ligger det färdiga snötäcket (mark/sno.ts) också över gången: då är marken under vit, så att inga plattor lyser fram i täckets skarvar. Vid rutans kant tar det slut
+  for (let j = 0; j < h; j++) if (Z[j] > hal.z0 && Z[j] < hal.z1) for (let i = 0; i < b; i++) if (X[i] > hal.x0 && X[i] < hal.x1 && andraSidan(X[i], Z[j])) { const q = (j * b + i) * 4 + 2; B[q] = Math.min(B[q], kod(1.27 - 1.62 * mjuk(-0.3, -0.9, avstRekt(X[i], Z[j], hal)))) }
 
   // Gatans egen karta: läge i sidled för hjulspår och skarvar
   const s = 0.5, gb = Math.round((INRE.x1 - INRE.x0) / s), gh = Math.round((INRE.z1 - INRE.z0) / s), g = new Uint8Array(gb * gh * 4), ny = GEMENSAMT.lagningar.filter((p) => areal(p) > 4).map((p) => p.map(iRam))

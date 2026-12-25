@@ -1,5 +1,6 @@
 // Markens former i husramen: vägar, stenlagt, planteringar och hus som avståndsfunktioner (meter, negativt = innanför).
 import karta from '../../../data/karta.json'
+import { andraSidan } from '../gata/mark/former'
 import { HUS66 } from '../plats'
 import { GATA, GRAS, HACK, HUS64, HUS68, KLOTBUSKE, MURAR, RABATT, TRIANGEL, UPPFART_KANT, type Rekt } from '../tomt'
 import { klamp, sdPoly, sdTriangel, vidTriangeln, type Pt } from '../triangel'
@@ -188,8 +189,9 @@ const HORNGRAS: Rekt = { x0: 9.9, x1: 11.2, z0: 1.8, z1: 3.1 }
 /** Gräsmattan på nr 66 med rundade hörn mot uteplatsen. */
 const gras66 = (x: number, z: number) => Math.max(Math.min(sdRekt(x, z, GRAS[0]), sdRekt(x, z, GRAS[1]), sdRekt(x, z, HORNGRAS)), -sdPoly(x, z, STEN66))
 
-/** Avstånd till gräskant: negativt där gräs växer. */
+/** Avstånd till gräskant: negativt där gräs växer. Bara på den här sidan gatan och på triangeln: på andra sidan ritas allt utom körbanan av gata/mark. */
 export function sdGras(x: number, z: number): number {
+  if (andraSidan(x, z)) return 9
   let d = Math.max(0.45 - sdHus(x, z), -sdVag(x, z)) // smal remsa grus utmed husen
   if (d > 0.5) return d
   d = Math.max(d, -sdSten(x, z))
@@ -201,4 +203,4 @@ export function sdGras(x: number, z: number): number {
   }
   return d
 }
-export { HUS68, TRIANGEL, klamp, sdPoly, sdTriangel, type Pt }
+export { HUS68, TRIANGEL, andraSidan, klamp, sdPoly, sdTriangel, type Pt }

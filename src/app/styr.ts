@@ -89,6 +89,7 @@ export const stannaKvar = () => { livsstart = 0 }
 export function folj(id: FoljId) {
   satt({ vy: null, hus: null })
   titta?.folj(id)
+  if (titta && !las().folj) valjVy('livet') // en gammal länk till någon som inte är ute den här årstiden
 }
 
 export async function starta(el: HTMLElement) {

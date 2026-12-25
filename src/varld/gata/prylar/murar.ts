@@ -48,8 +48,8 @@ export function mur(s: Murbit, m: Nat, sno: Snonat, fro: number, kval: Kvalitet)
   } else {
     // Skift: låga murar har ett, högre två. Naturstenen läggs i ett skift av större stenar
     const natur = s.stil === 'natur', kant = s.stil === 'kant', skift = natur ? (s.hojd > 0.3 && s.bredd < 0.32 && s.nr !== 5 ? 2 : 1) : s.hojd > 0.24 ? 2 : 1, tackt = s.tackt ? 0.07 : 0
-    // Mörk jord inne i muren, så att fogarna inte släpper igenom ljus
-    if (!kant) for (const q of strackor) { const f = plats(q, q.l / 2, 0), h = s.hojd * (natur ? 0.62 : 0.9); m.mark = f.o[1]; m.ton = 0.2; m.lada(f, 0, h / 2 - 0.05, 0, q.l - (natur ? 0.16 : 0.04), h + 0.1, s.bredd * (natur ? 0.4 : 0.8), stenyta([0.05, 0.045, 0.036], 'berg'), 0, HOPPA.ner) }
+    // Mörk jord inne i muren, så att fogarna inte släpper igenom ljus. Under natursten i korta bitar som följer marken, annars sticker den upp där marken sjunker
+    if (!kant) for (const q of strackor) for (let l = q.l - (natur ? 0.16 : 0.04), nk = natur ? Math.ceil(l / 0.5) : 1, b = 0; b < nk; b++) { const f = plats(q, q.l / 2 + ((b + 0.5) / nk - 0.5) * l, 0), h = s.hojd * (natur ? 0.62 : 0.9); m.mark = f.o[1]; m.ton = 0.2; m.lada(f, 0, h / 2 - 0.05, 0, l / nk, h + 0.1, s.bredd * (natur ? 0.4 : 0.8), stenyta([0.05, 0.045, 0.036], 'berg'), 0, HOPPA.ner) }
     for (let k = 0; k < skift; k++) for (const [a, q] of strackor.entries()) {
       const h0 = (k * (s.hojd - tackt)) / skift - (k ? 0 : 0.1), h1 = ((k + 1) * (s.hojd - tackt)) / skift, mal = s.langd ?? (kant ? 0.2 : natur ? (kval === 'lag' ? 0.5 : 0.42) : 0.4)
       for (let t = k % 2 && q.l > 1 ? -mal / 2 : 0; t < q.l - 0.05;) {

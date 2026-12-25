@@ -3,6 +3,7 @@
 // Nyår börjar tjugo i tolv på nyårsafton, så att tolvslaget kommer mitt i, och efter en stund begärs en repris. Där provas också buset: hur ofta, alla sorter, och att inget skott kommer nära hus, folk, djur, bilar eller kameran.
 // Grannarna på gräset går med, så att ingen springer in i den som ska tända. Sist kommer det som händer en flik i bakgrunden: sidan sover förbi tolvslaget, och lopp, repriser och omstarter avlöser varandra.
 // I sommarvyn provas han på 7 med lövblåsen: att han inte går utanför taket, in i skorstenen eller på takfönstret, att röret och luften aldrig hoppar eller går genom något, och hur mycket av tomten och taket som luften når.
+// Där provas också barnet på 12 som klipper gräset: att ingenting hamnar utanför mattan eller i något, att händerna når styret, att ingen katt kommer nära, att allt händer och hur mycket som blir klippt.
 // Slumpen är densamma varje gång, men en annan bildtakt eller ett annat frö ger en annan timme: prova gärna 24, 30, 47 och 60. Bildtakten 0 är ojämn, som en dator med mycket att göra.
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -202,6 +203,67 @@ function provaLov() {
   lov.nyss = blaser; lov.f = { y, svep: v.ror.svep, B: { ...B } }
 }
 
+// --- Gräsklippningen på 12, bara på sommaren: klipparen, styret och barnet mot mattans kant, elskåpen och väggarna, händerna, katterna och hur mycket som blir klippt ------------
+const KM = await server.ssrLoadModule('/src/varld/liv/klippning/matt.ts'), K = KM.KLIPPARE, KRUTA = 0.05, [K0, KX, KZ] = [VA.ur12(0, 0), VA.ur12(1, 0), VA.ur12(0, 1)], i12 = (x, z) => [(x - K0[0]) * (KX[0] - K0[0]) + (z - K0[1]) * (KX[1] - K0[1]), (x - K0[0]) * (KZ[0] - K0[0]) + (z - K0[1]) * (KZ[1] - K0[1])]
+const kla = { f: null, kant: 9, barn: 9, styre: 9, grepp: [9, 0], katt: 9, vantat: 0, gas: 0, tid: 0, varv: [], nu: null, sett: new Set(), gata: 9, sten: 9, fot: 9 }, KN = Math.ceil(10 / KRUTA)
+/** Marken som den ritas: mattan i matt.ts måste stämma med den, annars klipper han plattor, grus eller gatan. Meter från kantstenens insida, och om det är gräs. */
+const { sdPoly } = await server.ssrLoadModule('/src/varld/triangel.ts'), MF = await server.ssrLoadModule('/src/varld/gata/mark/former.ts'), ritad = jul ? null : await MF.skapaKarta(kval, MF.NARA66, async () => {})
+const tillStenen = (x, z) => -ritad.prov(MF.F.asfalt, ...MF.tillRam(x, z)) - 0.11, paGras = (x, z) => MF.gronska(x, z) > 0.4
+/** Meter innanför mattans kant och utanför elskåpen, i ramen för nr 12. */
+const paMattan = (X, Z) => {
+  let d = -sdPoly(X, Z, KM.MATTA)
+  for (const [x, z, b, e] of KM.SKAP) { const p = Math.abs(X - x) - b, q = Math.abs(Z - z) - e; d = Math.min(d, p > 0 && q > 0 ? Math.hypot(p, q) : Math.max(p, q)) }
+  return d
+}
+/** Rutorna som kniven når när hela klipparen, styret och barnet bakom ryms på mattan, åt vilket håll den än står. */
+const nas = new Uint8Array(jul ? 0 : KN * KN), kniven = (m, X, Z, r) => { for (let i = Math.max(0, Math.floor((X - r) / KRUTA)); i <= Math.min(KN - 1, (X + r) / KRUTA); i++) for (let j = Math.max(0, Math.floor((Z - r) / KRUTA)); j <= Math.min(KN - 1, (Z + r) / KRUTA); j++) if (Math.hypot((i + 0.5) * KRUTA - X, (j + 0.5) * KRUTA - Z) < r) m[i * KN + j] = 1 }
+if (!jul) for (let X = 0.9; X < 9.9; X += 0.06) for (let Z = 0.4; Z < 6.3; Z += 0.06) for (let a = 0; a < 6.28; a += 0.262) {
+  const s = Math.sin(a), c = Math.cos(a), i = (x, z) => paMattan(X + c * x + s * z, Z - s * x + c * z)
+  if (i(0, -KM.BAKOM) > 0.2 && [[K.bredd / 2, K.nos], [K.bredd / 2, -0.2], [K.bredd / 2, -0.65], [K.styre.bredd / 2, K.styre.z]].every(([x, z]) => i(x, z) > 0 && i(-x, z) > 0)) { kniven(nas, X, Z, K.knivar); break }
+}
+function provaKlipp(lopp = false) {
+  const v = R.klippare, k = R.klippning
+  if (jul) { if (v.syns || k.syns || k.gar) felet('klipper gräs i snön', klocka()); return }
+  const f = kla.f, p = { x: 0, y: 0, z: 0 }, i = (x, y, z) => { KM.paKlipparen(k, x, y, z, p); return paMattan(...i12(p.x, p.z)) }, [X, Z] = i12(v.x, v.z), T = Math.min(0.25, DT), var_ = () => `X ${X.toFixed(2)} Z ${Z.toFixed(2)} ${v.gor} ${klocka()}`
+  if (!v.syns || !k.syns || !Number.isFinite(k.x + k.y + k.z + k.yaw + k.nick + k.rull + k.tipp + k.fart + k.gar + k.haller)) felet('klipparen är trasig', var_())
+  // Nosen, hjulen och uppsamlaren är på mattan. Styret är en meter upp och lutar med marken: det får luta ut lite över kanten men inte nå något
+  for (const x of [K.bredd / 2, -K.bredd / 2]) for (const z of [K.nos, K.bakhjul, -0.65]) { const d = i(x, 0.02, z); kla.kant = Math.min(kla.kant, d); if (d < -0.01) felet('klipparen utanför mattan', `${d.toFixed(3)} m, ${var_()}`) }
+  for (const x of [-0.22, 0, 0.22]) { i(x, K.styre.y, K.styre.z); const d = fritt(p.x, p.z), e = R.falt.gata(p.x, p.z); kla.styre = Math.min(kla.styre, d); kla.gata = Math.min(kla.gata, e); if (d < 0.03 || e < 0.2) felet('styret i något', `${d.toFixed(2)} m, ${e.toFixed(2)} m från gatan, ${var_()}`) }
+  for (const x of [K.spar, -K.spar]) for (const z of [K.framhjul, K.bakhjul]) { i(x, 0, z); kla.sten = Math.min(kla.sten, tillStenen(p.x, p.z)); if (!paGras(p.x, p.z)) felet('hjulen utanför gräset', `${tillStenen(p.x, p.z).toFixed(2)} m från kantstenen, ${var_()}`) }
+  kla.fot = Math.min(kla.fot, tillStenen(v.x, v.z)); if (!paGras(v.x, v.z)) felet('barnet utanför gräset', `${tillStenen(v.x, v.z).toFixed(2)} m från kantstenen, ${var_()}`)
+  const mitt = [p.x, p.z]; KM.paKlipparen(k, 0, K.styre.y, K.styre.z, p); mitt[0] = p.x; mitt[1] = p.z
+  const in_ = paMattan(X, Z), dv = fritt(v.x, v.z), g = R.falt.gata(v.x, v.z)
+  kla.barn = Math.min(kla.barn, in_); kla.gata = Math.min(kla.gata, g)
+  if (in_ < 0.13 || dv < 0.18 || g < 0.4) felet('barnet utanför mattan', `${in_.toFixed(2)} m innanför, ${dv.toFixed(2)} m till en vägg, ${g.toFixed(2)} m till gatan, ${var_()}`)
+  if (lopp && (v.gor !== 'loppet' || k.gar || k.haller || g < 2 || R.falt.gata(k.x, k.z) < 2)) felet('klipper under loppet', var_())
+  const [A, B] = i12(k.x, k.z), hojden = Math.abs(k.y - hojd(k.x, k.z)); if (hojden > 0.04) felet('klipparen svävar', `${hojden.toFixed(2)} m ${var_()}`)
+  if (k.haller > 0.02) { const d = Math.hypot(mitt[0] - v.x, mitt[1] - v.z), a = Math.abs(vinkel(Math.atan2(mitt[0] - v.x, mitt[1] - v.z) - v.yaw)); kla.grepp = [Math.min(kla.grepp[0], d), Math.max(kla.grepp[1], d)]; if (d < 0.26 || d > 0.42 || a > 0.35) felet('når inte styret', `${d.toFixed(3)} m, ${a.toFixed(2)} rad ${var_()}`); if (v.ror.hallning !== 'klipp') felet('håller i styret med fel hållning', `${v.ror.hallning} ${var_()}`) }
+  else { // Den som har släppt går inte in i klipparen
+    const x = v.x - k.x, z = v.z - k.z, l = x * Math.sin(k.yaw) + z * Math.cos(k.yaw), t = Math.abs(x * Math.cos(k.yaw) - z * Math.sin(k.yaw))
+    const d = Math.hypot(Math.max(0, l - K.nos, K.styre.z - l), Math.max(0, t - K.bredd / 2)); if (d < 0.17) felet('barnet i klipparen', `${d.toFixed(2)} m ${var_()}`)
+  }
+  if (f) {
+    const s = Math.hypot(k.x - f.x, k.z - f.z), w = Math.abs(vinkel(k.yaw - f.yaw)), b = Math.hypot(v.x - f.bx, v.z - f.bz), bw = Math.abs(vinkel(v.yaw - f.byaw))
+    if (s > 1.5 * T + 0.004 || w > 1.35 * T + 0.01 || Math.abs(k.tipp - f.tipp) > 1.2 * T + 0.01) felet('klipparen hoppar', `${s.toFixed(3)} m, ${w.toFixed(3)} rad, tipp ${(k.tipp - f.tipp).toFixed(3)} ${var_()}`)
+    if (b > 2.9 * T + 0.006 || bw > 5 * T + 0.02) felet('barnet hoppar', `${b.toFixed(3)} m, ${bw.toFixed(3)} rad ${var_()}`)
+    if (Math.abs(k.haller - f.haller) > 2.3 * T + 0.01 || Math.abs(k.gar - f.gar) > 3.2 * T + 0.01) felet('greppet hoppar', var_())
+    if (k.gar > 0 && k.haller < 1) felet('motorn går av sig själv', `${k.gar.toFixed(2)} ${var_()}`)
+    if (s > 0.002 && k.haller < 1) felet('klipparen rullar av sig själv', `${s.toFixed(3)} m ${var_()}`)
+    // Det som blir klippt, räknat för varje hel runda
+    if (kla.nu && k.gar > 0.5 && k.tipp < 0.05) { const n = Math.ceil(s / 0.04) || 1; for (let j = 1; j <= n; j++) { const u = j / n, a = i12(f.x + (k.x - f.x) * u, f.z + (k.z - f.z) * u); kniven(kla.nu.m, a[0], a[1], K.knivar + 0.012) } }
+  }
+  kla.tid += T
+  if (k.gar > 0.5) { kla.gas += T; if (kla.nu) kla.nu.tid += T }
+  if (v.gor === 'väntar') kla.vantat += T
+  // Katterna, medan den rullar
+  if (k.gar > 0.3 && Math.abs(k.fart) > 0.1) for (const q of [R.sigge, R.katt12, R.vegas]) if (q.syns && q.y === null) { const d = Math.hypot(q.x - k.x, q.z - k.z); if (d < kla.katt) { kla.katt = d; kla.kattvid = `${q.namn} (${q.gor}) ${klocka()}` } if (d < 1.2) felet('för nära en katt', `${q.namn} (${q.gor}) ${d.toFixed(2)} m ${var_()}`) }
+  const n = R.rakning, r = n['klipparen en runda'] ?? 0, klar = n['klipparen klar'] ?? 0
+  if (kla.nu && klar > kla.nu.klar) { let a = 0, b = 0; for (let j = 0; j < nas.length; j++) if (nas[j]) { a++; b += kla.nu.m[j] } const andel = (100 * b) / a; kla.varv.push({ andel, tid: kla.nu.tid }); if (andel < 92) felet('klipper för lite', `${andel.toFixed(1)} procent ${klocka()}`); kla.nu = null }
+  if (r > (kla.runda ?? 1)) kla.nu = { m: new Uint8Array(KN * KN), klar, tid: 0 }
+  kla.runda = r
+  kla.f = { x: k.x, z: k.z, yaw: k.yaw, tipp: k.tipp, haller: k.haller, gar: k.gar, bx: v.x, bz: v.z, byaw: v.yaw }
+}
+
 // Kameran går runt som en besökare: högt upp, nere på gatan, och bredvid nissarna
 const kam = { x: 104, y: 58, z: -168 }, forra = new Map(), stilla = new Map(), minst = { bilbil: 9, bildjur: 9, varandra: 9, vagg: 9, bilvagg: 9 }, forsta = {}, sagda = new Map(), kort = {}
 const missar = new Map()
@@ -237,7 +299,7 @@ for (; R.tid < sek; steg++) {
     if (v.framme || v.vantar || v.paus > R.tid || Math.hypot(v.x - s.x, v.z - s.z) > 0.4) { s.x = v.x; s.z = v.z; s.t = R.tid } else if (R.tid - s.t > 12) { felet('fastnat', `${v.namn} ${vid(v)} (${v.gor}) på väg till ${v.malPunkt.x.toFixed(1)},${v.malPunkt.z.toFixed(1)}`); s.t = R.tid }
   }
   if (nyar) provaNyar()
-  provaLov()
+  provaLov(); provaKlipp()
   let rullar = 0
   for (const b of R.bilar) {
     if (!b.syns) { forra.delete(b); stilla.delete(b); if (b === R.lastare) lagt.length = 0; continue }
@@ -276,7 +338,8 @@ if (nyar) {
   if (sek >= 3000 && (n['nisse firar tolvslaget'] ?? 0) < R.nissar.length * 2) felet('tolvslaget', `bara ${n['nisse firar tolvslaget'] ?? 0} nissar firade`)
   if (bus.langst > 75) felet('för långt mellan busen', `${bus.langst.toFixed(0)} s`)
   if ((n['bus avbrutet'] ?? 0) > (n.bus ?? 0) * 0.2) felet('för många avbrutna bus', `${n['bus avbrutet']} av ${n.bus}`)
-} else for (const [k, m] of [['sigge på vägen', 20], ['sigge stoppar', 5], ['sigge hälsar på', 6], ['sigge hemma', 3], ['katt12 på trappan', 8], ['katt12 smyger', 6], ['vegas vaktar', 15], ['vegas går rundan', 2], ['vegas utflykter', 12], ['v70 hem', 3], ['lastaren fikat', 3], ['lådcykeln en runda', 3], ['besöksbil', 18], ['besök parkerar', 2]]) krav(k, m)
+} else for (const [k, m] of [['sigge på vägen', 20], ['sigge stoppar', 5], ['sigge hälsar på', 6], ['sigge hemma', 3], ['katt12 på trappan', 8], ['katt12 smyger', jul ? 6 : 4], ['vegas vaktar', 15], ['vegas går rundan', 2], ['vegas utflykter', 12], ['v70 hem', 3], ['lastaren fikat', 3], ['lådcykeln en runda', 3], ['besöksbil', 18], ['besök parkerar', 2]]) krav(k, m)
+if (!jul) for (const [k, m] of [['klipparen en runda', 5], ['klipparen vinkar', 10], ['klipparen ser sig om', 6], ['klipparen sitter i gräset', 12], ['klipparen sitter fast', 5], ['klipparen jublar', 8], ['klipparen springer ett varv', 5], ['klipparen ser en bil', 15], ['katt undan klipparen', 5]]) krav(k, m)
 if (!jul) for (const k of ['7 uppfarten', '7 gången', '7 taket', '7 baksidan', '7 gräsmattan']) krav(k, 8)
 if (jul && !nyar) for (const [k, m] of [['lastaren plogat uppfarten', 3], ['nisse hänger', kval === 'lag' ? 80 : 120], ['nisse antecknar vad den såg', kval === 'lag' ? 60 : 90], ['nisse framme', 200], ['nisse gömmer sig', 20], ['nisse antecknar', 100], ['nisse vinkar', 40], ['7 uppfarten', 8], ['7 taket', 8]]) krav(k, m)
 if (!nyar && (n['vegas till 64'] ?? 0) * 2 < (n['vegas utflykter'] ?? 0)) felet('vegas', `bara ${n['vegas till 64']} av ${n['vegas utflykter']} utflykter till 64`)
@@ -284,9 +347,11 @@ const andel = (m) => { let n = 0; for (const q of m.values()) if (q.ja) n++; ret
 if (!jul && sek >= 600) for (const [k, m] of Object.entries(ytan)) if (andel(m) < 85) felet('blåser inte hela tomten', `${k} ${andel(m).toFixed(0)} procent`)
 for (const k of ['sigge', 'vegas', 'lastare', 'skottare', ...(jul ? ['nissar'] : [])]) if (!forsta[k]) felet('första minuten', `${k} saknas`)
 if (sek >= 600) { // Ett lopp mitt i allt: ingen på gatan, och sedan tillbaka
-  R.sattLopp(true); fest?.lopp(true)
-  kor(90, () => { if (nyar) himlen(DT); R.stega(DT, kam); if (nyar) { for (const q of tabla.igang) if (q.nr && q.fran === 'nisse' && !bus.skott.has(q.nr)) { bus.skott.set(q.nr, q.slag); if (R.falt.gata(q.x, q.z) < 3) felet('bus på banan', `${q.slag} ${vid(q)}`) } } if (R.bilar.some((b) => b.syns)) felet('lopp', 'en bil är kvar'); for (const v of R.alla) if (v.syns && v.y === null && R.falt.gata(v.x, v.z) < 1.4) felet('lopp', `${v.namn} ${R.falt.gata(v.x, v.z).toFixed(1)} m från gatan ${vid(v)}`) })
-  R.sattLopp(false); fest?.lopp(false)
+  const kvar = { x: R.klippning.x, z: R.klippning.z, klippte: R.klippning.gar > 0.5 }; kla.nu = null
+  R.sattLopp(true); fest?.lopp(true); kla.f = null
+  kor(90, () => { if (nyar) himlen(DT); R.stega(DT, kam); if (nyar) { for (const q of tabla.igang) if (q.nr && q.fran === 'nisse' && !bus.skott.has(q.nr)) { bus.skott.set(q.nr, q.slag); if (R.falt.gata(q.x, q.z) < 3) felet('bus på banan', `${q.slag} ${vid(q)}`) } } provaKlipp(true); if (R.bilar.some((b) => b.syns)) felet('lopp', 'en bil är kvar'); for (const v of R.alla) if (v.syns && v.y === null && R.falt.gata(v.x, v.z) < 1.4) felet('lopp', `${v.namn} ${R.falt.gata(v.x, v.z).toFixed(1)} m från gatan ${vid(v)}`) })
+  R.sattLopp(false); fest?.lopp(false); kla.f = null
+  if (kvar.klippte && Math.hypot(kvar.x - R.klippning.x, kvar.z - R.klippning.z) > 0.05) felet('rundan tappade bort sig efter loppet', klocka())
   kor(30, (_, i) => { const d = DT * (i % 7 ? 1 : 7); if (nyar) himlen(d); R.stega(d, kam) })
 }
 if (nyar && sek >= 600) { // Tio minuter med kameran på en nisse: då är det den och kompisarna som busar, så att den som tittar får se det
@@ -334,6 +399,7 @@ console.log(`${vad}, ${kval}: ${(sek / 60).toFixed(0)} min på ${((performance.n
 console.log(`Minsta avstånd: ${Object.entries(minst).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}\n  ${Object.values(kort).join('\n  ')}`)
 if (jul) console.log(`I fönstren: ${hangt.alla} hopp (${(hangt.alla / Math.max(1, sek / 60)).toFixed(1)} i minuten, ${hangt.missar} missade första gången, ${hangt.avbrutna} avbrutna) i ${hangt.fonster.size} olika fönster på ${hangt.hus.size} hus, blecket ${hangt.lagst.toFixed(2)} till ${hangt.hogst.toFixed(2)} m upp`)
 else console.log(`Lövblåsen på 7: luften når ${andel(ytan.mark).toFixed(0)} procent av ${(ytan.mark.size * RUTA * RUTA).toFixed(0)} m² mark och ${andel(ytan.tak).toFixed(0)} procent av taket. Närmast takets kant ${lov.kant.toFixed(2)} m, skorstenen ${lov.skorsten.toFixed(2)} m, takfönstret ${lov.fonster.toFixed(2)} m. Röret högst ${lov.svep.toFixed(1)} rad/s och minst ${(lov.under * 100).toFixed(0)} cm över ytan, ${lov.vagg.toFixed(2)} m från närmaste vägg eller häck (${lov.var})`)
+if (!jul) console.log(`Gräset på 12: ${kla.varv.length} hela rundor, klippt ${Math.min(...kla.varv.map((q) => q.andel)).toFixed(1)} till ${Math.max(...kla.varv.map((q) => q.andel)).toFixed(1)} procent av ${(nas.reduce((a, b) => a + b, 0) * KRUTA * KRUTA).toFixed(1)} m² på ${(kla.varv.reduce((a, q) => a + q.tid, 0) / Math.max(1, kla.varv.length)).toFixed(0)} s med motorn på (den går ${((100 * kla.gas) / kla.tid).toFixed(0)} procent av tiden). Klipparen minst ${(kla.kant * 100).toFixed(1)} cm innanför kanten, styret ${kla.styre.toFixed(2)} m från närmaste vägg, barnets mitt ${kla.barn.toFixed(2)} m innanför kanten och ${kla.gata.toFixed(2)} m från gatan. Hjulen minst ${kla.sten.toFixed(2)} m och fötterna ${kla.fot.toFixed(2)} m från kantstenen som den ritas. Till styret ${kla.grepp.map((q) => q.toFixed(3)).join(' till ')} m. Närmaste katt ${kla.katt.toFixed(2)} m, ${kla.kattvid ?? ''}, väntat ${kla.vantat.toFixed(0)} s på dem`)
 console.log(`Hjullastaren: ledvinkeln högst ${(tungt.ledvinkel * 57.3).toFixed(1)} grader, hjulen spårar på ${(tungt.spar * 100).toFixed(1)} cm när (${tungt.sparvid ?? ''}), närmast en vägg ${tungt.vagg.toFixed(2)} m ${tungt.var}`)
 if (nyar) {
   const g = bus.smallar.slice(1).map((t, i) => t - bus.smallar[i]).sort((a, b) => a - b), slag = {}

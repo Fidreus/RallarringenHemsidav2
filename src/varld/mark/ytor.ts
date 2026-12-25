@@ -4,8 +4,9 @@ import { slump } from '../slump'
 import type { Kvalitet } from '../typer'
 import { T, brus, lut, markTextur, type Nod } from './brus'
 import { FLACK, flacktextur } from './flackar'
+import { TVARS } from '../gata/mark/former'
 import { REMSA, sdTriangel } from '../triangel'
-import { NARA, klamp, sdGras, sdGrus, sdHus, sdJord, sdSten, sdVag } from './former'
+import { NARA, andraSidan, klamp, sdGras, sdGrus, sdHus, sdJord, sdSten, sdVag } from './former'
 import { markhojd } from './hojd'
 import { snoPaMark, type Snokarta } from './sno'
 
@@ -122,6 +123,8 @@ export function asfalt(sno: Snokarta, kval: Kvalitet) {
   const inne = T.step(VZ0, p.y).mul(T.step(p.y, VZ1))
   const a = tvalager(markTextur('asfalt') as never, p, 1.15, brus(p, 3.1).y)
   const kv = T.attribute('kant', 'vec2'), kant = kv.x, kn = kant.add(litet.y.sub(0.5).mul(0.35)).add(stort.x.sub(0.5).mul(0.3))
+  // På andra sidan gatan ritar gata/mark kanten och allt bortom den
+  m.maskNode = kant.lessThan(-0.12).or(p.dot(T.vec2(TVARS.x, TVARS.z)).lessThan(-TVARS.c))
   // Remsan närmast tomten är lagd senare: finare och lite mörkare
   const nyare = T.smoothstep(8.52, 8.44, p.y.add(p.x.mul(0.0125))).mul(T.step(-8, p.x)).mul(inne)
   const spricka = T.smoothstep(0.2, 0.46, rit.x.add(litet.w.sub(0.5).mul(0.22)).mul(T.step(0.02, rit.x))).mul(inne).toVar()
@@ -211,7 +214,7 @@ export function gras(sno: Snokarta, kval: Kvalitet) {
 
 // --- Grus och jord under planteringar, utmed husen och under häcken ---
 export function grus(sno: Snokarta) {
-  const g = rutmark(NARA.x0, NARA.x1, NARA.z0, NARA.z1, 0.5, (x, z) => sdGras(x, z) > -0.7 && sdVag(x, z) > -0.75 && sdSten(x, z) > -0.75 && sdHus(x, z) > -0.75, () => -0.006, {
+  const g = rutmark(NARA.x0, NARA.x1, NARA.z0, NARA.z1, 0.5, (x, z) => !andraSidan(x, z) && sdGras(x, z) > -0.7 && sdVag(x, z) > -0.75 && sdSten(x, z) > -0.75 && sdHus(x, z) > -0.75, () => -0.006, {
     namn: 'slag', n: 2, f: (x, z) => [klamp(0.5 - sdJord(x, z) / 0.5), klamp(0.5 - sdGrus(x, z) / 0.5)]
   })
   const m = new MeshStandardNodeMaterial({ metalness: 0 }), p = P(), slag = T.attribute('slag', 'vec2'), t = tvalager(markTextur('grus') as never, p, 2.6, brus(p, 2.3).y, 1.9), b = brus(p, 1.7)

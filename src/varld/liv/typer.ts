@@ -14,6 +14,8 @@ export type Hallning = 'ga' | 'spring' | 'sta' | 'sitt' | 'ligg' | 'tvatta' | 's
   | 'skotta' | 'skottatak' | 'fika' | 'cykla' | 'kora' | 'klattra'
   // Han på 7 när det inte är snö: blåser löv med röret i höger hand, gående eller stående, på marken och på taket
   | 'blas'
+  // Barnet på 12 på sommaren: skjuter gräsklipparen framför sig, med händerna på styret (klippning/)
+  | 'klipp'
   // Nissar: hoppar upp och hänger i fönsterblecket för att kunna titta in
   | 'hanga'
   // Nissar på nyår: tänder något i snön, hukar sig med händerna för öronen, hoppar av glädje, skakar av sig snö
@@ -113,9 +115,12 @@ export interface Tomte {
   kasta(): void
 }
 
+/** Den som ses bäst från ett visst håll: riktningen till kameran i världen (yaw), hur brant den minst måste titta ner därifrån, `bort` meter bort, för att se över det som står eller kör i vägen (radianer), och så högt över marken den måste vara i en punkt just nu för att ingen bil ska köra in i den. `fram` = så många meter framför den mitten av bilden ska ligga. */
+export interface Blickfang { ut(): number; fram(): number; over(v: number, bort: number): number; golv(x: number, z: number): number }
+
 /** Något som kameran kan följa. */
 export interface Foljbar {
-  id: 'sigge' | 'katt12' | 'vegas' | 'nisse' | 'tomte' | 'lastare' | 'skottare' | 'v70' | 'ladcykel' | 'firare' | 'himlen'
+  id: 'sigge' | 'katt12' | 'vegas' | 'nisse' | 'tomte' | 'lastare' | 'skottare' | 'klippare' | 'v70' | 'ladcykel' | 'firare' | 'himlen'
   namn: string
   /** Mitten av kroppen i världen, och dit den är vänd. Samma objekt varje gång, uppdateras varje bild. */
   readonly plats: { x: number; y: number; z: number; yaw: number }
@@ -123,7 +128,7 @@ export interface Foljbar {
   hojd: number
   /** Finns den i det här läget, och går den att se just nu? */
   finns(): boolean
-  /** Vad den gör just nu, som en kort mening på vanlig svenska utan punkt: "Sigge har satt sig mitt på vägen". Visas under bilden i vyn "Livet på gatan" och i listan "Följ någon". */
+  /** Vad den gör just nu, som en kort mening på vanlig svenska utan punkt: "Sigge har satt sig mitt på vägen". Visas bara i listan "Följ någon", aldrig medan kameran följer någon. */
   gor?(): string
   /** Hur kul det är att titta på den just nu, 0 till 1: en sovande katt 0,2, Sigge framför en bil som väntar 1. Vyn "Livet på gatan" väljer efter det. */
   intresse?(): number
@@ -133,6 +138,8 @@ export interface Foljbar {
   vidFonster?(): Readonly<{ x: number; y: number; z: number }> | null
   /** Syns den bara från ett håll, som en katt innanför ett fönster: riktningen ut från väggen i radianer (yaw), annars null. Kameran ställer sig framför. */
   utat?(): number | null
+  /** Barnet på 12, med huset bakom sig: kameran håller sig ute mot gatan, snett framför (klippning/vy.ts). */
+  blickfang?: Blickfang
   /** Nissens bus på nyår, om den är mitt i ett: var det tänds, hur långt det har kommit och dit alla tittar (liv/nyar.ts). */
   buset?(): Readonly<import('./nyar').Bus> | null
 }

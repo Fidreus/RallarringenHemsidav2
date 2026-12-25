@@ -6,6 +6,8 @@
 import { hojd } from '../gata/hojd'
 import { slump } from '../slump'
 import { munstycke, type Blas } from './blas'
+import { nyKlippning, type Klippning } from './klippning/matt'
+import { Klippregi } from './klippning/regi'
 import { snodjup } from '../../spel/gokart/bild/snodjup'
 import type { Kvalitet, Lage } from '../typer'
 import { Hang, harLykta, HOPPAR, nisskala } from './nissar/hang'
@@ -35,6 +37,7 @@ const KROPP = {
   hemkatt: { r: 0.17, vana: { r: 0.3, gata: 4 }, acc: 2.6, sno: 4.6, ogon: 0.26 },
   vaktkatt: { r: 0.18, vana: { r: 0.32, gata: 2.2 }, acc: 3.4, sno: 4.4, ogon: 0.32 },
   nisse: { r: 0.19, vana: { r: 0.3, gata: 3 }, acc: 4, sno: 5, ogon: 0.55 },
+  barn: { r: 0.2, vana: { r: 0.3, gata: 3 }, acc: 2.4, sno: 3.6, ogon: 0.95 },
   folk: { r: 0.28, vana: { r: 0.38, gata: 2 }, acc: 3, sno: 3.4, ogon: 1.6 }
 } satisfies Record<string, Kropp>
 
@@ -169,6 +172,10 @@ export class Regi {
   readonly katt12 = new Varelse('katt12', KROPP.hemkatt, slump(141))
   readonly vegas = new Varelse('vegas', KROPP.vaktkatt, slump(66))
   readonly skottare = new Varelse('skottare', KROPP.folk, slump(7))
+  /** Barnet på 12 som klipper gräset på sommaren, och klipparen. */
+  readonly klippare = new Varelse('klippare', KROPP.barn, slump(12))
+  readonly klippning: Klippning = nyKlippning()
+  readonly klippregi: Klippregi | null
   /** Han på 64 som kör hjullastaren. */
   readonly forare = new Varelse('förare', KROPP.folk, slump(64))
   readonly cyklist = new Varelse('cyklist', KROPP.folk, slump(62))
@@ -258,7 +265,7 @@ export class Regi {
     const jul = lage === 'jul', antal = jul ? NISSAR[kvalitet] : 0
     for (let i = 0; i < antal; i++) { const v = new Varelse(`nisse${i}`, KROPP.nisse, slump(900 + i * 17)); v.hang = v.ror.fonster = new Hang(nisskala(i), harLykta(i)); this.nissar.push(v) }
     this.skottare.ror.takt = 2
-    this.alla = [this.sigge, this.katt12, this.vegas, this.forare, this.cyklist, this.skottare, ...this.nissar]
+    this.alla = [this.sigge, this.katt12, this.vegas, this.forare, this.cyklist, this.skottare, ...this.nissar, this.klippare]
     this.#varv = { medurs: varvet('medurs', 'norr', 'soder'), moturs: varvet('moturs', 'soder', 'norr') }
     // Bara fönster som går att nå från gatan: en trädgård med stängd grind får vara ifred
     const p0 = slingpunkt(0.3)
@@ -269,6 +276,7 @@ export class Regi {
     const [vx, vz] = this.#ficka62.v70, [cx, cz] = this.#ficka62.cykel, S = Math.sin(this.#in62), C = Math.cos(this.#in62), [tx, tz] = ur66(22.8, 8.8), mitt = (b: Bil, x: number, z: number): [number, number, number, number] => [x + S * b.bakaxel, z + C * b.bakaxel, b.matt.langd / 2 + 0.6, b.matt.bredd / 2 + 0.6]
     this.#stallen = [mitt(this.v70, vx, vz), mitt(this.ladcykel, cx, cz), [tx, tz, 2.2, 4.4]] // lastaren står längs gatan
     this.ladcykel.moturs = true
+    this.klippregi = lage === 'dag' ? new Klippregi(this, this.klippare, this.klippning, { notera: (vad) => this.#notera(vad), omigen: (v) => (v === this.katt12 ? this.satt(v, this.#katt12(false), 0) : this.#omigen(v)) }) : null
     this.nyar = nyar && nyar(this, {
       notera: (vad, v) => this.#notera(vad, v), hus: (nr, X, Z, r) => this.#hus(nr, X, Z, r), parkering: (x, z) => this.#parkering(x, z), far: (v, p) => this.#far(v, p), nyfiken: (v) => this.#nyfiken(v),
       trafik: (m, nasta) => { this.#manus = m.map((q) => ({ m: q, steg: 0 })); this.#nasta = nasta }, lastaren: () => this.#lastaren(), besokarna: () => this.#besokarna(),
@@ -290,6 +298,7 @@ export class Regi {
     const [vx, vz] = HEM66; vegas.stall(vx, vz, UTE66); vegas.syns = true; vegas.ror.hallning = 'sitt'; this.satt(vegas, this.#vegas(), 0)
     { const p = this.lage === 'jul' ? this.#vid7(-4.6, 1.3) : this.#vid7(-1, 0.75); skottare.stall(p.x, p.z, husut(7)); skottare.syns = true; this.satt(skottare, this.#pa7(), 0) }
     this.blas.styrka = this.#svep.gas = this.#svep.varvar = this.#svep.undan = this.#blasrad = 0
+    if (this.klippregi) { this.satt(this.klippare, this.klippregi.manus(), 3); this.klippregi.borja() }
     this.#delaIn()
     const [cx, cz] = this.#ficka62.v70; this.v70.stall(cx, cz, this.#in62); this.v70.syns = true
     const [bx, bz] = this.#ficka62.cykel; this.ladcykel.stall(bx, bz, this.#in62); this.ladcykel.syns = true
@@ -379,7 +388,7 @@ export class Regi {
     v.stilla = 'sta'
   }
   *#sigge(forst = false): Manus {
-    const v = this.sigge, r = v.slump, hem = this.#vid12(1, 3.6), q = this.#rundan
+    const v = this.sigge, r = v.slump, hem = this.klippregi ? this.#vid12(-0.8, 2.6) : this.#vid12(1, 3.6), q = this.#rundan // på sommaren på gången, bredvid gräset som blir klippt
     if (forst) { v.stilla = 'sitt'; yield* this.#sitterPaVagen(v, 48) }
     for (;;) {
       // En runda: några stopp längs slingan, på vägen eller vid ett hus, och hem igen
@@ -432,16 +441,20 @@ export class Regi {
     v.stilla = 'sta'
     const p = this.#ur(v, b)
     yield* this.#urVagen(v, p, mellan(r, 0.9, 1.3), 'ga')
+    if (this.#instangd(v, b)) return
     yield* this.gor(v, 'sitt', mellan(r, 4, 9), { x: b.x, y: hojd(b.x, b.z) + 0.8, z: b.z })
     v.stilla = 'sta'
     this.satt(v, this.#sigge(), 0)
   }
+  /** Så smalt får det vara dit. Den som står klämd mellan bilen och en häck får gå ut därifrån: med fasta två decimeter fanns ingen väg alls, och då väntade de på varandra. Bara på sommaren. */
+  #smalt(v: Punkt) { return this.lage === 'dag' ? klamp(this.falt.fritt(v.x, v.z) - 0.03, 0.02, 0.2) : 0.2 }
   /** Ut åt sidan från bilens väg, dit det är närmast. */
   #ur(v: Punkt, b: Bil): Punkt {
+    const smalt = this.#smalt(v)
     let bast: Punkt | null = null, d = 1e9
     for (let r = 1.2; r < 9 && d > r; r += 0.6) for (let a = 0; a < TVA; a += 0.35) {
       const x = v.x + Math.sin(a) * r, z = v.z + Math.cos(a) * r
-      if (this.falt.fritt(x, z) < 0.42 || this.falt.gata(x, z) < 0.7 || !this.falt.rakt(v.x, v.z, x, z, 0.2) || this.#parkering(x, z)) continue
+      if (this.falt.fritt(x, z) < 0.42 || this.falt.gata(x, z) < 0.7 || !this.falt.rakt(v.x, v.z, x, z, smalt) || this.#parkering(x, z)) continue
       // Inte tvärs över framför bilen
       const e = langd(x - v.x, z - v.z) + (langd(x - b.x, z - b.z) < b.matt.langd / 2 + 1.6 ? 6 : 0) + (this.#over(b, x, z) ? 9 : 0)
       if (e < d) { d = e; bast = { x, z } }
@@ -451,9 +464,58 @@ export class Regi {
   /** Dit. Den som står tätt intill bilen hittar ingen väg i rutnätet och går då rakt ut. */
   *#urVagen(v: Varelse, p: Punkt, fart: number, gang: Hallning): Manus {
     yield* this.ga(v, p.x, p.z, fart, gang)
-    if (!v.missade || !this.falt.rakt(v.x, v.z, p.x, p.z, 0.2)) return
+    if (!v.missade || !this.falt.rakt(v.x, v.z, p.x, p.z, this.#smalt(v))) return
     v.vag = new Float32Array([p.x, p.z]); v.i = 0; v.framme = v.missade = false
     yield 'framme'
+  }
+  /**
+   * Sommar: varken den eller bilen har kommit någonstans på länge. Den är instängd mellan bilen och en häck, eller går mot plåten på väg till något på andra sidan.
+   * Då kliver den ut närmaste öppna väg, utan sökaren och utan att knuffas, och väntar där tills bilen har åkt. Så kan två aldrig bli stående för varandra.
+   */
+  *#smiter(v: Varelse, b: Bil): Manus {
+    const l = this.#lucka(v, b)
+    v.gor = v === this.sigge ? 'bil' : 'undan'; this.#notera('smiter')
+    this.sand(v, v.x, v.z, 1); if (v.fraga) v.fraga.avbruten = true
+    v.fraga = v.vag = v.mal = null; v.framme = v.rakt = true; v.stilla = 'ga'
+    let i = 0
+    v.fard = () => {
+      const p = l[i], d = langd(p.x - v.x, p.z - v.z), at = d > 0.05 ? mot(v.x, v.z, p.x, p.z) : v.yaw, s = Math.min(d, 1.3 * this.#dt * mjuk((1.3 - Math.abs(vinkel(at - v.yaw))) / 0.9))
+      v.slutyaw = at; v.ror.fart = s / Math.max(1e-3, this.#dt); if (d > 1e-6) { v.x += ((p.x - v.x) * s) / d; v.z += ((p.z - v.z) * s) / d }
+      if (d - s > 0.01 || ++i < l.length) return false
+      v.rakt = false; v.stilla = 'sitt'; v.slutyaw = mot(v.x, v.z, b.x, b.z); return true
+    }
+    yield () => !v.fard
+    const T = this.tid + 14
+    v.stilla = v.k === KROPP.folk ? 'sta' : 'sitt'; v.mal = { x: b.x, y: hojd(b.x, b.z) + 0.8, z: b.z }
+    yield () => !b.igang || v.avst(b) > 9 || this.tid > T
+    v.mal = null
+    this.#omigen(v)
+  }
+  /** Vägen ut för den som smiter: ett eller två raka steg förbi väggar och bilar till en plats där bilen inte kommer. Finns ingen sådan kryper den under bilen. */
+  #lucka(v: Varelse, b: Bil): Punkt[] {
+    const F = this.falt, r = v.k.r, lador = this.bilar.flatMap((q) => (q.syns && v.avst(q) < 20 ? q.delar : [])), smalt = this.#smalt(v)
+    const till = (x: number, z: number) => { let d = 9; for (const e of lador) d = Math.min(d, Math.max(Math.abs((x - e.x) * e.s + (z - e.z) * e.c) - e.l, Math.abs((x - e.x) * e.c - (z - e.z) * e.s) - e.b)); return d }
+    const nara = Math.min(r, till(v.x, v.z)) - 0.02
+    const fritt = (a: Punkt, p: Punkt, bil: boolean) => { const l = langd(p.x - a.x, p.z - a.z), n = Math.ceil(l / 0.1); for (let i = 1; i <= n; i++) { const x = a.x + ((p.x - a.x) * i) / n, z = a.z + ((p.z - a.z) * i) / n; if (F.fritt(x, z) < smalt || (bil && till(x, z) < nara)) return false } return true }
+    const kommer = (x: number, z: number) => { const e = b.ben; if (e) for (let s = b.s, slut = Math.min(e.till, s + 30); s < slut; s += 0.7) if (b.i(b.pose(s), x, z, r + 0.42, r + 0.4, r + 0.15)) return true; return false }
+    const mal: { p: Punkt; d: number }[] = [], via: Punkt[] = []
+    for (let l = 0.6; l < 12; l += 0.45) for (let a = 0; a < 26; a++) {
+      const p = { x: v.x + Math.sin(a * 0.2417) * l, z: v.z + Math.cos(a * 0.2417) * l }
+      if (F.fritt(p.x, p.z) < r + 0.1 || till(p.x, p.z) < 0.25) continue
+      if (l < 6) via.push(p)
+      if (!kommer(p.x, p.z)) mal.push({ p, d: l + (F.gata(p.x, p.z) < 0.7 ? 5 : 0) })
+    }
+    mal.sort((a, c) => a.d - c.d)
+    const rakt = mal.find((q) => fritt(v, q.p, true))
+    if (rakt) return [rakt.p]
+    for (const q of via) if (fritt(v, q, true)) { const m = mal.find((o) => fritt(q, o.p, true)); if (m) return [q, m.p] }
+    return [(mal.find((q) => fritt(v, q.p, false)) ?? mal[0])?.p ?? { x: v.x, z: v.z }]
+  }
+  /** Skulle ur vägen för bilen men kom ingenstans? Då smiter den. */
+  #instangd(v: Varelse, b: Bil) {
+    const ja = this.lage === 'dag' && v.missade && v.avst(b) < 9 && (b.stoppadAv === v || !b.igang)
+    if (ja) this.satt(v, this.#smiter(v, b), 4)
+    return ja
   }
   /** Hur nära punkten ligger bilens väg de närmaste tjugo metrarna, med allt den har framför bakaxeln. */
   #vagar(b: Bil, x: number, z: number, langt = 22) {
@@ -508,16 +570,17 @@ export class Regi {
   }
 
   // --- Katten på 12 -------------------------------------------------------------------------------------------------------------------
-  *#katt12(): Manus {
+  *#katt12(hemma = true): Manus {
     const v = this.katt12, r = v.slump, ute = UTE12
     // Trappan, uppfarten framför bilen, gräset framför den vita muren, gången längs carporten och tomten bakom den
     const trappa = this.#vid12(0.1, 0.75), uppfart = this.#vid12(-7.4, 5), mur = this.#vid12(7, 1.3), gard = this.#vid12(-8.75, -8), bak = this.#vid12(-7, -15)
-    for (let forst = true; ; forst = false) {
+    for (let forst = hemma; ; forst = false) {
       const vad = forst ? 0 : r()
       if (vad < 0.34) {
         if (!forst) yield* this.ga(v, trappa.x, trappa.z, 0.9, 'ga', ute + mellan(r, -0.5, 0.5))
         v.gor = 'trappan'; this.#notera('katt12 på trappan')
         yield* this.gor(v, 'ligg', mellan(r, 22, 60)); yield* this.gor(v, 'tvatta', mellan(r, 5, 9)); yield* this.gor(v, 'stracka', 1.8)
+        if (this.klippregi && !this.lopp) { v.gor = 'tittar på klipparen'; yield* this.gor(v, 'sitt', mellan(r, 15, 40), this.klippregi.blick) }
       } else if (vad < 0.52) {
         yield* this.ga(v, uppfart.x + mellan(r, -0.8, 0.8), uppfart.z + mellan(r, -0.8, 0.8), 0.9, 'ga', ute)
         v.gor = 'uppfarten'; this.#notera('katt12 på uppfarten')
@@ -1381,7 +1444,7 @@ export class Regi {
     }
     let antal = 0
     const H = this.#hinder
-    for (const v of this.alla) if (v.syns && v.y === null) { const h = H[antal++]; h.x = v.x; h.z = v.z; h.r = v.k.r; h.lat = v === this.sigge && v.framme ? 1.05 : 0.34; h.vem = v }
+    for (const v of this.alla) if (v.syns && v.y === null) { const h = H[antal++]; h.x = v.x; h.z = v.z; h.r = v.k.r; h.lat = v === this.sigge && v.framme && v.vikt < 4 ? 1.05 : 0.34; h.vem = v }
     // Varje del av en bil blir en rad cirklar längs dess längsta sida
     for (const b of this.bilar) if (b.syns) for (const d of b.delar) {
       const langs = d.l >= d.b, r = langs ? d.b : d.l, l = (langs ? d.l : d.b) - r * 0.84, n = Math.min(5, Math.ceil((langs ? d.l : d.b) / r)), s = langs ? d.s : d.c, c = langs ? d.c : -d.s
@@ -1416,6 +1479,7 @@ export class Regi {
       for (let j = 0; j < n; j++) this.#lev(v, d / n)
     }
     if (this.lage === 'dag') this.#luften(dt)
+    this.klippregi?.stega(dt)
   }
   /** Möter någon lastaren på infarten saktar den in och håller ut åt höger: plogen är bredare än filen. */
   #mote(b: Bil) {
@@ -1451,6 +1515,7 @@ export class Regi {
   }
   #stoppar(b: Bil, v: Varelse) {
     if (b.fri > 9) return
+    if (this.lage === 'dag' && b.vantat > (!v.framme && v.tappat > 4 ? 10 : 40) && v.vikt < 4 && v.y === null && !v.rakt) { this.satt(v, this.#smiter(v, b), 4); return }
     if (v === this.sigge) { if (v.vikt < 2 && b.v < 0.4 && b.fri < 2 && v.framme && v.y === null) this.satt(v, this.#moterBil(b), 2) }
     else if (v.vikt < 3 && v.framme && this.tid > v.hoger && b.v < 3) { v.hoger = this.tid + 4; this.satt(v, this.#undan(v, b), 3) }
   }
@@ -1459,6 +1524,7 @@ export class Regi {
     const p = this.#ur(v, b)
     v.gor = 'undan'; this.#notera('undan')
     yield* this.#urVagen(v, p, v.k === KROPP.folk ? 2 : 3, v.k === KROPP.folk ? 'ga' : 'spring')
+    if (this.#instangd(v, b)) return
     yield* this.gor(v, 'sta', 1.5, { x: b.x, y: hojd(b.x, b.z) + 0.8, z: b.z })
     this.#omigen(v)
   }
@@ -1750,6 +1816,7 @@ export class Regi {
       if (this.falt.gata(v.x, v.z) < 1.5) { const p = this.falt.plats(v.x, v.z, 0.36, 9, 1.7); if (p) v.stall(p.x, p.z, v.yaw) }
       this.satt(v, this.#askadare(v), 1)
     }
+    this.klippregi?.lopp()
     // Han på 7 skottar eller blåser vidare, men inte ända ut till banan
     const s = this.skottare
     if (s.syns && s.y === null && !s.fard) {

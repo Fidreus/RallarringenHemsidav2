@@ -141,6 +141,7 @@ export function gatumaterial(k: Kartnoder, kval: Kvalitet) {
   const l = a.l.mul(styrka).add(litet.zw.sub(0.5).mul(0.05)).add(T.vec2(0, spricka.mul(0.5).mul(T.smoothstep(0.02, 0.004, d))))
   const s = snolager(p, { V: T.mix(kant, -1, tvars), S: B.z.negate(), E: B.w.negate(), lage: G.x, spar: gata }, kval !== 'lag')
   laggSno(m, s, p, f, T.float(0.93).sub(strak.mul(0.06)).sub(fukt.mul(0.34)).add(jord.mul(0.05)), l, { vat: 0.36, glans: 0.62 })
+  m.polygonOffset = true; m.polygonOffsetFactor = 0.5; m.polygonOffsetUnits = 1 // där den möter den färdiga körbanan gäller den, och gräset ligger under båda
   return medLyktsken(utanLampskugga(m))
 }
 

@@ -145,7 +145,7 @@ const X: P3 = [1, 0, 0], Y: P3 = [0, 1, 0], Z: P3 = [0, 0, 1]
 const kryss = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 
 /** Smälter ihop röret med sina grannar: ytan knuffas utåt där de möts, så att axeln och grenen blir runda. */
-function smalt(r: Ror, grannar: readonly Ror[], k: number) {
+export function smalt(r: Ror, grannar: readonly Ror[], k: number) {
   return (a: number, v: number, ut: Vector3, extra = 0) => {
     r.yta(a, v, ut, extra)
     let e = 0

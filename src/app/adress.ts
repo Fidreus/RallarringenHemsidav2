@@ -12,7 +12,7 @@ export type Visning = Lage | 'nyar'
 export const visningen = (v: { lage: Lage; nyar: boolean }): Visning => (v.nyar ? 'nyar' : v.lage)
 export const urVisning = (v: Visning): { lage: Lage; nyar: boolean } => (v === 'nyar' ? { lage: 'jul', nyar: true } : { lage: v, nyar: false })
 const VISNINGAR: Visning[] = ['nyar', 'jul', 'dag']
-const FOLJ: FoljId[] = ['sigge', 'vegas', 'katt12', 'nisse', 'tomte', 'skottare', 'lastare', 'v70', 'ladcykel', 'firare', 'himlen']
+const FOLJ: FoljId[] = ['sigge', 'vegas', 'katt12', 'nisse', 'tomte', 'skottare', 'klippare', 'lastare', 'v70', 'ladcykel', 'firare', 'himlen']
 /** Hjullastaren var en traktor förut: gamla länkar leder rätt ändå. */
 const hittaFolj = (o: string | null) => FOLJ.find((f) => f === (o === 'traktor' ? 'lastare' : o)) ?? null
 const q = new URLSearchParams(location.search)

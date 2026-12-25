@@ -8,7 +8,7 @@ import type { Kvalitet } from '../typer'
 import { textur } from '../texturer'
 import { T, brus, brusCpu, lut, upp, type Nod } from './brus'
 import { BAK66, HUSKROPPAR, NARA, STEN68, klamp, mjuk, sdHus, sdMur, sdPoly, sdRekt, sdSten, sdVag, type Pt } from './former'
-import { markhojd } from './hojd'
+import { markhojd, niva as marknivan } from './hojd'
 import { plogfri } from './plogfri'
 
 // Kartan är tätare mitt på: styckvis linjär väg från meter till uv.
@@ -280,13 +280,15 @@ export function snotacke(k: Snokarta, kval: Kvalitet): Mesh[] {
   }
   // En granne får vara högst två steg grövre
   for (let varv = 0; varv < 3; varv++) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const n = j * nx + i; if (niva[n] >= 0) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (i + a >= 0 && i + a < nx && j + b >= 0 && j + b < nz) niva[n] = Math.max(niva[n], niva[(j + b) * nx + i + a] - 2) }
-  /** Höjden längs en rutkant följer den grövre av rutorna, så att det inte blir glipor. */
-  const kantad = (i: number, j: number, a: number, b: number, d: number): number => {
+  /** Marken under snön. Själva nivån läggs på av gata/lyft.ts, punkt för punkt. I branten mot 68 skiljer rutorna för mycket för att jämkas (g nedan). */
+  const grund = (x: number, z: number) => markhojd(x, z) + marknivan(x, z)
+  /** Snön (T0) och marken under den (grund) följer längs en rutkant den grövre av rutorna, så att det inte blir glipor. */
+  const kantad = (i: number, j: number, a: number, b: number, d: number, hojd: (x: number, z: number) => number): number => {
     const x = NARA.x0 + i, z = NARA.z0 + j, granne = (p: number, q: number) => (p < 0 || q < 0 || p >= nx || q >= nz || niva[q * nx + p] < 0 ? 99 : 2 ** niva[q * nx + p])
     const langs = (g: number, u: number, f: (v: number) => number) => { const v = u * g, n = Math.min(g - 1, Math.floor(v)); return f(n / g) * (1 - v + n) + f((n + 1) / g) * (v - n) }
-    if ((a === 0 || a === d) && b > 0 && b < d) { const g = granne(i + (a ? 1 : -1), j); if (g < d) return langs(g, b / d, (v) => T0(x + (a ? 1 : 0), z + v)) }
-    if ((b === 0 || b === d) && a > 0 && a < d) { const g = granne(i, j + (b ? 1 : -1)); if (g < d) return langs(g, a / d, (v) => T0(x + v, z + (b ? 1 : 0))) }
-    return T0(x + a / d, z + b / d)
+    if ((a === 0 || a === d) && b > 0 && b < d) { const g = granne(i + (a ? 1 : -1), j); if (g < d) return langs(g, b / d, (v) => hojd(x + (a ? 1 : 0), z + v)) }
+    if ((b === 0 || b === d) && a > 0 && a < d) { const g = granne(i, j + (b ? 1 : -1)); if (g < d) return langs(g, a / d, (v) => hojd(x + v, z + (b ? 1 : 0))) }
+    return hojd(x + a / d, z + b / d)
   }
   const mat = snomaterial(k), bitar: Mesh[] = []
   mat.positionNode = T.positionGeometry.add(T.vec3(0, T.attribute('tjocklek', 'float').mul(uSno).sub(0.003), 0))
@@ -296,7 +298,7 @@ export function snotacke(k: Snokarta, kval: Kvalitet): Mesh[] {
       const L = niva[j * nx + i], d = 2 ** L, bas = tj.length
       if (L < 0) continue
       const H: number[] = []
-      for (let b = 0; b <= d; b++) for (let a = 0; a <= d; a++) { const x = NARA.x0 + i + a / d, z = NARA.z0 + j + b / d, h = kantad(i, j, a, b, d); H.push(h); pos.push(x, markhojd(x, z), z); tj.push(h < 0.003 ? -0.03 : h) }
+      for (let b = 0; b <= d; b++) for (let a = 0; a <= d; a++) { const x = NARA.x0 + i + a / d, z = NARA.z0 + j + b / d, h = kantad(i, j, a, b, d, T0), g = kantad(i, j, a, b, d, grund) - grund(x, z); H.push(h); pos.push(x, markhojd(x, z) + (Math.abs(g) < 0.03 ? g : 0), z); tj.push(h < 0.003 ? -0.03 : h) }
       for (let b = 0; b < d; b++) for (let a = 0; a < d; a++) {
         const q = b * (d + 1) + a, r = q + d + 1
         if (Math.max(H[q], H[q + 1], H[r], H[r + 1]) < 0.004) continue

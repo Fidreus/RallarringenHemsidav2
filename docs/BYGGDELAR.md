@@ -61,6 +61,20 @@ Med snö skottar han på 7 allt på tomten. Utan snö blåser han löv, över he
 
 Prov utan webbläsare: `node verktyg/livprov.mjs dag` (vägen, taket, röret) och `node verktyg/lovprov.mjs` (löven).
 
+## Gräsklippningen på 12
+
+På sommaren går ett litet barn och klipper gräsmattan framför nr 12. Barnet är en påhittad figur och ska inte likna någon. I snön finns varken barnet, klipparen eller det långa gräset.
+
+- **Måtten** som delarna har gemensamt står i `varld/liv/klippning/matt.ts`: mattan, elskåpen, klipparen, hur högt styret sitter och hur långt bakom barnet går. Där räknas också var en punkt på klipparen hamnar i världen (`paKlipparen`, `greppet`).
+- **Banan** (`bana.ts`) räknas en gång ur måtten: runt kanten och elskåpen, sedan rader längs huset. Hjulen, uppsamlaren och barnets fötter håller sig på mattan. Bara styret, en meter upp, får luta lite över kanten.
+- **Regin** (`regi.ts`) skriver varje bild var klipparen är (`regi.klippning`) och vad barnet gör. Barnet stannar för katter, hittar på saker emellan och vilar när allt är klart, tills gräset har växt. `vagval.ts` är vägen när det har släppt styret, och `vy.ts` därifrån kameran ser det bäst.
+- **Barnet** (`barn*.ts`) lägger händerna på styret, **klipparen** (`klippare*.ts`) ställs efter samma tal, och **gräset** (`gras*.ts`) blir kort under kniven. De känner bara till måtten och `regi.klippning`, inte varandra.
+- **Gräset** har ett rutnät (`grasrutor.ts`) som minns när och åt vilket håll varje ruta klipptes. Det skickas som en liten textur. En slöja på marken och tuvorna, två ritanrop, läser den. Grannarnas strån (`vaxter/gras.ts`) lämnar mattan fri så länge det är sommar.
+- **Mitt i rundan**: öppnas sidan, byts årstiden eller tar ett lopp slut är raderna bakom klipparen redan klippta (`grasrunda.ts`).
+- **I jul** byggs ingenting vid start. `index.ts` lämnar tomma grupper som fylls när världen förbereder sommaren i bakgrunden (`Del.forbered`), en stund efter den första bilden och alltid innan årstiden byts. Då byggs också alla shaders. Nät som får en egen shader för skuggan ska ha `userData.egenSkugga`, annars byggs den först när solen lyser på dem.
+
+Prov utan webbläsare: `node verktyg/livprov.mjs dag` (mattans kant, katterna, händerna på styret) och `node verktyg/klippprov.mjs` (raderna, växten, stråna). I webbläsaren: `?lage=dag&folj=klippare`, och barnet för sig i `studio.html?modul=liv/klippning&lage=dag`.
+
 ## Studion
 
 `npm run dev`, sedan till exempel:

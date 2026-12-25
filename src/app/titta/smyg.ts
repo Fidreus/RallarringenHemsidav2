@@ -21,7 +21,7 @@ const VANTAR = 14, EFTER = 2.5
 /** Så långt ovanför den som visas hänger kameran, meter. */
 const OVAN = 2.7
 /** Och så långt bort, längs marken. */
-const BORT: Record<Foljbar['id'], number> = { sigge: 5, katt12: 5, vegas: 5.2, nisse: 5.6, skottare: 7.5, ladcykel: 7, v70: 9.5, lastare: 17, tomte: 17, firare: 7.8, himlen: 40 }
+const BORT: Record<Foljbar['id'], number> = { sigge: 5, katt12: 5, vegas: 5.2, nisse: 5.6, skottare: 7.5, klippare: 5.8, ladcykel: 7, v70: 9.5, lastare: 17, tomte: 17, firare: 7.8, himlen: 40 }
 /** När han som kör hjullastaren tar kaffe är det han som visas. */
 const bort = (f: Foljbar, nyar: boolean) => (f.id === 'lastare' && f.hojd < 2.5 ? (nyar ? 6.4 : 8) : BORT[f.id])
 const RIKTNINGAR = 20
@@ -288,6 +288,8 @@ export class Smyg {
           // Grannarna: hela sällskapet fritt från stammar, och himlen över avfyrningen bakom dem
           // Är kameran redan hos nissen byter den helst inte sida, då far den rakt över den som tänder
           + (b ? this.#buspoang(alla, f, b, c, k) - (igen ? 0.5 * Math.abs(varv(v - Math.atan2(k.position.x - p.x, k.position.z - p.z))) : 0) : 0)
+          // Barnet på 12: från gatan, snett framifrån
+          - (f.blickfang ? 1.4 * Math.abs(varv(v - f.blickfang.ut())) : 0)
           + (firar ? 3 * this.#sallskapet(alla, f, p, c) + 0.8 * Math.cos(v + Math.PI - Math.atan2(AVFYRNING.x - p.x, AVFYRNING.z - p.z)) : 0)
         if (s > bast) { bast = s; this.#v = v; this.#r = r; this.#h = hh }
       }
@@ -498,6 +500,8 @@ export class Smyg {
     if (this.#busar(alla, f)) this.#trangt = !dit(this.#v, this.#r * BUS.bak)
     const o = this.#oga(f)
     this.#skymd = this.#ser(alla, f, o.x, o.y, o.z, nu.x, nu.y, nu.z) ? 0 : this.#skymd + (!tomt && underTak(nu, 0.1) ? 0.7 : 0.25)
+    // Vänder barnet på 12 går kameran sakta över till andra sidan, så att ansiktet syns
+    if (f.blickfang) { const ut = f.blickfang.ut(); for (let i = 0; i < 9; i++) { const v = ut + ((i + 1) >> 1) * (i % 2 ? 1 : -1) * 0.15; if (dit(v)) { this.#v += MathUtils.clamp(varv(v - this.#v), -0.06, 0.06); break } } }
     // Han på 7 är snart bakom nästa hörn: helst en sida där han syns om en stund också
     for (const sedan of tomt ? [1.2, 0] : [0]) for (let i = 0; i <= 12; i++) {
       const v = this.#v + ((i + 1) >> 1) * (i % 2 ? 1 : -1) * 0.2, d = this.#far

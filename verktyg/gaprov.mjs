@@ -1,7 +1,7 @@
 // Provar gångläget utan webbläsare: går åt alla håll från hela gatan och kontrollerar att man varken hamnar i ett hus eller fastnar på gatan.
 // Kör sedan den riktiga styrningen (Titta) med låtsad skärm: klick, tangenter, hjul och åkningar vid varje hus.
 //   node verktyg/gaprov.mjs [dag|jul|nyar]
-// Med dag följs också han som blåser löv på 7 ett helt varv.
+// Med dag följs också han som blåser löv på 7 ett helt varv, och barnet på 12 som klipper gräset en runda. Sist mäts en timme av "Livet på gatan": hur länge var och en visas.
 // Med nyar provas också blicken mot himlen, tolvslaget, grannarna på gräset, katterna i fönstren och nissarnas bus, med låtsade figurer och den riktiga tablån.
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -44,10 +44,11 @@ class Mal {
   removeEventListener(n, f) { this.l = this.l.filter((q) => q.n !== n || q.f !== f) }
   dispatchEvent(e) { for (const p of this.l.filter((q) => q.n === e.type).sort((a, b) => b.c - a.c)) p.f(e); this.upp?.dispatchEvent(e); return true }
 }
-const win = new Mal(), doc = Object.assign(new Mal(), { documentElement: { style: { removeProperty() {} } }, querySelector: () => null, upp: win }), ingen = { matches: false, addEventListener() {} }
+const win = new Mal(), doc = Object.assign(new Mal(), { documentElement: { style: { removeProperty() {} } }, querySelector: () => null, upp: win, // Bilder hämtas inte här, och det som ritas på en duk blir ingenting
+  createElementNS: () => new Mal(), createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => new Proxy({}, { get: (o, n) => o[n] ?? (() => ({ addColorStop() {}, data: new Uint8ClampedArray(4), width: 0 })), set: (o, n, v) => { o[n] = v; return true } }) }) }), ingen = { matches: false, addEventListener() {} }
 Object.assign(globalThis, { window: win, document: doc, matchMedia: () => ingen })
 const { Titta } = await server.ssrLoadModule('/src/app/titta/titta.ts'), { Scene } = await server.ssrLoadModule('three/webgpu'), { hojd } = await server.ssrLoadModule('/src/varld/gata/hojd.ts')
-const B = 1600, H = 900
+let B = 1600, H = 900
 async function ny(vy = 'hela', hus = null, vanta = true) {
   const duk = Object.assign(new Mal(), { style: {}, ownerDocument: doc, clientWidth: B, clientHeight: H, upp: doc, setPointerCapture() {}, releasePointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: B, height: H }) })
   const kam = new PerspectiveCamera(45, B / H, 0.1, 600), lag = [], t = new Titta({ vy, hus, andrat: (l) => lag.push(l) })
@@ -239,6 +240,99 @@ if (lage === 'dag') {
     if (satt === 'folj') { const l = () => q.kam.position.distanceTo(mal.set(han.plats.x, han.plats.y, han.plats.z)), l0 = l(); for (let i = 0; i < 12; i++) { q.hjul(120); q.t.uppdatera(1 / 60) } q.kor(3); ok(l() > l0 * 1.5 && q.lag.at(-1) === 'folj', `zoomar från han som blåser löv: ${l0.toFixed(1)} till ${l().toFixed(1)} m, läget är ${q.lag.at(-1)}`) }
     q.t.stoppa()
   }
+}
+// --- Barnet på 12 som klipper gräset ------------------------------------------------------------------------------------
+// Drygt en runda med pauser och vila, med den som följer barnet och med "Livet på gatan". Huvudet och händerna ska synas från kameran, förbi husen, häckarna, planket och elskåpen med sina riktiga höjder
+if (lage === 'dag') {
+  const { Regi } = await server.ssrLoadModule('/src/varld/liv/regi.ts'), { klippvy } = await server.ssrLoadModule('/src/varld/liv/klippning/vy.ts'), { KLIPPARE, SKAP } = await server.ssrLoadModule('/src/varld/liv/klippning/matt.ts'), { tillMattan } = await server.ssrLoadModule('/src/varld/liv/klippning/grasrutor.ts'), dt = 1 / 30, slump = Math.random
+  const HOG = { hus: 3.4, hack: 1.8, mur: 1, staket: 1 }, TJOCK = { hus: 0.05, hack: 0.4, mur: 0.15, staket: 0.05 }, [hx, hz] = (await server.ssrLoadModule('/src/varld/liv/vagar.ts')).ur12(5, 3), nara = vaggar.filter((w) => !w.tjock || w.tjock > 0.17 || w.tjock < 0.15).filter((w) => Math.min(Math.hypot(w.a[0] - hx, w.a[1] - hz), Math.hypot(w.b[0] - hx, w.b[1] - hz)) < 40)
+  /** Vad står punkten i? */
+  const iNagot = (x, y, z) => {
+    const h = y - hojd(x, z), [X, Z] = tillMattan(x, z)
+    if (h < 3.4 && husytor.some((p) => inne(p, x, z))) return 'huset'
+    for (const [a, b, l, d] of SKAP) if (h < 1.12 && Math.abs(X - a) < l && Math.abs(Z - b) < d) return 'elskåpet'
+    for (const w of nara) { if (h > HOG[w.slag]) continue; const ex = w.b[0] - w.a[0], ez = w.b[1] - w.a[1], u = Math.min(1, Math.max(0, ((x - w.a[0]) * ex + (z - w.a[1]) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(x - w.a[0] - ex * u, z - w.a[1] - ez * u) < (w.tjock ?? TJOCK[w.slag])) return w.slag }
+    return null
+  }
+  const skymd = (a, b) => { const n = Math.ceil(a.distanceTo(b) / 0.08); for (let i = 3; i <= n; i++) { const u = i / n, s = iNagot(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u); if (s) return s } return null }
+  /** En bil som kör förbi emellan, med taket i vägen. */
+  const bakomBil = (bilar, a, c) => bilar.some((b) => { const S = Math.sin(b.yaw), C = Math.cos(b.yaw), g = hojd(b.x, b.z); if (!b.syns || Math.hypot(a.x - b.x, a.z - b.z) > 12) return false; for (let i = 0; i <= 60; i++) { const u = i / 60, x = a.x + (c.x - a.x) * u - b.x, z = a.z + (c.z - a.z) * u - b.z; if (a.y + (c.y - a.y) * u - g < b.matt.hojd - 0.03 && Math.abs(x * S + z * C) < b.matt.langd / 2 && Math.abs(x * C - z * S) < b.matt.bredd / 2) return true } return false })
+  // Två olika förlopp: i det andra springer barnet förbi elskåpen, och där hoppade kameran en gång en meter
+  for (const [satt, bredd, hojden, dra] of [['folj', 1600, 900, 0], ['folj', 412, 870, 0], ['folj', 1600, 900, 1], ['folj', 412, 870, 1], ['livet', 1600, 900, 0], ['livet', 412, 870, 1]]) {
+    ;[B, H] = [bredd, hojden]
+    let fro = 4243; Math.random = () => (fro = (fro * 48271) % 2147483647) / 2147483647
+    const regi = new Regi('dag', 'mellan', {}), v = regi.klippare, plats = { x: 0, y: 0, z: 0, yaw: 0 }, barnet = { id: 'klippare', namn: 'Gräsklipparen på 12', hojd: 1.1, plats, finns: () => v.syns, gor: () => v.gor, intresse: () => 0.6, blickfang: klippvy(plats, () => regi.bilar, () => regi.klippning.haller) }, q = await ny('hela'), mal = new Vector3(), fore = new Vector3(), rikt = new Vector3(), rikt0 = new Vector3(), steg0 = new Vector3(), steg1 = new Vector3()
+    const flytta = () => Object.assign(plats, { x: v.x, y: hojd(v.x, v.z) + 0.6, z: v.z, yaw: v.yaw })
+    for (const w of regi.alla) for (let i = 0; i < dra; i++) w.slump()
+    flytta(); q.t.prov.liv = { foljbara: [barnet], tomte: null }
+    if (satt === 'folj') q.t.folj('klippare'); else q.t.gaTill('livet')
+    let bilder = 0, dold = 0, nu = 0, langst = 0, var_ = '', inuti = 0, bort = 0, fort = 0, sving = 0, vrid0 = 0, ryck = 0, knyck = 0, hall = 0, nosen = 0, framifran = 0, klipper = 0, bil = 9
+    for (let i = 0; i < 30 * 560; i++) {
+      regi.stega(dt, q.kam.position); flytta(); fore.copy(q.kam.position); q.t.uppdatera(dt); q.kam.updateMatrixWorld(); q.kam.getWorldDirection(rikt)
+      const p = q.kam.position, fart = fore.distanceTo(p) / dt, vrid = (rikt.angleTo(rikt0) / dt) * 57.3; rikt0.copy(rikt)
+      steg0.copy(steg1); steg1.subVectors(p, fore)
+      // Skakar den? Så mycket ändras farten och vridningen från en bild till nästa
+      if (satt === 'folj' && i >= 240) { fort = Math.max(fort, fart); sving = Math.max(sving, vrid); ryck = Math.max(ryck, steg0.distanceTo(steg1) / dt); knyck = Math.max(knyck, Math.abs(vrid - vrid0)) }
+      vrid0 = vrid
+      if (i < 240) continue
+      if (i % 3) continue
+      bilder++
+      const s = skymd(mal.set(plats.x, plats.y + 0.3, plats.z), p) ?? skymd(mal.set(plats.x + Math.sin(plats.yaw) * 0.3, plats.y + 0.35, plats.z + Math.cos(plats.yaw) * 0.3), p) ?? (satt === 'folj' && bakomBil(regi.bilar, mal, p) ? 'en bil' : null), iBild = (y) => { const m = new Vector3(plats.x, plats.y + y, plats.z).project(q.kam); return Math.abs(m.x) < 0.97 && Math.abs(m.y) < 0.97 }
+      if (!iBild(-0.55) || !iBild(0.5)) bort++ // skorna och huvudet
+      if (regi.klippning.haller === 1) { hall++; const k = regi.klippning, n = new Vector3(k.x + Math.sin(k.yaw) * KLIPPARE.nos, k.y + 0.2, k.z + Math.cos(k.yaw) * KLIPPARE.nos).project(q.kam); if (Math.abs(n.x) > 1 || Math.abs(n.y) > 1) nosen++ }
+      if (iNagot(p.x, p.y, p.z)) { inuti++; var_ += `, kameran i ${iNagot(p.x, p.y, p.z)} vid ${tillMattan(p.x, p.z).map((c) => c.toFixed(1))}`.slice(0, var_.length > 200 ? 0 : 99) }
+      for (const b of regi.bilar) if (b.syns) { const a = p.x - b.x, c = p.z - b.z, S = Math.sin(b.yaw), C = Math.cos(b.yaw), l = Math.abs(a * S + c * C) - b.matt.langd / 2, t = Math.abs(a * C - c * S) - b.matt.bredd / 2; if (q.over() < b.matt.hojd + 0.1) bil = Math.min(bil, Math.max(l, t)) }
+      if (v.gor === 'klipper' && regi.klippning.fart > 0.3) { klipper++; if (Math.cos(Math.atan2(p.x - plats.x, p.z - plats.z) - plats.yaw) > 0) framifran++ }
+      if (s) { dold++; nu += 0.1; if (nu > langst) { langst = nu; var_ = `bakom ${s} vid ${tillMattan(plats.x, plats.z).map((c) => c.toFixed(1))}` } } else nu = 0
+    }
+    Math.random = slump
+    const text = `${satt === 'folj' ? 'följer' : 'livet hos'} barnet på 12, ${B} x ${H}, förlopp ${dra + 1}: skymd ${((100 * dold) / bilder).toFixed(1)} % av tiden, längst ${langst.toFixed(1)} s ${var_}, ur bild ${((100 * bort) / bilder).toFixed(1)} %, klipparens nos ur bild ${((100 * nosen) / hall).toFixed(1)} %, kameran i något ${inuti} gånger av ${bilder}, framifrån ${((100 * framifran) / klipper).toFixed(0)} % när det klipps framåt, närmaste bil ${bil.toFixed(1)} m` + (satt === 'folj' ? `, ${fort.toFixed(1)} m/s, vrider ${sving.toFixed(0)}°/s, ändrar sig högst ${ryck.toFixed(2)} m/s och ${knyck.toFixed(1)}°/s på en bild` : '')
+    if (process.env.VISA) console.log(text)
+    ok(dold < bilder * (satt === 'folj' ? 0.03 : 0.06) && langst < 4 && bort < bilder * 0.03 && !inuti && framifran > klipper * 0.6 && (satt === 'livet' || (fort < 6 && sving < 60 && ryck < 0.8 && knyck < 12 && bil > 0.2)), text)
+    // Den som vrider själv får behålla sin sida
+    if (satt === 'folj') {
+      const rikt = () => Math.atan2(q.kam.position.x - plats.x, q.kam.position.z - plats.z), r0 = rikt()
+      q.pek('pointerdown', B / 2, H / 2); for (let i = 1; i < 12; i++) { q.pek('pointermove', B / 2 + (i * H) / 36, H / 2, i * 16); q.t.uppdatera(1 / 60) } q.pek('pointerup', B / 2 + H / 3, H / 2, 200)
+      q.kor(0.5); const r1 = rikt(); q.kor(12); const vred = Math.abs(Math.atan2(Math.sin(r1 - r0), Math.cos(r1 - r0))), kvar = Math.abs(Math.atan2(Math.sin(rikt() - r1), Math.cos(rikt() - r1)))
+      ok(vred > 0.3 && kvar < 0.5, `den som vrider kameran hos barnet på 12 får inte ha den i fred: vred ${vred.toFixed(2)} och sedan ${kvar.toFixed(2)} rad av sig själv`)
+    }
+    q.t.stoppa()
+  }
+}
+// --- Vem visar "Livet på gatan"? ----------------------------------------------------------------------------------------
+// En timme på sommaren med det riktiga livet: alla som är ute ska få sin del, ingen ska ta över, och kameran ska stanna så länge att man hinner se vad som händer
+if (lage === 'dag') {
+  ;[B, H] = [1600, 900]
+  const { skapaLiv } = await server.ssrLoadModule('/src/varld/liv/index.ts'), { Regi } = await server.ssrLoadModule('/src/varld/liv/regi.ts'), { uSno } = await server.ssrLoadModule('/src/varld/miljo.ts'), slump = Math.random, DT = 0.1, TIMME = 3600, FRON = [1, 2, 3], tid = {}, scener = [], vantat = {}
+  // Så stor del av tiden ska var och en synas, minst och högst
+  const DEL = { sigge: [0.1, 0.36], vegas: [0.08, 0.32], katt12: [0.03, 0.2], skottare: [0.08, 0.3], klippare: [0.12, 0.32], lastare: [0.02, 0.2], v70: [0.005, 0.12], ladcykel: [0.005, 0.12] }
+  let borta = 0, bada = 0
+  uSno.value = 0
+  // Regin har egna fasta frön, så Math.random ändrar bara kameran. Dra fram var och ens slump olika långt (som i livprov), annars är det samma tjugo minuter varje gång
+  const { stega } = Regi.prototype, borjat = new WeakSet()
+  for (const nr of FRON) {
+    Regi.prototype.stega = function (...a) { if (!borjat.has(this)) { borjat.add(this); for (const v of this.alla) for (let i = 0; i < nr; i++) v.slump() } return stega.apply(this, a) }
+    let fro = 4243 + nr * 977; Math.random = () => (fro = (fro * 48271) % 2147483647) / 2147483647
+    const liv = await skapaLiv({ lage, kvalitet: 'lag' }), q = await ny('hela'), den = (id) => liv.foljbara.find((f) => f.id === id), sett = {}
+    let vem = null, nar = 0
+    q.t.prov.scen.add(liv.grupp)
+    q.t.prov.liv = { get foljbara() { return liv.foljbara }, tomte: null, foljer: (id) => { vem = id } }
+    q.t.gaTill('livet')
+    for (let i = 0, nu = null; i < TIMME / FRON.length / DT; i++) {
+      q.kam.updateMatrixWorld(); liv.uppdatera(DT, i * DT, q.kam); q.t.uppdatera(DT)
+      const t = i * DT
+      if (vem !== nu) { if (nu) scener.push(t - nar); nu = vem; nar = t; if (vem) { vantat[vem] = Math.max(vantat[vem] ?? 0, t - (sett[vem] ?? 0)) } }
+      if (vem) { tid[vem] = (tid[vem] ?? 0) + DT; sett[vem] = t }
+      if (!den('klippare')?.finns() || !den('skottare')?.finns()) borta++
+      else if (/klippt|vänder/.test(den('klippare').gor()) && /blåser/.test(den('skottare').gor())) bada++
+    }
+    q.t.stoppa(); liv.kasta()
+  }
+  Math.random = slump; Regi.prototype.stega = stega
+  const antal = scener.length, korta = scener.filter((s) => s < 7).length, mitt = scener.sort((a, b) => a - b)[antal >> 1]
+  const text = `livet på gatan en timme (${FRON.length} olika förlopp på 20 minuter): ${Object.entries(tid).sort((a, b) => b[1] - a[1]).map(([id, s]) => `${id} ${((100 * s) / TIMME).toFixed(0)} % (längst borta ${vantat[id].toFixed(0)} s)`).join(', ')}. ${antal} scener, hälften över ${mitt.toFixed(0)} s, ${korta} under 7 s. Klipparen och lövblåsaren i gång samtidigt ${((100 * bada * DT) / TIMME).toFixed(0)} % av tiden`
+  if (process.env.VISA) console.log(text)
+  ok(Object.entries(DEL).every(([id, [min, max]]) => (tid[id] ?? 0) >= min * TIMME && (tid[id] ?? 0) <= max * TIMME) && mitt >= 11 && korta < antal * 0.12 && !borta && bada * DT > TIMME * 0.3 && Math.max(vantat.klippare ?? 999, vantat.skottare ?? 999) < 420, text)
 }
 if (nyar) await (await import('./gaprov_nyar.mjs')).default({ server, ny, ok, g, husytor, inne, karta, Vector3, hojd, ingen, B, H })
 console.log(`${visning}: ${vaggar.length} väggar, ${stolpar.length} stolpar och ${husytor.length} slutna rum räknades på ${rakna.toFixed(0)} ms (allt ${laddtid.toFixed(0)} ms). ${start} promenader, ${steg} steg, ${tidSteg.toFixed(3)} ms per steg, i snitt ${(sum / start).toFixed(0)} m, kortast ${minst.toFixed(1)} m.`)
