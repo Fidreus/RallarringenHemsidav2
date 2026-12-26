@@ -94,20 +94,22 @@ const MARKEN: [r: number, g: number, b: number, rahet: number, ar: (x: number, y
   [20, 20, 21, 15, (x, _, z) => Math.abs(x) < 0.2 && z < -2.2], [216, 216, 219, 36, (x, _, z) => Math.abs(x) < 0.03 && z > 2.1], // bokstäver och märke
   [32, 32, 33, 51, (_, y, z) => y > 0.95 && z < -2.1] // kolfibervingen på 66:ans Performance
 ]
+/** Det verktyg/bilar_fin.mjs har gett 66:ans Model 3: [så här ser det ut där, så här på en vanlig bil]. null = finns inte på en vanlig. */
+const FINT: [string, number[] | null][] = [['36,36,38,96', [67, 67, 69, 92]], ['122,122,125,74', [67, 67, 69, 92]], ['104,104,107,70', [62, 62, 65, 61]], ['35,35,34,150', null]]
 /**
- * 66:ans Teslor är beställda med egna skyltar, och Model 3:an är en Performance. Grannarnas är vanliga: samma hörn på grafikkortet, men utan vinge, skyltext och
- * märken, och med grå bromsok. Bilar byggda utan sådant kommer tillbaka som de är, utom att hjulmasken tas bort om hjulen ändå står stilla.
+ * 66:ans Teslor är beställda med egna skyltar, och Model 3:an är en Performance. Grannarnas är vanliga: samma hörn på grafikkortet, men utan vinge, skyltext, märken
+ * och stänkskydd, och med enfärgade fälgar och grå bromsok. Bilar byggda utan sådant kommer tillbaka som de är, utom att hjulmasken tas bort om hjulen ändå står stilla.
  */
 export function vanligDetalj(o: Mesh, modell: BilModell, rullar = false): BufferGeometry {
   const g = o.geometry, ut = new BufferGeometry(), S = o.scale.x, c = g.attributes.color, p = g.attributes.position, ix = g.index!, tesla = modell === 'model3' || modell === 'modelY'
   for (const [k, a] of Object.entries(g.attributes)) if (k !== 'uv1' || rullar) ut.setAttribute(k, a)
   ut.boundingSphere = g.boundingSphere; ut.boundingBox = g.boundingBox
   if (!tesla) return ut.setIndex(ix)
-  const n = p.count, farg = new Uint8Array(n * 4), bort = new Uint8Array(n), b = (v: number) => Math.round(v * 255)
+  const n = p.count, fint = new Map(FINT), farg = new Uint8Array(n * 4), bort = new Uint8Array(n), b = (v: number) => Math.round(v * 255)
   for (let i = 0; i < n; i++) {
-    const [r, gr, bl, ra] = [b(c.getX(i)), b(c.getY(i)), b(c.getZ(i)), b(c.getW(i))], x = p.getX(i) * S, y = p.getY(i) * S, z = p.getZ(i) * S
-    farg.set(r > 150 && gr < 40 && y < 0.55 && Math.abs(z) < 1.75 ? [72, 72, 74, 120] : [r, gr, bl, ra], i * 4)
-    bort[i] = +MARKEN.some(([R, G, B, A, ar]) => r === R && gr === G && bl === B && ra === A && ar(x, y, z))
+    const [r, gr, bl, ra] = [b(c.getX(i)), b(c.getY(i)), b(c.getZ(i)), b(c.getW(i))], x = p.getX(i) * S, y = p.getY(i) * S, z = p.getZ(i) * S, bytt = fint.get(`${r},${gr},${bl},${ra}`)
+    farg.set(bytt ? bytt : r > 150 && gr < 40 && y < 0.55 && Math.abs(z) < 1.75 ? [72, 72, 74, 120] : [r, gr, bl, ra], i * 4)
+    bort[i] = +(bytt === null || MARKEN.some(([R, G, B, A, ar]) => r === R && gr === G && bl === B && ra === A && ar(x, y, z)))
   }
   const kvar: number[] = []
   for (let t = 0; t < ix.count; t += 3) if (!bort[ix.getX(t)]) kvar.push(ix.getX(t), ix.getX(t + 1), ix.getX(t + 2))

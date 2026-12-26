@@ -1,8 +1,8 @@
 import { Color, CustomBlending, DoubleSide, FrontSide, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, Vector4, type Node, type Object3D } from 'three/webgpu'
 import {
-  atan, attribute, cameraPosition, color, cos, float, floor, Fn, fract, frontFacing, fwidth, If, max, min, mix, modelScale, modelWorldMatrix, mx_noise_float, normalGeometry, normalize, normalLocal, normalView, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, reflect, select, sign, smoothstep, sin, step, uniform, vec2, vec3, vec4
+  atan, attribute, cameraPosition, color, cos, float, floor, Fn, fract, frontFacing, fwidth, If, max, min, mix, modelScale, modelWorldMatrixInverse, mx_noise_float, normalGeometry, normalize, normalLocal, normalView, normalWorldGeometry, positionGeometry, positionLocal, positionViewDirection, positionWorld, reflect, select, sign, smoothstep, sin, step, uniform, vec2, vec3, vec4
 } from 'three/tsl'
-import { SNOFARG, uSno } from '../miljo'
+import { SNOFARG, uMidnatt, uNatt, uSno } from '../miljo'
 import type { Lack } from './matt'
 
 type Tal = Node<'float'>
@@ -29,11 +29,54 @@ export const LACKER: Record<Exclude<Lack, 'rod'>, { kant: Rgb; rakt: Rgb; metall
 }
 
 /**
+ * Vad den blanka röda lacken speglar på nära håll. Den används bara av 66:ans bil, som alltid står på samma plats, så allt runt den är inritat i bilens egen ram:
+ * stenläggningen, den vita bilen bredvid, garaget, buskarna och grannhuset. Omgivningsljuset är för suddigt för det, och utan skarpa speglingar ser lacken matt ut.
+ * p och r = läge i meter och reflexens riktning, i bilens ram. Svaret är ljuset (rgb) och hur mycket av himlen det skymmer (a).
+ */
+const narbild = Fn(([p, r]: [Vek, Vek]) => {
+  const L = vec3(0).toVar(), tackt = float(0).toVar()
+  // Hur ljust något i sol och skugga är: dag, skymning och natt
+  const skugga = mix(vec3(0.33, 0.36, 0.41), mix(vec3(0.16, 0.19, 0.29), vec3(0.040, 0.046, 0.066), uMidnatt), uNatt).toVar(), sol = vec3(0.98, 0.92, 0.82).mul(uNatt.oneMinus()).toVar()
+  const inom = (v: Tal, a0: Tal | number, b0: Tal | number, mjuk = 0.02) => { const a = float(a0 as number), b = float(b0 as number); return smoothstep(a.sub(mjuk), a.add(mjuk), v).mul(smoothstep(b.add(mjuk), b.sub(mjuk), v)) }
+  /** Lägger något framför det som redan finns. */
+  const lagg = (mask: Tal, ljus: Vek) => { L.assign(mix(L, ljus, mask)); tackt.assign(max(tackt, mask)) }
+  const dx = select(r.x.abs().lessThan(1e-4), float(1e-4), r.x), dz = select(r.z.abs().lessThan(1e-4), float(1e-4), r.z), dy = select(r.y.abs().lessThan(1e-4), float(1e-4), r.y)
+  // Grannhuset till höger: svart panel med vita vindskivor
+  const h = p.add(r.mul(float(-8).sub(p.x).div(dx))).toVar(), at = step(r.x, 0)
+  lagg(at.mul(inom(h.z, -12, 1.5)).mul(step(h.y, 2.85)), mix(vec3(0.028, 0.030, 0.034), vec3(0.72), inom(h.y, 2.55, 2.8)).mul(skugga.add(sol.mul(0.5))))
+  // Garaget bakom: vit port, beige panel, tegeltak
+  const g = p.add(r.mul(float(-2.95).sub(p.z).div(dz))).toVar(), bak = step(r.z, 0)
+  const tak = float(2.55).add(float(-2.95).sub(p.z).mul(0.4225)).sub(p.y).div(r.y.add(r.z.mul(0.4225))), q = p.add(r.mul(tak))
+  lagg(bak.mul(step(0, tak)).mul(inom(q.z, -7.75, -2.7)).mul(step(0.65, q.x)), vec3(0.30, 0.080, 0.050).mul(sin(q.x.mul(21)).mul(0.2).add(0.8)).mul(skugga.add(sol.mul(0.8))))
+  const port = inom(g.x, 1.3, 3.8, 0.01).mul(step(g.y, 2.07)), skarv = smoothstep(0.03, 0.012, fract(g.y.div(0.515)).sub(0.5).abs().sub(0.5).abs().mul(0.515))
+  lagg(bak.mul(step(0.93, g.x)).mul(step(g.y, mix(2.6, 4.6, step(4.75, g.x)))), mix(vec3(0.30, 0.25, 0.20), vec3(0.52).mul(skarv.mul(0.35).oneMinus()), port).mul(skugga.add(sol.mul(0.4))))
+  // Buskarna till höger, låga framåt och höga bakåt, med ojämn kant
+  const b = p.add(r.mul(float(-2.9).sub(p.x).div(dx))).toVar(), lov = mx_noise_float(vec3(b.z.mul(3.2), b.y.mul(3.2), 4)).toVar(), smatt = mx_noise_float(vec3(b.z.mul(11), b.y.mul(11), 9))
+  const topp = mix(0.95, 2.5, smoothstep(1.8, -0.8, b.z)).add(lov.mul(0.38)).add(smatt.mul(0.16))
+  lagg(at.mul(inom(b.z, -5, 4.2, 0.2)).mul(smoothstep(topp.add(0.03), topp.sub(0.03), b.y)), mix(vec3(0.05, 0.085, 0.022), vec3(0.30, 0.33, 0.37), uSno.mul(0.5)).mul(lov.mul(0.7).add(smatt.mul(0.8)).add(0.9).max(0.15)).mul(skugga.mul(0.7).add(sol.mul(0.6))))
+  // Den vita bilen bredvid: kaross, rutor, hjul och skuggan under den
+  const ty = float(2.24).sub(p.x).div(dx), y = p.add(r.mul(ty)).toVar(), z = y.z.sub(0.3955).toVar()
+  const linje = min(float(1.60).sub(max(z.negate().sub(0.4), 0).pow(1.7).mul(0.17)), max(float(1.60).sub(max(z.sub(0.2), 0).mul(0.52)), float(1.02).sub(max(z.sub(1.3), 0).mul(0.2)))).toVar()
+  const hjul = min(vec2(z.sub(1.445), y.y.sub(0.356)).length(), vec2(z.add(1.445), y.y.sub(0.356)).length()), ruta = inom(z, -1.95, 1.05, 0.03).mul(inom(y.y, float(0.99), linje.sub(0.09), 0.012))
+  const vit = mix(vec3(0.82).mul(smoothstep(0.2, 1.0, y.y).mul(0.35).add(0.75)), vec3(0.05), max(ruta, max(smoothstep(0.39, 0.37, hjul), smoothstep(0.24, 0.21, y.y))))
+  lagg(step(0, r.x).mul(inom(z, -2.395, 2.395, 0.03)).mul(smoothstep(linje.add(0.015), linje.sub(0.015), y.y)), vit.mul(skugga))
+  // Marken: stenar med fogar, gatan längst fram och bilens egen skugga
+  const tm = p.y.negate().div(dy).toVar(), m = p.add(r.mul(tm)).toVar(), fore = select(r.x.greaterThan(0), step(m.x, 2.3).max(step(2.8, m.z)), step(-2.35, m.x).max(step(4.2, m.z)))
+  const rad = m.z.div(0.145), sten = vec2(m.x.div(0.215).add(floor(rad).mul(0.5)), rad), kant = min(fract(sten.x).sub(0.5).abs().oneMinus().sub(0.5).mul(0.215), fract(sten.y).sub(0.5).abs().oneMinus().sub(0.5).mul(0.145))
+  const fog = smoothstep(0.011, 0.005, kant).mul(smoothstep(0.35, 0.08, fwidth(rad))), ton = slump3(vec3(floor(sten), 3)).x.mul(0.3).add(0.85)
+  const uppfart = mix(vec3(0.27, 0.265, 0.26).mul(mix(ton, 1, smoothstep(0.1, 0.7, fwidth(rad)))), vec3(0.15), fog), mark = mix(mix(uppfart, vec3(0.19), smoothstep(4.55, 4.65, m.z)), vec3(0.62, 0.64, 0.68), smoothstep(-0.15, 0.3, mx_noise_float(vec3(m.x.mul(1.7), m.z.mul(1.7), 2))).mul(uSno).mul(0.7)) // i snön är uppfarten fläckvis bar
+  const egen = inom(m.x, -0.93, 1.9, 0.04).mul(inom(m.z, -2.6, 2.3, 0.06)), under = inom(m.x, -0.9, 0.9, 0.12).mul(inom(m.z, -2.3, 2.2, 0.12))
+  const syns = step(r.y, 0).mul(step(tm, 60)).mul(fore).toVar()
+  lagg(syns, mark.mul(skugga.mul(mix(1, 0.6, egen)).add(sol.mul(egen.oneMinus()))).mul(under.mul(0.92).oneMinus()))
+  return vec4(L, tackt)
+})
+
+/**
  * Billack: grundfärg med metallflingor under klarlack. Flingorna ligger bara i grundskiktet, klarlacken är spegelblank.
  * Rött är en djup, genomskinlig kulör som mörknar mot kanterna. De andra delar ett material: nätets userData.lack säger vilken av LACKER det är.
  */
 export function lackMaterial(slag: 'rod' | 'ovriga') {
-  const rod = slag === 'rod', m = new MeshPhysicalNodeMaterial({ clearcoat: 1, clearcoatRoughness: 0.03, metalness: 0.24, roughness: 0.36 })
+  const rod = slag === 'rod', m = new MeshPhysicalNodeMaterial({ clearcoat: 1, clearcoatRoughness: 0.03, metalness: 0.72, roughness: 0.34 })
   const ur = (las: (l: (typeof LACKER)['vit']) => number) => eget<number, 'float'>(0, (d) => las(LACKER[d.lack ?? 'vit'])), kulor = (k: 'kant' | 'rakt') => { const f = new Color(); return eget<Color, 'vec3'>(f, (d) => f.setRGB(...LACKER[d.lack ?? 'vit'][k])) }
   const rakt = normalView.dot(vec3(0, 0, 1)).clamp(0, 1).pow(rod ? 1.3 : 1.6)
   const p = positionLocal, punkt = fwidth(positionWorld).length() // meter per bildpunkt
@@ -48,7 +91,7 @@ export function lackMaterial(slag: 'rod' | 'ovriga') {
   m.clearcoatNormalNode = normalView
   const glitter = a.h.x.pow(6).mul(a.syns).add(b.h.y.pow(9).mul(b.syns))
   const farg = rod
-    ? mix(vec3(0.26, 0.003, 0.009), vec3(0.50, 0.0055, 0.015), rakt).mul(glitter.mul(0.55).add(0.96))
+    ? mix(vec3(0.12, 0.0010, 0.009), vec3(0.47, 0.0045, 0.030), rakt).mul(glitter.mul(0.9).add(0.96))
     : mix(kulor('kant'), kulor('rakt'), rakt).add(glitter.mul(ur((l) => l.glitter)))
   if (!rod) { m.metalnessNode = ur((l) => l.metall); m.roughnessNode = ur((l) => l.rahet) }
   // vintersmuts och rimfrost: matt slöja nedtill och på ovansidorna
@@ -57,12 +100,16 @@ export function lackMaterial(slag: 'rod' | 'ovriga') {
   m.colorNode = mix(farg, vec3(0.42, 0.42, 0.41), salt)
   m.clearcoatNode = float(1).sub(salt.mul(0.9))
   m.clearcoatRoughnessNode = float(0.028).add(uSno.mul(0.10)).add(salt.mul(0.4))
+  let djup: Tal = float(1), blank: Vek | undefined
   if (rod) {
-    // Åt sidorna och bakåt står den andra bilen, häcken och garaget i skugga. Där skulle omgivningskartans soliga gata annars göra sidan grå i flack vinkel.
-    const r = reflect(positionWorld.sub(cameraPosition).normalize(), normalWorldGeometry), framat = r.dot(modelWorldMatrix.mul(vec4(0, 0, 1, 0)).xyz.normalize())
-    const skymd = smoothstep(0.55, 0.12, r.y).mul(smoothstep(0.55, -0.15, framat).mul(0.45).add(0.55))
-    m.clearcoatNode = float(1).sub(salt.mul(0.9)).mul(float(1).sub(skymd.mul(0.74)))
-    m.specularIntensityNode = float(1).sub(skymd.mul(0.7))
+    // Klarlacken speglar det som står intill, och himlen däremellan. Grundskiktet under är grovt och får bara veta ungefär hur skymt det är.
+    const hem = (v: Vek) => (modelWorldMatrixInverse.mul(vec4(v, 0)) as unknown as Node<'vec4'>).xyz.normalize()
+    const r = reflect(positionWorld.sub(cameraPosition).normalize(), normalWorldGeometry), rh = hem(r as Vek).toVar(), nara = narbild(positionLocal.mul(modelScale) as Vek, rh as Vek).toVar() as unknown as Node<'vec4'>
+    const f = float(1).sub(normalView.dot(positionViewDirection).clamp(0, 1)).pow(5).mul(0.96).add(0.04), slapp = float(1).sub(salt.mul(0.9)).mul(float(1).sub(uSno.mul(0.25)))
+    const ser = (attribute('color', 'vec4') as Node<'vec4'>).x // hur mycket av omgivningen punkten ser, se verktyg/bilar_fin.mjs
+    m.clearcoatNode = slapp.mul(nara.a.oneMinus())
+    blank = nara.rgb.mul(f).mul(slapp).mul(smoothstep(0.15, 0.85, ser)) as Vek
+    djup = mix(1, 0.68, smoothstep(0.45, 0.0, rh.y)).mul(float(1).sub(f.mul(nara.a))).mul(ser.mul(ser))
   }
   // Plåtens insida syns bara genom rutorna: den bortre vindrutestolpen, takkanten och dörrarna. Den är matt, mörk klädsel, utan den såg man rakt ut genom karossen.
   const ute = select(frontFacing, 1, 0) as Tal
@@ -70,7 +117,8 @@ export function lackMaterial(slag: 'rod' | 'ovriga') {
   m.colorNode = mix(vec3(0.03), m.colorNode as Vek, ute)
   m.clearcoatNode = (m.clearcoatNode as Tal).mul(ute)
   m.specularIntensityNode = ((m.specularIntensityNode ?? float(1)) as Tal).mul(ute)
-  m.aoNode = ute.mul(0.88).add(0.12)
+  m.aoNode = ute.mul(djup.mul(0.88)).add(0.12)
+  if (blank) m.emissiveNode = blank.mul(ute)
   return m
 }
 const SKALA = 2.36 // lägena är packade till -1..1 av en halv billängd
