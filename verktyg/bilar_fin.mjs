@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { boj, front } from './bilar_front.mjs'
-import { huv, matHuv, NYFOG } from './bilar_huv.mjs'
+import { huv, matHuv } from './bilar_huv.mjs'
 
 const mapp = fileURLToPath(new URL('../public/tillgangar/modeller/bilar/', import.meta.url)), AXEL = 1.4375, NAV = 0.3365, R = 0.254
 /** Färgerna (roten ur, 0..255, och råhet) som bygg.py ger fälgen och dess ring, och de nya. Samma tal står i bil.ts. */
@@ -92,19 +92,6 @@ function falgar(o) {
   }
 }
 
-// --- Huven ------------------------------------------------------------------------------------------------------------------------------
-/** Sänker en mjuk dal längs varje veck. Allt på huven (plåt, springor, snö) flyttas lika mycket, och normalerna följer med. */
-function veck(o) {
-  const mjuk = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
-  const dal = (x, z) => { const m = NYFOG(z) - 0.035, d = Math.abs(x) - m; return -0.0085 * mjuk(0.93, 1.2, z) * mjuk(2.2, 1.85, z) * (d < 0 ? mjuk(-0.2, 0, d) : mjuk(0.085, 0, d)) }
-  for (let i = 0; i < o.p.length; i += 3) {
-    const [x, y, z] = o.p.slice(i, i + 3); if (z < 0.9 || z > 2.25 || Math.abs(x) > 0.72) continue
-    const v = mjuk(0.60, 0.66, y); if (!v) continue
-    const e = 0.004, dx = ((dal(x + e, z) - dal(x - e, z)) / (2 * e)) * v, dz = ((dal(x, z + e) - dal(x, z - e)) / (2 * e)) * v, n = [o.n[i] - dx * o.n[i + 1], o.n[i + 1], o.n[i + 2] - dz * o.n[i + 1]], l = Math.hypot(...n)
-    o.p[i + 1] = y + dal(x, z) * v; for (let c = 0; c < 3; c++) o.n[i + c] = n[c] / l
-  }
-}
-
 // --- Stänkskydden -----------------------------------------------------------------------------------------------------------------------
 /** En tunn svart platta tvärs bakom framhjulet, rundad i nederkanten och lite bakåtlutad. */
 function skydd(o) {
@@ -161,8 +148,7 @@ if (klara.length) console.log('model3: redan klar')
 for (const { niva, fil, j, nat } of klara.length ? [] : filer) {
   console.log(`model3_${niva}`)
   falgar(nat.detalj); skydd(nat.detalj)
-  karta ??= matHuv(nat); huv(nat, karta)
-  for (const namn of ['lack', 'detalj', 'sno']) veck(nat[namn])
+  karta ??= matHuv(nat); huv(nat, karta, niva === 'hog')
   W ??= boj(nat, karta); front(nat, W, niva === 'hog')
   const ao = skymning(nat.lack, [nat.lack, nat.detalj])
   nat.lack.c = ao.flatMap((v) => [Math.round(v * 255), 255, 255, 255])

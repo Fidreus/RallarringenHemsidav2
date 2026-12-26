@@ -15,7 +15,7 @@ import { fjarrMaterial, LACKER, skuggMaterialMang } from './material'
 import { BILMATT, FINA, fordonsmatt, tillMitten, type Bilmatt, type BilModell, type Lack } from './matt'
 import { GRANNBILAR, tomma, type Grannbil } from './platser'
 
-/** Så nära (meter, se Bil.avstand) ritas den riktiga modellen. På längre håll skiljer de sig mindre än en bildpunkt eller två. */
+/** Så nära (meter, se Bil.avstand) ritas den riktiga modellen. På längre håll skiljer de sig mindre än en bildpunkt eller två, utom Model 3: där är fjärrmodellens skärmar några centimeter lägre. */
 const NARA: Record<Kvalitet, number> = { lag: 15, mellan: 24, hog: 38 }
 const NARA_FIN = 14 // meter: så nära byts den lätta modellen mot den högupplösta, för dem som har en
 const TROGHET = 2, FORSPRANG = 25 // meter: byter tillbaka senare än den byter in, och börjar hämta i god tid

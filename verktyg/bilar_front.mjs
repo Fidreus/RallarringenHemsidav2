@@ -1,16 +1,14 @@
 // Fronten på Model 3 Highland Performance, uppmätt i flera foton på samma bilmodell. Körs av bilar_fin.mjs.
 // Bilens egna mått: x i sidled, y uppåt, z framåt, i meter. Ena halvan beskrivs och speglas.
-//   boj(hog)    räknar ut hur huvens framkant, lyktorna och skärmarna flyttas till de uppmätta linjerna. Samma flytt används på alla delar, så springor och glas följer plåten.
+//   boj(hog, karta)  räknar ut hur huvens framkant, lyktorna och skärmarna flyttas till de uppmätta linjerna. Samma flytt används på alla delar, så springor och glas följer plåten.
 //   front(...)  tar bort den gamla stötfångaren under nosvecket och bygger en ny: skarpt veck, plan panel, hylla, fickor i hörnen, luftintag och läpp.
-import { HOJD, NYFOG } from './bilar_huv.mjs'
-import { kurva, mjuk } from './bilar_matt.mjs'
+import { HOJD, KRON, NYFOG } from './bilar_huv.mjs'
+import { bitar, finare, flytta, kryss, kurva, mjuk, norm, platar, utanVikta } from './bilar_matt.mjs'
 
 const AXEL = 1.4375, NAV = 0.3365
 const SVART = [16, 16, 16, 230], PLAST = [26, 26, 27, 120], RIBBA = [17, 17, 18, 235], HAL = [5, 5, 5, 245]
 
 const smin = (a, b, w) => { const h = Math.max(0, 1 - Math.abs(a - b) / w); return Math.min(a, b) - (h * h * w) / 4 }
-const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((q) => q / l) }
-const kryss = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 // --- Måtten ------------------------------------------------------------------------------------------------------------------------------
 /** Nosveckets linje uppifrån: nästan rak ut till lyktorna, sedan runt hörnet och bak till hjulhuset. */
 const PLAN = [[0, 2.303], [0.1, 2.302], [0.2, 2.298], [0.3, 2.288], [0.4, 2.266], [0.5, 2.224], [0.6, 2.156], [0.7, 2.067], [0.78, 1.978], [0.835, 1.902], [0.868, 1.843], [0.888, 1.785], [0.898, 1.73], [0.903, 1.67], [0.905, 1.6], [0.905, 1.5]]
@@ -38,7 +36,12 @@ const GROP = tab([0, 0.018], [0.45, 0.017], [0.6, 0.013], [0.7, 0.008], [0.8, 0.
 const UNDER = tab([0, 0.9], [0.4, 0.8], [0.48, 0.5], [0.55, 0.36], [0.62, 0.25], [0.9, 0.25])
 const LUT = tab([0, 1.24], [0.4, 1.2], [0.5, 1.05], [0.6, 0.78], [0.7, 0.55], [0.78, 0.5], [0.84, 0.56], [0.88, 0.6], [0.905, 0.5]) // hur ytan ovanför vecket lutar
 const RUND = tab([0, 0.01], [0.7, 0.01], [0.78, 0.013], [0.82, 0.022], [0.86, 0.05], [0.89, 0.08], [0.905, 0.1]) // vecket är skarpt fram och mjuknar först intill hjulhuset
-const HJUL = kurva([[-60, 0.404], [0, 0.404], [24, 0.415], [40, 0.43], [50, 0.429], [60, 0.42], [75, 0.402], [90, 0.388], [105, 0.379]]) // hjulhusets kant från navet, i grader
+/** Hjulhuset, i grader runt navet: 0 rakt fram, 90 rakt upp. Kantens avstånd från navet, och bredden på den plana läppen utanför den. Uppmätt i fem foton. */
+const HJUL = kurva([[-60, 0.404], [0, 0.404], [20, 0.403], [30, 0.4], [40, 0.3975], [50, 0.395], [60, 0.391], [75, 0.389], [90, 0.388], [105, 0.385], [120, 0.386], [135, 0.391], [150, 0.398]])
+const LAPP = kurva([[-60, 0.036], [15, 0.036], [30, 0.038], [40, 0.041], [50, 0.042], [62, 0.046], [75, 0.046], [90, 0.043], [110, 0.04], [130, 0.032], [150, 0.026]])
+const vinkel = (y, z) => { const v = (Math.atan2(y - NAV, z - AXEL) * 180) / Math.PI; return v < -90 ? v + 360 : v }
+/** Avståndet från hjulhusets kant utåt på plåten. Framför hjulet, under navets höjd, går kanten rakt ner. */
+const franHjul = (y, z) => (y < NAV && z > AXEL ? z - AXEL - HJUL(0) : Math.hypot(y - NAV, z - AXEL) - HJUL(vinkel(y, z)))
 
 /** Ytan ovanför vecket, som avstånd från noslinjen. */
 const ovan = (s, y) => -LUT(s) * (y - YVECK(s))
@@ -55,7 +58,9 @@ function horn(s, y) {
   const yv = YVECK(s), w = RUND(s), f = FENA(Math.min(y, yv)) * (1 - 0.35 * mjuk(vid(0.835), vid(0.88), s))
   return smin(ovan(s, y) + UTAT(s), y < yv ? f : f + 0.15 * (y - yv), w) + topp0(w, y - yv)
 }
-const X0 = 0.585, ytter = (s, y) => { const t = Math.max(0, Math.min(1, (bas(s)[0] - X0) / 0.2)), g = t * t * t * (t * (6 * t - 15) + 10); return g <= 0 ? mitt(s, y) : g >= 1 ? horn(s, y) : mitt(s, y) * (1 - g) + horn(s, y) * g }
+const X0 = 0.585, kropp = (s, y) => { const t = Math.max(0, Math.min(1, (bas(s)[0] - X0) / 0.2)), g = t * t * t * (t * (6 * t - 15) + 10); return g <= 0 ? mitt(s, y) : g >= 1 ? horn(s, y) : mitt(s, y) * (1 - g) + horn(s, y) * g }
+/** Hela utsidan. Läppen runt hjulhuset är planare än kroppen, så att det blir ett veck där den börjar. */
+const ytter = (s, y) => { const o = kropp(s, y); if (bas(s)[0] < 0.82) return o; const q = lage(s, y, o), d = franHjul(y, q[2]) - LAPP(vinkel(y, q[2])); return d < 0 ? o + 0.2 * Math.max(d, -0.06) : o }
 
 // Fickan i (s, y): överkanten och ytterkanten, som går från hyllans spets runt hörnet nertill och upp till den skarpa spetsen
 const linje = (P, n) => { const K = P.map(([x, y]) => [vid(x), y]), L = [0]; for (let i = 1; i < K.length; i++) L.push(L[i - 1] + Math.hypot(K[i][0] - K[i - 1][0], K[i][1] - K[i - 1][1])); const a = kurva(K.map((k, i) => [L[i] + 1, k[0]])), b = kurva(K.map((k, i) => [L[i] + 1, k[1]])); return Array.from({ length: n + 1 }, (_, i) => { const l = (L.at(-1) * i) / n + 1; return [a(l), b(l)] }) }
@@ -88,6 +93,14 @@ function traff(delar, a, b, fram) {
 /** Punkten på den nya ytan vid givet x eller z och höjd. */
 const nyFram = (x, y) => { let a = 0, b = vid(0.905); for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (lage(m, y, ytter(m, y))[0] < x) a = m; else b = m } return lage(a, y, ytter(a, y)) }
 const nySida = (z, y) => { let a = 0, b = BAS.L; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (lage(m, y, ytter(m, y))[2] > z) a = m; else b = m } return lage(a, y, ytter(a, y)) }
+/** Huvens kant runt främre hörnet, uppmätt rakt framifrån: var den ligger efter att plåten glidit [x, y, z], och bågen den ska följa. Raderna hör ihop två och två. */
+const HUVKANT = [[0.5159, 0.7414, 1.9013], [0.4943, 0.728, 1.9606], [0.4626, 0.7012, 2.0432], [0.4494, 0.6875, 2.0767], [0.4401, 0.6733, 2.1055], [0.431, 0.6588, 2.1343], [0.409, 0.6501, 2.155], [0.3935, 0.6424, 2.1713], [0.3816, 0.6385, 2.1806], [0.3679, 0.6362, 2.1879], [0.3461, 0.6341, 2.1972], [0.3237, 0.6326, 2.2052], [0.3008, 0.6317, 2.2118]]
+const BAGE = [[0.5165, 0.7556, 1.905], [0.4915, 0.7335, 1.972], [0.458, 0.702, 2.06], [0.4445, 0.6895, 2.092], [0.4315, 0.6778, 2.12], [0.4165, 0.6666, 2.1465], [0.4027, 0.6592, 2.1655], [0.3905, 0.6543, 2.1787], [0.379, 0.6508, 2.187], [0.3655, 0.6482, 2.1937], [0.3455, 0.6457, 2.2003], [0.3237, 0.6438, 2.2058], [0.3008, 0.6424, 2.2115]]
+/** Likadant för stötfångarens kant mot lyktan, från huven ner till lyktans inre spets. */
+const LYKTKANT = [[0.4843, 0.6521, 2.1268], [0.4769, 0.6478, 2.1357], [0.4681, 0.6399, 2.1494], [0.456, 0.6247, 2.1719], [0.4426, 0.6059, 2.1958]], LYKTBAGE = [[0.4843, 0.6635, 2.1289], [0.4774, 0.6587, 2.1385], [0.4687, 0.6509, 2.1536], [0.4563, 0.6354, 2.1799], [0.445, 0.6163, 2.2105]]
+/** Fogen från lyktan bak mot hjulhuset: skärmens kant och stötfångarens. Kanterna är invikta, så springan man ser är ett par millimeter. Uppmätt i tre foton. */
+const SKARMKANT = [[0.8079, 0.7355, 1.7431], [0.818, 0.738, 1.7183], [0.8253, 0.7385, 1.6997], [0.8327, 0.7391, 1.6812], [0.8415, 0.7383, 1.6588], [0.8478, 0.7362, 1.6442]], SKARMBAGE = [[0.8209, 0.7482, 1.7484], [0.8317, 0.7484, 1.7253], [0.8388, 0.7485, 1.7067], [0.8466, 0.7485, 1.688], [0.8556, 0.748, 1.6664], [0.8631, 0.7469, 1.6529]]
+const FANGKANT = [[0.8205, 0.7349, 1.7188], [0.8318, 0.7362, 1.6894], [0.8404, 0.7358, 1.6672], [0.8486, 0.7336, 1.6471]], FANGBAGE = [[0.8345, 0.7472, 1.7245], [0.844, 0.748, 1.6955], [0.8526, 0.7477, 1.6735], [0.8622, 0.7464, 1.654]]
 const MJUKT = 0.05, STRAMT = 0.003 // hur mjukt flytten rundas av runt en mätpunkt och hur mycket den får missa den
 export function boj(nat, { Y }) {
   const skal = [nat.lack, nat.glas], F = [], T = [], M = [], C = [], par = (a, b, slapp = STRAMT, mjukt = MJUKT) => { if (!a.every((v) => Number.isFinite(v) && Math.abs(v) < 5)) throw new Error('ingen yta vid ' + a); F.push(a); M.push(slapp); C.push(mjukt); T.push(b.map((v, i) => v - a[i])); if (a[0] > 0.005) { M.push(slapp); C.push(mjukt); F.push([-a[0], a[1], a[2]]); T.push([-(b[0] - a[0]), b[1] - a[1], b[2] - a[2]]) } }
@@ -95,19 +108,22 @@ export function boj(nat, { Y }) {
   const zFram = (x, y) => { for (const d of [0, 0.004, 0.008, 0.012]) for (const [i, j] of d ? [[0, d], [0, -d], [d, 0], [-d, 0]] : [[0, 0]]) { const z = traff(skal, x + i, y + j, true); if (z > 1.3) return z } throw new Error(`ingen yta framifrån vid ${x} ${y}`) }
   const fram = (x, y) => [x, y, zFram(x, y)], sida = (z, y) => [traff(skal, z, y, false), y, z]
   // Överkanten: huvens framkant ut till hörnet, sedan lyktans underkant. Gammal höjd, ny höjd
-  const GK = kurva([[0, 0.632], [0.15, 0.632], [0.3, 0.631], [0.385, 0.639]]), NK = kurva([[0, 0.634], [0.16, 0.637], [0.28, 0.64], [0.385, 0.65]]), GL = kurva([[0.443, 0.606], [0.5, 0.609], [0.6, 0.618], [0.7, 0.63], [0.76, 0.64], [0.8, 0.655]]), NL = kurva([[0.443, 0.616], [0.5, 0.62], [0.6, 0.628], [0.7, 0.637], [0.763, 0.646], [0.805, 0.66]])
+  const GK = kurva([[0, 0.632], [0.15, 0.632], [0.3, 0.631], [0.385, 0.639]]), NK = kurva([[0, 0.634], [0.16, 0.637], [0.2426, 0.6396], [0.287, 0.6415], [0.385, 0.6503]]), GL = kurva([[0.443, 0.606], [0.5, 0.609], [0.6, 0.618], [0.7, 0.63], [0.76, 0.64], [0.8, 0.655]]), NL = kurva([[0.443, 0.616], [0.5, 0.62], [0.6, 0.628], [0.7, 0.637], [0.763, 0.646], [0.805, 0.66]])
   for (const x of [0, 0.08, 0.16, 0.24, 0.32, 0.385, 0.443, 0.5, 0.56, 0.62, 0.68, 0.74]) {
     const [g, n] = x < 0.42 ? [GK(x), NK(x)] : [GL(x), NL(x)], v = YVECK(vid(x)) + 0.004
     for (const t of [0, 0.5, 1]) { const yg = 0.583 + (g - 0.0015 - 0.583) * t, yn = v + (n - 0.0015 - v) * t; par(fram(x, yg), nyFram(x, yn)) }
   }
-  // Lyktans yttre och övre kant och huvens hörn och sida: gammal x, y och ny plats. Ett tal i stället för z är hur mycket längre fram än i dag
-  for (const [x, y, nx, ny, nz, d] of [[0.812, 0.69, 0.828, 0.7, 1.812], [0.819, 0.73, 0.834, 0.741, 1.735], [0.56, 0.673, 0.555, 0.692, 2.066], [0.64, 0.692, 0.64, 0.715, 1.992], [0.73, 0.715, 0.735, 0.735, 1.875], [0.485, 0.655, 0.484, 0.667, 2.126], [0.43, 0.664, 0.415, 0.666, 0, 0.016], [0.465, 0.695, 0.445, 0.694, 0, 0.012], [0.483, 0.725, 0.472, 0.724, 0, 0.01], [0, 0.69, 0, 0.69, 0, 0.004], [0.2, 0.69, 0.2, 0.69, 0, 0.006], [0.35, 0.695, 0.35, 0.697, 0, 0.01]]) par(fram(x, y), [nx, ny, nz || zFram(nx, ny) + d])
+  // Huvens kant och lyktans innerkant: punkter tätt längs den gamla linjen, var och en till samma andel av bågen
+  const langs = (A, B) => { for (let i = 0; i < A.length - 1; i++) { const [a, b, c, d] = [B[Math.max(0, i - 1)], B[i], B[i + 1], B[Math.min(B.length - 1, i + 2)]], m = (t) => b.map((v, k) => 0.5 * (2 * v + (c[k] - a[k]) * t + (2 * a[k] - 5 * v + 4 * c[k] - d[k]) * t * t + (3 * v - a[k] - 3 * c[k] + d[k]) * t ** 3)), n = Math.max(1, Math.round(Math.hypot(...b.map((v, k) => v - c[k])) / 0.014)); for (let q = i ? 1 : 0; q <= n; q++) { const t = q / n; par(A[i].map((v, k) => v + (A[i + 1][k] - v) * t), m(t), 0.001, 0.015) } } }
+  langs(HUVKANT, BAGE); langs(LYKTKANT, LYKTBAGE); langs(SKARMKANT, SKARMBAGE); langs(FANGKANT, FANGBAGE)
+  // Lyktans yttre och övre kant och huvens yta innanför: gammal x, y och ny plats. Ett tal i stället för z är hur mycket längre fram än i dag
+  for (const [x, y, nx, ny, nz, d] of [[0.812, 0.69, 0.828, 0.7, 1.812], [0.819, 0.73, 0.834, 0.741, 1.735], [0.56, 0.673, 0.555, 0.692, 2.066], [0.64, 0.692, 0.64, 0.715, 1.992], [0.73, 0.715, 0.735, 0.735, 1.875], [0.485, 0.655, 0.484, 0.667, 2.126], [0, 0.69, 0, 0.69, 0, 0.004], [0.2, 0.69, 0.2, 0.69, 0, 0.006], [0.35, 0.695, 0.35, 0.697, 0, 0.01]]) par(fram(x, y), [nx, ny, nz || zFram(nx, ny) + d])
   // Hörnet bakom lyktan och skärmen ner mot hjulhuset
   for (const [z, y, k] of [[1.93, 0.6, 1], [1.93, 0.63, 1], [1.87, 0.6, 1], [1.87, 0.63, 1], [1.81, 0.6, 1], [1.81, 0.64, 1], [1.75, 0.62, 1], [1.75, 0.66, 1], [1.71, 0.65, 1], [1.77, 0.7, 0.95], [1.69, 0.71, 0.8]]) { const a = sida(z, y), b = nySida(z, y); par(a, [a[0] + (b[0] - a[0]) * k, y, z], k < 1 ? 0.02 : STRAMT, k < 1 ? 0.12 : MJUKT) }
-  // Hjulhusets framkant: större öppning framåt uppåt, som på den riktiga
+  // Hjulhusets framkant
   for (const v of [48, 58, 68, 78, 88, 100, 112]) { const c = Math.cos((v * Math.PI) / 180), s = Math.sin((v * Math.PI) / 180), r0 = 1 / Math.hypot(c / 0.389, s / 0.377), a = sida(1.4145 + r0 * c, 0.336 + r0 * s + 0.004), k = mjuk(112, 60, v), r = r0 + (HJUL(v) - r0) * mjuk(112, 78, v); par(a, [a[0] + (Math.min(0.903, a[0] + 0.03) - a[0]) * k, NAV + r * s, AXEL + r * c]) }
   // Skärmarna höjs över hjulen, så att huven ligger i en dal mellan dem: still på huven, högst i krönet utanför fogen, nästan still ytterst
-  for (const z of [0.98, 1.1, 1.26, 1.42, 1.58, 1.7]) { const f = NYFOG(z); for (const [x, k] of [[f - 0.12, 0], [f + 0.045, 1], [Math.max(0.8, f + 0.16), 0.1]]) if (z < 1.6 || k !== 0.1) par([x, Y(x, z), z], [x, Y(x, z) + 1.15 * HOJD(z) * k, z], 0.02, 0.16) }
+  for (const z of [0.98, 1.1, 1.26, 1.42, 1.58, 1.7]) { const m = KRON(z); for (const [x, k] of [[m - 0.165, 0], [m, 1], [Math.max(0.8, m + 0.115), 0.1]]) if (z < 1.6 || k !== 0.1) par([x, Y(x, z), z], [x, Y(x, z) + HOJD(z) * k, z], 0.02, 0.16) }
   // Det som ska stå still
   for (const x of [0, 0.25, 0.5]) par([x, Y(x, 1.13), 1.13], [x, Y(x, 1.13), 1.13])
   for (const z of [1.98, 1.85, 1.65, 1.4]) for (const x of [0, 0.22, 0.42]) { const y = [0.735, 0.765, 0.805, 0.85][[1.98, 1.85, 1.65, 1.4].indexOf(z)]; par([x, y, z], [x, y, z]) }
@@ -123,16 +139,6 @@ export function boj(nat, { Y }) {
   const kvar = F.map((p, i) => { const q = W(...p); return Math.hypot(...q.map((v, c) => v - p[c] - T[i][c])) * 1000 }).sort((a, b) => a - b); console.log('  flytten:', n, 'mätpunkter, avvikelse i mitten', kvar[n >> 1].toFixed(1), 'mm, störst', kvar.at(-1).toFixed(1), 'mm')
   return W
 }
-/** Flyttar en del. Normalen vrids med ytan. */
-function flytta(o, W) {
-  const e = 0.002
-  for (let i = 0; i < o.p.length; i += 3) {
-    const p = o.p.slice(i, i + 3); if (p[2] < 0.86) continue
-    const n = o.n.slice(i, i + 3), h = Math.abs(n[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0], a = norm(kryss(n, h)), b = kryss(n, a), f = (d, k) => W(p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k), [a1, a0, b1, b0] = [f(a, e), f(a, -e), f(b, e), f(b, -e)], m = norm(kryss(a1.map((v, c) => v - a0[c]), b1.map((v, c) => v - b0[c])))
-    o.p.splice(i, 3, ...W(...p)); if (m[0] * n[0] + m[1] * n[1] + m[2] * n[2] > 0.2) o.n.splice(i, 3, ...m)
-  }
-}
-
 /** Lägger den gamla plåten närmast ovanför nosvecket exakt på den nya ytan, så att remsan mellan vecket och lyktorna blir slät. */
 function slipa(o) {
   const plats = (i) => o.p.slice(i, i + 3).map((v) => Math.round(v * 2e4)).join(), flytt = new Map(), fore = Array.from({ length: o.p.length / 3 }, (_, i) => plats(i * 3))
@@ -169,31 +175,59 @@ function stada(o) {
   o.ix = o.ix.map((i) => { if (!ny.has(i)) { ny.set(i, ny.size); q.p.push(...o.p.slice(i * 3, i * 3 + 3)); q.n.push(...o.n.slice(i * 3, i * 3 + 3)); if (o.c) q.c.push(...o.c.slice(i * 4, i * 4 + 4)); if (o.uv) q.uv.push(...o.uv.slice(i * 2, i * 2 + 2)) } return ny.get(i) })
   o.p = q.p; o.n = q.n; if (o.c) o.c = q.c; if (o.uv) o.uv = q.uv
 }
-/** Sammanhängande bitar i ett nät: listor med trianglar och bitens mått. */
-function bitar(o) {
-  const n = o.p.length / 3, far = Int32Array.from({ length: n }, (_, i) => i), rot = (i) => { while (far[i] !== i) i = far[i] = far[far[i]]; return i }, H = new Map(), G = new Map()
-  for (let i = 0; i < n; i++) { const k = [0, 1, 2].map((c) => Math.round(o.p[i * 3 + c] * 1e4)).join(); if (H.has(k)) far[rot(i)] = rot(H.get(k)); else H.set(k, i) }
-  for (let t = 0; t < o.ix.length; t += 3) { far[rot(o.ix[t])] = rot(o.ix[t + 1]); far[rot(o.ix[t + 2])] = rot(o.ix[t + 1]) }
-  for (let t = 0; t < o.ix.length; t += 3) { const r = rot(o.ix[t]); let g = G.get(r); if (!g) G.set(r, (g = { t: [], a: [9, 9, 9], b: [-9, -9, -9], c: o.c?.slice(o.ix[t] * 4, o.ix[t] * 4 + 4) })); g.t.push(t); for (let q = 0; q < 3; q++) for (let c = 0; c < 3; c++) { const v = o.p[o.ix[t + q] * 3 + c]; g.a[c] = Math.min(g.a[c], v); g.b[c] = Math.max(g.b[c], v) } }
-  return [...G.values()]
-}
 const lika = (a, b) => a && b.every((v, i) => a[i] === v)
 
-/** Stötfångarens kant mot hjulhuset, från nosvecket upp till fogen mot skärmen: den gamla remsan byts mot en slät yta med en invikt kant. */
-const vinkel = (y, z) => (Math.atan2(y - NAV, z - AXEL) * 180) / Math.PI, franHjul = (y, z) => Math.hypot(y - NAV, z - AXEL) - HJUL(vinkel(y, z)), REMSA = 0.042, FOGVINKEL = 68.8
-const KANTX = kurva([[30, 0.899], [46, 0.901], [58, 0.903], [FOGVINKEL, 0.904]])
-function kantremsa(o, hel, fin) {
-  const snitt = skar(o, (x, y, z) => (z < 1.55 ? 1 : franHjul(y, z) - REMSA), (P, T) => P.every((p) => p[2] > 1.55) && T.every((i) => hel.has(i)))
+/** Hjulhusets kant från nosvecket, över fogen mot skärmen och bak till SLUTV: den gamla plåten närmast hjulet byts mot en slät yta, ett veck och en plan läpp med invikt kant. */
+const REMSA = 0.095, SLUTV = 150
+/** Fogen mellan stötfångaren och skärmen: vinkeln vid varje avstånd från navet. Uppmätt i tre foton. */
+const FOGV = kurva([[0.3916, 70.1], [0.396, 69.7], [0.412, 68.4], [0.432, 66.9], [0.4425, 65.8], [0.4525, 64.5], [0.462, 62.8], [0.4704, 61.1], [0.487, 57.9], [0.4977, 55.9]])
+/** Kantens avstånd från bilens mitt, och hur mycket läppen lutar in till vecket. */
+const KANTX = kurva([[26, 0.8985], [40, 0.8985], [55, 0.8995], [70, 0.9], [90, 0.899], [110, 0.896], [120, 0.894], [135, 0.892], [150, 0.889]]), LUTAR = kurva([[26, 0.001], [40, 0.0025], [55, 0.004], [72, 0.007], [90, 0.01], [150, 0.01]])
+function kantremsa(lack, detalj, P, fin) {
+  // Plåtens gamla svarta kanter ligger där läppen ska vara
+  const svart = (i) => { const [x, y, z] = detalj.p.slice(i * 3, i * 3 + 3), d = franHjul(y, z), v = vinkel(y, z); return detalj.c[i * 4] === 16 && Math.abs(x) > 0.78 && z > 1.05 && v > 20 && v < SLUTV && d > -0.05 && d < REMSA - 0.003 }
+  detalj.ix = detalj.ix.filter((_, q, A) => { const t = q - (q % 3); return !(svart(A[t]) && svart(A[t + 1]) && svart(A[t + 2])) })
+  const punkt = (i) => lack.p.slice(i * 3, i * 3 + 3), granser = (y, z) => Math.max(franHjul(y, z) - REMSA, (vinkel(y, z) - SLUTV) * 0.0075), E = 0.001, F = fin ? [0.14, 0.28, 0.42, 0.56, 0.7, 0.84] : [0.45], TAT = fin ? 2 : 5
   for (const sg of [1, -1]) {
-    const K = [...new Set(snitt.flat())].map((i) => ({ i, p: o.p.slice(i * 3, i * 3 + 3), n: o.n.slice(i * 3, i * 3 + 3) })).filter((k) => k.p[0] * sg > 0.7 && k.n[0] * sg > 0.15).map((k) => ({ ...k, v: vinkel(k.p[1], k.p[2]) })).filter((k) => k.v > 34).sort((a, b) => a.v - b.v).filter((k, i, A) => !i || k.v - A[i - 1].v > 0.02), slut = K.at(-1).v, N = fin ? 8 : 3
-    // Raden från punkt k ut till kanten. Mot fogen viker riktningen av, och formen går över i skärmens uppvikta kant
-    const rad = (k) => { const ve = k.v + (FOGVINKEL - slut) * mjuk(46, slut, k.v), r1 = HJUL(ve), r0 = Math.hypot(k.p[1] - NAV, k.p[2] - AXEL), a = (k.v * Math.PI) / 180, lut = (k.n[1] * Math.sin(a) + k.n[2] * Math.cos(a)) / (Math.abs(k.n[0]) + 0.05), x0 = k.p[0] * sg, x1 = KANTX(ve), L = r0 - r1, m0 = Math.min(lut * L, 2.5 * (x1 - x0)), m1 = 0.9 * (x1 - x0)
-      return Array.from({ length: N + 1 }, (_, j) => { const t = j / N, q = ((k.v + (ve - k.v) * (t + 0.35 * t * t * (1 - t))) * Math.PI) / 180, r = r0 + (r1 - r0) * t, h = t * t * (3 - 2 * t), jamn = (x1 - x0) * h + m0 * t * (1 - t) ** 2 - m1 * t * t * (1 - t), f = mjuk(47, slut, k.v); return [(x0 + jamn * (1 - f) + (x1 - x0) * t * t * f) * sg, NAV + r * Math.sin(q), AXEL + r * Math.cos(q)] }) }
-    const G = K.map(rad), nor = (i, j) => { const u = G[Math.min(G.length - 1, i + 1)][j].map((v, c) => v - G[Math.max(0, i - 1)][j][c]), w = G[i][Math.min(N, j + 1)].map((v, c) => v - G[i][Math.max(0, j - 1)][c]), n = norm(kryss(u, w)); return n[0] * sg < 0 ? n.map((v) => -v) : n }
-    let f = null; K.forEach((k, i) => {
-      const r = G[i].map((p, j) => (j ? hornpunkt(o, p, norm(nor(i, j).map((v, c) => v + (k.n[c] - v) * (1 - j / N) ** 2))) : k.i)), e = G[i][N], a = Math.atan2(e[1] - NAV, e[2] - AXEL), n = [0, -Math.sin(a), -Math.cos(a)], l = [hornpunkt(o, e, n), hornpunkt(o, [e[0] - 0.035 * sg, e[1] + 0.003 * Math.sin(a), e[2] + 0.003 * Math.cos(a)], n)]
-      if (f) { for (let j = 0; j < N; j++) { triangel(o, f.r[j], f.r[j + 1], r[j]); triangel(o, r[j], f.r[j + 1], r[j + 1]) } triangel(o, f.l[0], f.l[1], l[0]); triangel(o, l[0], f.l[1], l[1]) } f = { r, l }
-    })
+    // Bakåt går läppen över i den gamla plåtens egen kant: var den ligger på en stråle från sidan, och var den börjar
+    const skarm = sg > 0 ? P.vanster : P.hoger, gamla = []; for (let t = 0; t < lack.ix.length; t += 3) if (skarm.has(lack.ix[t])) { const T = lack.ix.slice(t, t + 3).map((i) => ({ p: punkt(i), n: lack.n.slice(i * 3, i * 3 + 3) })); if (T.every(({ p: [x, y, z] }) => x * sg > 0.7 && franHjul(y, z) < 0.25 && vinkel(y, z) > 95 && vinkel(y, z) < 165)) gamla.push(T) }
+    const gammal = (r, v) => { const y = NAV + r * Math.sin((v * Math.PI) / 180), z = AXEL + r * Math.cos((v * Math.PI) / 180); let b = null; for (const [A, B, C] of gamla) { const ya = (B.p[2] - A.p[2]) * (C.p[1] - A.p[1]) - (C.p[2] - A.p[2]) * (B.p[1] - A.p[1]); if (Math.abs(ya) < 1e-10) continue; const e = ((z - A.p[2]) * (C.p[1] - A.p[1]) - (C.p[2] - A.p[2]) * (y - A.p[1])) / ya, f = ((B.p[2] - A.p[2]) * (y - A.p[1]) - (z - A.p[2]) * (B.p[1] - A.p[1])) / ya; if (e < -1e-3 || f < -1e-3 || e + f > 1.001) continue; const m = (q, c) => A[q][c] + e * (B[q][c] - A[q][c]) + f * (C[q][c] - A[q][c]); if (!b || m('p', 0) * sg > b.x) b = { x: m('p', 0) * sg, n: norm([m('n', 0), m('n', 1), m('n', 2)]) } } return b }
+    const borjan = new Map(), start = (v) => { const k = Math.round(v * 10); if (!borjan.has(k)) { let r = 0.36; while (r < 0.44 && !(gammal(r, v)?.n[0] * sg > 0.5)) r += 0.0005; borjan.set(k, r + 0.0003) } return borjan.get(k) }
+    const andel = (v) => mjuk(112, SLUTV, v), kant = (v) => { const w = andel(v); return w ? HJUL(v) + (start(v) - HJUL(v)) * w : HJUL(v) }
+    /** Hur långt ut plåten ligger på avståndet r från navet. k är punkten där den gamla plåten tar vid. */
+    const profil = (k, r, v) => {
+      const r0 = kant(v), rv = r0 + LAPP(v), x0 = KANTX(v), xv = x0 - LUTAR(v); let x
+      if (r <= rv) x = x0 - (LUTAR(v) * (r - r0)) / LAPP(v); else { const h = k.r - rv, t = (r - rv) / h, u = 1 - t, c = (k.x - xv) / h, m = Math.max(1.6 * c, Math.min(0.4 * c, 2 * c - k.m)); x = xv * (1 + 2 * t) * u * u + h * m * t * u * u + k.x * t * t * (3 - 2 * t) - h * k.m * t * t * u }
+      const w = andel(v), g = w ? gammal(Math.max(r, r0 + 0.0002), v) : null; return g ? x + (g.x - x) * w : x
+    }
+    const ror = {}
+    for (const del of ['stot', 'skarm']) {
+      const plat = del === 'stot' ? P.stot : skarm, snitt = skar(lack, (x, y, z) => (z < 0.9 || x * sg < 0 ? 1 : granser(y, z)), (Q, T) => Q.every((p) => p[0] * sg > 0.6) && T.every((i) => plat.has(i)))
+      let K = [...new Set(snitt.flat())].map((i) => ({ i, p: punkt(i), n: lack.n.slice(i * 3, i * 3 + 3) })).filter((k) => k.p[0] * sg > 0.7 && k.n[0] * sg > 0.15 && Math.abs(franHjul(k.p[1], k.p[2]) - REMSA) < 0.002).map((k) => ({ ...k, v: vinkel(k.p[1], k.p[2]) })).filter((k) => k.v > 26).sort((a, b) => a.v - b.v).filter((k, i, A) => !i || k.v - A[i - 1].v > 0.02)
+      // Läppen slutar längs en stråle: sista raden ligger på den gamla plåten
+      if (del === 'skarm') { const r = HJUL(SLUTV) + REMSA, a = (SLUTV * Math.PI) / 180, g = gammal(r, SLUTV), p = [g.x * sg, NAV + r * Math.sin(a), AXEL + r * Math.cos(a)]; K = [...K.filter((k) => k.v < SLUTV - 0.05), { i: hornpunkt(lack, p, g.n), p, n: g.n, v: SLUTV }] }
+      // Långa kanter får fler punkter, på samma räta linje
+      K = K.flatMap((k, i) => { const q = K[i + 1], n = q ? Math.max(1, Math.ceil((q.v - k.v) / TAT)) : 1; return [k, ...Array.from({ length: n - 1 }, (_, j) => { const t = (j + 1) / n, p = k.p.map((v, c) => v + (q.p[c] - v) * t), nn = norm(k.n.map((v, c) => v + (q.n[c] - v) * t)); return { i: hornpunkt(lack, p, nn), p, n: nn, v: vinkel(p[1], p[2]) } })] })
+      for (const k of K) { const a = (k.v * Math.PI) / 180; k.r = Math.hypot(k.p[1] - NAV, k.p[2] - AXEL); k.x = k.p[0] * sg; k.m = -(k.n[1] * Math.sin(a) + k.n[2] * Math.cos(a)) / Math.max(0.25, Math.abs(k.n[0])) }
+      // Vid fogen följer raderna fogens kurva ner till kanten
+      const kf = del === 'stot' ? K.at(-1) : K[0], sida = del === 'stot' ? -0.12 : 0.12, rader = K.map((k) => {
+        const andelF = del === 'stot' ? mjuk(40, kf.v, k.v) : mjuk(kf.v + 36, kf.v, k.v), vrid = (r) => { const t = Math.max(0, Math.min(1, (r - 0.391) / (kf.r - 0.391))); return andelF * (FOGV(r) + sida * (1 - t) - kf.v + (kf.v - FOGV(kf.r)) * t) }, v1 = k.v + vrid(HJUL(70)), r0 = kant(v1), rv = r0 + LAPP(v1), R = [k.r, ...F.map((f) => k.r + (rv + 0.0025 - k.r) * f), rv + 0.0025, ...(fin ? [rv] : []), rv - 0.0025, ...(fin ? [rv - 0.4 * LAPP(v1), rv - 0.75 * LAPP(v1)] : []), r0]
+        return R.map((r, j) => { const v = k.v + (j ? vrid(kf.r + ((r - k.r) * (kf.r - HJUL(70))) / (k.r - r0)) : 0), a = (v * Math.PI) / 180, x = j ? profil(k, r, v) : k.x, m = j ? (r === r0 ? (profil(k, r + 2 * E, v) - x) / (2 * E) : (profil(k, r + E, v) - profil(k, r - E, v)) / (2 * E)) : k.m; return { p: [x * sg, NAV + r * Math.sin(a), AXEL + r * Math.cos(a)], w: [m * sg, Math.sin(a), Math.cos(a)], v, r } })
+      })
+      const N = rader[0].length, hel = rader.map((R, i) => R.map((q, j) => {
+        if (!j) return K[i].i
+        const u = rader[Math.min(rader.length - 1, i + 1)][j].p.map((v, c) => v - rader[Math.max(0, i - 1)][j].p[c]); let n = norm(kryss(u, q.w)); if (n[0] * sg < 0) n = n.map((v) => -v)
+        const w = andel(q.v), g = w ? gammal(q.r, q.v) : null, b = Math.max(0, (q.r - kant(q.v) - LAPP(q.v)) / (K[i].r - kant(q.v) - LAPP(q.v))) ** 2; q.n = norm(n.map((v, c) => { const s = g ? v + (g.n[c] - v) * w : v; return s + (K[i].n[c] - s) * b })); return hornpunkt(lack, q.p, q.n)
+      }))
+      const inat = rader.map((R) => { const { p, w } = R[N - 1], n = [0, -w[1], -w[2]]; return [hornpunkt(lack, p, n), hornpunkt(lack, [p[0] - 0.035 * sg, p[1] + 0.003 * w[1], p[2] + 0.003 * w[2]], n)] })
+      // En smal remsa under skarven mot den gamla plåten, så att den är tät. Inte ända fram till fogen, där kanten är invikt
+      const skarv = K.map((k) => { const a = (k.v * Math.PI) / 180; return [0.004, -0.004].map((d) => hornpunkt(lack, [k.p[0] + (k.m * d) * sg - k.n[0] * 0.0012, k.p[1] + d * Math.sin(a) - k.n[1] * 0.0012, k.p[2] + d * Math.cos(a) - k.n[2] * 0.0012], k.n)) })
+      for (let i = 1; i < hel.length; i++) { if (Math.abs(K[i].v - kf.v) < 2.5 || Math.abs(K[i - 1].v - kf.v) < 2.5) continue; const f = skarv[i - 1], h = skarv[i]; triangel(lack, f[0], f[1], h[0]); triangel(lack, h[0], f[1], h[1]) }
+      for (let i = 1; i < hel.length; i++) { const f = hel[i - 1], h = hel[i]; for (let j = 0; j < N - 1; j++) { triangel(lack, f[j], f[j + 1], h[j]); triangel(lack, h[j], f[j + 1], h[j + 1]) } triangel(lack, inat[i - 1][0], inat[i - 1][1], inat[i][0]); triangel(lack, inat[i][0], inat[i - 1][1], inat[i][1]) }
+      ror[del] = del === 'stot' ? rader.at(-1) : rader[0]
+    }
+    // Svart under fogen mellan stötfångaren och skärmen
+    let f = null; ror.stot.forEach((a, j) => { const b = ror.skarm[j], v = (((a.v + b.v) / 2) * Math.PI) / 180, m = a.p.map((q, c) => (q + b.p[c]) / 2), n = b.n ?? a.n ?? [sg, 0, 0], r = [-0.006, 0.006].map((d) => hornpunkt(detalj, [m[0] - 0.0035 * sg, m[1] + d * Math.cos(v), m[2] - d * Math.sin(v)], n, SVART, 60)); if (f) { triangel(detalj, f[0], f[1], r[0]); triangel(detalj, r[0], f[1], r[1]) } f = r })
   }
 }
 
@@ -203,10 +237,11 @@ export function front(nat, W, fin) {
   const skylt = new Set()
   for (const b of bitar(detalj)) if (b.a[0] > -0.3 && b.b[0] < 0.3 && b.a[1] > 0.33 && b.b[1] < 0.52 && b.a[2] > 2.2) for (const t of b.t) for (const i of detalj.ix.slice(t, t + 3)) skylt.add(i)
   const fore = [...skylt].map((i) => [i, detalj.p.slice(i * 3, i * 3 + 3), detalj.n.slice(i * 3, i * 3 + 3)]), langst = Math.max(...fore.map((f) => f[1][2]))
+  // Runt huvens hörn är kanterna långa och raka: de delas, så att de kan följa bågen
+  for (const o of [lack, detalj]) finare(o, ([x, y, z], i) => ((o === lack || o.c[i * 4] === 16) && Math.abs(x) > 0.29 && Math.abs(x) < 0.53 && y > 0.61 && y < 0.77 && z > 1.88 && z < 2.23 ? (o === detalj ? 0.034 : fin ? 0.011 : 0.022) : 9))
   for (const o of Object.values(nat)) flytta(o, W)
   for (const [i, q, n] of fore) { detalj.p.splice(i * 3, 3, q[0], q[1], q[2] < langst - 0.012 ? 2.264 : q[2] + 2.324 - langst); detalj.n.splice(i * 3, 3, ...n) }
-  const hel = new Set(bitar(lack).filter((b) => b.b[2] > 2.1 && b.a[1] < 0.4 && b.b[0] - b.a[0] > 1).flatMap((b) => b.t.flatMap((t) => lack.ix.slice(t, t + 3))))
-  slipa(lack); kantremsa(lack, hel, fin)
+  const P = platar(lack), hel = P.stot; slipa(lack); kantremsa(lack, detalj, P, fin)
   // Mitt på bilen var stötfångarens överkant uppdragen över springan mot huven: de punkterna får samma läge som grannarna intill
   { const niva = (test) => { const H = new Map(); for (const i of hel) { const [x, y, z] = lack.p.slice(i * 3, i * 3 + 3); if (z > 2.2 && z < 2.26 && y > 0.6275 && y < 0.636 && test(Math.abs(x))) { const k = Math.round(z * 1e4); H.set(k, [...(H.get(k) ?? []), i]) } } return [...H].sort((a, b) => b[0] - a[0]).map((h) => h[1]) }
     const mitten = niva((x) => x < 0.001).filter((h) => lack.p[h[0] * 3 + 1] > 0.631), intill = niva((x) => x > 0.003 && x < 0.005); mitten.forEach((h, k) => { const g = intill[Math.min(k, intill.length - 1)][0]; for (const i of h) for (const c of [1, 2]) lack.p[i * 3 + c] = lack.p[g * 3 + c] }) }
@@ -231,15 +266,17 @@ export function front(nat, W, fin) {
     const normal = (F, s, y) => { const a = 0.002, b = 0.0006, s0 = Math.max(0, s - a), P = punkt(F), u = P(s + a, y), v = P(s0, y), h = P(s, y + b), l = P(s, y - b); if (s < a) { u[2] = v[2] = 0 } return norm(kryss(h.map((q, c) => q - l[c]), u.map((q, c) => (q - v[c]) * -sg))).map((q) => -q) }
 
     // 2. Rutnätet i (s, y). Raderna följer vecket, hyllan och nederkanten, kolumnerna hjulhusets kant
-    const S0 = vid(0.8), slut = kurva([[0, 0], [1, 1]]), hjul = (y) => { let a = S0, b = BAS.L; for (let i = 0; i < 36; i++) { const m = (a + b) / 2, q = lage(m, y, ytter(m, y)), v = (Math.atan2(y - NAV, q[2] - AXEL) * 180) / Math.PI; if (y < NAV ? q[2] - AXEL > HJUL(0) : Math.hypot(y - NAV, q[2] - AXEL) > HJUL(v)) a = m; else b = m } return a }
-    const YA = Array.from({ length: 41 }, (_, i) => 0.17 + i * 0.0125).map((y) => [y, hjul(y)]), hjulA = kurva(YA), kn = kant.at(-1), hjulKant = (y) => hjulA(y) + (kn.f[0] - hjulA(kn.p[1])) * mjuk(kn.p[1] - 0.14, kn.p[1], y), stegS = fin ? 0.017 : 0.045, k0 = Math.round(S0 / stegS), k1 = fin ? 18 : 7
+    const S0 = vid(0.8), langs = (med, k) => { const A = kurva(Array.from({ length: 41 }, (_, i) => 0.17 + i * 0.0125).map((y) => { let a = S0, b = BAS.L; for (let i = 0; i < 36; i++) { const m = (a + b) / 2, z = lage(m, y, ytter(m, y))[2]; if (franHjul(y, z) > (med ? LAPP(vinkel(y, z)) : 0)) a = m; else b = m } return [y, a] })); return (y) => A(y) + (k.f[0] - A(k.p[1])) * mjuk(k.p[1] - 0.14, k.p[1], y) }
+    // Hjulhusets kant och läppens veck. Upptill möter de den gamla plåtens snitt
+    const kn = kant.at(-1), hjulKant = langs(false, kn), lappKant = langs(true, kant.reduce((a, k) => { const d = (q) => Math.abs(franHjul(q.p[1], q.p[2]) - LAPP(vinkel(q.p[1], q.p[2]))); return d(k) < d(a) ? k : a })), stegS = fin ? 0.017 : 0.045, k0 = Math.round(S0 / stegS)
+    const TV = 0.62, ut = (t, y) => (t <= TV ? S0 + ((lappKant(y) - S0) * t) / TV : lappKant(y) + ((hjulKant(y) - lappKant(y)) * (t - TV)) / (1 - TV)), TT = fin ? [0.06, 0.12, 0.18, 0.24, 0.3, 0.36, 0.42, 0.48, 0.54, 0.6, 0.62, 0.645, 0.75, 0.875, 1] : [0.15, 0.3, 0.45, 0.6, 0.65, 1]
     const rader = (s) => {
       const t = topp(s), v = YVECK(s), g = YGROP(s), h = YHYLLA(s), n = YNER(s), m = Math.min((t - v) / 0.0068, Math.max(1, RUND(s) / 0.012)), d = g - h, r = fin ? [t, v + 0.0062 * m, v + 0.0036 * m, v + 0.0014 * m, v - 0.0014 * m, v - 0.0036 * m, v - 0.0066 * m] : [t, v + 0.003 * m, v - 0.003 * m], p0 = r.at(-1), np = fin ? 7 : 3, nu = fin ? 9 : 4
       for (let i = 1; i <= np; i++) r.push(p0 + (g - p0) * (i / np)); for (const q of fin ? [0.14, 0.32, 0.5, 0.66, 0.8, 0.9, 0.96, 1] : [0.45, 0.85, 1]) r.push(g - d * q); const l = Math.max(n + 0.002, h - 0.0035); r.push(l); for (let i = 1; i <= nu; i++) r.push(l + (n - l) * (i / nu)); return r
     }
-    const kol = [...Array.from({ length: k0 + 1 }, (_, i) => ({ s: (S0 * i) / k0, t: 0 })), ...Array.from({ length: k1 }, (_, i) => ({ s: S0, t: slut((i + 1) / k1) }))], H = [], T = []
+    const kol = [...Array.from({ length: k0 + 1 }, (_, i) => ({ s: (S0 * i) / k0, t: 0 })), ...TT.map((t) => ({ s: S0, t }))], H = [], T = []
     const nr = rader(0).length
-    for (const { s, t } of kol) { const r = rader(t ? S0 + (kant.at(-1).f[0] - S0) * t : s); r.forEach((y, j) => { let q = t ? S0 + ((j ? hjulKant(y) : kant.at(-1).f[0]) - S0) * t : s, yy = y; if (t) { yy = rader(q)[j]; q = S0 + ((j ? hjulKant(yy) : kant.at(-1).f[0]) - S0) * t; yy = rader(q)[j] } H.push([q, yy]) }) }
+    for (const { s, t } of kol) { const r = rader(t ? ut(t, kn.p[1]) : s); r.forEach((y, j) => { let q = s, yy = y; if (t) for (let v = 0; v < 3; v++) { q = ut(t, yy); yy = rader(q)[j] } H.push([q, yy]) }) }
     for (let i = 0; i < kol.length - 1; i++) for (let j = 0; j < nr - 1; j++) { const a = i * nr + j, b = a + nr; T.push(...((i + j) % 2 ? [[a, b, b + 1], [a, b + 1, a + 1]] : [[a, b, a + 1], [b, b + 1, a + 1]])) }
     let TR = T
     /** Delar trianglarna i fickans närhet i fyra. */
@@ -265,8 +302,11 @@ export function front(nat, W, fin) {
     }
     // En smal remsa in under den gamla plåten, så att skarven är tät
     { let f = null; for (let i = 0; i <= 60; i++) { const s = (kant.at(-1).f[0] * i) / 60, k = vidKant(s), P = (d, o) => [(k.p[0] - k.n[0] * o) * sg, k.p[1] + d, k.p[2] - k.n[2] * o - d * 0.8], n = [k.n[0] * sg, k.n[1], k.n[2]], r = [hornpunkt(lack, P(0.004, 0.0012), n), hornpunkt(lack, P(-0.003, 0.0012), n)]; if (f) { triangel(lack, f[0], f[1], r[0]); triangel(lack, r[0], f[1], r[1]) } f = r } }
-    // Plåtens invikning vid hjulhuset
-    { let f = null; for (let i = 0; i <= (fin ? 24 : 9); i++) { const y = YNER(vid(0.9)) + (topp(kant.at(-1).f[0]) - YNER(vid(0.9))) * (i / (fin ? 24 : 9)), s = i === (fin ? 24 : 9) ? kant.at(-1).f[0] : hjulKant(y), q = punkt(ytter)(s, y), n = norm([0.1 * sg, -0.3 * mjuk(0.34, 0.6, y), -1]), r = [hornpunkt(lack, q, n), hornpunkt(lack, [q[0] - 0.035 * sg, q[1] + 0.004, q[2] + 0.002], n)]; if (f) { triangel(lack, f[0], f[1], r[0]); triangel(lack, r[0], f[1], r[1]) } f = r } }
+    // Plåtens invikning vid hjulhuset, från rutnätets sista kolumn, så att den inte sticker fram mellan hörnen. Innanför den en svart vägg, så att man inte ser in bakom plåten från sidan
+    { let f = null, g = null; for (let j = nr - 1; j >= 0; j--) {
+      const [s, y] = H[(kol.length - 1) * nr + j], q = punkt(ytter)(s, y), n = norm([0.1 * sg, -0.3 * mjuk(0.34, 0.6, y), -1]), b = [q[0] - 0.035 * sg, q[1] + 0.004, q[2] + 0.002], r = [hornpunkt(lack, q, n), hornpunkt(lack, b, n)], v = [hornpunkt(detalj, [b[0] + 0.012 * sg, b[1], b[2] + 0.001], [sg, 0, 0], SVART, 90), hornpunkt(detalj, [b[0] - 0.03 * sg, b[1], b[2] - 0.016], [sg, 0, 0], SVART, 90)]
+      if (f) { triangel(lack, f[0], f[1], r[0]); triangel(lack, r[0], f[1], r[1]); triangel(detalj, g[0], g[1], v[0]); triangel(detalj, v[0], g[1], v[1]) } f = r; g = v
+    } }
 
     // 4. Svarta delar. Ett svep är en lista tvärsnitt [s, [[avstånd, höjd], ...]]
     const svep = (snitt, farg, vand = 1, skugga = 0) => { for (let j = 0; j < snitt[0][1].length - 1; j++) { let f = null; for (const [s, P] of snitt) { const [a, b] = [P[j], P[j + 1]], [, , nx, nz] = bas(s), do_ = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(do_, dy) || 1, u = (-dy / l) * vand, v = (do_ / l) * vand, n = [nx * u * sg, v, nz * u], A = lage(s, a[1], a[0]), B = lage(s, b[1], b[0]), r = [hornpunkt(detalj, [A[0] * sg, A[1], A[2]], n, farg, skugga), hornpunkt(detalj, [B[0] * sg, B[1], B[2]], n, farg, skugga)]; if (f) { triangel(detalj, f[0], f[1], r[0]); triangel(detalj, r[0], f[1], r[1]) } f = r } } }
@@ -288,5 +328,5 @@ export function front(nat, W, fin) {
   }
   // Locket över dragöglan sitter bara på bilens vänstra sida
   if (fin) { const c = vid(0.459), y0 = 0.4545, ring = Array.from({ length: 33 }, (_, i) => { const v = (i / 32) * Math.PI * 2; return [0.0287, 0.0303].map((r) => { const s = c + Math.cos(v) * r, y = y0 + Math.sin(v) * r, q = lage(s, y, mitt(s, y) + 0.0005), b = bas(s); return hornpunkt(detalj, q, norm([b[2], -0.1, b[3]]), SVART) }) }); for (let i = 0; i < 32; i++) { triangel(detalj, ring[i][0], ring[i][1], ring[i + 1][0]); triangel(detalj, ring[i + 1][0], ring[i][1], ring[i + 1][1]) } }
-  for (const o of [lack, detalj, sno]) stada(o)
+  utanVikta(lack); for (const o of [lack, detalj, sno]) stada(o)
 }
