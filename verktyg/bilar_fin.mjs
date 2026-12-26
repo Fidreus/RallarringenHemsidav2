@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { boj, front } from './bilar_front.mjs'
 import { huv, matHuv } from './bilar_huv.mjs'
+import { kurva } from './bilar_matt.mjs'
 
 const mapp = fileURLToPath(new URL('../public/tillgangar/modeller/bilar/', import.meta.url)), AXEL = 1.4375, NAV = 0.3365, R = 0.254
 /** Färgerna (roten ur, 0..255, och råhet) som bygg.py ger fälgen och dess ring, och de nya. Samma tal står i bil.ts. */
@@ -93,13 +94,13 @@ function falgar(o) {
 }
 
 // --- Stänkskydden -----------------------------------------------------------------------------------------------------------------------
-/** En tunn svart platta tvärs bakom framhjulet, rundad i nederkanten och lite bakåtlutad. */
+/** En tunn svart platta tvärs bakom framhjulet, rundad i nederkanten. Den sitter i hjulhusets bakkant, strax framför plåten, och följer kantens form. */
 function skydd(o) {
   for (const s of [1, -1]) {
-    const inn = 0.735, ut = 0.902, topp = 0.34, bott = 0.118, r = 0.045, z0 = AXEL - 0.395, tjock = 0.006
+    const inn = 0.735, ut = 0.868, topp = 0.345, bott = 0.118, r = 0.04, tjock = 0.006, kant = kurva([[0.118, 1.05], [0.15, 1.056], [0.25, 1.055], [0.29, 1.046], [0.345, 1.043]])
     const rund = (cx, cy, a0, a1) => Array.from({ length: 6 }, (_, k) => { const a = ((a0 + ((a1 - a0) * k) / 5) * Math.PI) / 180; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r] })
-    const kontur = [[inn, topp], [inn, bott + r], ...rund(inn + r, bott + r, 180, 270).slice(1), ...rund(ut - r, bott + r, 270, 360), [ut, bott + r + 0.05], [ut - 0.012, topp]]
-    const lage = ([x, y], bak) => [s * x, y, z0 - 0.02 - (topp - y) * 0.16 - 0.018 * ((x - inn) / (ut - inn)) ** 2 - (bak ? tjock : 0)], lagg = (p, n) => { o.p.push(...p); o.n.push(...n); o.c.push(...SKYDD); o.uv.push(0, 0); return o.p.length / 3 - 1 }
+    const kontur = [[inn, topp], [inn, bott + r], ...rund(inn + r, bott + r, 180, 270).slice(1), ...rund(ut - r, bott + r, 270, 360), [ut, bott + r + 0.05], [ut + 0.002, 0.27], [ut + 0.004, 0.31], [ut + 0.006, topp]]
+    const lage = ([x, y], bak) => [s * x, y, kant(y) + (bak ? 0 : tjock)], lagg = (p, n) => { o.p.push(...p); o.n.push(...n); o.c.push(...SKYDD); o.uv.push(0, 0); return o.p.length / 3 - 1 }
     for (const bak of [false, true]) {
       const i = kontur.map((k) => lagg(lage(k, bak), [0, bak ? -0.16 : 0.16, bak ? -0.987 : 0.987]))
       for (let k = 1; k < i.length - 1; k++) { const t = [i[0], i[k], i[k + 1]]; o.ix.push(...(bak === s > 0 ? [t[0], t[2], t[1]] : t)) }
@@ -145,6 +146,7 @@ let W = null, karta = null // fronten flyttas likadant i båda nivåerna, uträk
 const filer = ['hog', 'lag'].map((niva) => { const fil = `${mapp}model3_${niva}.glb`; return { niva, fil, ...las(fil) } }), klara = filer.filter((f) => f.j.asset.extras?.klar)
 if (klara.length === 1) throw new Error(`bara model3_${klara[0].niva}.glb är klar. Båda måste vara orörda när fronten räknas ut: hämta tillbaka dem med git show c7a1edf:<fil>`)
 if (klara.length) console.log('model3: redan klar')
+const klart = []
 for (const { niva, fil, j, nat } of klara.length ? [] : filer) {
   console.log(`model3_${niva}`)
   falgar(nat.detalj); skydd(nat.detalj)
@@ -153,5 +155,6 @@ for (const { niva, fil, j, nat } of klara.length ? [] : filer) {
   const ao = skymning(nat.lack, [nat.lack, nat.detalj])
   nat.lack.c = ao.flatMap((v) => [Math.round(v * 255), 255, 255, 255])
   console.log('  plåten ser i medeltal', (ao.reduce((s, v) => s + v, 0) / ao.length).toFixed(2), 'av omgivningen')
-  skriv(fil, j, nat)
+  klart.push(() => skriv(fil, j, nat))
 }
+for (const spara of klart) spara() // först när båda har räknats ut: går något fel är filerna orörda

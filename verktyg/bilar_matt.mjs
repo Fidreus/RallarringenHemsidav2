@@ -45,6 +45,22 @@ export function finare(o, langst, med) {
     const klart = ix.length === o.ix.length; o.ix = ix; if (klart) return
   }
 }
+/** Ger en funktion som hittar den närmaste punkten på ytan, och ytans normal där. `med` väljer vilka hörn som ska räknas. */
+export function narmast(o, med) {
+  const T = [], P = (i) => o.p.slice(i * 3, i * 3 + 3), N = (i) => o.n.slice(i * 3, i * 3 + 3), minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+  for (let t = 0; t < o.ix.length; t += 3) { const i = o.ix.slice(t, t + 3), p = i.map(P); if (p.some(med)) T.push({ p, n: i.map(N) }) }
+  if (!T.length) throw new Error('ingen yta att leta på')
+  const pa = (p, [a, b, c]) => { // närmaste punkten på en triangel, som andelar av dess tre hörn
+    const ab = minus(b, a), ac = minus(c, a), ap = minus(p, a), d1 = dot(ab, ap), d2 = dot(ac, ap); if (d1 <= 0 && d2 <= 0) return [1, 0, 0]
+    const bp = minus(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp); if (d3 >= 0 && d4 <= d3) return [0, 1, 0]
+    const vc = d1 * d4 - d3 * d2; if (vc <= 0 && d1 >= 0 && d3 <= 0) { const t = d1 / (d1 - d3); return [1 - t, t, 0] }
+    const cp = minus(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp); if (d6 >= 0 && d5 <= d6) return [0, 0, 1]
+    const vb = d5 * d2 - d1 * d6; if (vb <= 0 && d2 >= 0 && d6 <= 0) { const t = d2 / (d2 - d6); return [1 - t, 0, t] }
+    const va = d3 * d6 - d5 * d4; if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const t = (d4 - d3) / (d4 - d3 + d5 - d6); return [0, 1 - t, t] }
+    const s = 1 / (va + vb + vc); return [va * s, vb * s, vc * s]
+  }
+  return (p) => { let bast = 1e9, ut = null; for (const t of T) { const w = pa(p, t.p), q = [0, 1, 2].map((c) => w[0] * t.p[0][c] + w[1] * t.p[1][c] + w[2] * t.p[2][c]), d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 + (q[2] - p[2]) ** 2; if (d < bast) { bast = d; ut = { p: q, n: norm([0, 1, 2].map((c) => w[0] * t.n[0][c] + w[1] * t.n[1][c] + w[2] * t.n[2][c])) } } } return ut }
+}
 /** Tar bort trianglar i framdelen som vikts så att baksidan syns: de ritas som svarta flisor, och plåten intill täcker redan samma yta. Är de många har något gått sönder. */
 export function utanVikta(o) {
   let yta = 0

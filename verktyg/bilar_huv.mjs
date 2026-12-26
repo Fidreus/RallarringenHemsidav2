@@ -6,12 +6,12 @@ import { bitar, finare, flytta, kurva, mjuk, platar } from './bilar_matt.mjs'
 const omvand = (P) => [...P].sort((a, b) => a[0] - b[0])
 /** Fogens x vid varje z, som den var och som den ska vara. */
 const FOG = kurva(omvand([[2.13, 0.433], [2.08, 0.451], [2.01, 0.468], [1.95, 0.479], [1.9, 0.4835], [1.78, 0.486], [1.6, 0.482], [1.43, 0.482], [1.25, 0.4975], [1.15, 0.5145], [1.08, 0.5345], [1.045, 0.548], [1.01, 0.5635], [0.972, 0.587], [0.93, 0.612], [0.9, 0.625]]))
-export const NYFOG = kurva(omvand([[2.13, 0.433], [2.08, 0.451], [2.01, 0.477], [1.95, 0.5], [1.9, 0.518], [1.78, 0.555], [1.6, 0.608], [1.42, 0.65], [1.32, 0.671], [1.2, 0.69], [1.07, 0.703], [0.97, 0.706], [0.9, 0.7]]))
+const NYFOG = kurva(omvand([[2.13, 0.433], [2.08, 0.451], [2.01, 0.477], [1.95, 0.5], [1.9, 0.518], [1.78, 0.555], [1.6, 0.608], [1.42, 0.65], [1.32, 0.671], [1.2, 0.69], [1.07, 0.703], [0.97, 0.706], [0.9, 0.7]]))
 /** Så långt ut glider plåten: innanför lyktan framtill, dörrhörnet baktill. */
 const UTE = kurva(omvand([[2.1, 0.53], [2, 0.6], [1.9, 0.67], [1.8, 0.73], [1.7, 0.79], [1.6, 0.84], [1, 0.84], [0.9, 0.775]])), INNE = 0.28
 /** Plåtens bakkant mot vindrutan och dörren, z vid varje x. */
-const BAK = kurva([[0, 1.108], [0.3, 1.094], [0.342, 1.081], [0.384, 1.063], [0.418, 1.047], [0.459, 1.026], [0.501, 1.002], [0.534, 0.982], [0.573, 0.957], [0.612, 0.93], [0.632, 0.908], [0.668, 0.901], [0.71, 0.892], [0.8, 0.892]])
-/** Skärmens krön: hur långt ut det ligger och hur mycket plåten dras uppåt där. Görs i flytten i bilar_front.mjs, tillsammans med lyktorna, så att ytan blir slät. Flytten är mjuk och når inte ända fram: krönet hamnar 1 till 1,5 cm lägre än talen. */
+const BAK = kurva([[0, 1.108], [0.3, 1.094], [0.342, 1.081], [0.384, 1.063], [0.418, 1.047], [0.459, 1.026], [0.501, 1.002], [0.534, 0.982], [0.573, 0.957], [0.612, 0.93], [0.632, 0.908], [0.668, 0.901], [0.71, 0.8935], [0.733, 0.889], [0.748, 0.8895], [0.768, 0.895], [0.786, 0.899]])
+/** Skärmens krön: hur långt ut det ligger och hur mycket plåten dras uppåt där. Görs i flytten i bilar_front.mjs, tillsammans med lyktorna, så att ytan blir slät. Flytten är mjuk och når inte ända fram: krönet hamnar 1 till 2 cm lägre än talen. */
 export const KRON = kurva([[0.98, 0.751], [1.1, 0.74], [1.26, 0.711], [1.42, 0.673], [1.58, 0.63], [1.7, 0.6]]), HOJD = kurva([[0.98, 0.034], [1.1, 0.053], [1.26, 0.063], [1.42, 0.064], [1.58, 0.058], [1.7, 0.046]])
 /** Var en punkt på plåten hamnar när den glider. */
 function glid(x, z) {
