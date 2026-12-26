@@ -47,7 +47,7 @@ const dal = (x, z) => { const d = Math.abs(x) - NYFOG(z) + 0.035; return -0.0085
 /** `karta` räknas ut på den noggranna modellen och används på båda. */
 export const matHuv = (nat) => hojdkarta(nat.lack)
 export function huv(nat, { Y }, fin) {
-  const { lack, detalj } = nat, P = platar(lack), plat = new Set([...P.huv, ...P.vanster, ...P.hoger]), langst = ([x, , z]) => { const a = Math.abs(x); return z < 0.88 || z > 2.12 || a < 0.26 || a > 0.86 ? 9 : (z < 1.3 && a > 0.58 ? 0.02 : Math.abs(a - FOG(z)) < 0.05 ? 0.032 : 0.07) * (fin ? 1 : 1.6) }
+  const { lack, detalj } = nat, P = platar(lack), plat = new Set([...P.huv, ...P.vanster, ...P.hoger]), langst = ([x, , z]) => { const a = Math.abs(x); return z < 0.88 || z > 2.12 || a < 0.26 || a > 0.86 ? 9 : (!fin && a > 0.4 && a < 0.78 && z - BAK(a) < 0.06 ? 0.02 : z < 1.3 && a > 0.58 ? 0.02 : Math.abs(a - FOG(z)) < 0.05 ? 0.032 : 0.07) * (fin ? 1 : 1.6) }
   // Lacken och plåtarnas svarta kanter i springorna glider längs den gamla ytan. Vindrutan, stolparna och dörrarna är andra delar och står still
   const hojd = (i, o) => o.p[i * 3 + 1] - Y(o.p[i * 3], o.p[i * 3 + 2]), svart = new Set(bitar(detalj).filter((b) => detalj.c[detalj.ix[b.t[0]] * 4] === 16 && b.a[2] > 0.86 && b.b[2] > 2.05).flatMap((b) => b.t.flatMap((t) => detalj.ix.slice(t, t + 3))))
   finare(lack, (m) => (m[1] - Y(m[0], m[2]) > -0.03 ? langst(m) : 9), (a, i) => { if (plat.has(a)) plat.add(i) })

@@ -243,7 +243,7 @@ function snoRunt(sno, forr, nu, fin) {
   for (let i = 0; i < sno.p.length / 3; i++) {
     const p = P(i); if (!med(p)) continue
     const a = forr(p).p, b = nu(a).p, q = p.map((v, c) => v + b[c] - a[c]), y = nu(q), ut = (q[0] - y.p[0]) * y.n[0] + (q[1] - y.p[1]) * y.n[1] + (q[2] - y.p[2]) * y.n[2]
-    const tunn = 0.1 + 0.9 * mjuk(0, 0.04, over(p[1], p[2])), h = Math.max(0.0015, ut) * tunn, kvar = mjuk(REMSA + 0.03, REMSA, franHjul(p[1], p[2])), mal = y.p.map((v, c) => v + y.n[c] * Math.max(0.0015, h))
+    const tunn = 0.1 + 0.9 * mjuk(0, 0.04, over(p[1], p[2])), h = ut * tunn, kvar = mjuk(REMSA + 0.03, REMSA, franHjul(p[1], p[2])), mal = y.p.map((v, c) => v + y.n[c] * Math.max(0.0015, h))
     sno.p.splice(i * 3, 3, ...p.map((v, c) => v + (mal[c] - v) * kvar)); rorda.push([i, kvar])
   }
   // Nya normaler där ytan ändrats
@@ -351,7 +351,7 @@ export function front(nat, W, fin) {
   }
   // Locket över dragöglan sitter bara på bilens vänstra sida
   if (fin) { const c = vid(0.459), y0 = 0.4545, ring = Array.from({ length: 33 }, (_, i) => { const v = (i / 32) * Math.PI * 2; return [0.0287, 0.0303].map((r) => { const s = c + Math.cos(v) * r, y = y0 + Math.sin(v) * r, q = lage(s, y, mitt(s, y) + 0.0005), b = bas(s); return hornpunkt(detalj, q, norm([b[2], -0.1, b[3]]), SVART) }) }); for (let i = 0; i < 32; i++) { triangel(detalj, ring[i][0], ring[i][1], ring[i + 1][0]); triangel(detalj, ring[i + 1][0], ring[i][1], ring[i + 1][1]) } }
-  // Kroppen som bara kastar bilens skugga får inte sticka ut framför den nya stötfångaren
-  { const o = nat.skuggkropp; for (let i = 0; i < o.p.length; i += 3) { const [x, y, z] = o.p.slice(i, i + 3); if (z < 1.8 || y > 0.6) continue; const [s, d] = fot(Math.abs(x), z), mal = ytter(s, y) - 0.012; if (d > mal) { const q = lage(s, y, mal); o.p[i] = Math.sign(x) * q[0]; o.p[i + 2] = q[2] } } }
+  // Kroppen som bara kastar bilens skugga får inte sticka ut framför den nya stötfångaren. Under den når läppen längre fram, så där får kroppen vara som den är
+  { const o = nat.skuggkropp; for (let i = 0; i < o.p.length; i += 3) { const [x, y, z] = o.p.slice(i, i + 3); if (z < 1.8 || y > 0.6 || y < 0.31) continue; const [s, d] = fot(Math.abs(x), z), mal = ytter(s, y) - 0.012; if (d > mal) { const q = lage(s, y, mal); o.p[i] = Math.sign(x) * q[0]; o.p[i + 2] = q[2] } } }
   utanVikta(lack); for (const o of [lack, detalj, sno]) stada(o)
 }
