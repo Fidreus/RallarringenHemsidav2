@@ -11,11 +11,12 @@ import { SKUGGLAGER, uSno } from '../miljo'
 import type { Del, Kvalitet, Sammanhang } from '../typer'
 import { bildavstand, Lan, natur, vanligDetalj } from './bil'
 import { fjarrMaterial, LACKER, skuggMaterialMang } from './material'
-import { BILMATT, fordonsmatt, tillMitten, type Bilmatt, type BilModell, type Lack } from './matt'
+import { BILMATT, FINA, fordonsmatt, tillMitten, type Bilmatt, type BilModell, type Lack } from './matt'
 import { GRANNBILAR, tomma, type Grannbil } from './platser'
 
 /** Så nära (meter, se Bil.avstand) ritas den riktiga modellen. På längre håll skiljer de sig mindre än en bildpunkt eller två. */
 const NARA: Record<Kvalitet, number> = { lag: 15, mellan: 24, hog: 38 }
+const NARA_FIN = 14 // meter: så nära byts den lätta modellen mot den högupplösta, för dem som har en
 const TROGHET = 2, FORSPRANG = 25 // meter: byter tillbaka senare än den byter in, och börjar hämta i god tid
 const SKUGGA_SYNS = 110, OSEDD = 160
 
@@ -79,7 +80,7 @@ export async function skapaGrannbilar(ctx: Sammanhang): Promise<Del> {
     kropp.scale.copy(fil[`${b.modell}_skugga`].scale)
     kropp.castShadow = true; kropp.layers.set(SKUGGLAGER)
     plats.add(kropp); grupp.add(plats)
-    return { b, plats, kropp, fjarrix: fjarr.bitar[i].ix, mjukix: mjuk.bitar[i].ix, nat: null as Group | null, sno: null as Mesh | null, hamtad: false, nara: false, borta: false }
+    return { b, plats, kropp, fjarrix: fjarr.bitar[i].ix, mjukix: mjuk.bitar[i].ix, nat: null as Group | null, sno: null as Mesh | null, fin: null as { nat: Group; sno: Mesh } | null, finHamtad: false, finNara: false, hamtad: false, nara: false, borta: false }
   })
   type En = (typeof bilar)[number]
   const egna: BufferGeometry[] = [], synfalt = new Frustum(), vy = new Matrix4()
@@ -100,6 +101,22 @@ export async function skapaGrannbilar(ctx: Sammanhang): Promise<Del> {
     } catch (e) { console.warn(`${modell}: den riktiga modellen saknas, den enkla används`, e) }
   }
 
+  const hamtaFin = async (q: En) => {
+    q.finHamtad = true
+    const { modell, lack } = q.b
+    try {
+      const fil = await l.fil(`${modell}_hog`, 'hog')
+      if (kastad) return l.lamna()
+      const detalj = vanligDetalj(fil.detalj, modell), nat = natur(fil, lack, l, { skugga: false, detalj }), grupp = new Group().add(...Object.values(nat))
+      egna.push(detalj)
+      grupp.visible = false
+      q.plats.add(grupp)
+      q.plats.updateMatrixWorld(true)
+      grupp.traverse((o) => { o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false })
+      q.fin = { nat: grupp, sno: nat.sno }
+    } catch (e) { console.warn(`${modell}: den fina modellen saknas, den lätta används`, e) }
+  }
+
   const uppdatera = (_dt: number, _tid: number, kamera: Camera) => {
     let narmast = Infinity, bytt = false
     kamera.updateWorldMatrix(true, false)
@@ -115,8 +132,11 @@ export async function skapaGrannbilar(ctx: Sammanhang): Promise<Del> {
       const nara = !!q.nat && !borta && d < grans + (q.nara ? TROGHET : 0) && (q.nara || !bytt)
       bytt ||= nara && !q.nara
       q.nara = nara
-      if (q.nat) q.nat.visible = q.nara
+      if (ctx.kvalitet === 'hog' && FINA.includes(q.b.modell) && !q.finHamtad && d < NARA_FIN + FORSPRANG && !borta) void hamtaFin(q)
+      q.finNara = nara && !!q.fin && d < NARA_FIN + (q.finNara ? TROGHET : 0)
+      if (q.nat) q.nat.visible = q.nara && !q.finNara
       if (q.sno) q.sno.visible = uSno.value > 0.02
+      if (q.fin) { q.fin.nat.visible = q.finNara; q.fin.sno.visible = uSno.value > 0.02 }
       q.kropp.visible = !borta
       fjarr.bitar[i].ix = q.nara || borta ? TOM : q.fjarrix
       mjuk.bitar[i].ix = borta ? TOM : q.mjukix
@@ -147,7 +167,7 @@ const BENSIN: BilModell[] = ['mini', 'passat']
  * Skuggan, skenet på vägen och avgaserna är desamma som på de andra bilarna där. `lack` behövs bara om bilen har en annan färg än grannens.
  */
 export async function laddaGrannbil(modell: BilModell, ctx: Sammanhang, lack: Lack = GRANNBILAR.find((b) => b.modell === modell)?.lack ?? BILMATT[modell].lack): Promise<Fordon> {
-  const l = new Lan(), m = BILMATT[modell], [fil, enkla] = await Promise.all([l.fil(`${modell}_lag`), l.fil('fjarr')]), t = tillMitten(m), L = m.langd / 2, kor = new Vector4(), lykta = stralkastaren(fil.detalj)
+  const l = new Lan(), m = BILMATT[modell], niva = ctx.kvalitet === 'hog' && FINA.includes(modell) ? 'hog' : 'lag', [fil, enkla] = await Promise.all([l.fil(`${modell}_${niva}`), l.fil('fjarr')]), t = tillMitten(m), L = m.langd / 2, kor = new Vector4(), lykta = stralkastaren(fil.detalj)
   const kropp = new Group(), detalj = vanligDetalj(fil.detalj, modell, true), { sno: _, ...nat } = natur(fil, lack, l, { rullar: true, skugga: false, detalj }), nara = new Group().add(...Object.values(nat))
   const geo = fjarrgeometri(enkla[modell], lack === 'rod' ? 'vit' : lack, new Matrix4(), false), langt = new Mesh(geo, fjarrMaterial())
   lykta.z -= t

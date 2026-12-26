@@ -24,7 +24,8 @@ export const LACKER: Record<Exclude<Lack, 'rod'>, { kant: Rgb; rakt: Rgb; metall
   vit: { kant: [0.66, 0.71, 0.77], rakt: [0.83, 0.825, 0.805], metall: 0.04, rahet: 0.42, flinga: 0.06, glitter: 0.05 },
   gradd: { kant: [0.62, 0.57, 0.44], rakt: [0.8, 0.745, 0.58], metall: 0, rahet: 0.45, flinga: 0, glitter: 0 }, // enfärgad, utan flingor
   silver: { kant: [0.22, 0.23, 0.243], rakt: [0.4, 0.405, 0.41], metall: 0.65, rahet: 0.36, flinga: 0.14, glitter: 0.12 },
-  gra: { kant: [0.027, 0.028, 0.03], rakt: [0.068, 0.07, 0.072], metall: 0.45, rahet: 0.36, flinga: 0.14, glitter: 0.04 }
+  gra: { kant: [0.027, 0.028, 0.03], rakt: [0.068, 0.07, 0.072], metall: 0.45, rahet: 0.36, flinga: 0.14, glitter: 0.04 },
+  stalgra: { kant: [0.07, 0.074, 0.078], rakt: [0.17, 0.174, 0.18], metall: 0.6, rahet: 0.32, flinga: 0.14, glitter: 0.08 }
 }
 
 /**
