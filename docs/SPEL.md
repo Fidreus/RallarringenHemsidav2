@@ -46,7 +46,7 @@ Rekorden sparas i webbläsaren, dag och jul för sig: bästa varv, bästa placer
 
 ## Topplistan
 
-Tio platser på varje lista, dag och jul för sig: **snabbaste varvet** (lopp och tidskörning), **snabbaste loppet** (tre varv i lopp) och **snabbast till alla tio** gömda bullar i fri körning. Ett lopp ger högst en rad på varje lista. Svårigheten och hjälpratten hindrar ingen från att komma med men står på raden. Vid lika tid står den kvar som var först.
+Tio platser på varje lista, sommar (`dag`) och vinter (`jul`, som också gäller i Vinter och på nyår) för sig: **snabbaste varvet** (lopp och tidskörning), **snabbaste loppet** (tre varv i lopp) och **snabbast till alla tio** gömda bullar i fri körning. Ett lopp ger högst en rad på varje lista. Svårigheten och hjälpratten hindrar ingen från att komma med men står på raden. Vid lika tid står den kvar som var först.
 
 Kom tiden med står platsen i resultatet, med ett namnfält som är ifyllt sedan förra gången. Fältet tar aldrig fokus själv, och Esc ångrar det man skrev och lämnar fältet. Den som kör vidare utan att trycka på Spara får det namn som står i fältet, och är det tomt står det "Hemlig förare". Varvet i ett lopp som avbryts räknas också.
 

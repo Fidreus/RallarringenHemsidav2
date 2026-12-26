@@ -136,6 +136,7 @@ export class Titta implements Upplevelse {
     this.#byt(this.#vyLaget())
     this.val.andrat?.(this.#laget)
     this.#skapaRing()
+    this.#gang.vinter = v.vinter
     void this.#gang.laddaVaggar(v.lage)
     // Före OrbitControls egna lyssnare, så att draget som avbryter en åkning också vrider.
     const o = { signal: this.#av.signal, capture: true }
@@ -168,7 +169,7 @@ export class Titta implements Upplevelse {
   /** Följer någon på gatan. Kameran stannar på samma sida, och besökaren kan vrida och zooma hela tiden. */
   folj(id: Foljbar['id']) {
     const f = this.#hitta(id)
-    if (!f || (id === 'tomte' && this.#v.nyar)) return // på nyår har tomten åkt hem
+    if (!f || (id === 'tomte' && (this.#v.nyar || this.#v.vinter))) return // efter jul har tomten åkt hem
     this.#rord()
     this.#slappFoljd()
     if (!f.finns()) {
@@ -256,9 +257,11 @@ export class Titta implements Upplevelse {
       this.#nyar = this.#v.nyar
       if (forr && nu && forr.fran.distanceTo(nu.fran) > 0.5) this.#flyg(this.#plats())
     }
+    this.#gang.vinter = this.#v.vinter
     this.#visaRing()
     this.#granser(dt)
     this.#kollaTolvslaget()
+    if (this.#vantar === 'tomte' && (this.#v.lage !== 'jul' || this.#v.nyar || this.#v.vinter)) this.#slappFoljd() // han kommer inte hit nu
     if (this.#vantar && this.#hitta(this.#vantar)?.finns()) this.folj(this.#vantar)
     if (this.#folj) {
       // Världen kan ha byggts om, och tomten flyger vidare

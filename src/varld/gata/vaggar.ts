@@ -51,7 +51,7 @@ const hackbredd = (h: Hack) => Math.max(0.55, h.bredd ?? 1.2)
 /** Husen runt om, så långt bort som någon kan gå. */
 const nara = ([x, z]: number[]) => x > -150 && x < 165 && z > -195 && z < 210
 
-export function vaggarOchStolpar(arstid: Lage): { vaggar: Vagg[]; stolpar: Stolpe[]; /** Slutna rum: hit ska ingen kunna komma. */ husytor: Pt[][] } {
+export function vaggarOchStolpar(arstid: Lage, nissar = true): { vaggar: Vagg[]; stolpar: Stolpe[]; /** Slutna rum: hit ska ingen kunna komma. */ husytor: Pt[][] } {
   const byggnader = karta.byggnader as { nr?: number; horTill?: number; kontur: number[][] }[]
   const vaggar: Vagg[] = [], stolpar: Stolpe[] = [], husytor: Pt[][] = []
   const rad = (l: readonly (readonly number[])[], slag: Vagg['slag'], tjock?: number, sluten = false) => {
@@ -104,7 +104,7 @@ export function vaggarOchStolpar(arstid: Lage): { vaggar: Vagg[]; stolpar: Stolp
   for (const [x, z, r, bil] of BILCIRKLAR) stolpar.push({ x, z, r, slag: 'bil', bil }) // grannarnas
   if (arstid === 'jul') {
     JUL66.forEach(([X, Z, r], i) => st(X, Z, r, i < 2 ? 'trad' : 'annat'))
-    for (const [nr, slag, x, z, matt] of PLATSER) if (slag !== 'marschall') stolpe(x, z, slag !== 'gran' ? JULMATT[slag] : nr ? matt * 0.3 : 2.1, slag === 'gran' ? 'trad' : 'annat')
+    for (const [nr, slag, x, z, matt] of PLATSER) if (slag !== 'marschall' && (nissar || slag !== 'nisse')) stolpe(x, z, slag !== 'gran' ? JULMATT[slag] : nr ? matt * 0.3 : 2.1, slag === 'gran' ? 'trad' : 'annat')
   }
 
   // De höga lövträden i triangeln har två stammar bredvid varandra

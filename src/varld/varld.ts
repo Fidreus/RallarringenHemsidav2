@@ -37,6 +37,8 @@ export interface VarldVal {
   behallare: HTMLElement
   lage: Lage
   nyar?: boolean
+  /** Vinter: jul utan tomten och hans nissar. */
+  vinter?: boolean
   kvalitet: Kvalitet
   /** Låter världen sänka bildens täthet och kvalitet om den går trögt. */
   automatik?: boolean
@@ -51,7 +53,7 @@ export interface VarldVal {
   /** En ombyggnad gick fel. Världen står stilla tills den byggs om från början. */
   misslyckad?(fel: unknown): void
   /** Nyår gick inte att hämta, så världen visar jul eller dag i stället (`lage`). Det som bett om nyår får ställa om sig. */
-  uteblev?(lage: Lage): void
+  uteblev?(lage: Lage, vinter: boolean): void
   /** Anropas när ombyggnaden till en ny nivå börjar (klar = false) och när den är färdig. */
   kvalitetAndrad?(k: Kvalitet, klar: boolean): void
 }
@@ -104,6 +106,7 @@ export class Varld {
   readonly tider: Record<string, number> = {}
   lage: Lage
   nyar: boolean
+  vinter: boolean
   kvalitet: Kvalitet
   /** Sant medan något pågår som inte får avbrytas, till exempel ett lopp. Då sänker automatiken bara tätheten. */
   lasNiva = false
@@ -147,6 +150,8 @@ export class Varld {
     this.#val = val
     this.lage = val.lage
     this.nyar = val.lage === 'jul' && !!val.nyar
+    this.vinter = val.lage === 'jul' && !this.nyar && !!val.vinter
+    sattMiljo({ nissar: this.vinter ? 0 : 1 })
     this.kvalitet = val.kvalitet
     this.#r = new WebGPURenderer({ samples: KANTPROV[val.kvalitet], forceWebGL: !val.webgpu, powerPreference: 'high-performance' })
   }
@@ -194,7 +199,7 @@ export class Varld {
   // Bygga och riva --------------------------------------------------------------------------------
 
   async #bygg() {
-    const { forlopp } = this.#val, ctx: Sammanhang = { lage: this.lage, kvalitet: this.kvalitet, nyar: this.nyar }, nr = ++this.#bygge, DELARNA = this.nyar ? [...DELAR, NYAR] : DELAR
+    const { forlopp } = this.#val, ctx: Sammanhang = { lage: this.lage, kvalitet: this.kvalitet, nyar: this.nyar, vinter: this.vinter }, nr = ++this.#bygge, DELARNA = this.nyar ? [...DELAR, NYAR] : DELAR
     const galler = () => !this.#kastad && nr === this.#bygge
     // Andelar av väntan: delarna 35 %, filerna 35 %, shaders 30 %.
     const del = { bygg: 0, filer: 0, shaders: 0 }
@@ -221,6 +226,7 @@ export class Varld {
         nytt.grupp.name ||= d.id
         if (ctx.lage !== this.lage) nytt.sattLage?.(this.lage)
         if (!!ctx.nyar !== this.nyar) nytt.sattNyar?.(this.nyar)
+        if (!!ctx.vinter !== this.vinter) nytt.sattVinter?.(this.vinter)
         this.scen.add(nytt.grupp)
         this.#delar.push({ id: d.id, del: nytt })
         if (d.id === 'hus') ljus.skuggaLampor(nytt.grupp)
@@ -477,27 +483,30 @@ export class Varld {
   // Lägen och kvalitet ----------------------------------------------------------------------------
 
   /**
-   * Byter mellan dag, jul och nyår. Den gamla bilden tonar över i den nya, sedan tänds lamporna och snön lägger sig.
+   * Byter mellan sommar (dag), vinter, jul och nyår. Den gamla bilden tonar över i den nya, sedan tänds lamporna och snön lägger sig.
    * Den som hinner ändra sig får bara det sista valet. Går nyår inte att hämta står världen kvar som den var, och `uteblev` anropas.
    */
-  sattLage(lage: Lage, nyar = false) {
+  sattLage(lage: Lage, nyar = false, vinter = false) {
     nyar &&= lage === 'jul'
+    vinter &&= lage === 'jul' && !nyar
     this.#angra()
     const galler = () => p === this.#sista && !this.#kastad, angrat = new Promise<void>((r) => { this.#angra = r })
     const p: Promise<void> = this.#iTur(async () => {
-      if (!galler() || (this.lage === lage && this.nyar === nyar)) return
+      if (!galler() || (this.lage === lage && this.nyar === nyar && this.vinter === vinter)) return
       if (this.lage !== lage) await this.#varmResten() // bilden går under tiden
       if (nyar && galler()) {
         // En fil som aldrig kommer får inte hålla kvar den som hellre vill se dagen
-        try { await Promise.race([this.#hamtaNyar(), angrat]) } catch { if (galler()) this.#val.uteblev?.(this.lage); return }
+        try { await Promise.race([this.#hamtaNyar(), angrat]) } catch { if (galler()) this.#val.uteblev?.(this.lage, this.vinter); return }
         if (galler() && this.#kalla.length) await this.varm(this.#kalla.splice(0)).catch((e) => this.#notera('shaders', e))
       }
       if (!galler()) return
       await this.#tona(async () => {
-        const fran: [number, number, number] = [uNatt.value, uSno.value, uMidnatt.value], byt = this.lage !== lage, bytNyar = this.nyar !== nyar
+        const fran: [number, number, number] = [uNatt.value, uSno.value, uMidnatt.value], byt = this.lage !== lage, bytNyar = this.nyar !== nyar, bytVinter = this.vinter !== vinter
         this.lage = lage
         this.nyar = nyar
-        for (const { id, del } of this.#delar) { try { if (byt) del.sattLage?.(lage); if (bytNyar) del.sattNyar?.(nyar) } catch (e) { this.#notera(id, e) } }
+        this.vinter = vinter
+        sattMiljo({ nissar: vinter ? 0 : 1 })
+        for (const { id, del } of this.#delar) { try { if (byt) del.sattLage?.(lage); if (bytNyar) del.sattNyar?.(nyar); if (bytVinter) del.sattVinter?.(vinter) } catch (e) { this.#notera(id, e) } }
         if (byt) this.#kedja?.sattLage(lage)
         if (bytNyar) this.#kedja?.sattNyar(nyar)
         const till: [number, number, number] = [uNatt.value, uSno.value, uMidnatt.value]
@@ -546,7 +555,7 @@ export class Varld {
     for (const { id, del } of this.#delar) { try { del.sattNyar?.(false) } catch (e) { this.#notera(id, e) } }
     this.#kedja?.sattNyar(false)
     sattMiljo({ midnatt: 0 })
-    this.#val.uteblev?.(this.lage)
+    this.#val.uteblev?.(this.lage, false)
   }
 
   /** Bygger om alla delar på en annan nivå. */

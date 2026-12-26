@@ -25,6 +25,12 @@ Världen består av delar i `src/varld/<del>/`. Varje del är ren Three.js, bygg
 - Lampor som bara ska ge sken på det närmaste behöver ingen ljuskälla: `Skenytor` i `jul/sken.ts` lägger ljuset på väggen, snön eller bladen i ett enda ritanrop.
 - Har något fast flyttats eller lagts till efter start: `ljus.ritaOmSkuggor()`. Rör sig stora saker hela tiden: `rorelse.skuggor = true` i `miljo.ts` så länge det pågår, då ritas den nära kartan om varje bild.
 
+## Årstiderna
+
+Besökaren väljer mellan Sommar, Vinter, Jul och, under nyårshelgen, Nyår. I koden finns två lägen, `lage: 'dag' | 'jul'` (sommar utan snö, och snö i skymning), och två tillägg till det andra: `vinter` och `nyar`. De är aldrig sanna samtidigt. `src/app/adress.ts` översätter mellan valet, adressen (`?lage=sommar`, och gamla `?lage=dag`) och de tre.
+
+Vinter är exakt julen utan tomtenissar: regin får inga nissar, tomten flyger inte, och de små nissarna på trappor och i trädgårdar sänks under marken av `uNissar` i `miljo.ts` (allt de består av är märkt i `jul/bygge.ts` med `nisse`). Granar, ljus och snögubbar står kvar. En del av världen som har något eget till jul men inte till vintern får veta det i `sattVinter`.
+
 ## Nyår
 
 Nyår är julläget med djupare natt och fyrverkerier: `lage` är fortfarande `'jul'`, och `nyar` är sant bredvid. Sidan visar det av sig själv från 29 december till och med 1 januari, sedan är det jul igen till och med 13 januari. Resten av året går det att välja med `?lage=nyar` eller `#nyar`, eller med Smygtitta på nyår i Om sidan.
@@ -74,6 +80,17 @@ På sommaren går ett litet barn och klipper gräsmattan framför nr 12. Barnet 
 - **I jul** byggs ingenting vid start. `index.ts` lämnar tomma grupper som fylls när världen förbereder sommaren i bakgrunden (`Del.forbered`), en stund efter den första bilden och alltid innan årstiden byts. Då byggs också alla shaders. Nät som får en egen shader för skuggan ska ha `userData.egenSkugga`, annars byggs den först när solen lyser på dem.
 
 Prov utan webbläsare: `node verktyg/livprov.mjs dag` (mattans kant, katterna, händerna på styret) och `node verktyg/klippprov.mjs` (raderna, växten, stråna). I webbläsaren: `?lage=dag&folj=klippare`, och barnet för sig i `studio.html?modul=liv/klippning&lage=dag`.
+
+## Harar, rådjur och fåglar
+
+På sommaren rör sig några harar, en rådjursget och en bock på gräsytorna, och ett tjugotal fåglar på tak, plank och gräs. I snön är de färre: en hare, geten och de fåglar som stannar över vintern. På nyår smäller det, och då är alla borta. Hur många det är i varje kvalitet, och måtten, står i `varld/liv/vilt/matt.ts`.
+
+- **Regin** (`vilt/regi.ts`) styr hararna och rådjuren: de betar, spanar, vilar, leker och ser sig för innan de går över gatan. De flyr för folk, bilar, lövblåsen, gräsklipparen och kameran, men vänjer sig. Den kamera som följer ett djur är de inte rädda för.
+- **Figurerna** (`vilt/hare/`, `vilt/radjur/`) är byggda som katterna i `liv/djur/` och lånar deras päls. Vinterpälsen följer `lage`.
+- **Fåglarna** (`vilt/faglar/`) är ett enda ritanrop och sköter sig själva i `sim.ts`. `platser.ts` räknar ut var man kan sitta ur husens och staketens mått.
+- **Hopsättningen** görs i `liv/index.ts`, som också väljer vilken hare och vilket rådjur kameran får följa (`?folj=hare`, `?folj=radjur`).
+
+Prov utan webbläsare: `node verktyg/viltprov.mjs` (väggar, bilar, flykten, var de håller till) och `node verktyg/fagelprov.mjs`. För sig: `studio.html?modul=liv/vilt/hare&ram=66`, och likadant `radjur` och `faglar`.
 
 ## Studion
 

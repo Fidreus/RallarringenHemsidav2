@@ -2,7 +2,7 @@
 import type { Varld } from '../varld/varld'
 import { spel, useSpel } from '../spel/gokart/lager'
 import type { Kvalitet } from '../varld/typer'
-import { adress, lasHash, nySasong, urVisning, visaNyarsvalet, visningen, skrivAdress, type FoljId, type Kvalitetsval, type Visning } from './adress'
+import { mitti, adress, lasHash, nySasong, urVisning, visaNyarsvalet, visningen, skrivAdress, type FoljId, type Kvalitetsval, type Visning } from './adress'
 import { gissaNiva } from './gissa'
 import { las, satt } from './lager'
 import type { Knapp, Titta } from './titta/titta'
@@ -50,7 +50,7 @@ const nyTitta = () => {
     rord: () => { satt({ vy: null, hus: null }); spara() },
     andrat: (laget) => satt(laget === 'gar' ? { laget, besked: 'Nu går du på gatan' } : { laget }),
     knappar: (nedtryckt) => satt({ nedtryckt }),
-    foljer: (folj) => { satt({ folj, besked: folj ? `Följer ${namnet(folj)}` : '' }); spara() }
+    foljer: (folj) => { satt({ folj, besked: folj ? `Följer ${mitti(namnet(folj))}` : '' }); spara() }
   })
 }
 
@@ -72,7 +72,7 @@ function kollaLivet() {
   if (!varld || las().fas !== 'klar') return
   foljSasongen()
   // Tomten går alltid att ropa på i jul, även när han inte syns. På nyår har han åkt hem
-  const liv = (varld.liv?.foljbara ?? []).filter((f) => (f.id === 'tomte' ? !las().nyar && las().lage === 'jul' && !!varld!.liv!.tomte : f.finns())).map(({ id, namn }) => ({ id, namn })), nu = las().liv
+  const liv = (varld.liv?.foljbara ?? []).filter((f) => (f.id === 'tomte' ? visningen(las()) === 'jul' && !!varld!.liv!.tomte : f.finns())).map(({ id, namn }) => ({ id, namn })), nu = las().liv
   if (liv.length !== nu.length || liv.some((f, i) => f.id !== nu[i].id || f.namn !== nu[i].namn)) satt({ liv })
   if (livsstart && Date.now() > livsstart && liv.length) {
     livsstart = 0
@@ -104,18 +104,18 @@ export async function starta(el: HTMLElement) {
     const kvalitet = s.kvalitet !== 'auto' ? s.kvalitet : foto ? 'hog' : gissaKvalitet()
     satt({ niva: kvalitet })
     const v = await Varld.skapa({
-      behallare: el, lage: s.lage, nyar: s.nyar, kvalitet, webgpu: adress.webgpu,
+      behallare: el, lage: s.lage, nyar: s.nyar, vinter: s.vinter, kvalitet, webgpu: adress.webgpu,
       automatik: s.kvalitet === 'auto' && !foto,
       tathet: foto ? 1 : undefined,
       stallKamera: (k) => stallVy(k, s.vy, s.hus, k.aspect, s.nyar),
       forlopp: (andel, vad) => nr === omgang && satt({ andel, vad }),
       // Adressen får stå kvar på nyår: den som laddar om sidan får ett nytt försök, också när filerna har bytt namn på servern
       // Den som redan valt något annat medan sidan laddades får det (visningen nedan)
-      uteblev: (lage) => {
+      uteblev: (lage, vinter) => {
         if (nr !== omgang || !las().nyar) return
         // I spelets meny sägs det där, annars i en ruta på sidan
         const { oppet, skede } = useSpel.getState(), imenyn = oppet && skede === 'meny'
-        satt({ lage, nyar: false, byter: false, nyarsfel: !imenyn, besked: '' })
+        satt({ lage, vinter, nyar: false, byter: false, nyarsfel: !imenyn, besked: '' })
         if (imenyn) spel.sagFel('Nyår gick inte att hämta. Kontrollera att du har internet och försök igen.')
       },
       forlorad: () => {
@@ -178,7 +178,7 @@ export function forsokIgen() {
   if (el) void starta(el).catch(() => {})
 }
 
-const NU: Record<Visning, string> = { dag: 'Nu är det dag', jul: 'Nu är det jul', nyar: 'Nu är det nyår' }
+const NU: Record<Visning, string> = { dag: 'Nu är det sommar', vinter: 'Nu är det vinter', jul: 'Nu är det jul', nyar: 'Nu är det nyår' }
 export function valjLage(vad: Visning) {
   adress.lageValt = true
   if (vad === 'nyar') visaNyarsvalet()
@@ -191,12 +191,12 @@ export function forsokNyar() {
   if (nyarsforsok++ && navigator.onLine) location.reload()
 }
 async function bytLage(vad: Visning) {
-  const { vy } = las(), { lage, nyar } = urVisning(vad), finns = !vy || vyerFor(lage).some((v) => v.id === vy)
-  satt({ lage, nyar, vy: finns ? vy : 'hela', byter: !!varld, nyarsfel: false })
+  const { vy } = las(), { lage, nyar, vinter } = urVisning(vad), finns = !vy || vyerFor(lage).some((v) => v.id === vy)
+  satt({ lage, nyar, vinter, vy: finns ? vy : 'hela', byter: !!varld, nyarsfel: false })
   spara()
   if (!varld) return
   if (!finns) titta?.gaTill('hela')
-  try { await varld.sattLage(lage, nyar) } finally { if (visningen(las()) === vad) satt({ byter: false, besked: NU[vad] }) }
+  try { await varld.sattLage(lage, nyar, vinter) } finally { if (visningen(las()) === vad) satt({ byter: false, besked: NU[vad] }) }
 }
 
 export function valjVy(vy: VyId) {
@@ -312,6 +312,6 @@ export function foljHash() {
 }
 
 export function spara() {
-  const { lage, nyar, vy, hus, folj, kvalitet } = las()
-  skrivAdress({ lage, nyar, vy, hus, folj, kvalitet, spel: useSpel.getState().oppet })
+  const { lage, nyar, vinter, vy, hus, folj, kvalitet } = las()
+  skrivAdress({ lage, nyar, vinter, vy, hus, folj, kvalitet, spel: useSpel.getState().oppet })
 }

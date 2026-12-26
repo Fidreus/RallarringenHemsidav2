@@ -305,7 +305,7 @@ if (lage === 'dag') {
   ;[B, H] = [1600, 900]
   const { skapaLiv } = await server.ssrLoadModule('/src/varld/liv/index.ts'), { Regi } = await server.ssrLoadModule('/src/varld/liv/regi.ts'), { uSno } = await server.ssrLoadModule('/src/varld/miljo.ts'), slump = Math.random, DT = 0.1, TIMME = 3600, FRON = [1, 2, 3], tid = {}, scener = [], vantat = {}
   // Så stor del av tiden ska var och en synas, minst och högst
-  const DEL = { sigge: [0.1, 0.36], vegas: [0.08, 0.32], katt12: [0.03, 0.2], skottare: [0.08, 0.3], klippare: [0.12, 0.32], lastare: [0.02, 0.2], v70: [0.005, 0.12], ladcykel: [0.005, 0.12] }
+  const DEL = { sigge: [0.1, 0.36], vegas: [0.08, 0.32], katt12: [0.03, 0.2], skottare: [0.08, 0.3], klippare: [0.1, 0.32], lastare: [0.02, 0.2], v70: [0.005, 0.12], ladcykel: [0.005, 0.12], hare: [0.03, 0.22], radjur: [0.03, 0.24] }
   let borta = 0, bada = 0
   uSno.value = 0
   // Regin har egna fasta frön, så Math.random ändrar bara kameran. Dra fram var och ens slump olika långt (som i livprov), annars är det samma tjugo minuter varje gång

@@ -21,7 +21,7 @@ const VANTAR = 14, EFTER = 2.5
 /** Så långt ovanför den som visas hänger kameran, meter. */
 const OVAN = 2.7
 /** Och så långt bort, längs marken. */
-const BORT: Record<Foljbar['id'], number> = { sigge: 5, katt12: 5, vegas: 5.2, nisse: 5.6, skottare: 7.5, klippare: 5.8, ladcykel: 7, v70: 9.5, lastare: 17, tomte: 17, firare: 7.8, himlen: 40 }
+const BORT: Record<Foljbar['id'], number> = { sigge: 5, katt12: 5, vegas: 5.2, nisse: 5.6, skottare: 7.5, klippare: 5.8, ladcykel: 7, v70: 9.5, lastare: 17, hare: 6, radjur: 9, tomte: 17, firare: 7.8, himlen: 40 }
 /** När han som kör hjullastaren tar kaffe är det han som visas. */
 const bort = (f: Foljbar, nyar: boolean) => (f.id === 'lastare' && f.hojd < 2.5 ? (nyar ? 6.4 : 8) : BORT[f.id])
 const RIKTNINGAR = 20

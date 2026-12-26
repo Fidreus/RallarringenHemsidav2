@@ -1,14 +1,15 @@
 // Provar livet på gatan utan webbläsare: kör regin en timme låtsastid och kontrollerar att ingen går genom väggar, blir påkörd eller fastnar.
-//   node verktyg/livprov.mjs [dag|jul|nyar] [sekunder] [lag|mellan|hog] [bilder per sekund] [frö]
+//   node verktyg/livprov.mjs [dag|vinter|jul|nyar] [sekunder] [lag|mellan|hog] [bilder per sekund] [frö]
 // Nyår börjar tjugo i tolv på nyårsafton, så att tolvslaget kommer mitt i, och efter en stund begärs en repris. Där provas också buset: hur ofta, alla sorter, och att inget skott kommer nära hus, folk, djur, bilar eller kameran.
 // Grannarna på gräset går med, så att ingen springer in i den som ska tända. Sist kommer det som händer en flik i bakgrunden: sidan sover förbi tolvslaget, och lopp, repriser och omstarter avlöser varandra.
 // I sommarvyn provas han på 7 med lövblåsen: att han inte går utanför taket, in i skorstenen eller på takfönstret, att röret och luften aldrig hoppar eller går genom något, och hur mycket av tomten och taket som luften når.
 // Där provas också barnet på 12 som klipper gräset: att ingenting hamnar utanför mattan eller i något, att händerna når styret, att ingen katt kommer nära, att allt händer och hur mycket som blir klippt.
+// Vinter är som jul men utan nissar, så då provas att de andra klarar sig själva. Hararna och rådjuren har ett eget prov, viltprov.mjs.
 // Slumpen är densamma varje gång, men en annan bildtakt eller ett annat frö ger en annan timme: prova gärna 24, 30, 47 och 60. Bildtakten 0 är ojämn, som en dator med mycket att göra.
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
-const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..'), vad = process.argv[2] ?? 'jul', nyar = vad === 'nyar', lage = nyar ? 'jul' : vad, sek = Number(process.argv[3] ?? 3600), kval = process.argv[4] ?? 'mellan', TAKT = Number(process.argv[5] ?? 30), FRO = Number(process.argv[6] ?? 0)
+const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..'), vad = process.argv[2] ?? 'jul', nyar = vad === 'nyar', vinter = vad === 'vinter', lage = nyar || vinter ? 'jul' : vad, sek = Number(process.argv[3] ?? 3600), kval = process.argv[4] ?? 'mellan', TAKT = Number(process.argv[5] ?? 30), FRO = Number(process.argv[6] ?? 0)
 // Egen cache: annars rensas den för en utvecklingsserver som är igång
 const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: `${rot}/node_modules/.vite-livprov` })
 const { Regi } = await server.ssrLoadModule('/src/varld/liv/regi.ts'), { vaggarOchStolpar } = await server.ssrLoadModule('/src/varld/gata/vaggar.ts'), { vinkel } = await server.ssrLoadModule('/src/varld/liv/vagar.ts')
@@ -25,7 +26,7 @@ const tabla = nyar ? new TB.Tabla(20270101 + FRO, () => nu) : null, { Fest } = a
 /** Klockan, himlen och grannarna en bild framåt. */
 const himlen = (dt) => { nu += dt * 1000; tabla.stega(dt); fest.stega(dt) }
 t0 = performance.now()
-const R = nyar ? new Regi(lage, kval, matt, skapaFalt(lage, N.GILLET), (r, i) => new N.Nyarsregi(r, i, tabla)) : new Regi(lage, kval, matt), byggt = performance.now() - t0
+const R = nyar ? new Regi(lage, kval, matt, skapaFalt(lage, N.GILLET), (r, i) => new N.Nyarsregi(r, i, tabla)) : new Regi(lage, kval, matt, undefined, null, !vinter), byggt = performance.now() - t0
 for (const v of R.alla) for (let i = 0; i < FRO; i++) v.slump()
 // Bildens längd. Ojämn: mest 60 i sekunden, med ryck på upp till en kvarts sekund. DS är medel av de fyra senaste: de som är långt bort flyttas bara var fjärde bild
 let DT = 1 / (TAKT || 60), DS = DT
@@ -272,7 +273,7 @@ let tid = 0, varst = 0, steg = 0, over = 0
 for (; R.tid < sek; steg++) {
   bild()
   const m = Math.floor(R.tid / 60) % 6
-  if (m < 2) { kam.x = 104 - R.tid % 120; kam.y = 45; kam.z = -120 + R.tid % 120 } else if (m === 2 || !jul) { kam.x = -46; kam.y = 1.7; kam.z = 10 } else if (R.tid % 60 < DT * 1.5) { const n = R.nissar[Math.floor(R.tid / 60) % R.nissar.length]; kam.x = n.x + 2; kam.y = 1.4; kam.z = n.z + 2; kam.bytt = R.tid }
+  if (m < 2) { kam.x = 104 - R.tid % 120; kam.y = 45; kam.z = -120 + R.tid % 120 } else if (m === 2 || !jul || vinter) { kam.x = -46; kam.y = 1.7; kam.z = 10 } else if (R.tid % 60 < DT * 1.5) { const n = R.nissar[Math.floor(R.tid / 60) % R.nissar.length]; kam.x = n.x + 2; kam.y = 1.4; kam.z = n.z + 2; kam.bytt = R.tid }
   if (nyar) { if (!bus.repris && R.tid > sek * 0.82) { bus.repris = R.tid; tabla.repris() } himlen(DT) }
   const a = performance.now()
   R.stega(DT, kam)
@@ -341,11 +342,12 @@ if (nyar) {
 } else for (const [k, m] of [['sigge på vägen', 20], ['sigge stoppar', 5], ['sigge hälsar på', 6], ['sigge hemma', 3], ['katt12 på trappan', 8], ['katt12 smyger', jul ? 6 : 4], ['vegas vaktar', 15], ['vegas går rundan', 2], ['vegas utflykter', 12], ['v70 hem', 3], ['lastaren fikat', 3], ['lådcykeln en runda', 3], ['besöksbil', 18], ['besök parkerar', 2]]) krav(k, m)
 if (!jul) for (const [k, m] of [['klipparen en runda', 5], ['klipparen vinkar', 10], ['klipparen ser sig om', 6], ['klipparen sitter i gräset', 12], ['klipparen sitter fast', 5], ['klipparen jublar', 8], ['klipparen springer ett varv', 5], ['klipparen ser en bil', 15], ['katt undan klipparen', 5]]) krav(k, m)
 if (!jul) for (const k of ['7 uppfarten', '7 gången', '7 taket', '7 baksidan', '7 gräsmattan']) krav(k, 8)
-if (jul && !nyar) for (const [k, m] of [['lastaren plogat uppfarten', 3], ['nisse hänger', kval === 'lag' ? 80 : 120], ['nisse antecknar vad den såg', kval === 'lag' ? 60 : 90], ['nisse framme', 200], ['nisse gömmer sig', 20], ['nisse antecknar', 100], ['nisse vinkar', 40], ['7 uppfarten', 8], ['7 taket', 8]]) krav(k, m)
+if (vinter && (R.nissar.length || Object.keys(n).some((k) => /nisse/.test(k)))) felet('nissar i vintervyn', `${R.nissar.length} stycken`)
+if (jul && !nyar) for (const [k, m] of [['lastaren plogat uppfarten', 3], ['7 uppfarten', 8], ['7 taket', 8], ...(vinter ? [] : [['nisse hänger', kval === 'lag' ? 80 : 120], ['nisse antecknar vad den såg', kval === 'lag' ? 60 : 90], ['nisse framme', 200], ['nisse gömmer sig', 20], ['nisse antecknar', 100], ['nisse vinkar', 40]])]) krav(k, m)
 if (!nyar && (n['vegas till 64'] ?? 0) * 2 < (n['vegas utflykter'] ?? 0)) felet('vegas', `bara ${n['vegas till 64']} av ${n['vegas utflykter']} utflykter till 64`)
 const andel = (m) => { let n = 0; for (const q of m.values()) if (q.ja) n++; return (100 * n) / m.size }
 if (!jul && sek >= 600) for (const [k, m] of Object.entries(ytan)) if (andel(m) < 85) felet('blåser inte hela tomten', `${k} ${andel(m).toFixed(0)} procent`)
-for (const k of ['sigge', 'vegas', 'lastare', 'skottare', ...(jul ? ['nissar'] : [])]) if (!forsta[k]) felet('första minuten', `${k} saknas`)
+for (const k of ['sigge', 'vegas', 'lastare', 'skottare', ...(jul && !vinter ? ['nissar'] : [])]) if (!forsta[k]) felet('första minuten', `${k} saknas`)
 if (sek >= 600) { // Ett lopp mitt i allt: ingen på gatan, och sedan tillbaka
   const kvar = { x: R.klippning.x, z: R.klippning.z, klippte: R.klippning.gar > 0.5 }; kla.nu = null
   R.sattLopp(true); fest?.lopp(true); kla.f = null
@@ -397,7 +399,7 @@ if (nyar && sek >= 600) { // Fliken har sovit, klockan har ställts om, ett lopp
 }
 console.log(`${vad}, ${kval}: ${(sek / 60).toFixed(0)} min på ${((performance.now() - t0) / 1000).toFixed(0)} s. Bygget ${byggt.toFixed(0)} ms. Regin ${(tid / steg).toFixed(3)} ms per bild i snitt, längst ${varst.toFixed(1)} ms, ${over} av ${steg} över 4 ms. ${R.sokare.sokningar} sökningar, ${(R.sokare.rutor / Math.max(1, R.sokare.sokningar)).toFixed(0)} rutor var.`)
 console.log(`Minsta avstånd: ${Object.entries(minst).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}\n  ${Object.values(kort).join('\n  ')}`)
-if (jul) console.log(`I fönstren: ${hangt.alla} hopp (${(hangt.alla / Math.max(1, sek / 60)).toFixed(1)} i minuten, ${hangt.missar} missade första gången, ${hangt.avbrutna} avbrutna) i ${hangt.fonster.size} olika fönster på ${hangt.hus.size} hus, blecket ${hangt.lagst.toFixed(2)} till ${hangt.hogst.toFixed(2)} m upp`)
+if (jul && !vinter) console.log(`I fönstren: ${hangt.alla} hopp (${(hangt.alla / Math.max(1, sek / 60)).toFixed(1)} i minuten, ${hangt.missar} missade första gången, ${hangt.avbrutna} avbrutna) i ${hangt.fonster.size} olika fönster på ${hangt.hus.size} hus, blecket ${hangt.lagst.toFixed(2)} till ${hangt.hogst.toFixed(2)} m upp`)
 else console.log(`Lövblåsen på 7: luften når ${andel(ytan.mark).toFixed(0)} procent av ${(ytan.mark.size * RUTA * RUTA).toFixed(0)} m² mark och ${andel(ytan.tak).toFixed(0)} procent av taket. Närmast takets kant ${lov.kant.toFixed(2)} m, skorstenen ${lov.skorsten.toFixed(2)} m, takfönstret ${lov.fonster.toFixed(2)} m. Röret högst ${lov.svep.toFixed(1)} rad/s och minst ${(lov.under * 100).toFixed(0)} cm över ytan, ${lov.vagg.toFixed(2)} m från närmaste vägg eller häck (${lov.var})`)
 if (!jul) console.log(`Gräset på 12: ${kla.varv.length} hela rundor, klippt ${Math.min(...kla.varv.map((q) => q.andel)).toFixed(1)} till ${Math.max(...kla.varv.map((q) => q.andel)).toFixed(1)} procent av ${(nas.reduce((a, b) => a + b, 0) * KRUTA * KRUTA).toFixed(1)} m² på ${(kla.varv.reduce((a, q) => a + q.tid, 0) / Math.max(1, kla.varv.length)).toFixed(0)} s med motorn på (den går ${((100 * kla.gas) / kla.tid).toFixed(0)} procent av tiden). Klipparen minst ${(kla.kant * 100).toFixed(1)} cm innanför kanten, styret ${kla.styre.toFixed(2)} m från närmaste vägg, barnets mitt ${kla.barn.toFixed(2)} m innanför kanten och ${kla.gata.toFixed(2)} m från gatan. Hjulen minst ${kla.sten.toFixed(2)} m och fötterna ${kla.fot.toFixed(2)} m från kantstenen som den ritas. Till styret ${kla.grepp.map((q) => q.toFixed(3)).join(' till ')} m. Närmaste katt ${kla.katt.toFixed(2)} m, ${kla.kattvid ?? ''}, väntat ${kla.vantat.toFixed(0)} s på dem`)
 console.log(`Hjullastaren: ledvinkeln högst ${(tungt.ledvinkel * 57.3).toFixed(1)} grader, hjulen spårar på ${(tungt.spar * 100).toFixed(1)} cm när (${tungt.sparvid ?? ''}), närmast en vägg ${tungt.vagg.toFixed(2)} m ${tungt.var}`)

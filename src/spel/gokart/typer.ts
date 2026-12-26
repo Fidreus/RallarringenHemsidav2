@@ -222,7 +222,7 @@ export interface Loppval {
   forare: ForarId
   svarighet: Svarighet
   varv: number
-  /** Dag eller vinter: grepp, saker och lösdelar. */
+  /** Sommar eller vinter: grepp, saker och lösdelar. */
   arstid: Lage
   hjalpratt: boolean
   fro: number

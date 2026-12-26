@@ -1,4 +1,4 @@
-/** Läser och skriver sidans adress: ?lage=dag&vy=langs&kvalitet=hog, ?hus=40, ?folj=sigge och ?spel=gokart. Går bara #-delen fram (inbäddad sida) duger #dag, #jul, #gokart, #sigge och #nr40, hopsatta med bindestreck. När besökaren väljer något försvinner #-delen, för då står allt före den. */
+/** Läser och skriver sidans adress: ?lage=sommar&vy=langs&kvalitet=hog, ?hus=40, ?folj=sigge och ?spel=gokart. Går bara #-delen fram (inbäddad sida) duger #sommar, #vinter, #jul, #gokart, #sigge och #nr40, hopsatta med bindestreck. När besökaren väljer något försvinner #-delen, för då står allt före den. */
 import gatukarta from '../../data/gatukarta.json'
 import type { Kvalitet, Lage } from '../varld/typer'
 import type { Foljbar } from '../varld/liv/typer'
@@ -7,12 +7,16 @@ import { hittaVy, VYER, type VyId } from './titta/vyer'
 
 export type Kvalitetsval = Kvalitet | 'auto'
 export type FoljId = Foljbar['id']
-/** Det besökaren väljer mellan. Nyår är julläget med djupare natt och fyrverkerier (varld/nyar). */
-export type Visning = Lage | 'nyar'
-export const visningen = (v: { lage: Lage; nyar: boolean }): Visning => (v.nyar ? 'nyar' : v.lage)
-export const urVisning = (v: Visning): { lage: Lage; nyar: boolean } => (v === 'nyar' ? { lage: 'jul', nyar: true } : { lage: v, nyar: false })
-const VISNINGAR: Visning[] = ['nyar', 'jul', 'dag']
-const FOLJ: FoljId[] = ['sigge', 'vegas', 'katt12', 'nisse', 'tomte', 'skottare', 'klippare', 'lastare', 'v70', 'ladcykel', 'firare', 'himlen']
+/** Det besökaren väljer mellan. Sommar heter 'dag' i koden. Nyår är julläget med djupare natt och fyrverkerier (varld/nyar), och vinter är julläget utan tomten och hans nissar. */
+export type Visning = Lage | 'nyar' | 'vinter'
+export interface Arstid { lage: Lage; nyar: boolean; vinter: boolean }
+export const visningen = (v: Arstid): Visning => (v.nyar ? 'nyar' : v.vinter ? 'vinter' : v.lage)
+export const urVisning = (v: Visning): Arstid => ({ lage: v === 'dag' ? 'dag' : 'jul', nyar: v === 'nyar', vinter: v === 'vinter' })
+const VISNINGAR: Visning[] = ['nyar', 'jul', 'vinter', 'dag']
+/** Så står den i adressen. Gamla länkar med dag leder rätt ändå. */
+const iAdressen = (v: Visning) => (v === 'dag' ? 'sommar' : v)
+const hittaVisning = (o: string | null) => VISNINGAR.find((v) => o === v || o === iAdressen(v)) ?? null
+const FOLJ: FoljId[] = ['sigge', 'vegas', 'katt12', 'nisse', 'tomte', 'skottare', 'klippare', 'lastare', 'v70', 'ladcykel', 'hare', 'radjur', 'firare', 'himlen']
 /** Hjullastaren var en traktor förut: gamla länkar leder rätt ändå. */
 const hittaFolj = (o: string | null) => FOLJ.find((f) => f === (o === 'traktor' ? 'lastare' : o)) ?? null
 const q = new URLSearchParams(location.search)
@@ -28,7 +32,7 @@ export function lasHash() {
   const ord = location.hash.slice(1).toLowerCase().split('-').filter(Boolean)
   return {
     ord,
-    visning: VISNINGAR.find((v) => ord.includes(v)) ?? null,
+    visning: VISNINGAR.find((v) => ord.includes(v) || ord.includes(iAdressen(v))) ?? null,
     hus: hittaHus(Number(/^nr(\d+)$/.exec(ord.find((o) => o.startsWith('nr')) ?? '')?.[1] ?? 0)),
     spel: ord.includes('gokart'),
     folj: ord.map(hittaFolj).find((f) => f) ?? null
@@ -38,7 +42,7 @@ const hash = lasHash(), nr = tal('hus')
 
 /** Läget som sidan börjar i: jul från första advent till tjugondag Knut, och nyår från 29 december till och med 1 januari. Räknas i index.html, så att laddningsbilden har rätt färg direkt. */
 let sasong: Visning = VISNINGAR.find((v) => v === document.documentElement.dataset.sasong) ?? 'dag'
-const { lage, nyar } = urVisning(ettAv<Visning>('lage', VISNINGAR, hash.visning ?? sasong))
+const { lage, nyar, vinter } = urVisning(hittaVisning(q.get('lage')) ?? hash.visning ?? sasong)
 const vy = ettAv<VyId>('vy', VYER.map((v) => v.id), 'hela')
 /** Vyn man möts av. Under julen är det "Livet på gatan", efter en kort titt över hela gatan (livsstart, se styr.ts). */
 const standardvy = (l: Lage): VyId => (l === 'jul' && sasong !== 'dag' ? 'livet' : 'hela')
@@ -61,6 +65,7 @@ export function visaNyarsvalet() {
 export const adress = {
   lage,
   nyar,
+  vinter,
   /** Nyår går att välja under nyårshelgen, och för den som bett om det. */
   nyarIgang: nyar || arNyar(klocka.nu()) || smygtittat(),
   /** Någon har bett om just den årstiden. Då står den kvar i adressen, så att en delad länk visar samma sak också när säsongen byts. */
@@ -73,7 +78,7 @@ export const adress = {
   /** Någon på gatan som kameran följer (varld/liv). */
   folj: hittaFolj(q.get('folj')) ?? hash.folj,
   /** Ingen har bett om något särskilt, så kameran går över till "Livet på gatan" av sig själv. */
-  livsstart: standardvy(lage) === 'livet' && !['vy', 'hus', 'folj', 'spel', 'kam', 'foto'].some((n) => q.has(n)) && !hash.ord.some((o) => !VISNINGAR.includes(o as Visning)),
+  livsstart: standardvy(lage) === 'livet' && !['vy', 'hus', 'folj', 'spel', 'kam', 'foto'].some((n) => q.has(n)) && !hash.ord.some((o) => !hittaVisning(o)),
   kvalitet: ettAv<Kvalitetsval>('kvalitet', ['auto', 'lag', 'mellan', 'hog'], 'auto'),
   webgpu: q.has('webgpu'),
   /** För verktyg/foto.mjs. */
@@ -91,11 +96,11 @@ export const adress = {
   tabla: tal('tabla')
 }
 
-export function skrivAdress(v: { lage: Lage; nyar: boolean; vy: VyId | null; hus: number | null; folj: FoljId | null; kvalitet: Kvalitetsval; spel: boolean }) {
+export function skrivAdress(v: Arstid & { vy: VyId | null; hus: number | null; folj: FoljId | null; kvalitet: Kvalitetsval; spel: boolean }) {
   if (adress.foto) return
   const n = new URLSearchParams(location.search)
   const satt = (namn: string, varde: string | null, standard: string) => (varde === null || varde === standard ? n.delete(namn) : n.set(namn, varde))
-  satt('lage', visningen(v), adress.lageValt ? '' : sasong)
+  satt('lage', iAdressen(visningen(v)), adress.lageValt ? '' : iAdressen(sasong))
   satt('vy', v.vy, standardvy(v.lage))
   satt('spel', v.spel ? 'gokart' : null, '')
   satt('folj', v.folj, '')
@@ -104,3 +109,6 @@ export function skrivAdress(v: { lage: Lage; nyar: boolean; vy: VyId | null; hus
   const s = n.toString()
   try { history.replaceState(history.state, '', `${location.pathname}${s ? `?${s}` : ''}`) } catch { /* inbäddad sida som inte får ändra adressen */ }
 }
+
+/** Namnet mitt i en mening: "En hare" blir "en hare", men Sigge är alltid Sigge. */
+export const mitti = (namn = '') => namn.replace(/^E(?=n |tt )/, 'e')

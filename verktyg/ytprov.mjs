@@ -20,9 +20,9 @@ window.__tabla = tabla
 export const harWebGL2 = () => true
 export class Varld {
   scen = new Scene(); kamera = new PerspectiveCamera(45, 1, 0.1, 600); duk = document.createElement('canvas'); takt = 60; fel = []; u = null
-  liv = { tomte: null, foljbara: [['sigge', 'Sigge', 'Sigge har satt sig mitt på vägen'], ['vegas', 'Vegas', 'Vegas kollar läget på 64:an'], ['katt12', 'Katten på 12', 'Sitter i fönstret'], ['skottare', 'Skottaren på 7', 'Skottar taket'], ['lastare', 'Johnny i hjullastaren', 'Johnny tar kaffepaus på 64'], ['nisse', 'En nisse', 'Kikar in genom ett fönster'], ['v70', 'V70:n på 62', 'På väg hem'], ['ladcykel', 'Lådcykeln', 'Rullar hem'], ['firare', 'Grannarna på gräset', 'Skålar'], ['himlen', 'Fyrverkerierna', 'Lyser upp himlen']].map(([id, namn, gor], i) => ({ id, namn, plats: { x: -43 - i * 0.6, y: 0.2, z: i * 10 - 30, yaw: 0 }, hojd: 0.6, finns: () => true, gor: () => gor, intresse: () => 0.5 })) }
+  liv = { tomte: null, foljbara: [['sigge', 'Sigge', 'Sigge har satt sig mitt på vägen'], ['vegas', 'Vegas', 'Vegas kollar läget på 64:an'], ['katt12', 'Katten på 12', 'Sitter i fönstret'], ['skottare', 'Skottaren på 7', 'Skottar taket'], ['lastare', 'Johnny i hjullastaren', 'Johnny tar kaffepaus på 64'], ['nisse', 'En nisse', 'Kikar in genom ett fönster'], ['v70', 'V70:n på 62', 'På väg hem'], ['ladcykel', 'Lådcykeln', 'Rullar hem'], ['hare', 'En hare', 'Haren tvättar öronen'], ['radjur', 'Ett rådjur', 'Rådjuret tittar upp och lyssnar'], ['firare', 'Grannarna på gräset', 'Skålar'], ['himlen', 'Fyrverkerierna', 'Lyser upp himlen']].map(([id, namn, gor], i) => ({ id, namn, plats: { x: -43 - i * 0.6, y: 0.2, z: i * 10 - 30, yaw: 0 }, hojd: 0.6, finns: () => true, gor: () => gor, intresse: () => 0.5 })) }
   static async skapa(val) {
-    const v = new Varld(); v.lage = val.lage; v.nyar = !!val.nyar; v.kvalitet = val.kvalitet; window.__varld = v
+    const v = new Varld(); v.lage = val.lage; v.nyar = !!val.nyar; v.vinter = !!val.vinter; v.kvalitet = val.kvalitet; window.__varld = v
     v.duk.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;background:' + (val.lage === 'jul' ? '#1c2a40' : '#7f8f6c')
     val.behallare.append(v.duk); val.stallKamera(v.kamera)
     return v
@@ -30,7 +30,7 @@ export class Varld {
   sattUpplevelse(u) { this.u?.stoppa(); this.u = u; this.form(); u.starta(this) }
   form() { this.kamera.aspect = this.duk.clientWidth / this.duk.clientHeight; this.kamera.updateProjectionMatrix() }
   start() { let f = performance.now(); const g = (t) => { const dt = Math.max(0, Math.min(0.1, (t - f) / 1000)); f = t; this.form(); if (this.nyar && !window.__vila) tabla.stega(dt); this.u?.uppdatera(dt, t / 1000); this.kamera.updateMatrixWorld(); requestAnimationFrame(g) }; requestAnimationFrame(g) }
-  async sattLage(l, nyar) { this.lage = l; this.nyar = !!nyar }
+  async sattLage(l, nyar, vinter) { this.lage = l; this.nyar = !!nyar; this.vinter = !!vinter }
   async sattKvalitet(k) { this.kvalitet = k }
   async overtona(gor) { gor() }
   async varm() {}
@@ -71,7 +71,7 @@ const matt = (s) => s.evaluate(() => {
   const text = (e) => (e.ariaLabel || e.textContent).trim().slice(0, 24)
   return {
     rutor,
-    // Dag och Jul har en osynlig kant runt om att trycka på
+    // Årstiderna har en osynlig kant runt om att trycka på
     sma: [...document.querySelectorAll('.rad button, .rad select, .hjalp button, .foljlista button, .karta .knapp')].filter((e) => { const b = r(e); return b && b[3] - b[1] < 43.5 }).map(text),
     kapat: [...document.querySelectorAll('.rad button, .guide li span, .guide h2')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map(text),
     ute: [...document.querySelectorAll('.rad *, .hjalp *, .nyklocka')].filter((e) => !e.closest('.vyer') || e.matches('.vyer')).filter((e) => { const b = r(e); return b && (b[2] > innerWidth + 1 || b[0] < -1 || b[3] > innerHeight + 1 || b[1] < -1) }).map(text)
@@ -84,6 +84,7 @@ async function granska(s, namn, langt) {
   for (const [a, b] of [['.guide', '.kors'], ['.guide-knapp', '.kors'], ['.guide', '.bygger'], ['.guide-knapp', '.bygger'], ['.kors', '.bygger'], ['.guide', '.rad'], ['.kors', '.rad'], ['.foljlista', '.guide'], ['.foljlista', '.guide-knapp'], ['.foljlista', '.rad'], ['.guide-knapp', '.rad'],
     ['.nyklocka', '.guide'], ['.nyklocka', '.guide-knapp'], ['.nyklocka', '.kors'], ['.nyklocka', '.festen'], ['.nyklocka', '.bygger'], ['.nyklocka', '.foljlista'], ['.festen', '.guide'], ['.festen', '.guide-knapp'], ['.festen', '.kors'], ['.festen', '.foljlista'],
     ...['h1', '.vaxel', '.festen', '.gor', '.vyer', '.verktyg'].flatMap((a, i, l) => l.slice(i + 1).map((b) => [a, b]))]) ok(!krockar(q[a], q[b]), `${namn}: ${a} ligger på ${b}`)
+  { const { width: b, height: h } = s.viewportSize(), v = q['.vaxel'], g = q['.gor']; if (b > 950 && h > 480 && v && g && !langt) ok(g[1] < v[3] && v[1] < g[3], `${namn}: knapparna har hamnat på en egen rad`) }
   for (const [vad, l] of Object.entries({ 'för låg': m.sma, kapad: langt ? [] : m.kapat, 'utanför skärmen': m.ute })) ok(!l.length, `${namn}: ${vad}: ${l.join(', ')}`)
   await s.screenshot({ path: `${mapp}/${namn.replaceAll(' ', '-')}.png` })
 }
@@ -98,7 +99,7 @@ const utanText = async (s, n) => {
 }
 const fokus = (s) => s.evaluate(() => document.activeElement?.ariaLabel || document.activeElement?.textContent.trim().slice(0, 20))
 
-const SKARMAR = [[1920, 1080, 0], [1440, 900, 0], [1280, 720, 0], [1024, 768, 0], [768, 1024, 1], [844, 390, 1], [667, 375, 1], [640, 360, 1], [390, 844, 1], [360, 740, 1], [360, 640, 1], [320, 568, 1]]
+const SKARMAR = [[1920, 1080, 0], [1440, 900, 0], [1280, 720, 0], [1024, 768, 0], [1133, 744, 0], [768, 1024, 1], [844, 390, 1], [667, 375, 1], [640, 360, 1], [390, 844, 1], [360, 740, 1], [360, 640, 1], [320, 568, 1]]
 if (gor('rutor') || gor('nyar')) for (const [w, h, finger, vag, namn] of [...(gor('rutor') ? SKARMAR.map((m) => [...m, '', '']) : []), ...(gor('nyar') ? [[2560, 1440, 0], [2241, 1200, 0], [1251, 800, 0], [1250, 800, 0], [960, 540, 0], [931, 700, 0], [930, 700, 0], [721, 900, 1], ...SKARMAR].map((m) => [...m, '?lage=nyar&klocka=2026-12-31T23:10:00', ' nyår']) : [])]) {
   const s = await oppna({ vag, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h}${namn}`, tryck = (namn) => s.getByRole('button', { name: namn })[finger ? 'tap' : 'click']()
   await tryck('Så styr du'); await s.waitForTimeout(100) // under julen öppnas guiden inte av sig själv
@@ -106,7 +107,7 @@ if (gor('rutor') || gor('nyar')) for (const [w, h, finger, vag, namn] of [...(go
   if (namn) {
     const k = await s.locator('.nyklocka').textContent(), v = await s.locator('.vaxel label').allTextContents()
     ok(/^Tolvslaget om(49|50):\d\d$/.test(k), `${n}: klockan visar ${k}`)
-    ok(v.join() === 'Dag,Jul,Nyår', `${n}: växeln har ${v}`)
+    ok(v.join() === 'Sommar,Vinter,Jul,Nyår', `${n}: växeln har ${v}`)
     ok((await s.locator('.festen button').count()) === 2 && (await s.getByRole('button', { name: 'Ljud från fyrverkerierna' }).getAttribute('aria-pressed')) === 'false', `${n}: knapparna för nyår`)
   }
   if (finger) {
@@ -165,10 +166,10 @@ if (gor('rutor')) {
   ok(l > 0.5 && l < 1.5, `ett kort tryck på pilen går ${l.toFixed(2)} m`)
   await s.context().close()
 }
-// Under nyårshelgen har växeln tre val också på dagen och i jul. Raden ska räcka till det
-if (gor('nyar')) for (const lage of ['dag', 'jul']) for (const [w, h, finger] of SKARMAR) {
-  const s = await oppna({ vag: `?lage=${lage}&vy=hela&klocka=2026-12-30T15:00:00`, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h} ${lage} med tre val`
-  ok((await s.locator('.vaxel label').count()) === 3, `${n}: växeln har fel antal val`)
+// Under nyårshelgen har växeln fyra val också på sommaren, på vintern och i jul. Raden ska räcka till det
+if (gor('nyar')) for (const lage of ['dag', 'vinter', 'jul']) for (const [w, h, finger] of SKARMAR) {
+  const s = await oppna({ vag: `?lage=${lage}&vy=hela&klocka=2026-12-30T15:00:00`, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h} ${lage} med fyra val`
+  ok((await s.locator('.vaxel label').count()) === 4, `${n}: växeln har fel antal val`)
   await granska(s, n)
   await s.context().close()
 }
@@ -270,8 +271,8 @@ if (gor('tolv')) {
   await s.getByRole('button', { name: /gatan/i }).first().click(); await s.waitForSelector('.gor')
   ok(await blir('running'), 'ljud: kommer inte tillbaka efter gokarten')
   ok(await s.getByRole('button', { name: 'Tolvslaget', exact: true }).isVisible(), 'gokarten: knappen Tolvslaget kommer inte tillbaka')
-  await s.locator('.vaxel label', { hasText: 'Dag' }).click()
-  ok(await blir('suspended'), 'ljud: låter på dagen')
+  await s.locator('.vaxel label', { hasText: 'Sommar' }).click()
+  ok(await blir('suspended'), 'ljud: låter på sommaren')
   await s.locator('.vaxel label', { hasText: 'Nyår' }).click()
   ok((await blir('running')) && (await knapp.getAttribute('aria-pressed')) === 'true', 'ljud: valet glöms när man byter fram och tillbaka')
   // Fram och tillbaka på ett ögonblick: insomningen från det förra får inte stänga av det nya
@@ -301,18 +302,18 @@ if (gor('tolv')) {
 if (gor('tolv')) {
   // Mitt i sommaren: nyår finns bara i Om sidan, tills man smygtittat
   const s = await oppna({ dag: '2027-07-01T15:00', viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' }), val = () => s.locator('.vaxel label').allTextContents().then((v) => v.join())
-  ok((await val()) === 'Dag,Jul', `smygtitt: växeln har ${await val()} från början`)
+  ok((await val()) === 'Sommar,Vinter,Jul', `smygtitt: växeln har ${await val()} från början`)
   await s.getByRole('button', { name: 'Om sidan' }).click(); await s.waitForTimeout(200)
   await s.locator('.om').evaluate((e) => { e.scrollTop = 0 }); await s.screenshot({ path: `${mapp}/om-smygtitt.png` })
   await s.getByRole('button', { name: 'Smygtitta på nyår' }).press('Enter'); await s.waitForSelector('.festen'); await s.waitForTimeout(600)
   ok((await fokus(s)) === 'Om sidan', `smygtitt: fokus hamnar på ${await fokus(s)}`)
-  ok((await s.evaluate(() => document.documentElement.hasAttribute('data-nyar'))) && !(await s.locator('.om').count()) && (await val()) === 'Dag,Jul,Nyår', 'smygtitt: nyår visas inte')
+  ok((await s.evaluate(() => document.documentElement.hasAttribute('data-nyar'))) && !(await s.locator('.om').count()) && (await val()) === 'Sommar,Vinter,Jul,Nyår', 'smygtitt: nyår visas inte')
   ok((await s.evaluate(() => window.__tabla.mangd)) === 0.5, 'smygtitt: den som vill ha lugnare får lika många raketer')
   await s.getByRole('button', { name: 'Om sidan' }).click(); await s.waitForTimeout(200); await s.screenshot({ path: `${mapp}/om-nyar.png` }); await s.keyboard.press('Escape')
-  await s.locator('.vaxel label', { hasText: 'Dag' }).click(); await s.waitForTimeout(300)
-  ok((await val()) === 'Dag,Jul,Nyår' && !(await s.locator('.festen').count()), 'smygtitt: nyår försvinner ur växeln')
+  await s.locator('.vaxel label', { hasText: 'Sommar' }).click(); await s.waitForTimeout(300)
+  ok((await val()) === 'Sommar,Vinter,Jul,Nyår' && !(await s.locator('.festen').count()), 'smygtitt: nyår försvinner ur växeln')
   await s.reload(); await s.waitForSelector('.vantan[data-klar]', { state: 'attached' })
-  ok((await val()) === 'Dag,Jul,Nyår' && (await s.evaluate(() => document.documentElement.dataset.lage)) === 'dag', 'smygtitt: nyår försvinner när sidan laddas om')
+  ok((await val()) === 'Sommar,Vinter,Jul,Nyår' && (await s.evaluate(() => document.documentElement.dataset.lage)) === 'dag', 'smygtitt: nyår försvinner när sidan laddas om')
   await s.context().close()
   // I januari har nyår redan varit, och i mars är det långt kvar till nästa
   await Promise.all([['2027-01-03T12:00', 'Visa nyår'], ['2027-03-03T12:00', 'Smygtitta på nyår']].map(async ([dag, vantat]) => {
@@ -346,8 +347,8 @@ if (gor('stort')) await Promise.all([[667, 375, 1], [640, 360, 1], [960, 540, 0]
   await s.context().close()
 })))
 // Datumen gäller i Växjö, var besökaren än är. Samma ögonblick prövas från tre håll
-const VAXEL = { dag: 'Dag,Jul', jul: 'Dag,Jul', nyar: 'Dag,Jul,Nyår' }
-const syns = (s) => s.evaluate(() => { const r = document.documentElement; return { visas: 'nyar' in r.dataset ? 'nyar' : r.dataset.lage, vald: document.querySelector('.vaxel input:checked').value, val: [...document.querySelectorAll('.vaxel label')].map((l) => l.textContent).join() } })
+const VAXEL = { dag: 'Sommar,Vinter,Jul', jul: 'Sommar,Vinter,Jul', nyar: 'Sommar,Vinter,Jul,Nyår' }
+const syns = (s) => s.evaluate(() => { const r = document.documentElement; return { visas: 'nyar' in r.dataset ? 'nyar' : window.__varld?.vinter ? 'vinter' : r.dataset.lage, vald: document.querySelector('.vaxel input:checked').value, val: [...document.querySelectorAll('.vaxel label')].map((l) => l.textContent).join() } })
 if (gor('datum')) {
   const tolv = Date.UTC(2026, 11, 31, 23)
   await Promise.all(['Europe/Stockholm', 'Asia/Tokyo', 'America/Los_Angeles'].map(async (timezoneId) => {
@@ -367,18 +368,18 @@ if (gor('datum')) {
     await s.context().close()
   }))
   // Länkarna, mitt i mars: det man bett om visas, och inget annat
-  await Promise.all([['#nyar', 'nyar'], ['#jul', 'jul'], ['#Nyar', 'nyar'], ['?lage=nyar', 'nyar'], ['?lage=jul', 'jul'], ['?lage=dag#nyar', 'dag'], ['?lage=paskafton', 'dag'], ['?klocka=2026-12-31T20:00:00', 'nyar'], ['?klocka=2026-12-31T20%3A00%3A00', 'nyar'], ['?klocka=2026-12-24T20:00:00#dag', 'dag']].map(async ([vag, vantat]) => {
+  await Promise.all([['#nyar', 'nyar'], ['#jul', 'jul'], ['#Nyar', 'nyar'], ['?lage=nyar', 'nyar'], ['?lage=jul', 'jul'], ['?lage=dag#nyar', 'dag'], ['?lage=sommar', 'dag'], ['#sommar', 'dag'], ['?lage=vinter', 'vinter'], ['#vinter', 'vinter'], ['?lage=paskafton', 'dag'], ['?klocka=2026-12-31T20:00:00', 'nyar'], ['?klocka=2026-12-31T20%3A00%3A00', 'nyar'], ['?klocka=2026-12-24T20:00:00#dag', 'dag']].map(async ([vag, vantat]) => {
     const s = await oppna({ vag, dag: '2027-03-10T12:00:00+01:00', timezoneId: 'Europe/Stockholm', viewport: { width: 800, height: 600 } }), v = await syns(s)
     ok(v.visas === vantat && v.vald === vantat && (vantat !== 'nyar' || v.val === VAXEL.nyar), `mars ${vag}: ${JSON.stringify(v)} i stället för ${vantat}`)
     if (vag === '#nyar') {
       // Vidare till dagen och tillbaka: valet följer med i adressen
-      await s.locator('.vaxel label', { hasText: 'Dag' }).click(); await s.waitForTimeout(200)
-      ok(new URL(s.url()).search === '?lage=dag' && !new URL(s.url()).hash && (await syns(s)).val === VAXEL.nyar, `mars #nyar, sedan dag: ${s.url()}`)
+      await s.locator('.vaxel label', { hasText: 'Sommar' }).click(); await s.waitForTimeout(200)
+      ok(new URL(s.url()).search === '?lage=sommar' && !new URL(s.url()).hash && (await syns(s)).val === VAXEL.nyar, `mars #nyar, sedan dag: ${s.url()}`)
     }
     await s.context().close()
   }))
   // En flik som ligger öppen när helgen byter följer med, men inte för den som själv valt
-  await Promise.all([['2026-12-28T23:59:55', '', 'jul', 'nyar', 'Dag,Jul,Nyår'], ['2026-12-28T23:59:55', '?lage=jul', 'jul', 'jul', 'Dag,Jul,Nyår'], ['2027-01-01T23:59:55', '', 'nyar', 'jul', 'Dag,Jul'], ['2027-01-01T23:59:55', '?lage=nyar', 'nyar', 'nyar', 'Dag,Jul,Nyår'], ['2027-01-13T23:59:55', '', 'jul', 'dag', 'Dag,Jul']].map(async ([dag, vag, fore, efter, val]) => {
+  await Promise.all([['2026-12-28T23:59:55', '', 'jul', 'nyar', 'Sommar,Vinter,Jul,Nyår'], ['2026-12-28T23:59:55', '?lage=jul', 'jul', 'jul', 'Sommar,Vinter,Jul,Nyår'], ['2027-01-01T23:59:55', '', 'nyar', 'jul', 'Sommar,Vinter,Jul'], ['2027-01-01T23:59:55', '?lage=nyar', 'nyar', 'nyar', 'Sommar,Vinter,Jul,Nyår'], ['2027-01-13T23:59:55', '', 'jul', 'dag', 'Sommar,Vinter,Jul']].map(async ([dag, vag, fore, efter, val]) => {
     const s = await oppna({ vag, dag: `${dag}+01:00`, viewport: { width: 800, height: 600 } }), n = `öppen flik ${dag} ${vag}`
     ok((await syns(s)).visas === fore, `${n}: börjar i ${(await syns(s)).visas}`)
     await s.waitForTimeout(7000)
@@ -392,7 +393,7 @@ if (gor('datum')) {
   await f.getByRole('button', { name: 'Om sidan' }).click(); await f.getByRole('button', { name: 'Smygtitta på nyår' }).click()
   await f.locator('.festen').waitFor(); await f.getByRole('button', { name: 'Tolvslaget', exact: true }).click()
   await f.locator('.tolv[data-pa]').waitFor(); await s.waitForTimeout(600)
-  await f.locator('.vaxel label', { hasText: 'Dag' }).click(); await f.locator('.festen').waitFor({ state: 'detached' })
+  await f.locator('.vaxel label', { hasText: 'Sommar' }).click(); await f.locator('.festen').waitFor({ state: 'detached' })
   ok((await f.locator('.vaxel label').allTextContents()).join() === VAXEL.nyar, 'ram: nyår försvinner ur växeln')
   await s.context().close()
 }

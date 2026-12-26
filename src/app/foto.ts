@@ -115,10 +115,10 @@ export async function fotografera(v: Varld) {
   foto.info = await rita(v, adress.bilder)
   foto.ta = async (o) => {
     if (o.lage && o.lage !== visningen(v)) {
-      const { lage, nyar } = urVisning(o.lage)
-      await v.sattLage(lage, nyar)
+      const { lage, nyar, vinter } = urVisning(o.lage)
+      await v.sattLage(lage, nyar, vinter)
       v.steg(4) // förbi den mjuka övergången
-      satt({ lage, nyar })
+      satt({ lage, nyar, vinter })
     }
     if (o.kam) stallEllerAk(v, o.kam)
     sattMiljo({ sno: o.sno, natt: o.natt })

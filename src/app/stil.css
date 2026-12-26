@@ -369,7 +369,7 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
   [data-nyar] .verktyg { margin-left: auto; }
   [data-nyar] .rad .kvalitet { display: flex; }
 }
-/* Tre val i växeln: det har också dag och jul under helgen */
+/* Tre val i växeln, fyra under nyårshelgen */
 @media (max-width: 900px) {
   .rad:has(.vaxel label:nth-of-type(3)) { column-gap: 18px; }
   .rad:has(.vaxel label:nth-of-type(3)) .vaxel span { min-width: 44px; padding-inline: 9px; }
@@ -411,13 +411,6 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 }
 
 /* Där listan täcker hela bilden ska knapparna inte sticka fram bakom den */
-@media (max-height: 480px) and (min-width: 600px) and (max-width: 660px) {
-  .rad:has(.vaxel label:nth-of-type(3)) { column-gap: 7px; }
-  .rad:has(.vaxel label:nth-of-type(3)) .vaxel span { min-width: 36px; padding-inline: 6px; }
-  .rad:has(.vaxel label:nth-of-type(3)) .gor { gap: 4px; }
-  .rad:has(.vaxel label:nth-of-type(3)) .gor .knapp { padding-inline: 5px; }
-  .rad:has(.vaxel label:nth-of-type(3)) .verktyg { column-gap: 9px; }
-}
 @media (max-height: 480px) and (min-width: 600px) and (max-width: 720px) { [data-nyar] .ram:has(.foljlista) .festen { visibility: hidden; } }
 /* På en kort telefon får guiden plats i stället för klockan, tills den stängs */
 @media (max-width: 720px) and (max-height: 700px) {
@@ -447,6 +440,46 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 @media (max-width: 340px) { .ram[data-helskarm] .rad .kvalitet { display: none; } .ram[data-helskarm] .verktyg { justify-content: flex-end; } }
 .ram[data-helskarm][data-framme] .rad, .ram[data-helskarm] .rad:hover, .ram[data-helskarm] .rad:has(:focus-visible) { transform: none; }
 
+/* Surfplatta på tvären under nyårshelgen: fyra val och knapparna på samma rad */
+@media (min-width: 951px) and (max-width: 1150px) and (min-height: 481px) {
+  [data-nyar] .rad:has(.vaxel label:nth-of-type(4)) { column-gap: 12px; }
+  [data-nyar] .rad:has(.vaxel label:nth-of-type(4)) h1 { font-size: 23px; }
+  [data-nyar] .rad:has(.vaxel label:nth-of-type(4)) .gor { margin-left: -4px; }
+  [data-nyar] .rad:has(.vaxel label:nth-of-type(4)) .vaxel span { min-width: 44px; padding-inline: 8px; }
+  [data-nyar] .rad:has(.vaxel label:nth-of-type(4)) :is(.festen, .gor) .knapp { padding-inline: 8px; }
+}
+/* Liten telefon på tvären: med tre val får vyerna inte plats bredvid, så de får en egen rad */
+@media (max-height: 480px) and (min-width: 600px) and (max-width: 720px) {
+  .rad:has(.vaxel label:nth-of-type(3)), [data-nyar] .rad:has(.vaxel label:nth-of-type(3)) { grid-template-columns: auto 1fr auto; }
+  .rad:has(.vaxel label:nth-of-type(3)) .gor { grid-column: 3; }
+  .rad:has(.vaxel label:nth-of-type(3)) .vyer { grid-row: 2; grid-column: 1 / 3; }
+  .rad:has(.vaxel label:nth-of-type(3)) .verktyg { grid-row: 2; grid-column: 3; justify-self: end; }
+  [data-nyar] .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) .festen { grid-row: 3; }
+}
+/* Den minsta telefonen: namnet och tre val på samma rad */
+@media (max-width: 345px) {
+  .rad:has(.vaxel label:nth-of-type(3)) h1 { font-size: 20px; }
+  .rad:has(.vaxel label:nth-of-type(3)) .vaxel span { min-width: 0; padding-inline: 7px; }
+}
+/* Fyra val under nyårshelgen: i helskärm på en vanlig skärm blir det två rader, och på en surfplatta kortare knappar */
+@media (min-width: 1861px) and (max-width: 2100px) {
+  html:not([data-nyar]) .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(4)) { grid-template-columns: auto 1fr auto; row-gap: 0; padding-top: 12px; }
+  html:not([data-nyar]) .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(4)) .vaxel { justify-self: start; }
+  html:not([data-nyar]) .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(4)) .vyer { grid-row: 2; grid-column: 1 / 3; justify-content: flex-start; }
+  html:not([data-nyar]) .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(4)) .verktyg { grid-row: 2; grid-column: 3; justify-content: flex-end; }
+}
+@media (min-width: 721px) and (max-width: 820px) {
+  .rad:has(.vaxel label:nth-of-type(4)) { column-gap: 12px; }
+  .rad:has(.vaxel label:nth-of-type(4)) h1 { font-size: 23px; }
+  .rad:has(.vaxel label:nth-of-type(4)) .vaxel span { padding-inline: 8px; }
+  .rad:has(.vaxel label:nth-of-type(4)) .gor .knapp { padding-inline: 8px; }
+}
+/* Fyra val under nyårshelgen: på en telefon får växeln hela bredden i stället för namnet */
+@media (max-width: 430px) {
+  .rad:has(.vaxel label:nth-of-type(4)) h1 { display: none; }
+  .rad:has(.vaxel label:nth-of-type(4)) .vaxel { grid-column: 1 / -1; justify-self: stretch; flex: 1 0 100%; margin: 0; }
+  .rad:has(.vaxel label:nth-of-type(4)) .vaxel label, .rad:has(.vaxel label:nth-of-type(4)) .vaxel span { flex: 1 1 auto; }
+}
 /* Mycket stor text (se useHelskarm i App.tsx): allt bryts där det behövs, och raden rullar, så att allt går att nå och bilden syns. #app för att gå före alla skärmstorlekar */
 #app [data-trang] .rad { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; }
 #app [data-trang] .rad::before { display: none; }

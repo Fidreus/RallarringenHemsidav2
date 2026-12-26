@@ -1,8 +1,8 @@
 # Rallarringen
 
-Gatan Rallarringen i Växjö i 3D, på [rallarringen.se](https://rallarringen.se): på dagen, i jul och på nyår, med liv på gatan och ett gokartspel.
+Gatan Rallarringen i Växjö i 3D, på [rallarringen.se](https://rallarringen.se): på sommaren, på vintern, i jul och på nyår, med liv på gatan och ett gokartspel.
 
-Sidan väljer årstid själv: jul från första advent till och med 13 januari, och däremellan nyår från 29 december till och med 1 januari, med fyrverkerier och nedräkning till tolvslaget. `?lage=dag`, `?lage=jul` och `?lage=nyar` (eller `#dag`, `#jul`, `#nyar`) visar en viss årstid när som helst. `?klocka=2026-12-31T23:59:30` låtsas att sidan öppnades just då.
+Sidan väljer årstid själv: jul från första advent till och med 13 januari, och däremellan nyår från 29 december till och med 1 januari, med fyrverkerier och nedräkning till tolvslaget. Resten av året är det sommar. `?lage=sommar`, `?lage=vinter`, `?lage=jul` och `?lage=nyar` (eller `#sommar` och så vidare) visar en viss årstid när som helst. `?klocka=2026-12-31T23:59:30` låtsas att sidan öppnades just då.
 
 `npm ci` och `npm run dev` startar sidan på http://localhost:5173/. `npm run build` kontrollerar typerna och bygger den.
 

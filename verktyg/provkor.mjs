@@ -118,7 +118,7 @@ try {
     const a = await kamera(s)
     await s.keyboard.down('KeyS'); await s.waitForTimeout(3000); await s.keyboard.up('KeyS')
     const b = await stilla(s), jul = await s.evaluate(() => document.documentElement.dataset.lage)
-    await s.locator('.vaxel label', { hasText: 'Dag' }).click(); await lugn(s)
+    await s.locator('.vaxel label', { hasText: 'Sommar' }).click(); await lugn(s)
     if (jul !== 'jul' || avstand(a, b) < 0.5) throw new Error(`läget är ${jul}, gick ${avstand(a, b).toFixed(1)} m`)
     return `gick ${avstand(a, b).toFixed(1)} m`
   })
@@ -156,8 +156,17 @@ try {
     return (await s.evaluate(() => document.documentElement.dataset.lage)) === 'jul' && (await s.getByRole('button', { name: 'Runt granen' }).isVisible())
   })
   await steg('åktur: Runt granen', () => akt(s, 'Runt granen', '5-granen'))
-  await steg('tillbaka till dag flyttar från granen', async () => {
+  await steg('Vinter är jul utan nissar, och granen är kvar', async () => {
+    await s.locator('.vaxel label', { hasText: 'Vinter' }).click(); await lugn(s); await bild(s, '5-vinter')
+    const v = await s.evaluate(() => ({ lage: document.documentElement.dataset.lage, vinter: window.__varld.vinter, nisse: window.__varld.liv.foljbara.some((f) => (f.id === 'nisse' || f.id === 'tomte') && f.finns()) }))
+    const kvar = await s.getByRole('button', { name: 'Runt granen' }).isVisible(), adress = s.url().includes('lage=vinter')
+    await s.locator('.vaxel label', { hasText: 'Jul' }).click(); await lugn(s)
+    if (v.lage !== 'jul' || !v.vinter || v.nisse || !kvar || !adress || (await s.evaluate(() => window.__varld.vinter))) throw new Error(JSON.stringify({ ...v, kvar, adress }))
+    return 'ingen nisse att följa'
+  })
+  await steg('tillbaka till sommar flyttar från granen', async () => {
     await s.locator('.vaxel input[value=jul]').focus()
+    await s.keyboard.press('ArrowLeft'); await lugn(s) // Vinter ligger emellan
     await s.keyboard.press('ArrowLeft')
     await lugn(s)
     return (await s.locator('.vyer [aria-pressed=true]').textContent()) === 'Hela gatan'
@@ -169,7 +178,7 @@ try {
     await s.locator('.om').waitFor({ state: 'detached' }); await s.locator('.festen').waitFor(); await lugn(s)
     await bild(s, '5-nyar')
     const val = (await s.locator('.vaxel label').allTextContents()).join(', ')
-    if (val !== 'Dag, Jul, Nyår' || !(await s.evaluate(() => window.__varld.nyar && 'nyar' in document.documentElement.dataset)) || !s.url().includes('lage=nyar')) throw new Error(`${val}, ${s.url()}`)
+    if (val !== 'Sommar, Vinter, Jul, Nyår' || !(await s.evaluate(() => window.__varld.nyar && 'nyar' in document.documentElement.dataset)) || !s.url().includes('lage=nyar')) throw new Error(`${val}, ${s.url()}`)
     return val
   })
   await steg('ljudknappen: tyst från början, på och av', async () => {
@@ -198,7 +207,7 @@ try {
     return /^(Livet på|Hela) gatan$/.test(vy) && antal === 'running' ? vy : false
   })
   await steg('tillbaka till dag: knapparna för nyår är borta och det är tyst', async () => {
-    await s.locator('.vaxel label', { hasText: 'Dag' }).click(); await lugn(s)
+    await s.locator('.vaxel label', { hasText: 'Sommar' }).click(); await lugn(s)
     await s.waitForFunction(() => window.__kalla.state === 'suspended')
     await s.getByRole('button', { name: 'Hela gatan' }).click(); await s.waitForTimeout(3000)
     return !(await s.locator('.festen').count()) && !(await s.evaluate(() => window.__varld.nyar || 'nyar' in document.documentElement.dataset))

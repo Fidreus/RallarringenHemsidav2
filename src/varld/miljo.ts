@@ -8,16 +8,18 @@ import {
 export const uSno = uniform(0) //  0 = barmark, 1 = snötäckt
 export const uNatt = uniform(0) // 0 = dag, 1 = skymning/natt (lampor och fönster lyser)
 export const uMidnatt = uniform(0) // 0 = skymning, 1 = djup natt på nyår. uNatt är 1 i båda
+export const uNissar = uniform(1) // tomtenissarna på trapporna och i trädgårdarna: 0 i vintervyn, annars 1
 /** Fyrverkeriernas ljus över gatan just nu, i samma mått som allmänljuset nedan. Den som ritar dem sätter det varje bild, svart annars. */
 export const uBlixt = uniform(new Color(0, 0, 0))
 export const uTid = uniform(0) //  sekunder, för vind och blinkande ljus
 export const uVind = uniform(0.35)
 
-export function sattMiljo(m: { sno?: number; natt?: number; vind?: number; midnatt?: number }) {
+export function sattMiljo(m: { sno?: number; natt?: number; vind?: number; midnatt?: number; nissar?: number }) {
   if (m.sno !== undefined) uSno.value = m.sno
   if (m.natt !== undefined) uNatt.value = m.natt
   if (m.vind !== undefined) uVind.value = m.vind
   if (m.midnatt !== undefined) uMidnatt.value = m.midnatt
+  if (m.nissar !== undefined) uNissar.value = m.nissar
 }
 
 type Rgb = readonly [number, number, number]

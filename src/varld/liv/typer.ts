@@ -20,6 +20,8 @@ export type Hallning = 'ga' | 'spring' | 'sta' | 'sitt' | 'ligg' | 'tvatta' | 's
   | 'hanga'
   // Nissar på nyår: tänder något i snön, hukar sig med händerna för öronen, hoppar av glädje, skakar av sig snö
   | 'tanda' | 'huka' | 'jubla' | 'skaka'
+  // Harar och rådjur: huvudet nere i gräset (eller snön), äter. Med fart går de sakta framåt under tiden (vilt/)
+  | 'beta'
 
 /** Vad regin ber om, varje bild. */
 export interface Rorelse {
@@ -120,7 +122,7 @@ export interface Blickfang { ut(): number; fram(): number; over(v: number, bort:
 
 /** Något som kameran kan följa. */
 export interface Foljbar {
-  id: 'sigge' | 'katt12' | 'vegas' | 'nisse' | 'tomte' | 'lastare' | 'skottare' | 'klippare' | 'v70' | 'ladcykel' | 'firare' | 'himlen'
+  id: 'sigge' | 'katt12' | 'vegas' | 'nisse' | 'tomte' | 'lastare' | 'skottare' | 'klippare' | 'v70' | 'ladcykel' | 'hare' | 'radjur' | 'firare' | 'himlen'
   namn: string
   /** Mitten av kroppen i världen, och dit den är vänd. Samma objekt varje gång, uppdateras varje bild. */
   readonly plats: { x: number; y: number; z: number; yaw: number }

@@ -8,7 +8,7 @@ import { Segment } from './Delar'
 import { useMenystyrning } from './fokus'
 import { dagtext, HEMLIG, LISTA, listflik, SVAR, tidtext } from './text'
 
-const ARSTIDER = [['dag', 'Dag'], ['jul', 'Jul']] as const
+const ARSTIDER = [['dag', 'Sommar'], ['jul', 'Vinter']] as const
 
 /** Hur tiden sattes, i så få ord att det får plats under namnet. */
 const markning = (r: Topprad, slag: Listslag) => {

@@ -24,16 +24,16 @@ export const SVANSLED = 6
 export const YTA = { oga: 1.5, vat: 2.5, band: 3.5, har: 4.5, skugga: 5.5, hud: 6.5 } as const
 
 const { abs, cos, hypot, max, min, sin, sqrt, PI } = Math
-const klamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
-const mjuk = (a: number, b: number, v: number) => { const t = klamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
-const mix = (a: number, b: number, t: number) => a + (b - a) * t
-const mix3 = (a: P3, b: P3, t: number): P3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)]
-const plus = (a: P3, b: P3, s = 1): P3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s]
-const kryss = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-const prick = (a: P3, b: P3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const enhet = (a: P3): P3 => { const l = hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
+export const klamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
+export const mjuk = (a: number, b: number, v: number) => { const t = klamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t
+export const mix3 = (a: P3, b: P3, t: number): P3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)]
+export const plus = (a: P3, b: P3, s = 1): P3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s]
+export const kryss = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+export const prick = (a: P3, b: P3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+export const enhet = (a: P3): P3 => { const l = hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
 /** Färgen linjär. Den sparas som roten ur, så att de mörka tonerna räcker till med åtta bitar. */
-const farg = (s: string): P3 => [1, 3, 5].map((i) => (parseInt(s.slice(i, i + 2), 16) / 255) ** 2.2) as P3
+export const farg = (s: string): P3 => [1, 3, 5].map((i) => (parseInt(s.slice(i, i + 2), 16) / 255) ** 2.2) as P3
 
 export interface Benled { S: P3; E: P3; W: P3; F: P3 } //  bog, armbåge, handled, trampdyna
 export interface Bakled { H: P3; K: P3; A: P3; F: P3 } //  höft, knä, has, trampdyna
@@ -65,21 +65,21 @@ export function leder(u: Utseende): Leder {
 
 // Formen ----------------------------------------------------------------------------------------------
 
-type Avst = (x: number, y: number, z: number) => number
-const agg = (c: P3, r: P3): Avst => (x, y, z) => {
+export type Avst = (x: number, y: number, z: number) => number
+export const agg = (c: P3, r: P3): Avst => (x, y, z) => {
   const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], d = (z - c[2]) / r[2], k0 = sqrt(a * a + b * b + d * d), k1 = hypot(a / r[0], b / r[1], d / r[2])
   return k0 < 1e-4 ? -min(r[0], r[1], r[2]) : (k0 * (k0 - 1)) / k1
 }
-const kon = (a: P3, b: P3, ra: number, rb: number): Avst => {
+export const kon = (a: P3, b: P3, ra: number, rb: number): Avst => {
   const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], l2 = bx * bx + by * by + bz * bz
   return (x, y, z) => {
     const px = x - a[0], py = y - a[1], pz = z - a[2], t = klamp((px * bx + py * by + pz * bz) / l2)
     return hypot(px - bx * t, py - by * t, pz - bz * t) - ra - (rb - ra) * t
   }
 }
-const smin = (a: number, b: number, k: number) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25 }
-const ihop = (k: number, ...d: Avst[]): Avst => (x, y, z) => { let r = d[0](x, y, z); for (let i = 1; i < d.length; i++) r = smin(r, d[i](x, y, z), k); return r }
-function lutning(d: Avst, p: P3, e = 0.0015): P3 {
+export const smin = (a: number, b: number, k: number) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25 }
+export const ihop = (k: number, ...d: Avst[]): Avst => (x, y, z) => { let r = d[0](x, y, z); for (let i = 1; i < d.length; i++) r = smin(r, d[i](x, y, z), k); return r }
+export function lutning(d: Avst, p: P3, e = 0.0015): P3 {
   const a = d(p[0] + e, p[1] - e, p[2] - e), b = d(p[0] - e, p[1] - e, p[2] + e), c = d(p[0] - e, p[1] + e, p[2] - e), f = d(p[0] + e, p[1] + e, p[2] + e)
   return enhet([a - b - c + f, -a - b + c + f, -a + b - c + f])
 }
@@ -87,10 +87,10 @@ function lutning(d: Avst, p: P3, e = 0.0015): P3 {
 // Nätet ------------------------------------------------------------------------------------------------
 
 /** Det som en hörnpunkt bär. */
-interface Horn { farg: P3; rand: number; langd: number; yta: number; fas: number; ao: number; kam: P3; vikt: [number, number][] }
-type Vikt = [number, number][]
+export interface Horn { farg: P3; rand: number; langd: number; yta: number; fas: number; ao: number; kam: P3; vikt: [number, number][] }
+export type Vikt = [number, number][]
 
-class Nat {
+export class Nat {
   p: number[] = []; n: number[] = []; f: number[] = []; d: number[] = []; k: number[] = []; b: number[] = []; w: number[] = []
   fin: number[] = []; grov: number[] = []
   get antal() { return this.p.length / 3 }
@@ -139,7 +139,7 @@ class Nat {
 }
 
 /** Mjuk kurva genom punkterna (Catmull-Rom), t från 0 till antal - 1. */
-function kurva(P: number[][], t: number): number[] {
+export function kurva(P: number[][], t: number): number[] {
   const i = klamp(Math.floor(t), 0, P.length - 2), u = t - i, a = P[max(0, i - 1)], b = P[i], c = P[i + 1], d = P[min(P.length - 1, i + 2)]
   return b.map((_, k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u * u + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * u * u * u))
 }

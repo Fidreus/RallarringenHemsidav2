@@ -1,17 +1,19 @@
 # Rallarringen
 
-Gatan Rallarringen i Växjö i 3D: dag, jul och nyår, liv på gatan och ett gokartspel. Ligger på https://rallarringen.se. Ägaren bor på gatan och skriver svenska. Svara på svenska, kort och utan tekniska ord som inte behövs. All kod, alla kommentarer och dokument är också på svenska.
+Gatan Rallarringen i Växjö i 3D: sommar, vinter, jul och nyår, liv på gatan och ett gokartspel. Ligger på https://rallarringen.se. Ägaren bor på gatan och skriver svenska. Svara på svenska, kort och utan tekniska ord som inte behövs. All kod, alla kommentarer och dokument är också på svenska.
 
 Läs först den del du ska ändra i [docs/BYGGDELAR.md](docs/BYGGDELAR.md) (världen, nyår, proven) eller [docs/SPEL.md](docs/SPEL.md) (gokarten). Hur en egen dator görs i ordning står i [docs/LOKALT.md](docs/LOKALT.md), och driften på Unraid i [docs/DRIFT.md](docs/DRIFT.md).
 
 ## Bestämt av ägaren
 
 - Världen ska vara så verklighetstrogen som möjligt. Husen är från samma tillverkare men har olika utbyggnader och färger. Fakta om varje hus står i `data/hus.json`, som redigeras för hand, och grannarnas bilar i `src/varld/bilar/platser.ts`. Gissa inte om någons hus eller bil: fråga.
+- Årstiderna heter Sommar, Vinter, Jul och Nyår. Vinter är som Jul men utan tomtenissar. I koden heter sommaren `dag`.
 - Jul är standard under julen, och "Livet på gatan" tar över kameran av sig själv efter en stund.
 - Inga beskrivande texter i bild när kameran följer någon.
 - Nr 66 har ingen egen knapp och framhävs inte. Åkturerna går genom hela området.
 - Topplistan i spelet är gemensam för alla och ligger på ägarens egen server.
 - Johnny på 64 kör hjullastare, en Cat 938M med vikplog. Aldrig en traktor. Han får nämnas vid förnamn.
+- Harar, rådjur och fåglar rör sig på gatan i Sommar. I snön finns de som hör vintern till, men färre.
 - Katterna: Sigge och en till bor på 12, Vegas på 66. Sigge och Vegas får nämnas vid namn.
 
 ## Får aldrig hamna på sidan eller i git
@@ -40,7 +42,7 @@ Skriver ägaren "snabb version" räcker det att bygga, prova det som ändringen 
 | Rör ändringen | Kör |
 |---|---|
 | allt | `npm run typecheck` och `node verktyg/provkor.mjs` (klickar igenom hela sidan) |
-| livet på gatan | `node verktyg/livprov.mjs dag`, `jul` och `nyar`, `node verktyg/lovprov.mjs`, `node verktyg/klippprov.mjs`, `node verktyg/firarprov.mjs` |
+| livet på gatan | `node verktyg/livprov.mjs dag`, `vinter`, `jul` och `nyar`, `node verktyg/viltprov.mjs`, `node verktyg/fagelprov.mjs`, `node verktyg/lovprov.mjs`, `node verktyg/klippprov.mjs`, `node verktyg/firarprov.mjs` |
 | kameran | `node verktyg/gaprov.mjs dag`, `jul` och `nyar` |
 | hur något ser ut | `node verktyg/granser.mjs hog mellan lag`, och budgetlarmen i `serie.mjs` |
 | knappar och rutor | `node verktyg/ytprov.mjs` |

@@ -19,7 +19,7 @@ import type { Kvalitet, Lage, Sammanhang, StudioScen } from '../varld/typer'
 
 const q = new URLSearchParams(location.search)
 const foto: { klar: boolean; fel?: string; info?: unknown; ta?(o: { lage: string; kam: string; bilder?: number; tabla?: number }): Promise<object> } = ((window as never as { __foto: object }).__foto = { klar: false }) as never
-const moduler = import.meta.glob<{ default: (ctx: Sammanhang) => StudioScen | Promise<StudioScen> }>(['../varld/*/studio.ts', '../varld/gata/*/studio.ts', '../varld/liv/*/studio.ts'])
+const moduler = import.meta.glob<{ default: (ctx: Sammanhang) => StudioScen | Promise<StudioScen> }>(['../varld/*/studio.ts', '../varld/gata/*/studio.ts', '../varld/liv/*/studio.ts', '../varld/liv/vilt/*/studio.ts'])
 
 async function start() {
   const nyar = q.get('lage') === 'nyar', ctx: Sammanhang = { lage: nyar ? 'jul' : ((q.get('lage') as Lage) ?? 'dag'), nyar, kvalitet: (q.get('kvalitet') as Kvalitet) ?? 'hog' }

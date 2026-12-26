@@ -19,7 +19,7 @@ import { lagor, rok } from '../../jul/luft'
 import { Skenytor, SKYMNING } from '../../jul/sken'
 import { brusCpu } from '../../mark/brus'
 import { nivaVarld as hojd } from '../../mark/hojd'
-import { uNatt, uSno } from '../../miljo'
+import { uNatt, uNissar, uSno } from '../../miljo'
 import { slump } from '../../slump'
 import type { Del, Lage, Sammanhang } from '../../typer'
 import { HUSA, TOMTER } from '../data'
@@ -122,13 +122,13 @@ export async function skapaGatujul(ctx: Sammanhang, egna: Record<number, number>
     }
     const plats = v3(x, y + 0.5, z), fro = Math.round(x * 97 + z * 31)
     for (const grov of [false, true]) {
-      const bygge = (n: number) => (grov ? new Grov(slump(fro + n)) : new Bygge(slump(fro + n), fin)), b = bygge(1), sb = bygge(2), L = grov ? [] : lampor, enkelt = lag || grov
+      const bygge = (n: number) => (grov || (lag && slag === 'bock') ? new Grov(slump(fro + n)) : new Bygge(slump(fro + n), fin)), b = bygge(1), sb = bygge(2), L = grov ? [] : lampor, enkelt = lag || grov
       const s: Samling = { saker: b, sno: sb, kuddar: grov ? [] : har(x, z).kuddar, lagor: grov ? [] : alaga, rnd: slump(fro + 3) }
       b.paSno = true
       if (slag === 'ren' || slag === 'renbetar') ljusren(s, L, x, y - 0.02, z, v, matt, slag === 'renbetar', lag ? 1.9 : 1)
       else if (slag === 'snogubbe') snogubbe(s, x, y - 0.03, z, v)
       else if (slag === 'spark') spark(s, x, Math.max(...[-0.9, -0.4, 0.1, 0.5, 0.8].map((d) => snoyta(x + Math.sin(v) * d, z + Math.cos(v) * d))) + (lag ? 0.03 : 0.012), z, v) // medarna ligger på snön, inte i den
-      else if (slag === 'bock') { if (b instanceof Grov) b.glesa = 7; if (lag) nisse(s, x, y - 0.015, z, v, matt, undefined, true); else halmbock(s, x, y - 0.01, z, v, matt) } // halmen är 8 000 trianglar
+      else if (slag === 'bock') { if (b instanceof Grov) b.glesa = 7; halmbock(s, x, y - 0.01, z, v, matt) } // halmen är 8 000 trianglar, så på håll och på låg är den gles
       else if (slag === 'ljustrad') ljustrad(s, L, x, y, z, matt, lag)
       else if (slag === 'snolykta') snolykta(s, x, y - 0.02, z, 1, enkelt)
       else if (slag === 'nisse') nisse(s, x, y - 0.015, z, v, matt, undefined, enkelt)
@@ -155,9 +155,10 @@ export async function skapaGatujul(ctx: Sammanhang, egna: Record<number, number>
   await paus()
 
   // --- Material och nät ---
-  const ms = new MeshStandardNodeMaterial(), yta = attribute('yta', 'vec3'), fg = attribute('color', 'vec3'), paSno = step(1.5, yta.y)
-  ms.positionNode = positionLocal.sub(vec3(0, paSno.mul(float(1).sub(uSno)).mul(SNO), 0))
-  ms.colorNode = fg; ms.roughnessNode = yta.x; ms.metalnessNode = yta.y.sub(paSno.mul(2)); ms.emissiveNode = fg.mul(vec3(...SKEN).mul(attribute('sken', 'float')).add(yta.z)).mul(uNatt)
+  const ms = new MeshStandardNodeMaterial(), yta = attribute('yta', 'vec3'), fg = attribute('color', 'vec3'), arNisse = step(3.5, yta.y), metall = yta.y.sub(arNisse.mul(4)), paSno = step(1.5, metall)
+  // I vintervyn finns inga tomtenissar: de sjunker ner under gatan
+  ms.positionNode = positionLocal.sub(vec3(0, paSno.mul(float(1).sub(uSno)).mul(SNO).add(arNisse.mul(float(1).sub(uNissar)).mul(60)), 0))
+  ms.colorNode = fg; ms.roughnessNode = yta.x; ms.metalnessNode = metall.sub(paSno.mul(2)); ms.emissiveNode = fg.mul(vec3(...SKEN).mul(attribute('sken', 'float')).add(yta.z)).mul(uNatt)
   const rullad = snoMaterial(null, 0.02, true), los = snoMaterial(null, 0.013), bitar: { o: Mesh; mitt: Vector3; r: number; langt: number }[] = []
   // Ljuset i en snölykta silar genom bollarna: starkast på insidan och där de möts
   const inifran = (p: Vector3, n: Vector3) => { let e = 0; for (const l of snoljus) { const d = l.distanceTo(p); if (d < 0.6) e += (0.02 / (d * d + 0.012)) * (0.3 + 0.7 * Math.max(0, n.dot(l.clone().sub(p)) / (d + 1e-4))) } return Math.min(e, 1.4) * SKYMNING * 22 }

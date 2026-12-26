@@ -255,14 +255,14 @@ export class Regi {
   /** Från att lastaren kommer tills den har ställt sig: då får ingen annan ge sig ut, för den backar och svänger över hela gatan. */
   #jobbar = false
 
-  constructor(lage: Lage, kvalitet: Kvalitet, matt: Partial<Record<'v70' | 'lastare' | 'ladcykel', Matt>> & { besok?: Matt[] } = {}, falt = skapaFalt(lage), nyar: ((r: Regi, i: Inre) => Nyarsregi) | null = null) {
+  constructor(lage: Lage, kvalitet: Kvalitet, matt: Partial<Record<'v70' | 'lastare' | 'ladcykel', Matt>> & { besok?: Matt[] } = {}, falt = skapaFalt(lage), nyar: ((r: Regi, i: Inre) => Nyarsregi) | null = null, /** Vintervyn har inga. */ nissar = true) {
     this.lage = lage; this.falt = falt; this.sokare = new Sokare(falt); this.sokare.forbered(0.3, 0.32, 0.38)
     this.v70.sattMatt(matt.v70 ?? MATT.v70); this.lastare.sattMatt(matt.lastare ?? MATT.lastare); this.lastare.plogen(lage === 'jul'); this.ladcykel.sattMatt(matt.ladcykel ?? MATT.ladcykel)
     this.#sorter = matt.besok?.length ? matt.besok : [MATT.besok]
     this.besok = [new Bil('besok1', this.#sorter[0]), new Bil('besok2', this.#sorter[1 % this.#sorter.length])]
     this.besok[1].sort = 1 % this.#sorter.length
     this.bilar = [this.v70, this.lastare, this.ladcykel, ...this.besok]
-    const jul = lage === 'jul', antal = jul ? NISSAR[kvalitet] : 0
+    const jul = lage === 'jul', antal = jul && nissar ? NISSAR[kvalitet] : 0
     for (let i = 0; i < antal; i++) { const v = new Varelse(`nisse${i}`, KROPP.nisse, slump(900 + i * 17)); v.hang = v.ror.fonster = new Hang(nisskala(i), harLykta(i)); this.nissar.push(v) }
     this.skottare.ror.takt = 2
     this.alla = [this.sigge, this.katt12, this.vegas, this.forare, this.cyklist, this.skottare, ...this.nissar, this.klippare]

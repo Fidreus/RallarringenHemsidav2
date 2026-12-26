@@ -680,7 +680,7 @@ docker run --rm --network host rallarringen:senaste node server/koll.mjs https:/
 
 9. Den som hade sidan öppen har kvar den gamla versionen tills den laddas om, och det mesta fungerar ändå. Det som hämtas först när någon väljer det, nyår och gokartspelet, har bytt namn på servern. Sidan står då kvar som den var, och det räcker att ladda om den. Uppdatera därför inte på nyårsafton mellan klockan 23 och 1.
 
-**Årstiderna** sköter sidan själv, efter besökarens klocka: jul från första advent till och med 13 januari, och nyår från 29 december till och med 1 januari. Inget behöver ställas in eller startas om på servern. Så här ser ägaren nyår i förväg: `https://rallarringen.se/#nyar`, och nedräkningen med `https://rallarringen.se/?lage=nyar&klocka=2026-12-31T23:59:30`.
+**Årstiderna** sköter sidan själv, efter besökarens klocka: jul från första advent till och med 13 januari, och nyår från 29 december till och med 1 januari. Resten av året är det sommar, och Vinter väljer man själv. Inget behöver ställas in eller startas om på servern. Så här ser ägaren nyår i förväg: `https://rallarringen.se/#nyar`, och nedräkningen med `https://rallarringen.se/?lage=nyar&klocka=2026-12-31T23:59:30`.
 
 ## Gå tillbaka till förra versionen
 

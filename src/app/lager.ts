@@ -12,6 +12,8 @@ export interface Lager {
   lage: Lage
   /** Nyår: bara tillsammans med jul. */
   nyar: boolean
+  /** Vinter: jul utan tomten och hans nissar. */
+  vinter: boolean
   /** null = kameran står framför ett hus (`hus`), eller så har användaren själv flyttat den. */
   vy: VyId | null
   /** Huset som valts på kartan. */
@@ -37,13 +39,13 @@ export interface Lager {
   ljud: boolean
   /** Spelet gick inte att hämta eller visa. */
   spelfel: boolean
-  /** Nyår gick inte att hämta, och jul eller dag visas i stället. */
+  /** Nyår gick inte att hämta, och det som visades förut är kvar. */
   nyarsfel: boolean
   /** Läses upp av skärmläsare. */
   besked: string
 }
 export const useLager = create<Lager>(() => ({
-  fas: 'laddar', andel: 0, vad: 'Startar', lage: adress.lage, nyar: adress.nyar, vy: adress.hus || adress.folj ? null : adress.vy, hus: adress.hus, liv: [], folj: null, laget: 'tur', nedtryckt: new Set(), kvalitet: adress.kvalitet, niva: null, byter: false, bygger: false, repris: false, ljud: false, spelfel: false, nyarsfel: false, besked: ''
+  fas: 'laddar', andel: 0, vad: 'Startar', lage: adress.lage, nyar: adress.nyar, vinter: adress.vinter, vy: adress.hus || adress.folj ? null : adress.vy, hus: adress.hus, liv: [], folj: null, laget: 'tur', nedtryckt: new Set(), kvalitet: adress.kvalitet, niva: null, byter: false, bygger: false, repris: false, ljud: false, spelfel: false, nyarsfel: false, besked: ''
 }))
 export const satt = useLager.setState
 export const las = useLager.getState

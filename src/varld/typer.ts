@@ -9,6 +9,8 @@ export interface Sammanhang {
   kvalitet: Kvalitet
   /** Nyår: julläget med djupare natt och fyrverkerier. Bara i jul. */
   nyar?: boolean
+  /** Vinter: julläget utan tomten och hans nissar. Bara i jul, och aldrig på nyår. */
+  vinter?: boolean
 }
 
 /** En del av världen. Allt i `grupp` är i meter, y upp. */
@@ -21,6 +23,8 @@ export interface Del {
   forberedNyar?(): Promise<Object3D[] | void>
   /** Nyår av eller på. Anropas efter sattLage om båda ändras, och bara när det ändras. */
   sattNyar?(pa: boolean): void
+  /** Vintervyn av eller på: jul utan tomten och hans nissar. Anropas som sattNyar. */
+  sattVinter?(pa: boolean): void
   /** dt = sekunder sedan förra bilden, tid = sekunder sedan start. */
   uppdatera?(dt: number, tid: number, kamera: Camera): void
   kasta(): void

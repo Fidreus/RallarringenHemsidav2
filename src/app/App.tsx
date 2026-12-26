@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { spel, useSpel } from '../spel/gokart/lager'
-import { adress, visningen, type Visning } from './adress'
+import { adress, mitti, visningen, type Visning } from './adress'
 import { useBakat } from './bakat'
 import { Foljlista } from './Foljlista'
 import { Gatukarta } from './Gatukarta'
@@ -16,7 +16,7 @@ import { vyerFor } from './titta/vyer'
 /** Telefon, på höjden eller tvären: kartan och listorna täcker hela bilden. */
 const smal = () => matchMedia('(max-width: 720px), (max-height: 480px)').matches
 
-const NAMN: Record<Visning, string> = { dag: 'Dag', jul: 'Jul', nyar: 'Nyår' }
+const NAMN: Record<Visning, string> = { dag: 'Sommar', vinter: 'Vinter', jul: 'Jul', nyar: 'Nyår' }
 
 type Nedrakning = ComponentType<{ spelar: boolean }>
 /** Nedräkningen och ljudet hämtas först när nyår visas. Går de inte att hämta klarar sig sidan utan, och försöker igen efter en stund. */
@@ -91,7 +91,7 @@ function useBlink(pa: boolean) {
 
 export function App() {
   const bild = useRef<HTMLDivElement>(null)
-  const { fas, andel, vad, lage, nyar, vy, hus, liv, folj, laget, byter, bygger, besked, spelfel, nyarsfel, repris, ljud } = useLager()
+  const { fas, andel, vad, lage, nyar, vinter, vy, hus, liv, folj, laget, byter, bygger, besked, spelfel, nyarsfel, repris, ljud } = useLager()
   const spelar = useSpel((s) => s.oppet), skede = useSpel((s) => s.skede)
   const [om, sattOm] = useState(false), [karta, sattKarta] = useState(false), [lista, sattLista] = useState(false)
   const skarm = useHelskarm(), harKort = useRef(false)
@@ -134,7 +134,7 @@ export function App() {
   return (
     <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || undefined} data-spel={spelar ? (skede === 'meny' ? 'meny' : 'kor') : undefined}>
       <main className="bild">
-        <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spelar ? 'Gokartspelet Rallarrallyt' : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${nyar ? 'på nyår' : lage === 'jul' ? 'i juletid' : 'på dagen'}. ${laget === 'gar' ? 'Pil upp och ner går, pil åt sidan vrider. Escape tar dig upp över gatan igen.' : 'Piltangenterna tar dig ner på gatan. Zooma med plus och minus.'}`} />
+        <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spelar ? 'Gokartspelet Rallarrallyt' : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${nyar ? 'på nyår' : vinter ? 'på vintern' : lage === 'jul' ? 'i juletid' : 'på sommaren'}. ${laget === 'gar' ? 'Pil upp och ner går, pil åt sidan vrider. Escape tar dig upp över gatan igen.' : 'Piltangenterna tar dig ner på gatan. Zooma med plus och minus.'}`} />
         {Nyar && <Nyar spelar={spelar} />}
         {spelar && fas === 'klar' && <Spelram />}
         {spelfel && !spelar && fas === 'klar' && (
@@ -174,10 +174,10 @@ export function App() {
 
       <header ref={skarm.rad} className="rad">
         <h1>Rallarringen</h1>
-        <fieldset className="vaxel" role="radiogroup" aria-label={adress.nyarIgang || nyar ? 'Dag, jul eller nyår' : 'Dag eller jul'}>
-          {(['dag', 'jul', ...(adress.nyarIgang || nyar ? ['nyar'] : [])] as Visning[]).map((l) => (
+        <fieldset className="vaxel" role="radiogroup" aria-label="Årstid">
+          {(['dag', 'vinter', 'jul', ...(adress.nyarIgang || nyar ? ['nyar'] : [])] as Visning[]).map((l) => (
             <label key={l}>
-              <input type="radio" name="lage" value={l} checked={visningen({ lage, nyar }) === l} onClick={(e) => slapp(e.currentTarget)} onChange={(e) => { void valjLage(l); slapp(e.target) }} />
+              <input type="radio" name="lage" value={l} checked={visningen({ lage, nyar, vinter }) === l} onClick={(e) => slapp(e.currentTarget)} onChange={(e) => { void valjLage(l); slapp(e.target) }} />
               <span>{NAMN[l]}</span>
             </label>
           ))}
@@ -186,7 +186,7 @@ export function App() {
           {vyer.map((v) => (
             <button key={v.id} type="button" aria-pressed={vy === v.id} disabled={fas !== 'klar'} onClick={() => { sattLista(false); valjVy(v.id) }}>{v.namn}</button>
           ))}
-          {!!liv.length && <button type="button" data-pa={!!folj || undefined} aria-expanded={lista} disabled={fas !== 'klar'} onClick={() => { sattKarta(false); sattLista(!lista) }}>{folj ? `Följer ${liv.find((f) => f.id === folj)?.namn ?? ''}` : 'Följ någon'}</button>}
+          {!!liv.length && <button type="button" data-pa={!!folj || undefined} aria-expanded={lista} disabled={fas !== 'klar'} onClick={() => { sattKarta(false); sattLista(!lista) }}>{folj ? `Följer ${mitti(liv.find((f) => f.id === folj)?.namn)}` : 'Följ någon'}</button>}
         </nav>}
         {nyar && !spelar && <div className="festen">
           <button type="button" className="knapp tolv" disabled={fas !== 'klar' || byter || bygger} data-pa={repris || undefined} aria-label={repris ? 'Avbryt tolvslaget' : 'Tolvslaget'} onClick={(e) => { sattKarta(false); sattLista(false); void tolvslaget(); slapp(e.currentTarget) }}>{repris ? 'Avbryt' : 'Tolvslaget'}</button>

@@ -27,9 +27,11 @@ export class Bygge {
   private p: number[] = []; private n: number[] = []; private c: number[] = []; private y: number[] = []; private i: number[] = []
   /** Sätts medan saker som står på snön läggs in: då får metall två extra, och materialet låter dem sjunka när snön smälter. */
   paSno = false
+  /** Sätts medan en tomtenisse läggs in: då får metall fyra extra, och materialet kan gömma den (uNissar). */
+  nisse = false
   /** fin = 0,3..1: andel av sidorna och leden som blir kvar i lägre kvalitet. */
   constructor(private rnd: () => number = Math.random, private fin = 1) {}
-  private metall(yta: Yta) { return (yta.metall ?? 0) + (this.paSno ? 2 : 0) }
+  private metall(yta: Yta) { return (yta.metall ?? 0) + (this.paSno ? 2 : 0) + (this.nisse ? 4 : 0) }
   get trianglar() { return this.i.length / 3 }
 
   lagg(g: BufferGeometry, m: Matrix4 | null, yta: Yta, farg?: (x: number, y: number, z: number, c: Color) => number | void) {

@@ -17,7 +17,7 @@ import { fjader, Rundblick } from './rundblick'
 
 /** Avstånd i meter och vinkel över marken i radianer när man börjar följa. */
 const AVSTAND: Record<Foljbar['id'], [avstand: number, over: number]> = {
-  sigge: [2.7, 0.24], katt12: [2.7, 0.24], vegas: [3.4, 0.24], nisse: [3.8, 0.2], tomte: [17, 0.16], skottare: [6.5, 0.24], klippare: [4.6, 0.26], lastare: [14.5, 0.25], v70: [8.5, 0.22], ladcykel: [6, 0.22], firare: [8.4, 0.26], himlen: [6, 0]
+  sigge: [2.7, 0.24], katt12: [2.7, 0.24], vegas: [3.4, 0.24], nisse: [3.8, 0.2], tomte: [17, 0.16], skottare: [6.5, 0.24], klippare: [4.6, 0.26], lastare: [14.5, 0.25], v70: [8.5, 0.22], ladcykel: [6, 0.22], hare: [4.2, 0.2], radjur: [7.5, 0.18], firare: [8.4, 0.26], himlen: [6, 0]
 }
 /** Så lugnt vrider sig kameran när ingen rör den. Radianer per sekund. */
 const DRIV = 0.035
@@ -103,6 +103,8 @@ export class Foljare {
     this.#punkt(this.#mot)
   }
 
+  /** Hararna och rådjuren är mest inne bland stammarna, och springer fort in på tomterna. */
+  get #vilt() { return this.vem.id === 'hare' || this.vem.id === 'radjur' }
   get #blaser() { return this.vem.id === 'skottare' && this.lage === 'dag' }
   get #harRast() { return this.nyar && this.vem.id === 'lastare' && this.vem.hojd < 2.5 }
   #punkt = (ut: Vector3) => { const p = this.#blick?.punkt ?? this.vem.plats; return ut.set(p.x, p.y + (this.#utat === null ? this.vem.hojd * 0.12 : 0) + BUS.upp * this.#bus, p.z) }
@@ -203,7 +205,7 @@ export class Foljare {
     const flytt = this.#tmp.subVectors(this.#nu, this.#mot)
     flytt.y *= 1 - Math.exp(-dt * 5)
     this.#mot.add(flytt)
-    if (this.#blick && dt > 0) this.#fram.lerp(this.#ute.copy(flytt).multiplyScalar(FORE / dt), 1 - Math.exp(-dt * 8))
+    if ((this.#blick || this.#vilt) && dt > 0) this.#fram.lerp(this.#ute.copy(flytt).multiplyScalar(FORE / dt), 1 - Math.exp(-dt * 8))
     t.add(flytt); k.position.add(flytt)
     // Målet dras in mot den som följs, om åkningen landade en bit bredvid
     const fel = this.#tmp.subVectors(this.#mot, t).multiplyScalar(1 - Math.exp(-dt * 6))
@@ -230,6 +232,8 @@ export class Foljare {
       this.#letat = 0.3
       const MEST = this.#blick ? 1.5 : 0.8, b = this.#basta(this.#sf.theta, this.#avstand, over), d = varv(b - this.#sf.theta)
       this.#vrid = Math.abs(d) > 0.05 && this.#orord > 1.5 ? MathUtils.clamp(d * (this.#blick ? 1.6 : 0.9), -MEST, MEST) : this.#orord > 6 && this.#utat === null ? DRIV : 0
+      // Står en stam mitt framför djuret går kameran runt den
+      if (this.#vilt && this.#orord > 1.5 && Math.abs(d) <= 0.05) { const p = this.vem.plats, c = k.position; if (this.gang.fri(p.x, p.y, p.z, c.x, c.y, c.z) === 1 && this.gang.fri(p.x, p.y, p.z, c.x, c.y, c.z, true) < 1) this.#vrid = 0.3 }
       // Hos barnet på 12 går den sakta över till rätt sida när raden vänder, eller så nära det är fritt, om inte besökaren har valt en egen
       if (vy && (!this.#valt || Math.abs(d) <= 0.05)) { const fort = Math.abs(d) > 0.05 ? MEST : 0.24; this.#vrid = drar || this.#valt ? 0 : MathUtils.clamp(varv(this.#basta(vy.ut(), this.#avstand, over) - this.#sf.theta) * 0.5, -fort, fort) }
       const mitt = this.#orord > 4 ? this.#mittemot : null, e = mitt === null ? 0 : varv(mitt - this.#sf.theta)
@@ -242,12 +246,12 @@ export class Foljare {
       }
     }
     // En nisse springer tätt intill väggarna: då får kameran gå runt fortare, men den svänger mjukt in i det
-    this.#vridnu = this.#blick || vy ? (drar ? 0 : this.#vridnu + (this.#vrid - this.#vridnu) * (1 - Math.exp(-dt * (vy ? 2.5 : 7)))) : this.#vrid
+    this.#vridnu = this.#blick || vy || this.#vilt ? (drar ? 0 : this.#vridnu + (this.#vrid - this.#vridnu) * (1 - Math.exp(-dt * (vy || this.#vilt ? 2.5 : 7)))) : this.#vrid
     if (this.#vridnu && !drar) this.#sf.theta += this.#vridnu * dt
     if (this.#utat !== null) this.#sf.theta = this.#framfor(this.#sf.theta)
     let vill = this.#frihet(this.#sf.theta, this.#avstand * bak, over) * bak
-    // Nissarna springer runt hörn och in bland träd: är det trångt dit kameran är på väg börjar den dra sig in i tid
-    if (this.#blick) { this.#mot.add(this.#fram); vill = Math.min(vill, this.#frihet(this.#sf.theta + this.#vridnu * FORE, this.#avstand * bak, over) * bak); this.#mot.sub(this.#fram) }
+    // Nissarna och djuren springer runt hörn och in bland träd: är det trångt dit kameran är på väg börjar den dra sig in i tid
+    if (this.#blick || this.#vilt) { this.#mot.add(this.#fram); vill = Math.min(vill, this.#frihet(this.#sf.theta + this.#vridnu * FORE, this.#avstand * bak, over) * bak); this.#mot.sub(this.#fram) }
     // Bakom en nisse som busar står kameran längre bort: då dras den in mjukare när något kommer emellan. Hos barnet på 12 snuddar bara hörnet på ett elskåp vid sikten en bild eller två, och dem ser den snart över
     if ((this.#blick || vy) && dt > 0) { const tid = vill < this.#fritt && !vy ? 0.3 : 1.1, w = 2 / tid, e = Math.exp(-w * dt), g = this.#fritt - vill, h = (this.#frittfart + w * g) * dt; this.#fritt = vill + (g + h) * e; this.#frittfart = (this.#frittfart - w * h) * e }
     else this.#fritt += (vill - this.#fritt) * (1 - Math.exp(-dt * (vill < this.#fritt ? 9 : 1.6)))

@@ -346,7 +346,7 @@ createRoot(ram).render(createElement(Spelrutor))`
     ok((await fokus(s)) === 'Stäng topplistan', `${n}: fokus i rutan`)
     console.log(`       ${n}: listan rullar ${await granska(s, `${n} listan`)} px`)
     await foto(s, `${n}-lista`)
-    await s.locator('.rr-segment label', { hasText: 'Dag' }).click(); await granska(s, `${n} dag`); await foto(s, `${n}-lista-dag`)
+    await s.locator('.rr-segment label', { hasText: 'Sommar' }).click(); await granska(s, `${n} dag`); await foto(s, `${n}-lista-dag`)
     await s.locator('.rr-segment label', { hasText: 'Bullar' }).click(); await granska(s, `${n} tom`); await foto(s, `${n}-lista-tom`)
     if (finger) await tryck('Stäng topplistan'); else await s.keyboard.press('Escape')
     ok((await fokus(s)) === 'Topplista' && (await laget(s)).skede === 'meny', `${n}: tillbaka på knappen efter ${finger ? 'krysset' : 'Esc'}`)

@@ -42,6 +42,7 @@ export function ljusren(s: Samling, lampor: Ljus[], x: number, y: number, z: num
 export function nisse(s: Samling, x: number, y: number, z: number, vrid: number, h: number, farg = 0x9c1512, grov = false, kolt = 0x7d7a74) {
   const M = new Matrix4().makeScale(h, h, h).premultiply(flytt(x, y, z, 0, vrid)), P = (a: number, b: number, c: number) => v3(a, b, c).applyMatrix4(M), b = s.saker, r = s.rnd, noll = v3(0, 0, 0)
   const filt: Yta = { farg, grov: 0.97 }, gra: Yta = { farg: kolt, grov: 0.97 }, ull: Yta = { farg: 0xe9e5da, grov: 1, ton: 0.08 }, hud: Yta = { farg: 0xd59a78, grov: 0.7 }
+  b.nisse = true
   b.svarv(noll, [[0.15, 0.02], [0.185, 0.03], [0.175, 0.14], [0.14, 0.3], [0.1, 0.42], [0.06, 0.47]], 18, gra, M)
   for (const e of [-1, 1]) {
     b.klot(P(e * 0.075, 0.028, 0.115), 0.062 * h, { farg: 0x2a211b, grov: 0.8 }, 2, [0.85, 0.7, 1.25])
@@ -56,7 +57,8 @@ export function nisse(s: Samling, x: number, y: number, z: number, vrid: number,
   b.svarv(noll, [[0.118, 0.45], [0.134, 0.455], [0.136, 0.5], [0.122, 0.505]], 18, { farg: 0xd9d2c4, grov: 1 }, M)
   b.ror(kurva([P(0, 0.49, 0), P(0, 0.66, -0.01), P(0.015, 0.82, -0.02), P(0.06, 0.93, -0.03), P(0.12, 0.965, -0.03), P(0.17, 0.93, -0.025)], 12), (t) => blanda(0.125, 0.012, t ** 0.75) * h, 14, filt, { lock: true })
   b.klot(P(0.178, 0.915, -0.025), 0.026 * h, { farg: 0xe9e5da, grov: 1 }, 1)
-  s.kuddar.push(new Matrix4().makeScale(0.05 * h, 0.018 * h, 0.04 * h).setPosition(P(0.085, 0.962, -0.03)))
+  b.klot(P(0.085, 0.962, -0.03), 0.045 * h, { farg: 0xe6ebf2, grov: 0.9 }, 1, [1, 0.4, 0.8]) // snön ligger i samma nät, så att den försvinner med mössan
+  b.nisse = false
 }
 
 /** Dörrkrans för den lägsta nivån: samma mått som krans i jul/figurer.ts, men få och breda kvistar, en rosett och några lingon. */
