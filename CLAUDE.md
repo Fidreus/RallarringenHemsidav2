@@ -8,7 +8,7 @@ Läs först den del du ska ändra i [docs/BYGGDELAR.md](docs/BYGGDELAR.md) (vär
 
 - Världen ska vara så verklighetstrogen som möjligt. Husen är från samma tillverkare men har olika utbyggnader och färger. Fakta om varje hus står i `data/hus.json`, som redigeras för hand, och grannarnas bilar i `src/varld/bilar/platser.ts`. Gissa inte om någons hus eller bil: fråga.
 - Årstiderna heter Sommar, Vinter, Jul och Nyår. Vinter är som Jul men utan tomtenissar. I koden heter sommaren `dag`.
-- Jul är standard under julen, och "Livet på gatan" tar över kameran av sig själv efter en stund.
+- Jul är standard under julen, och Vinter från 14 januari till sista februari. "Livet på gatan" tar då över kameran av sig själv efter en stund.
 - Inga beskrivande texter i bild när kameran följer någon.
 - Nr 66 har ingen egen knapp och framhävs inte. Åkturerna går genom hela området.
 - Topplistan i spelet är gemensam för alla och ligger på ägarens egen server.

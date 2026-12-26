@@ -33,7 +33,7 @@ Vinter är exakt julen utan tomtenissar: regin får inga nissar, tomten flyger i
 
 ## Nyår
 
-Nyår är julläget med djupare natt och fyrverkerier: `lage` är fortfarande `'jul'`, och `nyar` är sant bredvid. Sidan visar det av sig själv från 29 december till och med 1 januari, sedan är det jul igen till och med 13 januari. Resten av året går det att välja med `?lage=nyar` eller `#nyar`, eller med Smygtitta på nyår i Om sidan.
+Nyår är julläget med djupare natt och fyrverkerier: `lage` är fortfarande `'jul'`, och `nyar` är sant bredvid. Sidan visar det av sig själv från 29 december till och med 1 januari, sedan är det jul igen till och med 13 januari och därefter vinter till sista februari. Resten av året går det att välja med `?lage=nyar` eller `#nyar`, eller med Smygtitta på nyår i Om sidan.
 
 - **Klockan** (`varld/nyar/klocka.ts`) är besökarens egen, räknad som svensk tid. Tolvslaget kommer därför samtidigt för alla, och servern behöver inte veta något. `?klocka=2026-12-31T23:59:30` låtsas att sidan öppnades just då.
 - **Tablån** (`varld/nyar/tabla.ts`) är den enda som skjuter: `skjut`, `tarta`, `salut` och `repris`. `avboj` tystar det som någon har i kön. `Varld` stegar den en gång per bild, före alla andra. Himlen, röken, skenet över snön, ljudet, djuren och kameran läser samma lista.

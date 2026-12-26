@@ -40,11 +40,11 @@ export function lasHash() {
 }
 const hash = lasHash(), nr = tal('hus')
 
-/** Läget som sidan börjar i: jul från första advent till tjugondag Knut, och nyår från 29 december till och med 1 januari. Räknas i index.html, så att laddningsbilden har rätt färg direkt. */
+/** Läget som sidan börjar i: jul från första advent till tjugondag Knut, nyår från 29 december till och med 1 januari, och vinter från 14 januari till sista februari. Räknas i index.html, så att laddningsbilden har rätt färg direkt. */
 let sasong: Visning = VISNINGAR.find((v) => v === document.documentElement.dataset.sasong) ?? 'dag'
 const { lage, nyar, vinter } = urVisning(hittaVisning(q.get('lage')) ?? hash.visning ?? sasong)
 const vy = ettAv<VyId>('vy', VYER.map((v) => v.id), 'hela')
-/** Vyn man möts av. Under julen är det "Livet på gatan", efter en kort titt över hela gatan (livsstart, se styr.ts). */
+/** Vyn man möts av. Under julen och vintern är det "Livet på gatan", efter en kort titt över hela gatan (livsstart, se styr.ts). */
 const standardvy = (l: Lage): VyId => (l === 'jul' && sasong !== 'dag' ? 'livet' : 'hela')
 /** Den som smygtittat på nyår i förväg har kvar valet resten av besöket, också om sidan laddas om. */
 const SMYG = 'rallarringen-nyar'

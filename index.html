@@ -14,13 +14,13 @@
       noscript { display: block; padding: 24px; font: 16px/1.5 system-ui, sans-serif; }
     </style>
     <script>
-      // Jul från första advent till tjugondag Knut och nyår från 29 december till och med 1 januari, om inget annat står i adressen.
+      // Jul från första advent till tjugondag Knut, nyår från 29 december till och med 1 januari och vinter från 14 januari till sista februari, om inget annat står i adressen.
       // Svensk tid var besökaren än är, så att det byter samtidigt för alla: så här års är det en timme före UTC. adress.ts frågar igen med samma funktion medan sidan är öppen.
       (function () {
         window.__sasong = function (nu) {
           var d = new Date(nu + 36e5), a = new Date(Date.UTC(d.getUTCFullYear(), 11, 24)), man = d.getUTCMonth(), dag = d.getUTCDate()
           a.setUTCDate(24 - a.getUTCDay() - 21)
-          return (man === 11 && dag > 28) || (man === 0 && dag === 1) ? 'nyar' : d >= a || (man === 0 && dag < 14) ? 'jul' : 'dag'
+          return (man === 11 && dag > 28) || (man === 0 && dag === 1) ? 'nyar' : d >= a || (man === 0 && dag < 14) ? 'jul' : man < 2 ? 'vinter' : 'dag'
         }
         // Samma ?klocka= som i varld/nyar/klocka.ts
         var fraga = new URLSearchParams(location.search), k = fraga.get('klocka') || '', prov = Date.parse(/[Z+]|-\d\d:\d\d$/.test(k.slice(10)) ? k : k + '+01:00'), rot = document.documentElement.dataset

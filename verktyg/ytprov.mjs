@@ -347,13 +347,13 @@ if (gor('stort')) await Promise.all([[667, 375, 1], [640, 360, 1], [960, 540, 0]
   await s.context().close()
 })))
 // Datumen gäller i Växjö, var besökaren än är. Samma ögonblick prövas från tre håll
-const VAXEL = { dag: 'Sommar,Vinter,Jul', jul: 'Sommar,Vinter,Jul', nyar: 'Sommar,Vinter,Jul,Nyår' }
+const VAXEL = { dag: 'Sommar,Vinter,Jul', vinter: 'Sommar,Vinter,Jul', jul: 'Sommar,Vinter,Jul', nyar: 'Sommar,Vinter,Jul,Nyår' }
 const syns = (s) => s.evaluate(() => { const r = document.documentElement; return { visas: 'nyar' in r.dataset ? 'nyar' : window.__varld?.vinter ? 'vinter' : r.dataset.lage, vald: document.querySelector('.vaxel input:checked').value, val: [...document.querySelectorAll('.vaxel label')].map((l) => l.textContent).join() } })
 if (gor('datum')) {
   const tolv = Date.UTC(2026, 11, 31, 23)
   await Promise.all(['Europe/Stockholm', 'Asia/Tokyo', 'America/Los_Angeles'].map(async (timezoneId) => {
     const s = await oppna({ dag: '2026-11-28T23:58:00+01:00', timezoneId, viewport: { width: 800, height: 600 } })
-    for (const [dag, vantat] of [['2026-11-28T23:58:00', 'dag'], ['2026-11-29T00:00:05', 'jul'], ['2026-12-28T23:58:00', 'jul'], ['2026-12-29T00:00:05', 'nyar'], ['2026-12-31T23:59:50', 'nyar'], ['2027-01-01T00:00:30', 'nyar'], ['2027-01-01T23:58:00', 'nyar'], ['2027-01-02T00:00:05', 'jul'], ['2027-01-13T23:58:00', 'jul'], ['2027-01-14T00:00:05', 'dag'], ['2027-07-01T12:00:00', 'dag'], ['2027-12-28T23:58:00', 'jul'], ['2027-12-29T00:00:05', 'nyar'], ['2028-01-01T00:00:30', 'nyar']]) {
+    for (const [dag, vantat] of [['2026-11-28T23:58:00', 'dag'], ['2026-11-29T00:00:05', 'jul'], ['2026-12-28T23:58:00', 'jul'], ['2026-12-29T00:00:05', 'nyar'], ['2026-12-31T23:59:50', 'nyar'], ['2027-01-01T00:00:30', 'nyar'], ['2027-01-01T23:58:00', 'nyar'], ['2027-01-02T00:00:05', 'jul'], ['2027-01-13T23:58:00', 'jul'], ['2027-01-14T00:00:05', 'vinter'], ['2027-02-28T23:58:00', 'vinter'], ['2027-03-01T00:00:05', 'dag'], ['2027-07-01T12:00:00', 'dag'], ['2027-12-28T23:58:00', 'jul'], ['2027-12-29T00:00:05', 'nyar'], ['2028-01-01T00:00:30', 'nyar'], ['2028-02-29T23:58:00', 'vinter'], ['2028-03-01T00:00:05', 'dag']]) {
       await s.clock.setSystemTime(new Date(`${dag}+01:00`)); await s.reload(); await s.waitForSelector('.vantan[data-klar]', { state: 'attached' })
       const v = await syns(s), n = `datum ${timezoneId} ${dag}`
       ok(v.visas === vantat && v.vald === vantat && v.val === VAXEL[vantat], `${n}: ${JSON.stringify(v)} i stället för ${vantat}`)
@@ -379,7 +379,7 @@ if (gor('datum')) {
     await s.context().close()
   }))
   // En flik som ligger öppen när helgen byter följer med, men inte för den som själv valt
-  await Promise.all([['2026-12-28T23:59:55', '', 'jul', 'nyar', 'Sommar,Vinter,Jul,Nyår'], ['2026-12-28T23:59:55', '?lage=jul', 'jul', 'jul', 'Sommar,Vinter,Jul,Nyår'], ['2027-01-01T23:59:55', '', 'nyar', 'jul', 'Sommar,Vinter,Jul'], ['2027-01-01T23:59:55', '?lage=nyar', 'nyar', 'nyar', 'Sommar,Vinter,Jul,Nyår'], ['2027-01-13T23:59:55', '', 'jul', 'dag', 'Sommar,Vinter,Jul']].map(async ([dag, vag, fore, efter, val]) => {
+  await Promise.all([['2026-12-28T23:59:55', '', 'jul', 'nyar', 'Sommar,Vinter,Jul,Nyår'], ['2026-12-28T23:59:55', '?lage=jul', 'jul', 'jul', 'Sommar,Vinter,Jul,Nyår'], ['2027-01-01T23:59:55', '', 'nyar', 'jul', 'Sommar,Vinter,Jul'], ['2027-01-01T23:59:55', '?lage=nyar', 'nyar', 'nyar', 'Sommar,Vinter,Jul,Nyår'], ['2027-01-13T23:59:55', '', 'jul', 'vinter', 'Sommar,Vinter,Jul'], ['2027-02-28T23:59:55', '', 'vinter', 'dag', 'Sommar,Vinter,Jul'], ['2027-02-28T23:59:55', '?lage=vinter', 'vinter', 'vinter', 'Sommar,Vinter,Jul']].map(async ([dag, vag, fore, efter, val]) => {
     const s = await oppna({ vag, dag: `${dag}+01:00`, viewport: { width: 800, height: 600 } }), n = `öppen flik ${dag} ${vag}`
     ok((await syns(s)).visas === fore, `${n}: börjar i ${(await syns(s)).visas}`)
     await s.waitForTimeout(7000)
@@ -399,7 +399,7 @@ if (gor('datum')) {
 }
 // Under julen går kameran över till "Livet på gatan" av sig själv, men inte för den som valt något annat
 if (gor('start')) await Promise.all([
-  ['jul', '', '2026-12-24T15:00', 'Livet på gatan', null], ['efter Knut', '', '2027-01-20T15:00', 'Hela gatan', null], ['sommar', '', '2027-07-01T15:00', 'Hela gatan', null],
+  ['jul', '', '2026-12-24T15:00', 'Livet på gatan', null], ['vinter', '', '2027-01-20T15:00', 'Livet på gatan', null], ['vinter, sommar vald', '?lage=sommar', '2027-01-20T15:00', 'Hela gatan', null], ['mars', '', '2027-03-10T15:00', 'Hela gatan', null], ['sommar', '', '2027-07-01T15:00', 'Hela gatan', null],
   ['jul, vald vy', '?vy=hela', '2026-12-24T15:00', 'Hela gatan', null], ['jul, dag vald', '?lage=dag', '2026-12-24T15:00', 'Hela gatan', null],
   ['jul, rört bilden', '', '2026-12-24T15:00', undefined, (s) => s.mouse.click(640, 200)], ['jul, klickat Hela gatan', '', '2026-12-24T15:00', 'Hela gatan', (s) => s.getByRole('button', { name: 'Hela gatan' }).click()]
 ].map(async ([n, vag, dag, vantat, gor]) => {
