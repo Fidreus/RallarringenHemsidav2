@@ -317,9 +317,9 @@ export function byggBil({ tat, glas }: Par, k: Karossmatt, niva: 0 | 1 | 2) {
 export interface Forarplats { x: number; huvud: readonly [y: number, z: number]; ratt: readonly [y: number, z: number] }
 /** Påhittade utseenden: tröja, hår och hy. */
 const FORARE = [[0x2f3c4c, 0x3a2a1e, 0xc99a7e], [0x5a2f2b, 0x6b4a2c, 0xd2a589], [0x3f4a38, 0x1f1a17, 0xb98768], [0x6a6458, 0x8a7f74, 0xcfa28a]] as const
-/** Den som kör: en enkel figur som syns genom rutan, i snön med mössa. Försvinner när bilen står parkerad. */
+/** Den som kör: en enkel figur som syns genom rutan, i snön med mössa. Försvinner när bilen står parkerad. Skymd som resten av kupén (ao), annars lägger sig snön på den. */
 export function forare(b: Par['tat'], { x, huvud: [hy, hz], ratt: [ry, rz] }: Forarplats, vem = 0) {
-  const [trojan, haret, hyn] = FORARE[vem % FORARE.length], lampa = LAMPA.forare, troja: Yta = { f: trojan, ra: 0.9, slag: SLAG.tyg, lampa }, hud: Yta = { f: hyn, ra: 0.6, lampa }, har: Yta = { f: haret, ra: 0.8, slag: SLAG.tyg, lampa }, mossa: Yta = { f: 0x2b2f38, ra: 0.95, slag: SLAG.tyg, lampa: LAMPA.mossa }
+  const [trojan, haret, hyn] = FORARE[vem % FORARE.length], lampa = LAMPA.forare, ao = 0.55, troja: Yta = { f: trojan, ra: 0.9, slag: SLAG.tyg, ao, lampa }, hud: Yta = { f: hyn, ra: 0.6, ao, lampa }, har: Yta = { f: haret, ra: 0.8, slag: SLAG.tyg, ao, lampa }, mossa: Yta = { f: 0x2b2f38, ra: 0.95, slag: SLAG.tyg, ao, lampa: LAMPA.mossa }
   b.klot([0.215, 0.3, 0.135], 2, flytt(x, hy - 0.425, hz - 0.035, -0.16), troja, (p) => { p.x *= 1 - 0.16 * mjuk(0.1, 0.3, p.y) })
   b.ror([[x, hy - 0.2, hz - 0.035], [x, hy - 0.07, hz - 0.012]], 0.052, 8, hud)
   // Ansiktet smalnar av mot hakan, och näsa och öron gör att det syns åt vilket håll han eller hon tittar

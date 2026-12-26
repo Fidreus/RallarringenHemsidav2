@@ -22,6 +22,15 @@ export interface Bil {
 
 /** Den fina modellen har en egen kö: sidan visas utan att vänta på den. */
 const laddare = { lag: new GLTFLoader(), hog: new GLTFLoader(new LoadingManager()) }
+/** Filerna och materialen hör ihop, men filerna byter inte namn: fråga alltid efter den nya. Laddskärmen räknar med dem. */
+async function hamta(url: string, l: GLTFLoader) {
+  l.manager.itemStart(url)
+  try {
+    const svar = await fetch(url, { cache: 'no-cache' })
+    if (!svar.ok) throw new Error(`${svar.status} ${url}`)
+    return await l.parseAsync(await svar.arrayBuffer(), '')
+  } catch (e) { l.manager.itemError(url); throw e } finally { l.manager.itemEnd(url) }
+}
 const TROGHET = 1.5 // meter: så mycket längre bort måste kameran innan den lätta modellen kommer tillbaka
 
 // --- Det som bilarna delar -----------------------------------------------------------------------------------------------------------------
@@ -62,7 +71,7 @@ export class Lan {
     const nyckel = `${namn}.glb`
     this.#tagna.push(nyckel)
     const svar = lana(nyckel, async () => {
-      const { scene } = await laddare[ko].loadAsync(`${import.meta.env.BASE_URL}tillgangar/modeller/bilar/${nyckel}`), nat: Record<string, Mesh> = {}
+      const { scene } = await hamta(`${import.meta.env.BASE_URL}tillgangar/modeller/bilar/${nyckel}`, laddare[ko]), nat: Record<string, Mesh> = {}
       scene.traverse((o) => { if (o instanceof Mesh) { (o.material as Material).dispose(); nat[o.userData.name as string] = o } })
       if (nat.glas) tryckkant(nat.glas)
       return nat

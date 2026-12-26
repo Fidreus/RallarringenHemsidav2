@@ -179,6 +179,7 @@ export async function laddaGrannbil(modell: BilModell, ctx: Sammanhang, lack: La
   lykta.z -= t
   const f = maskin(ctx, {
     matt: fordonsmatt(modell), bak: -L, framme: L, spar: m.spar, stral: lykta.x, nar: 17, mjukhet: [0, 0],
+    grans: [NARA[ctx.kvalitet], 170], // föraren kommer samtidigt som de genomskinliga rutorna
     bygg({ tat, glas }, niva) {
       if (niva) { const { x, huvud: [hy, hz], ratt: [ry, rz] } = FORARPLATS[modell]; forare(tat, { x, huvud: [hy, hz - t], ratt: [ry, rz - t] }, modell.length) } // på håll är rutorna täta
       if (niva && BENSIN.includes(modell)) rok(glas, new Vector3(m.bredd / 2 - 0.45, 0.3, -L - 0.03), new Vector3(0, 0.16, -0.55), 6, { f: 0xc9ced6, tat: 0.2, stor: 0.34, liv: 1.7 })

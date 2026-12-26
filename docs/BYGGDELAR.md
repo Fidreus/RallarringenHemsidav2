@@ -102,6 +102,15 @@ På sommaren kommer en man i stråhatt då och då ut genom ytterdörren på 66 
 
 Prov utan webbläsare: `node verktyg/livprov.mjs dag` (dörren, trappsteget, stolen, rytmen). För sig: `studio.html?modul=liv/manniska&visa=njut&antal=1&lage=dag`.
 
+## Bilarna
+
+Var grannarnas bilar står, och vilka som ibland kör ut på gatan, står i `varld/bilar/platser.ts`. Modellerna ligger i `public/tillgangar/modeller/bilar/` och görs i den här ordningen: `verktyg/blender/bygg.py`, `verktyg/bilar_fjarr.mjs` och sist `verktyg/bilar_fin.mjs`. Den sista gör fälgarna, stänkskydden och vecken i huven på Model 3 direkt i filerna, och vägrar att göra det två gånger.
+
+- **Den röda lacken** på 66 speglar det som verkligen står runt uppfarten: grannhuset, garaget, buskarna, den vita bilen och stenläggningen (`narbild` i `varld/bilar/material.ts`). Måtten är skrivna för just den platsen. Flyttas bilen eller något bredvid den ska de ändras där.
+- **Den som kör** är en enkel påhittad figur (`forare` i `varld/liv/fordon/kaross.ts`). Den syns bara när bilen är ute och kör, och har mössa bara i snön. Var stolen och ratten sitter i grannarnas bilar står i `FORARPLATS` i `varld/bilar/grannbilar.ts`.
+
+För sig: `studio.html?modul=bilar&visa=mini,passatgte&fart=8&gira=35&kam=0.5,1.5,5.2,0,1,0,36`.
+
 ## Harar, rådjur och fåglar
 
 På sommaren rör sig några harar, en rådjursget och en bock på gräsytorna, och ett tjugotal fåglar på tak, plank och gräs. I snön är de färre: en hare, geten och de fåglar som stannar över vintern. På nyår smäller det, och då är alla borta. Hur många det är i varje kvalitet, och måtten, står i `varld/liv/vilt/matt.ts`.
