@@ -104,8 +104,9 @@ Prov utan webbläsare: `node verktyg/livprov.mjs dag` (dörren, trappsteget, sto
 
 ## Bilarna
 
-Var grannarnas bilar står, och vilka som ibland kör ut på gatan, står i `varld/bilar/platser.ts`. Modellerna ligger i `public/tillgangar/modeller/bilar/` och görs i den här ordningen: `verktyg/blender/bygg.py`, `verktyg/bilar_fjarr.mjs` och sist `verktyg/bilar_fin.mjs`. Den sista gör fälgarna, stänkskydden och vecken i huven på Model 3 direkt i filerna, och vägrar att göra det två gånger.
+Var grannarnas bilar står, och vilka som ibland kör ut på gatan, står i `varld/bilar/platser.ts`. Modellerna ligger i `public/tillgangar/modeller/bilar/` och görs i den här ordningen: `verktyg/blender/bygg.py`, `verktyg/bilar_fjarr.mjs` och sist `verktyg/bilar_fin.mjs`. Den sista gör fälgarna, stänkskydden, vecken i huven och fronten på Model 3 direkt i filerna, och vägrar att göra det två gånger. Ska något av det ändras: hämta tillbaka filerna som de var före `bilar_fin.mjs` (`git show c7a1edf:<fil>`) och kör om.
 
+- **Fronten på Model 3** är uppmätt i foton och står som måttabeller överst i `verktyg/bilar_front.mjs`: noslinjen uppifrån, vecket, hyllan, luftintaget, fickorna och läppen.
 - **Den röda lacken** på 66 speglar det som verkligen står runt uppfarten: grannhuset, garaget, buskarna, den vita bilen och stenläggningen (`narbild` i `varld/bilar/material.ts`). Måtten är skrivna för just den platsen. Flyttas bilen eller något bredvid den ska de ändras där.
 - **Den som kör** är en enkel påhittad figur (`forare` i `varld/liv/fordon/kaross.ts`). Den syns bara när bilen är ute och kör, och har mössa bara i snön. Var stolen och ratten sitter i grannarnas bilar står i `FORARPLATS` i `varld/bilar/grannbilar.ts`.
 
