@@ -1,11 +1,12 @@
 // Gör klart 66:ans Model 3 Performance utan Blender: ändrar i model3_hog.glb och model3_lag.glb där de ligger. Körs en gång på nybyggda filer.
-//   node verktyg/bilar_fin.mjs      efter verktyg/blender/bygg.py och verktyg/bilar_fjarr.mjs, i den ordningen. En fil som redan är klar lämnas i fred.
+//   node verktyg/bilar_fin.mjs      efter verktyg/blender/bygg.py och verktyg/bilar_fjarr.mjs, i den ordningen. Filer som redan är klara lämnas i fred.
 // 1. Fälgarna: nästan svarta blad med ljusare, fräst kant, en smal ljus ring ytterst och lägre däckssidor. 2. Stänkskydd bakom framhjulen.
-// 3. Huvens två veck, från vindrutans hörn mot nosen. 4. Fronten, i bilar_front.mjs: huvens framkant och lyktorna rättas och stötfångaren byggs ny. 5. Hur skymd varje punkt på plåten är (springor, fickorna i fronten, under sidorna) räknas ut och läggs i lackens COLOR_0. Bara den röda lacken läser det.
-// Det som bara 66 har fått har egna färger, så att vanligDetalj i src/varld/bilar/bil.ts kan ge grannens Model 3 dess vanliga fälgar tillbaka och ta bort stänkskydden.
+// 3. Huven och dess två veck, i bilar_huv.mjs. 4. Fronten, i bilar_front.mjs: skärmarna, huvens framkant och lyktorna rättas och stötfångaren byggs ny. 5. Hur skymd varje punkt på plåten är (springor, fickorna i fronten, under sidorna) räknas ut och läggs i lackens COLOR_0. Bara den röda lacken läser det.
+// Fälgarnas nya färger och stänkskydden är märkta, så att vanligDetalj i src/varld/bilar/bil.ts kan ge grannens Model 3 dess vanliga fälgfärg tillbaka och ta bort skydden. Formen på huv och front delar de.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { boj, front } from './bilar_front.mjs'
+import { huv, matHuv, NYFOG } from './bilar_huv.mjs'
 
 const mapp = fileURLToPath(new URL('../public/tillgangar/modeller/bilar/', import.meta.url)), AXEL = 1.4375, NAV = 0.3365, R = 0.254
 /** Färgerna (roten ur, 0..255, och råhet) som bygg.py ger fälgen och dess ring, och de nya. Samma tal står i bil.ts. */
@@ -95,7 +96,7 @@ function falgar(o) {
 /** Sänker en mjuk dal längs varje veck. Allt på huven (plåt, springor, snö) flyttas lika mycket, och normalerna följer med. */
 function veck(o) {
   const mjuk = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
-  const dal = (x, z) => { const m = 0.585 - 0.13 * mjuk(1.2, 2.15, z), d = Math.abs(x) - m; return -0.0085 * mjuk(0.93, 1.2, z) * mjuk(2.2, 1.85, z) * (d < 0 ? mjuk(-0.2, 0, d) : mjuk(0.085, 0, d)) }
+  const dal = (x, z) => { const m = NYFOG(z) - 0.035, d = Math.abs(x) - m; return -0.0085 * mjuk(0.93, 1.2, z) * mjuk(2.2, 1.85, z) * (d < 0 ? mjuk(-0.2, 0, d) : mjuk(0.085, 0, d)) }
   for (let i = 0; i < o.p.length; i += 3) {
     const [x, y, z] = o.p.slice(i, i + 3); if (z < 0.9 || z > 2.25 || Math.abs(x) > 0.72) continue
     const v = mjuk(0.60, 0.66, y); if (!v) continue
@@ -153,14 +154,16 @@ function skymning(lack, hinder, antal = 128) {
   return Array.from({ length: n }, (_, i) => (av[i] ? ser[i] / av[i] : 1))
 }
 
-let W = null // fronten flyttas likadant i båda nivåerna, uträknat på den höga
-for (const niva of ['hog', 'lag']) {
-  const fil = `${mapp}model3_${niva}.glb`, { j, nat } = las(fil)
-  if (j.asset.extras?.klar) { console.log(`model3_${niva}: redan klar`); continue }
+let W = null, karta = null // fronten flyttas likadant i båda nivåerna, uträknat på den höga
+const filer = ['hog', 'lag'].map((niva) => { const fil = `${mapp}model3_${niva}.glb`; return { niva, fil, ...las(fil) } }), klara = filer.filter((f) => f.j.asset.extras?.klar)
+if (klara.length === 1) throw new Error(`bara model3_${klara[0].niva}.glb är klar. Båda måste vara orörda när fronten räknas ut: hämta tillbaka dem med git show c7a1edf:<fil>`)
+if (klara.length) console.log('model3: redan klar')
+for (const { niva, fil, j, nat } of klara.length ? [] : filer) {
   console.log(`model3_${niva}`)
   falgar(nat.detalj); skydd(nat.detalj)
+  karta ??= matHuv(nat); huv(nat, karta)
   for (const namn of ['lack', 'detalj', 'sno']) veck(nat[namn])
-  W ??= boj(nat); front(nat, W, niva === 'hog')
+  W ??= boj(nat, karta); front(nat, W, niva === 'hog')
   const ao = skymning(nat.lack, [nat.lack, nat.detalj])
   nat.lack.c = ao.flatMap((v) => [Math.round(v * 255), 255, 255, 255])
   console.log('  plåten ser i medeltal', (ao.reduce((s, v) => s + v, 0) / ao.length).toFixed(2), 'av omgivningen')

@@ -1,5 +1,6 @@
 // Bygger bilarna som de ser ut på håll: ur <modell>_lag.glb till en enda fil med ungefär 2 000 trianglar per bil.
 //   node verktyg/bilar_fjarr.mjs [antal trianglar]     skriver public/tillgangar/modeller/bilar/fjarr.glb. Kör om när en bil byggts om.
+//   Model 3 ska då vara som före bilar_fin.mjs (git show c7a1edf:<fil>), vilken bil det än gäller. Kör bilar_fin.mjs efteråt.
 // 1. Allt som inte syns utifrån tas bort (kupén, hjulhusen, rutornas insidor). 2. Springor under en centimeter sys ihop, och lösa småbitar tas bort.
 // 3. Rutor, lack och smådelar förenklas var för sig. 4. Hjulen blir enkla skivor med fälgens medelfärg, och en mörk kärna innanför plåten gör att det aldrig går att se rakt igenom.
 // Ett material räcker: COLOR_0 = roten ur färgen + råhet, TEXCOORD_0 = metall och lack (bilens egen färg läggs i när världen byggs), TEXCOORD_1 = snö och frost.
