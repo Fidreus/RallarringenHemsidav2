@@ -185,7 +185,7 @@ def tillbehor(F, L, U, D, m):
     lagg('plast', U.torkare(F, [(m.RUTA_N[0] + .045, .60, m.RUTA_MITT[0] - .015, -.02, m.RUTA_MITT[0] - .02, .46), (m.RUTA_N[0] + .06, -.56, m.RUTA_MITT[0] - .010, -.10, m.RUTA_MITT[0] - .005, -.20), m.BAKTORKARE]))
     for (p, v), bak in zip(m.SKYLTAR, (False, True)):
         for n, q in U.skylt(p, v, bak).items():
-            if n in ('ram', 'skylt'): lagg(n, glesna(q, .4, 40) if n == 'ram' else q)  # tom vit skylt
+            if n in ('ram', 'skylt', *getattr(m, 'SKYLTFALT', ())): lagg(n, glesna(q, .4, 40) if n == 'ram' else q)  # tom vit skylt
     k = m.SPEGEL; s = U.spegel()
     for n, a in (('lack', .30), ('plast', .4), ('spegel', 1)): q = glesna(s[n], a, 50) if a < 1 else s[n]; lagg(n, Nat(q.v * [1, 1, k[3]] + [k[0], k[1], k[2] - .944 * (k[3] - 1)], q.n, q.t), True)
     lagg(m.RACKE_YTA, racke(D, F, m.RACKE, *m.RACKE_Y, *m.RACKE_B), True)

@@ -25,7 +25,7 @@ export const GRANNBILAR: Grannbil[] = [
   // Halvvägs in under carporten, mellan stolparna
   { nr: 12, x: -25.72, z: 37.76, yaw: Math.atan2(0.863, 0.505), modell: 'xc60', lack: 'silver' },
   { ...framfor(14, -2.75, 3.3, 'in', 2), modell: 'passat', lack: 'vit' },
-  { ...framfor(22, -2.6, 3.8, 'ut', -1), modell: 'passatgte', lack: 'silver' },
+  { ...framfor(22, -2.6, 3.8, 'ut', -1), modell: 'passatgte', lack: 'stalgra' },
   { ...framfor(38, -1.4, 3.9, 'ut', 1.5), modell: 'model3', lack: 'gra' },
   { ...framfor(38, -3.7, 2.6, 'in', -2.5), modell: 'mini', lack: 'gradd' }
 ]
