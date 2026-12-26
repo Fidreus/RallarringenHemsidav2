@@ -220,9 +220,9 @@ export class Barnrorelser {
       const q = i ? 1 : -1, sv = c * q * lin(1, -1, this.bak) // armen går mot benet på samma sida
       friArm(P, B, i, lin(0.1, 0.16, g) + sv * lin(0.5, 0.95, s) + sl * q * -0.22, lin(0.2, 0.26, g) + 0.2 * s + 0.1 * sta * sl * -q, lin(0.22, 0.42, g) + 1.05 * s + 0.12 * sv, 0.2 + 0.25 * s, lin(0.35, 0.55, s))
     }
-    if (V) { // hela armen, stort, med handflatan framåt
+    if (V) { // överarmen ut åt sidan, underarmen upp, och handen stort fram och tillbaka med flatan framåt
       const a = sin(T * 8.4)
-      friArm(this.arm, B, 1, PI - 0.18, 0.7 + 0.2 * a, 0.3 + 0.32 * a, -0.9, 0.05, 1.7); blanda(P, P, this.arm, V, I.arm + ARM, I.arm + 2 * ARM); P[I.axlar + 1] += 0.012 * V
+      friArm(this.arm, B, 1, 2.05, 0.95 + 0.08 * a, 1.15 - 0.36 * a, 0.3, 0.05, 0.35); blanda(P, P, this.arm, V, I.arm + ARM, I.arm + 2 * ARM); P[I.axlar + 1] += 0.012 * V
     }
   }
   /** Ett hopp i taget: ner i knäna, upp med armarna, och ner igen. */
@@ -236,7 +236,7 @@ export class Barnrorelser {
     for (let i = 0; i < 2; i++) P[I.fot + i * FOT + 1] += this.luft[i] = y * (1 + (i === n % 2 ? 0.35 : 0)) // benen dras upp lite olika
     P[1] += y
     B.stall(P)
-    for (let i = 0; i < 2; i++) friArm(P, B, i, lin(0.5, PI - 0.1, hall), lin(0.42, 0.62, upp) + 0.1 * sin(this.tid * 13 + i * 2), lin(1.5, 0.3, upp), lin(0.2, -0.5, upp), 0.75, 0)
+    for (let i = 0; i < 2; i++) friArm(P, B, i, lin(0.5, PI - 0.1, hall), lin(0.42, 0.72, upp) + 0.1 * sin(this.tid * 13 + i * 2), lin(1.5, 0.3, upp), lin(0.2, 0.5, upp), 0.75, 0)
   }
   /** På gräset med benen rakt fram. Stövlarna vickar, och händerna stöder bakom. */
   private sitter(P: Pose, V: Plats) {
