@@ -108,6 +108,28 @@ for (const h of karta.hus) {
   q.t.stoppa()
 }
 ok(sma < 6, `vid ${sma} hus går det inte att klicka sig bort från dörren`)
+// rallarringen.se/40: från översikten ner till vart och ett av husen, på en bred skärm och en telefon. Kameran ska landa där den står när huset är valt från början, mjukt och utan att gå genom ett tak
+const { underTak } = await server.ssrLoadModule('/src/app/titta/hinder.ts')
+for (const [b, h] of [[1600, 900], [390, 700]]) {
+  ;[B, H] = [b, h]
+  for (const { nr } of karta.hus) {
+    const q = await ny(null, nr), framme = q.kam.position.clone(), fov = q.kam.fov; q.t.stoppa()
+    const p = await ny('hela'); p.kor(5); p.t.gaTill(null, nr)
+    let inne_ = 0, fore = p.kam.position.clone(), fart = 0, ryck = 0
+    for (let i = 0; i < 30 * 7; i++) { p.t.uppdatera(1 / 30); const v = fore.distanceTo(p.kam.position) * 30; if (i) ryck = Math.max(ryck, Math.abs(v - fart)); fart = v; fore.copy(p.kam.position); if (underTak(p.kam.position, 0)) inne_++ }
+    if (process.env.VISA) console.log(`till nr ${nr}, ${b} x ${h}: ${inne_} bilder under tak, ryck ${ryck.toFixed(1)} m/s, landar ${framme.distanceTo(p.kam.position).toFixed(2)} m fel`)
+    ok(!inne_ && ryck < 6 && framme.distanceTo(p.kam.position) < 0.05 && Math.abs(fov - p.kam.fov) < 0.1 && p.lag.at(-1) === 'fri', `från översikten till nr ${nr}, ${b} x ${h}: ${inne_} bilder under ett tak, ryck ${ryck.toFixed(1)} m/s, landar ${framme.distanceTo(p.kam.position).toFixed(2)} m fel`)
+    p.t.stoppa()
+    // Från dörren till ett annat hus: den som går står närmare väggen än kameran annars får, och ska inte kastas upp på taket
+    const d = await ny(null, nr), till = karta.hus[(karta.hus.findIndex((q) => q.nr === nr) + 11) % karta.hus.length].nr
+    d.tangent('keydown', 'KeyW'); d.kor(9); d.tangent('keyup', 'KeyW'); d.kor(0.6); d.t.gaTill(null, till)
+    const hopp = d.kor(0.2)
+    if (process.env.VISA) console.log(`från dörren på ${nr} till ${till}, ${b} x ${h}: börjar med ${hopp.toFixed(2)} m`)
+    ok(hopp < 0.3, `från dörren på ${nr} till nr ${till}, ${b} x ${h}: kameran hoppar ${hopp.toFixed(1)} m direkt`)
+    d.t.stoppa()
+  }
+}
+;[B, H] = [1600, 900]
 {
   const q = await ny('hela'); q.t.gaPaGatan(); q.kor(5)
   const a = q.kam.position.clone()

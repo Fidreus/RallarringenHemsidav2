@@ -4,6 +4,8 @@ Gatan Rallarringen i Växjö i 3D, på [rallarringen.se](https://rallarringen.se
 
 Sidan väljer årstid själv: jul från första advent till och med 13 januari, och däremellan nyår från 29 december till och med 1 januari, med fyrverkerier och nedräkning till tolvslaget. Från 14 januari till sista februari är det vinter, och resten av året sommar. `?lage=sommar`, `?lage=vinter`, `?lage=jul` och `?lage=nyar` (eller `#sommar` och så vidare) visar en viss årstid när som helst. `?klocka=2026-12-31T23:59:30` låtsas att sidan öppnades just då.
 
+Med ett husnummer efter adressen, som [rallarringen.se/40](https://rallarringen.se/40), visas hela gatan först och sedan åker kameran ner till det huset. Det går med alla husnummer på gatan, och tillsammans med en årstid: `/40?lage=sommar`.
+
 `npm ci` och `npm run dev` startar sidan på http://localhost:5173/. `npm run build` kontrollerar typerna och bygger den.
 
 - [docs/BYGGDELAR.md](docs/BYGGDELAR.md): hur världen är byggd, hur nyår fungerar och alla prov.

@@ -18,7 +18,7 @@ import { hittaVy, turFor, type Vy, type VyId } from './vyer'
 
 interface Pose { fran: Vector3; mot: Vector3; fov: number }
 /** `lyft` = meter som kameran stiger på vägen, så att långa åkningar går över taken. */
-interface Flykt { a: Pose; b: Pose; t: number; sek: number; lyft: number; /** Hur mycket kameran var fri från lyftet över hus och häckar när åkningen började, 0 till 1. */ fri: number; /** Lyftet är uträknat så att vägen är fri: kameran hålls inte undan från husen dessutom. */ fritt: boolean; kurva(t: number): number }
+interface Flykt { a: Pose; b: Pose; t: number; sek: number; lyft: number; /** Hur mycket kameran var fri från lyftet över hus och häckar när åkningen började, 0 till 1. */ fri: number; /** Lyftet är uträknat så att vägen är fri: kameran hålls inte undan från husen dessutom. */ fritt: boolean; /** Extra höjd över taken på vägen till ett hus, i jämna steg av tiden. */ over?: number[]; kurva(t: number): number }
 
 const mjukBadaVagar = (t: number) => t * t * t * (t * (6 * t - 15) + 10)
 /** Hur mycket bilden vrids när man drar, i OrbitControls mått. */
@@ -286,6 +286,7 @@ export class Titta implements Upplevelse {
       f.t = Math.min(1, f.t + dt / f.sek)
       const u = f.kurva(f.t), mot = s.target
       this.#bage(f, u, k.position, mot)
+      if (f.over) { const i = f.t * (f.over.length - 1), n = Math.floor(i); k.position.y += MathUtils.lerp(f.over[n], f.over[n + 1] ?? 0, i - n) }
       k.fov = MathUtils.lerp(f.a.fov, f.b.fov, u)
       k.updateProjectionMatrix()
       const rak = this.#tmp.copy(k.position)
@@ -385,6 +386,7 @@ export class Titta implements Upplevelse {
     const lyft = Math.max(0, Math.min(34, (vag - 32) * 0.3) - 0.5 * Math.max(a.fran.y, b.fran.y))
     this.#flykt = { a, b, t: 0, sek: nara ? 0.4 : MathUtils.clamp(1.6 + vag * 0.115, 1.8, this.#laget === 'gar' ? 4.2 : 6.5), lyft, fri: this.#ogon, fritt, kurva: mjukBadaVagar }
     if (fritt) this.#lyftOver(this.#flykt)
+    else if (this.#laget === 'fri' && this.#hus) this.#overTaken(this.#flykt)
     this.#stanna() // annars läggs farten från draget före åkningen på när den landat
   }
   /** Var kameran är när den kommit u på vägen: runt målet i stället för rakt, så att det blir en båge framför huset. `mot` blir punkten den ser på. */
@@ -408,6 +410,29 @@ export class Titta implements Upplevelse {
       if (f.lyft + inne * 3 < minst) { minst = f.lyft + inne * 3; bast = f.lyft }
     }
     f.lyft = bast
+  }
+  /** Till många hus går vägen tätt över grannarnas tak. I stället för att knuffas upp när den är där stiger kameran i förväg och sjunker efteråt, så mjukt som tiden räcker till. */
+  #overTaken(f: Flykt) {
+    const N = 360, p = new Vector3(), m = new Vector3(), brist = Array.from({ length: N + 1 }, (_, i) => {
+      this.#bage(f, f.kurva(i / N), p, m)
+      const { y } = p
+      return begransaKamera(p, this.#v.lage === 'jul').y - y
+    })
+    // Den som går, följer någon eller är i en åktur får stå närmare husen än så. Det lyftet kommer efter hand, som i uppdatera
+    const redan = brist[0] * f.fri
+    if (redan) brist.forEach((b, i) => { brist[i] = Math.max(0, b - redan * (1 - MathUtils.smoothstep(f.kurva(i / N), 0, 0.3))) })
+    const forst = brist.findIndex((b) => b > 0.02), sist = N - [...brist].reverse().findIndex((b) => b > 0.02)
+    if (forst < 0) return
+    // Det högsta inom ett stycke runt omkring, och sedan medelvärdet av det: aldrig lägre än taken kräver, och utan kanter. Lyftet ska vara noll i början och slutet.
+    // Antingen är stycket så kort att det räcker, eller så krymper det mot ändarna. Vilket som blir mjukast beror på var taken ligger
+    let minst = Infinity
+    for (const [stycke, krymper] of [[Math.min((0.9 / f.sek) * N, forst / 2, (N - sist) / 2), 0], ...[0.9, 0.6, 0.35].map((s) => [(s / f.sek) * N, 1])]) {
+      const nara = (i: number, del: number) => Math.floor(krymper ? Math.min(stycke, i / del, (N - i) / del) : stycke), hogst = brist.map((_, i) => Math.max(...brist.slice(Math.max(0, i - nara(i, 2)), i + nara(i, 2) + 1)))
+      const over = brist.map((_, i) => { const r = nara(i, 3); let s = 0, v = 0; for (let j = -r; j <= r; j++) { const w = 1 + Math.cos((Math.PI * j) / (r + 1)); s += w * (hogst[i + j] ?? 0); v += w } return s / v })
+      let kast = 0
+      for (let i = 8; i <= N; i += 4) kast = Math.max(kast, Math.abs(over[i] - 2 * over[i - 4] + over[i - 8]))
+      if (kast < minst) { minst = kast; f.over = over }
+    }
   }
   /** Punkten kameran ser på. Den som går har ingen, så då tas en rakt fram. */
   #mal() {
@@ -466,6 +491,8 @@ export class Titta implements Upplevelse {
 
   /** Räknar det ner, eller är det den första minuten på det nya året? */
   get #tolvtid() { const { skede, kvar } = tabla; return !!this.#v.nyar && kvar !== null && (skede === 'nedrakning' || skede === 'tolvslag') && kvar > -MINUT }
+  /** Mindre än en dryg minut kvar till tolvslaget, eller det nya årets första minut: då skickas ingen iväg till ett hus av sig själv. */
+  get nastanTolv() { return !!this.#v.nyar && tabla.kvar !== null && tabla.kvar < 62 && tabla.kvar > -MINUT }
   /** När det räknas ner flyger en kamera som rör sig själv till den bästa platsen för tolvslaget. Den som styr själv, går på gatan eller följer någon får vara i fred. */
   #kollaTolvslaget() {
     if (!this.#tolvtid) { this.#firat = false; return }

@@ -89,6 +89,15 @@ const PROV = {
       if (r.kod !== 404 || /^hemligt/.test(r.data) || r.h['cache-control'] !== 'no-store') daliga.push(`${vag} gav ${r.kod}`)
     }
     ok(!daliga.length, daliga.join(', ') || 'sjutton vägar som inte finns eller leder ut ur mappen ger 404, också genom länkar')
+    // Alla husnummer på gatan visar sidan. Servern vet inte vilka som finns, det vet sidan
+    const husen = JSON.parse(readFileSync(join(rot, 'data/gatukarta.json'), 'utf8')).hus.map((h) => h.nr), galna = []
+    for (const vag of [...husen.map((n) => `/${n}`), '/99', '/40?lage=sommar']) { const r = await be(s, vag); if (r.kod !== 200 || !r.data.equals(start.data) || r.h['cache-control'] !== 'no-cache' || r.h.etag !== start.h.etag || r.h['content-security-policy'] !== csp) galna.push(`${vag} gav ${r.kod}`) }
+    ok(husen.length === 39 && !galna.length && (await be(s, '/40', { headers: { 'If-None-Match': start.h.etag } })).kod === 304 && !(await be(s, '/40', { method: 'HEAD' })).data.length, galna.join(', ') || `alla ${husen.length} husnummer visar sidan`)
+    const sned = await be(s, '/40/?lage=jul&x=/'), rak = await be(s, '/40/')
+    ok(sned.kod === 302 && sned.h.location === '/40?lage=jul&x=/' && rak.h.location === '/40' && rak.h['cache-control'] === 'no-store', 'ett snedstreck efter numret tas bort')
+    const inga = []
+    for (const vag of ['/1234', '/40a', '/a40', '/40/41', '/40//', '//40/', '/-4', '/4.0', '/assets/40', '/٤٠']) { const r = await be(s, encodeURI(vag)); if (r.kod !== 404) inga.push(`${vag} gav ${r.kod}`) }
+    ok(!inga.length, inga.join(', ') || 'det som bara liknar ett husnummer ger 404')
     const post = await be(s, '/', { method: 'POST' })
     ok(post.kod === 405 && post.h.allow === 'GET, HEAD', 'POST till sidan ger 405')
     const halsa = await be(s, '/halsa')

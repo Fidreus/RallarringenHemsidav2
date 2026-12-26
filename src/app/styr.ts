@@ -47,7 +47,7 @@ const nyTitta = () => {
   satt({ vy: hus ? null : vy ?? 'hela', folj: null, nedtryckt: new Set() })
   return new Titta_!({
     vy: las().vy, hus,
-    rord: () => { satt({ vy: null, hus: null }); spara() },
+    rord: () => { husstart = null; satt({ vy: null, hus: null }); spara() },
     andrat: (laget) => satt(laget === 'gar' ? { laget, besked: 'Nu går du på gatan' } : { laget }),
     knappar: (nedtryckt) => satt({ nedtryckt }),
     foljer: (folj) => { satt({ folj, besked: folj ? `Följer ${mitti(namnet(folj))}` : '' }); spara() }
@@ -78,10 +78,16 @@ function kollaLivet() {
     livsstart = 0
     if (las().vy === 'hela' && las().laget === 'tur' && !useSpel.getState().oppet) valjVy('livet')
   }
+  // Är tolvslaget nära får huset vänta tills den första minuten på året är över
+  if (husstart && Date.now() > husdags && !titta?.nastanTolv) valjHus(husstart)
 }
 let klocka = 0
 /** När den första titten över gatan är slut och kameran letar upp det som händer. 0 = inte alls. Den som vill ha lugnt på skärmen slipper. */
 let livsstart = 0
+/** Huset i rallarringen.se/40, tills kameran åker ner till det eller besökaren har valt något annat, och när det är dags. */
+let husstart = adress.husstart, husdags = 0
+/** Så länge visas hela gatan först, i ms. */
+const TITT = 5000
 
 /** Den som öppnar guiden under den första titten över gatan får läsa klart. */
 export const stannaKvar = () => { livsstart = 0 }
@@ -142,7 +148,8 @@ export async function starta(el: HTMLElement) {
     // Användaren kan ha bytt läge medan allt laddades.
     if (visningen(las()) !== visningen(v)) void valjLage(visningen(las()))
     if (las().vy !== s.vy || las().hus !== s.hus) titta.gaTill(las().vy, las().hus)
-    if (adress.livsstart && nr === 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) { livsstart = Date.now() + 5000; window.setTimeout(kollaLivet, 5030) }
+    if (adress.livsstart && nr === 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) { livsstart = Date.now() + TITT; window.setTimeout(kollaLivet, TITT + 30) }
+    if (husstart) { husdags = Date.now() + TITT; window.setTimeout(kollaLivet, TITT + 30) }
     clearInterval(klocka)
     klocka = window.setInterval(kollaLivet, 700)
     kollaLivet()
@@ -201,6 +208,7 @@ async function bytLage(vad: Visning) {
 
 export function valjVy(vy: VyId) {
   livsstart = 0
+  husstart = null
   satt({ vy, hus: null, besked: hittaVy(vy, las().lage).namn })
   spara()
   titta?.gaTill(vy)
@@ -250,6 +258,7 @@ export function gaPaGatan() {
 export const tryck = (knapp: Knapp, pa: boolean) => titta?.tryck(knapp, pa)
 
 export function valjHus(hus: number) {
+  husstart = null
   satt({ hus, vy: null, besked: `Nummer ${hus}` })
   spara()
   titta?.gaTill(null, hus)
@@ -263,6 +272,7 @@ export const hamtaSpel = () => { hamtaRutor().catch(() => {}); import('../spel/g
 export function oppnaSpel() {
   const v = varld, nr = omgang
   if (!v || las().fas !== 'klar' || useSpel.getState().oppet) return
+  husstart = null
   satt({ spelfel: false })
   spel.oppna(las().lage, las().nyar)
   spara()
@@ -313,5 +323,6 @@ export function foljHash() {
 
 export function spara() {
   const { lage, nyar, vinter, vy, hus, folj, kvalitet } = las()
-  skrivAdress({ lage, nyar, vinter, vy, hus, folj, kvalitet, spel: useSpel.getState().oppet })
+  // Den som laddar om sidan innan kameran har åkt ner till huset i adressen ska också komma dit
+  skrivAdress({ lage, nyar, vinter, vy: husstart ? null : vy, hus: husstart ?? hus, folj, kvalitet, spel: useSpel.getState().oppet })
 }

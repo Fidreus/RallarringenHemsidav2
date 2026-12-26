@@ -31,7 +31,7 @@ async function oppna(o = {}) {
       await s.route(new RegExp(`varld/${del}/index\\.ts`), (r) => r.fulfill({ contentType: 'text/javascript', body: `import { Group } from "${three}"; export const ${namn} = () => ({ grupp: new Group(), kasta() {} }); export const gronska = () => 0, ytslag = () => 'gras'` }))
     }
   }
-  await s.goto(adress + vag, { waitUntil: 'domcontentloaded' })
+  await s.goto(vag.startsWith('/') ? new URL(vag, adress).href : adress + vag, { waitUntil: 'domcontentloaded' })
   return s
 }
 const klar = (s) => s.waitForSelector('.vantan[data-klar]', { state: 'attached' })
@@ -295,6 +295,20 @@ try {
     return s.evaluate(() => !!window.__varld)
   })
   await s.context().close()
+  await steg('ett husnummer sist i adressen: först hela gatan, sedan ner till huset', async () => {
+    const h = await oppna({ vag: '/34?lage=jul&prov&kvalitet=lag' }), dar = () => new URL(h.url()).pathname
+    await klar(h)
+    const a = await kamera(h), fore = (await h.locator('.vyer [aria-pressed=true]').textContent()) === 'Hela gatan' && dar() === '/34'
+    await bild(h, '9-husnummer-forst')
+    await h.getByRole('button', { name: 'Hus nr 34' }).waitFor()
+    const b = await stilla(h)
+    await bild(h, '9-husnummer-sedan')
+    const efter = dar() === '/34'
+    await h.getByRole('button', { name: 'Hela gatan' }).click()
+    const sist = dar() === '/'
+    await h.context().close()
+    return fore && efter && sist && a[1] > 30 && b[1] < 12 ? `från ${a[1].toFixed(0)} till ${b[1].toFixed(0)} meters höjd` : `${fore} ${efter} ${sist} ${a} ${b}` && false
+  })
   }
 
   if (bara !== 'dator') {

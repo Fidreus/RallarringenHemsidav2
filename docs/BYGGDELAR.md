@@ -31,6 +31,15 @@ Besökaren väljer mellan Sommar, Vinter, Jul och, under nyårshelgen, Nyår. I 
 
 Vinter är exakt julen utan tomtenissar: regin får inga nissar, tomten flyger inte, och de små nissarna på trappor och i trädgårdar sänks under marken av `uNissar` i `miljo.ts` (allt de består av är märkt i `jul/bygge.ts` med `nisse`). Granar, ljus och snögubbar står kvar. En del av världen som har något eget till jul men inte till vintern får veta det i `sattVinter`.
 
+## Husnummer i adressen
+
+`rallarringen.se/40` visar hela gatan i fem sekunder och åker sedan ner till nummer 40. Husen läses ur `data/gatukarta.json`, så ett nytt hus där får sin adress av sig självt. Ett nummer som inte finns på gatan visar sidan som vanligt.
+
+- **Sidan** läser numret i `src/app/adress.ts` (`husstart`), och `src/app/styr.ts` åker dit när titten är slut. Den som rör bilden eller väljer något annat innan dess får det i stället. Numret står kvar i adressen så länge huset visas. Väljs ett annat på kartan blir det `/?hus=12`, som visar huset direkt.
+- **Den som bett om lugn** på skärmen börjar framför huset. Är det mindre än en minut kvar till tolvslaget väntar åkturen tills den första minuten på året är över.
+- **Servern** svarar med sidan på alla nummer med en till tre siffror (`server/filer.mjs`). `npm run dev` gör det också. På en annan server, som förhandsvisningen, gäller `?hus=40` och `#nr40`.
+- **Åkturen** ner till ett hus går ofta tätt över grannarnas tak. `#overTaken` i `titta.ts` räknar ut vägen i förväg, så att kameran stiger mjukt i stället för att knuffas upp av `begransaKamera`. `gaprov.mjs` åker till alla husen, på bred skärm och telefon, och säger till om det rycker.
+
 ## Nyår
 
 Nyår är julläget med djupare natt och fyrverkerier: `lage` är fortfarande `'jul'`, och `nyar` är sant bredvid. Sidan visar det av sig själv från 29 december till och med 1 januari, sedan är det jul igen till och med 13 januari och därefter vinter till sista februari. Resten av året går det att välja med `?lage=nyar` eller `#nyar`, eller med Smygtitta på nyår i Om sidan.

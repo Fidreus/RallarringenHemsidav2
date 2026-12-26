@@ -40,6 +40,9 @@ function tar(fraga, sort) {
   return false
 }
 
+/** rallarringen.se/40 är sidan själv, som åker till nummer 40. Vilka nummer som finns på gatan vet sidan (src/app/adress.ts). */
+const HUSNUMMER = /^\/\d{1,3}(\/?)$/
+
 const SAKNAS = '<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Finns inte</title><p>Här finns ingenting. <a href="/">Till Rallarringen</a></p></html>\n'
 
 export function laddaFiler(mapp) {
@@ -63,8 +66,11 @@ export function laddaFiler(mapp) {
     antal: alla.length,
     /** Svarar med filen, eller 404. `vag` är det som står i adressen före frågetecknet. */
     svara(fraga, svar, vag) {
+      const hus = HUSNUMMER.exec(vag)
+      // Sidan hämtar sina filer bredvid sig själv, så ett snedstreck efter numret måste bort
+      if (hus?.[1]) return void svar.writeHead(302, { Location: vag.slice(0, -1) + fraga.url.slice(vag.length), 'Cache-Control': 'no-store', 'Content-Length': 0 }).end()
       let f
-      try { f = filer.get(decodeURIComponent(vag)) } catch { /* trasig procentkod */ }
+      try { f = hus ? start : filer.get(decodeURIComponent(vag)) } catch { /* trasig procentkod */ }
       if (!f) return void svar.writeHead(404, { 'Content-Type': TYPER['.html'], 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(SAKNAS) }).end(fraga.method === 'HEAD' ? undefined : SAKNAS)
       const h = { 'Cache-Control': f.cache, ETag: f.etag, 'Last-Modified': f.andrad.toUTCString(), ...(f.former.length > 1 && { Vary: 'Accept-Encoding' }) }
       const har = fraga.headers['if-none-match'], sedan = fraga.headers['if-modified-since']

@@ -45,7 +45,8 @@ function Kors() {
 export function Guide({ gomd }: { gomd: boolean }) {
   const laget = useLager((s) => s.laget), del = laget === 'gar' ? 'ga' : 'titta'
   // När kameran följer någon, i "Livet på gatan" eller "Följ någon", står det ingen text i bilden. Guiden kommer när besökaren tar över, och öppnas inte heller av sig själv strax innan
-  const livet = useLager((s) => !!s.folj || (s.laget === 'tur' && s.vy === 'livet')), tyst = useLager((s) => s.laget === 'tur' && adress.livsstart) || livet, sjalv = () => !tyst && !sedda().includes(del)
+  // Den som skrivit ett husnummer i adressen ska få se gatan och huset. I en telefon täcker guiden halva huset
+  const livet = useLager((s) => !!s.folj || (s.laget === 'tur' && s.vy === 'livet')), tyst = useLager((s) => (s.hus ? s.hus === adress.husnr : s.laget === 'tur' && (adress.livsstart || !!adress.husnr))) || livet, sjalv = () => !tyst && !sedda().includes(del)
   const [oppen, sattOppen] = useState(sjalv), [finger, sattFinger] = useState(() => matchMedia('(pointer: coarse)').matches)
 
   // Fokus följer med när guiden byts mot knappen och tillbaka

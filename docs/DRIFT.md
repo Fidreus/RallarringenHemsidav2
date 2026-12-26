@@ -959,7 +959,7 @@ För den som ska ändra något. Allt ligger i `server/`, är vanlig JavaScript f
 - `regler.mjs` är kontrollen av varje rad. Kontraktet med spelet står i [SPEL.md](SPEL.md) under Servern.
 - `lager.mjs` skriver listorna: en ny fil trycks ner på disken och byter sedan namn, så att ett strömavbrott aldrig lämnar en halv. 5000 rader per lista sparas, långt fler än de tio som syns: nästa kan flytta upp, och påhittade tider trycker inte ut de riktiga. Den tar också dagskopiorna och minns id på borttagna rader i `borttagna.json`.
 - `besokare.mjs` räknar hur ofta någon skickar, bara i minnet. Ingen adress skrivs någonstans. Från ett håll tas 10 rader emot i minuten och 200 per dygn, från ett helt nät i ipv6 30 och 300, och från alla tillsammans 120 och 3000. Taket per dygn ska vara lägre än antalet rader som sparas. Ett nät får också bara ha 200 anrop på gång samtidigt.
-- `filer.mjs` visar den byggda sidan, `komprimera.mjs` packar filerna när bilden byggs.
+- `filer.mjs` visar den byggda sidan, också på adresser med ett husnummer som `/40`, `komprimera.mjs` packar filerna när bilden byggs.
 - `topp.mjs` tar bort rader, `koll.mjs` är provet.
 - Hälsoprovet går på en egen port, 8081, som bara nås inifrån containern. Då är containern `healthy` även när många drar i sidan på en gång.
 

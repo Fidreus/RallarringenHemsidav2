@@ -1,5 +1,5 @@
 // Provar gränssnittet i elva skärmstorlekar med en enfärgad bild i stället för 3D-världen. Klart på några minuter.
-// node verktyg/ytprov.mjs [mapp för bilder] [rutor|nyar|tolv|datum|stort|start|blink]     Standard: .foto/yta och allt. Flera delar skrivs med komma emellan. Delarna kan köras samtidigt i var sin mapp.
+// node verktyg/ytprov.mjs [mapp för bilder] [rutor|nyar|tolv|datum|stort|start|hus|blink]     Standard: .foto/yta och allt. Flera delar skrivs med komma emellan. Delarna kan köras samtidigt i var sin mapp.
 // Letar efter rutor som krockar, text som kapas, saker utanför skärmen och knappar som är för små för ett finger,
 // och kontrollerar att tangentbord, pilar och skärmläsartext gör det de säger.
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -53,7 +53,7 @@ async function oppna({ vag = '', dag, spion, ram, trog, ...o }) {
   s.setDefaultTimeout(8000)
   s.on('pageerror', (e) => ok(false, `kod: ${e.message}`))
   await s.route('**/*', async (r) => {
-    const p = new URL(r.request().url()).pathname, f = p === '/' ? '/index.html' : p
+    const p = new URL(r.request().url()).pathname, f = /^\/\d{0,3}$/.test(p) ? '/index.html' : p // husnumren visar sidan, som på servern
     if (ram && p === '/ram') return r.fulfill({ contentType: 'text/html', body: `<!doctype html><style>iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0 }</style><iframe sandbox="allow-scripts" src="/"></iframe>` })
     if (trog && f.endsWith('.woff2')) await new Promise((r) => setTimeout(r, trog))
     try { return r.fulfill({ contentType: SLAG[f.split('.').pop()] ?? 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: readFileSync(ut + f) }) } catch { return r.fulfill({ status: 404 }) }
@@ -412,6 +412,56 @@ if (gor('start')) await Promise.all([
   if (n === 'jul, klickat Hela gatan') ok(new URL(s.url()).search === '?vy=hela', `start ${n}: adressen blev ${s.url()}`)
   await s.context().close()
 }))
+// rallarringen.se/40: först hela gatan, sedan ner till huset. Alla hus på gatan, och det som kan komma emellan
+if (gor('hus')) {
+  const husen = JSON.parse(readFileSync(`${rot}/data/gatukarta.json`, 'utf8')).hus, stor = { viewport: { width: 1280, height: 720 } }, jul = '2026-12-24T15:00:00+01:00', juli = '2027-07-01T15:00:00+02:00'
+  const vy = (s) => s.evaluate(() => document.querySelector('.vyer [aria-pressed=true]')?.textContent), var_ = (s) => { const u = new URL(s.url()); return u.pathname + u.search + u.hash }
+  const framme = (s, nr, ms = 15000) => s.waitForFunction((nr) => [...document.querySelectorAll('.gor button')].some((b) => b.textContent === `Hus nr ${nr}`), nr, { timeout: ms }).then(() => true, () => false)
+  /** Så långt är kameran från platsen framför huset. */
+  const fel_ = (s, nr) => s.evaluate(([x, , z]) => { const p = window.__varld.kamera.position; return Math.hypot(p.x - x, p.z - z) }, husen.find((h) => h.nr === nr).kam.fran)
+  const ko = husen.map((h) => h.nr)
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    for (let nr; (nr = ko.shift());) {
+      const s = await oppna({ vag: String(nr), dag: nr % 4 ? jul : juli, ...stor }), n = `/${nr}`
+      ok((await vy(s)) === 'Hela gatan' && (await laget(s)).y > 25 && var_(s) === n, `${n}: börjar med ${await vy(s)}, ${var_(s)}`)
+      ok(await framme(s, nr), `${n}: åker inte till huset`)
+      await s.waitForTimeout(7200)
+      ok((await fel_(s, nr)) < 0.1 && !(await vy(s)) && var_(s) === n, `${n}: står ${(await fel_(s, nr)).toFixed(1)} m fel, ${await vy(s)}, ${var_(s)}`)
+      await s.context().close()
+    }
+  }))
+  await Promise.all([
+    ['ett nummer som inte finns', '99', jul, {}, async (s, n) => { await s.waitForTimeout(6500); ok((await vy(s)) === 'Livet på gatan' && var_(s) === '/', `${n}: ${await vy(s)}, ${var_(s)}`) }],
+    ['årstiden byts under titten', '40', jul, {}, async (s, n) => {
+      await s.locator('.vaxel label', { hasText: 'Sommar' }).click(); await s.waitForTimeout(200)
+      ok(var_(s) === '/40?lage=sommar' && (await vy(s)) === 'Hela gatan', `${n}: ${await vy(s)}, ${var_(s)}`)
+      ok((await framme(s, 40)) && var_(s) === '/40?lage=sommar', `${n}: kommer inte till huset, ${var_(s)}`)
+      await s.reload(); await s.waitForSelector('.vantan[data-klar]', { state: 'attached' }); ok((await vy(s)) === 'Hela gatan' && (await framme(s, 40)), `${n}: inte efter en omladdning`)
+    }],
+    ['årstid i adressen', '40?lage=vinter', juli, {}, async (s, n) => { ok((await vy(s)) === 'Hela gatan' && (await framme(s, 40)) && var_(s) === '/40?lage=vinter', `${n}: ${var_(s)}`) }],
+    ['årstid efter #', '40#jul', juli, {}, async (s, n) => { ok((await syns(s)).visas === 'jul' && (await vy(s)) === 'Hela gatan' && (await framme(s, 40)) && var_(s) === '/40?lage=jul', `${n}: ${var_(s)}`) }],
+    ['rör bilden under titten', '40', jul, {}, async (s, n) => { await s.mouse.click(640, 200); await s.waitForTimeout(7000); ok(!(await framme(s, 40, 100)) && var_(s) === '/', `${n}: ${var_(s)}`) }],
+    ['väljer en vy under titten', '40', jul, {}, async (s, n) => { await s.getByRole('button', { name: 'Över taken' }).click(); await s.waitForTimeout(7000); ok((await vy(s)) === 'Över taken' && var_(s) === '/?vy=taken', `${n}: ${await vy(s)}, ${var_(s)}`) }],
+    ['följer någon under titten', '40', jul, {}, async (s, n) => { await s.getByRole('button', { name: 'Följ någon' }).click(); await s.getByRole('button', { name: 'Vegas' }).click(); await s.waitForTimeout(7000); ok(var_(s) === '/?folj=vegas', `${n}: ${var_(s)}`) }],
+    ['läser guiden under titten', '40', jul, {}, async (s, n) => { if (await s.getByRole('button', { name: 'Så styr du' }).count()) await s.getByRole('button', { name: 'Så styr du' }).click(); ok((await framme(s, 40)) && (await s.locator('.guide').isVisible()), `${n}: ${var_(s)}`) }],
+    ['väljer ett annat hus, och tillbaka', '40', jul, {}, async (s, n) => {
+      await framme(s, 40); await s.getByRole('button', { name: 'Hus nr 40' }).click(); await s.getByRole('button', { name: 'Nummer 12', exact: true }).first().click()
+      ok((await framme(s, 12)) && var_(s) === '/?hus=12', `${n}: ${var_(s)}`)
+      await s.keyboard.press('Escape'); await s.locator('.karta').waitFor({ state: 'detached' }); await s.waitForTimeout(400); ok(var_(s) === '/?hus=12' && (await framme(s, 12)), `${n}, kartan stängd: ${var_(s)}`)
+      await s.reload(); await s.waitForSelector('.vantan[data-klar]', { state: 'attached' }); ok(await framme(s, 12, 500), `${n}: ?hus=12 visar inte huset direkt`)
+    }],
+    ['vill ha det lugnt', '40', jul, { reducedMotion: 'reduce' }, async (s, n) => { ok((await framme(s, 40, 100)) && (await fel_(s, 40)) < 0.1 && var_(s) === '/40' && !(await s.locator('.guide').count()), `${n}: ${var_(s)}`) }],
+    ['kameran rörs framme vid huset', '40', juli, {}, async (s, n) => { await framme(s, 40); await s.waitForTimeout(7000); await s.mouse.move(640, 200); await s.mouse.down(); await s.mouse.move(720, 210, { steps: 4 }); await s.mouse.up(); await s.waitForTimeout(300); ok(var_(s) === '/', `${n}: ${var_(s)}`) }],
+    ['telefon', '7', jul, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, async (s, n) => { ok((await vy(s)) === 'Hela gatan' && (await framme(s, 7)) && var_(s) === '/7', `${n}: ${var_(s)}`); await s.waitForTimeout(7000); await granska(s, 'hus i adressen telefon'); ok(!(await s.locator('.guide').count()) && (await s.getByRole('button', { name: 'Så styr du' }).isVisible()), `${n}: guiden täcker huset`); await s.touchscreen.tap(195, 200); await s.waitForTimeout(300); ok(await s.locator('.guide').isVisible(), `${n}: guiden kommer inte när man tar över`) }],
+    // Den som kommer precis före tolvslaget får se det först
+    ['tolvslaget', '40', '2026-12-31T23:59:35+01:00', {}, async (s, n) => { ok(await visar(s, '^Gott nytt år 2027$', 40), `${n}: ingen önskan`); ok(!(await framme(s, 40, 100)) && var_(s) === '/40', `${n}: åkte till huset under tolvslaget`); ok(await framme(s, 40, 80000), `${n}: kommer inte till huset efteråt`) }],
+    ['trycker på Tolvslaget under titten', '40?lage=nyar', '2026-12-30T21:00:00+01:00', {}, async (s, n) => {
+      await s.waitForTimeout(2300); await s.getByRole('button', { name: 'Tolvslaget', exact: true }).click(); ok(await visar(s, '^[2-6]$'), `${n}: räknar inte ner`)
+      ok(!(await framme(s, 40, 100)) && var_(s) === '/40?lage=nyar', `${n}: åkte till huset under nedräkningen, ${var_(s)}`)
+      await s.waitForTimeout(600); await s.getByRole('button', { name: 'Avbryt tolvslaget' }).click(); ok(await framme(s, 40), `${n}: kommer inte till huset när tolvslaget avbryts`)
+    }]
+  ].map(async ([n, vag, dag, o, prova]) => { const s = await oppna({ vag, dag, ...stor, ...o }); await prova(s, `husnummer, ${n}`); await s.context().close() }))
+}
 // "Kör gokart" blinkar till ibland, tills man har öppnat spelet
 if (gor('blink')) for (const [n, vag, o] of [['blink-dag', '?lage=dag', { viewport: { width: 1280, height: 720 } }], ['blink-jul', '?lage=jul', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) {
   const s = await oppna({ vag, deviceScaleFactor: 2, ...o }), kor = s.locator('.gor .kor')

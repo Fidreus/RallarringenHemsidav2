@@ -106,6 +106,11 @@ await steg('Datamappen', async () => {
   const v = JSON.parse((await hamta('/halsa')).kropp)
   kolla(v.listan === 'ok', 'Datamappen går att skriva i', v.listan)
 })
+await steg('Husnumren', async () => {
+  const daliga = []
+  for (const vag of ['/1', '/40', '/70']) { const s = await hamta(vag); if (s.kod !== 200 || !s.kropp.equals(start.kropp)) daliga.push(`${vag} ${s.kod}`) }
+  kolla(!daliga.length, 'Husnumren i adressen visar sidan', daliga.join(', '), '/1, /40 och /70')
+})
 await steg('Okända adresser', async () => {
   const s = await hamta('/finns-inte.txt')
   kolla(s.kod === 404, 'Det som inte finns ger 404', String(s.kod))
