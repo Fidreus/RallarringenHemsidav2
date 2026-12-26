@@ -4,7 +4,7 @@ import { BufferAttribute, BufferGeometry, Color, IcosahedronGeometry, Matrix4, S
 /** Mönster som räknas i shadern. Från GLAS och uppåt bor de i det genomskinliga nätet. */
 export const SLAG = { slat: 0, lack: 1, dack: 2, tra: 3, tyg: 4, reflex: 5, sno: 6, galler: 7, plat: 8, gran: 9, kedja: 10, maskin: 11, glas: 20, mark: 21, rok: 22, stank: 23, varnpol: 24, gloria: 25, lampglas: 26 } as const
 /** Vad som lyser. Från VINTER och uppåt: när delen finns. */
-export const LAMPA = { fram: 1, bak: 2, stopp: 3, vanster: 4, hoger: 5, back: 6, arbete: 7, varning: 8, vinter: 20, sommar: 21, forare: 22, gran: 23, paket: 24, kapell: 25, rulle: 26 } as const
+export const LAMPA = { fram: 1, bak: 2, stopp: 3, vanster: 4, hoger: 5, back: 6, arbete: 7, varning: 8, vinter: 20, sommar: 21, forare: 22, gran: 23, paket: 24, kapell: 25, rulle: 26, mossa: 27 } as const
 /** Hur delen rör sig. Alla utom hjulen gungar med karossen. `redskap` följer lastararmen utan att vridas, `vinge` vrids dessutom kring plogens mitt (led.x = vilken sida, och hur mycket den följer med). */
 export const LED = { kaross: 0, hjul: 1, styrhjul: 2, styr: 3, arm: 5, vev: 6, pedal: 7, framvagn: 8, framhjul: 9, still: 10, redskap: 11, vinge: 12, tunghjul: 13 } as const
 /** Läggs till leden på allt som sitter framför midjan på ett midjestyrt fordon. */

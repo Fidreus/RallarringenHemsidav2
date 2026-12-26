@@ -300,7 +300,10 @@ export function byggBil({ tat, glas }: Par, k: Karossmatt, niva: 0 | 1 | 2) {
     if (!k.skap) tat.lada(0.44, 0.028, 0.018, flytt(0, gl.y, gl.z - 0.006), k.fangare === 'krom' ? KROM : lack, 0.006)
     tat.ror([[W - 0.42, y0 + 0.02, -k.langd / 2 + 0.25], [W - 0.42, y0 + 0.018, -k.langd / 2 + 0.03]], 0.03, 8, { f: 0x77716a, ra: 0.35, me: 0.9 })
     inredning(tat, k, niva)
-  } else forare(tat, k)
+  }
+  // Olika bilar har olika förare
+  const zf = k.kupe.sida[0][0] - 0.92, yf = tabell(k.topp, zf)
+  forare(tat, { x: W * 0.41, huvud: [yf + 0.155, zf + 0.02], ratt: [yf - 0.04, zf + 0.5] }, Math.round(k.langd * 100))
 
   // Tunt snötäcke på taket, ojämnt i kanterna och lite ränder av fartvinden
   const sno: Yta = { f: 0xffffff, ra: 0.9, slag: SLAG.sno, lampa: LAMPA.vinter }, a = V.topz - 0.10, b = K.bakz + 0.04, N = niva ? 14 : 6, M = niva ? 13 : 7
@@ -310,15 +313,26 @@ export function byggBil({ tat, glas }: Par, k: Karossmatt, niva: 0 | 1 | 2) {
   }, sno, { mitt: v3(0, 0, -0.8) })
 }
 
-/** Den som kör: en figur i vinterkläder, bara till för att anas genom rutan. Försvinner när bilen står parkerad. */
-function forare(b: Par['tat'], k: Karossmatt) {
-  const z = k.kupe.sida[0][0] - 0.92, y = tabell(k.topp, z) - 0.32, L = LAMPA.forare, jacka: Yta = { f: 0x23272f, ra: 0.9, slag: SLAG.tyg, lampa: L }, hud: Yta = { f: 0xc99a7e, ra: 0.6, lampa: L }, mossa: Yta = { f: 0x2b2f38, ra: 0.95, slag: SLAG.tyg, lampa: L }
-  const x = k.bredd * 0.205
-  b.klot([0.215, 0.29, 0.14], 2, flytt(x, y + 0.06, z, -0.16), jacka, (p) => { p.x *= 1 - 0.18 * mjuk(0.05, 0.3, p.y) })
-  b.klot([0.078, 0.108, 0.095], 2, flytt(x, y + 0.475, z + 0.02), hud)
-  b.klot([0.09, 0.075, 0.106], 2, flytt(x, y + 0.545, z + 0.005, -0.18), mossa)
-  b.klot([0.1, 0.05, 0.095], 1, flytt(x, y + 0.34, z + 0.005), mossa)
-  for (const s of [-1, 1]) { b.ror([[x + s * 0.19, y + 0.2, z], [x + s * 0.235, y - 0.02, z + 0.17], [x + s * 0.15, y + 0.06, z + 0.43]], 0.05, 6, jacka, { lock: true }); b.klot([0.04, 0.045, 0.045], 1, flytt(x + s * 0.15, y + 0.07, z + 0.46), { f: 0x18191b, ra: 0.8, lampa: L }) }
+/** Var den som kör sitter: huvudets mitt och rattens mitt, i meter. */
+export interface Forarplats { x: number; huvud: readonly [y: number, z: number]; ratt: readonly [y: number, z: number] }
+/** Påhittade utseenden: tröja, hår och hy. */
+const FORARE = [[0x2f3c4c, 0x3a2a1e, 0xc99a7e], [0x5a2f2b, 0x6b4a2c, 0xd2a589], [0x3f4a38, 0x1f1a17, 0xb98768], [0x6a6458, 0x8a7f74, 0xcfa28a]] as const
+/** Den som kör: en enkel figur som syns genom rutan, i snön med mössa. Försvinner när bilen står parkerad. */
+export function forare(b: Par['tat'], { x, huvud: [hy, hz], ratt: [ry, rz] }: Forarplats, vem = 0) {
+  const [trojan, haret, hyn] = FORARE[vem % FORARE.length], lampa = LAMPA.forare, troja: Yta = { f: trojan, ra: 0.9, slag: SLAG.tyg, lampa }, hud: Yta = { f: hyn, ra: 0.6, lampa }, har: Yta = { f: haret, ra: 0.8, slag: SLAG.tyg, lampa }, mossa: Yta = { f: 0x2b2f38, ra: 0.95, slag: SLAG.tyg, lampa: LAMPA.mossa }
+  b.klot([0.215, 0.3, 0.135], 2, flytt(x, hy - 0.425, hz - 0.035, -0.16), troja, (p) => { p.x *= 1 - 0.16 * mjuk(0.1, 0.3, p.y) })
+  b.ror([[x, hy - 0.2, hz - 0.035], [x, hy - 0.07, hz - 0.012]], 0.052, 8, hud)
+  // Ansiktet smalnar av mot hakan, och näsa och öron gör att det syns åt vilket håll han eller hon tittar
+  b.klot([0.075, 0.112, 0.094], 2, flytt(x, hy, hz), hud, (p) => { const n = mjuk(0, -0.11, p.y); p.x *= 1 - 0.24 * n; p.z += 0.012 * n })
+  b.klot([0.013, 0.022, 0.017], 1, flytt(x, hy - 0.008, hz + 0.096, -0.25), hud)
+  for (const s of [-1, 1]) b.klot([0.012, 0.028, 0.019], 1, flytt(x + s * 0.076, hy - 0.004, hz - 0.006), hud)
+  b.klot([0.083, 0.092, 0.099], 2, flytt(x, hy + 0.034, hz - 0.018, -0.3), har)
+  b.klot([0.09, 0.09, 0.106], 2, flytt(x, hy + 0.045, hz - 0.012, -0.2), mossa)
+  // Armarna fram till ratten
+  for (const s of [-1, 1]) {
+    b.ror([[x + s * 0.18, hy - 0.255, hz - 0.03], [x + s * 0.235, hy - 0.47, hz + 0.14], [x + s * 0.165, ry + 0.045, rz - 0.07]], 0.047, 6, troja, { lock: true })
+    b.klot([0.036, 0.042, 0.046], 1, flytt(x + s * 0.16, ry + 0.055, rz - 0.025), hud)
+  }
 }
 
 function inredning(b: Par['tat'], k: Karossmatt, niva: number) {
@@ -334,5 +348,4 @@ function inredning(b: Par['tat'], k: Karossmatt, niva: number) {
   b.duk(3, 5, (i, j, ut) => ut.set((j / 2 - 1) * w * 0.42, y - 0.02 - (i === 2 ? 0.3 : 0) + 0.02 * Math.cos((j / 2 - 1) * 1.5), V.z + (i === 0 ? 0.02 : i === 1 ? -0.36 : -0.32)), INRE, { mitt: v3(0, 0, V.z + 0.3), skarpI: [1] })
   const n = niva === 2 ? 18 : 12
   b.med(flytt(w * 0.205, y - 0.04, z + 0.5, 1.15), null, () => b.ror(Array.from({ length: n + 1 }, (_, i): P3 => [Math.cos((i / n) * 6.2832) * 0.185, 0, Math.sin((i / n) * 6.2832) * 0.185]), 0.014, 5, GUMMI, { ring: true, upp: v3(0, 1, 0) }))
-  forare(b, k)
 }

@@ -83,7 +83,7 @@ function rorDel(p: Nod, n: Nod, led: Nod, lampa: Nod, U: { ror: Nod; kropp: Nod;
   T.If(framfor.greaterThan(0.5), () => gir(T.float(0), midja.z))
   // Det som inte finns just nu dras ihop till en punkt
   const finns = (k: number, v: Nod) => T.If(lampa.sub(k).abs().lessThan(0.5).and(v.not()), () => { p.assign(T.vec3(0, 0.6, 0)) })
-  finns(LAMPA.vinter, uSno.greaterThan(0.02)); finns(LAMPA.sommar, uSno.lessThan(0.5)); finns(LAMPA.forare, syns.x.greaterThan(0.5))
+  finns(LAMPA.vinter, uSno.greaterThan(0.02)); finns(LAMPA.sommar, uSno.lessThan(0.5)); finns(LAMPA.forare, syns.x.greaterThan(0.5)); finns(LAMPA.mossa, syns.x.greaterThan(0.5).and(uSno.greaterThan(0.02)))
   finns(LAMPA.gran, syns.y.sub(1).abs().lessThan(0.5)); finns(LAMPA.paket, syns.y.sub(2).abs().lessThan(0.5)); finns(LAMPA.kapell, syns.y.sub(3).abs().lessThan(0.5))
 }
 

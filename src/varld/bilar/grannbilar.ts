@@ -6,6 +6,7 @@ import { BufferAttribute, BufferGeometry, Euler, Frustum, Group, Matrix4, Mesh, 
 import { hojd } from '../gata/hojd'
 import { Samnat } from '../gata/samnat'
 import { gloria, maskin, rok } from '../liv/fordon/fordon'
+import { forare, type Forarplats } from '../liv/fordon/kaross'
 import type { Fordon } from '../liv/typer'
 import { SKUGGLAGER, uSno } from '../miljo'
 import type { Del, Kvalitet, Sammanhang } from '../typer'
@@ -159,6 +160,11 @@ function stralkastaren(o: Mesh) {
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).multiplyScalar(S); if (uv.getY(i) > 0.5 && v.z > 0 && v.x > 0.45 && v.y > 0.5) { mitt.add(v); n++ } }
   return mitt.divideScalar(Math.max(1, n))
 }
+/** Var föraren sitter, i modellens mått: stolen och ratten är uppmätta i filerna. */
+const FORARPLATS: Record<BilModell, Forarplats> = {
+  mini: { x: 0.34, huvud: [1.17, -0.16], ratt: [0.85, 0.47] }, passatgte: { x: 0.375, huvud: [1.165, -0.2], ratt: [0.93, 0.45] }, passat: { x: 0.37, huvud: [1.15, -0.22], ratt: [0.92, 0.43] },
+  xc60: { x: 0.37, huvud: [1.32, -0.02], ratt: [0.97, 0.4] }, model3: { x: 0.37, huvud: [1.14, -0.2], ratt: [0.87, 0.42] }, modelY: { x: 0.375, huvud: [1.27, -0.2], ratt: [0.92, 0.49] }
+}
 /** De som går på bensin, så att avgaserna syns i kylan. De andra kör på el i villakvarter. */
 const BENSIN: BilModell[] = ['mini', 'passat']
 
@@ -173,13 +179,14 @@ export async function laddaGrannbil(modell: BilModell, ctx: Sammanhang, lack: La
   lykta.z -= t
   const f = maskin(ctx, {
     matt: fordonsmatt(modell), bak: -L, framme: L, spar: m.spar, stral: lykta.x, nar: 17, mjukhet: [0, 0],
-    bygg({ glas }, niva) {
+    bygg({ tat, glas }, niva) {
+      if (niva) { const { x, huvud: [hy, hz], ratt: [ry, rz] } = FORARPLATS[modell]; forare(tat, { x, huvud: [hy, hz - t], ratt: [ry, rz - t] }, modell.length) } // på håll är rutorna täta
       if (niva && BENSIN.includes(modell)) rok(glas, new Vector3(m.bredd / 2 - 0.45, 0.3, -L - 0.03), new Vector3(0, 0.16, -0.55), 6, { f: 0xc9ced6, tat: 0.2, stor: 0.34, liv: 1.7 })
       glas.spegla(() => gloria(glas, lykta, new Vector3(0, 0, 1), 0xfff1dc, 0.2, 0.55))
     },
     varje(v) { v.extra.y *= Math.max(0, 1 - Math.abs(v.kropp.w) / 9) }
   }), bort: Object3D[] = []
-  f.grupp.traverse((o) => { if (o.name === 'tat') bort.push(o) }) // karossen kommer härifrån
+  f.grupp.traverse((o) => { if (o.name === 'tat' && !(o as Mesh).geometry.index!.count) bort.push(o) }) // karossen kommer härifrån, bara föraren ligger där
   for (const o of bort) o.removeFromParent()
   Object.assign(nat.detalj.userData, { kor, nav: new Vector4(m.hjulradie, m.axelavstand / 2, m.spar, 0) })
   langt.receiveShadow = true
