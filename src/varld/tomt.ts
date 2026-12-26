@@ -30,6 +30,10 @@ export const ELSKAP = { x: 3.7, z: 6.2, h: 0.5 } //         litet mörkblått sk
 export const SOPKARL = [{ x: -7.25, z: 5.75 }, { x: -7.4, z: 6.5 }] // två svarta kärl på stenen
 export const PLANTERING_68: Rekt = { x0: -9.5, x1: -7.0, z0: -2, z1: 7 } // buskar mot nr 68, ungefärlig ruta. Kanten mot uppfarten är UPPFART_KANT
 export const TRADGARDSLAMPA = { x: 11.03, z: 4.05, h: 1.1 } // foten, uppmätt i fotot
+export const UTEBORD = { x: 8.02, z: 0.72, h: 0.72, r: 0.3 }
+export const STOLAR = [{ x: 7.2, z: 0.98, rot: 0.42 }, { x: 8.98, z: 0.95, rot: -0.2 }]
+/** Låg avsats framför entrédörren: hörnen i husramen, 8 cm hög. */
+export const STEG = { h: 0.08, horn: [[4.23, 0.01], [6.08, 0.01], [6.08, 0.98], [5.52, 1.5], [4.23, 1.5]] as [number, number][] }
 export const GATLYKTA = { x: 17.2, z: 6.9, h: 6 } //        ljusgrå stolpe
 /** Bilplatser: mittpunkt, nosen mot gatan (+Z). */
 export const BILAR = {

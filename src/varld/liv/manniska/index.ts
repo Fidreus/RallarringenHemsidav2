@@ -1,12 +1,13 @@
 /**
  * Människorna på gatan, i vinterkläder och några av dem i sommarkläder. Ett skinnat nät per människa (kläder, ansikte, händer, skyffel och mugg i samma ritanrop)
- * och ett ritanrop för det som svävar: skuggfläck, andedräkt, ånga och snö från skyffeln. Alla delar två material och samma skelett.
+ * och ett ritanrop för det som svävar: skuggfläck, andedräkt, ånga, snö från skyffeln och cigarrök. Alla delar två material och samma skelett.
  *
  *   const m = skapaManniska(ctx, 'skottare'); scen.add(m.grupp)
  *   m.uppdatera(dt, { fart: 0.2, svang: 0, hallning: 'skotta', blick: [0, 0], takt: 2 }, avstand)    varje bild
  *
  * Origo på marken mellan fötterna, +z framåt. Snön kastas åt vänster (+x).
  * 'kora' och 'sitt': sitsens ovansida är 0,45 m över origo, ratten 0,40 m framför och 0,83 m upp.
+ * 'njut': r.stol säger hur långt ner i stolen han har kommit och var koppen står. Gruppen står mitt i stolen när han sitter och STEGET (../kaffestund.ts) längre fram när han står.
  * 'cykla': sadel 0,95 m, vevlager 0,30 m upp och 0,18 m fram, handtag 1,10 m upp, 0,55 m fram och 0,28 m åt sidan. Styrstammen 0,65 m fram.
  * 'blas': röret följer r.svep och munstycke() i ../blas.ts. På ett tak säger r.tak = { lutning, gir } hur det faller, åt vilket håll han än går.
  * Ligger gruppen i ett objekt med userData.vev eller userData.ratt (radianer) följer fötterna veven och händerna styret.
@@ -70,7 +71,7 @@ export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
   const hamta = (k: Kvalitet | 'fjarran', s: boolean) => { const n = k + s; let g = mina.get(n); if (!g) mina.set(n, (g = form(roll, k, s))); return g }
   /** Skyffel på vintern, lövblås på sommaren. */
   const redskap = () => ror.redskap(harSkyffel(roll) && !sommar, harBlas(roll) && sommar)
-  redskap()
+  redskap(); ror.cigarr = roll === 'njutare'
   grupp.name = `människa ${roll}`
   inre.scale.setScalar(skalaFor(roll))
   grupp.add(inre)
@@ -85,7 +86,7 @@ export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
     inre.add(m)
     return m
   }
-  const nara = nat(kval), fjarran = nat('fjarran'), svav = new Svav(!harSkyffel(roll) ? 42 : kval === 'lag' ? 90 : kval === 'mellan' ? 210 : 360, mat.svav), M = svav.mesh.userData as Svav['data']
+  const nara = nat(kval), fjarran = nat('fjarran'), svav = new Svav(roll === 'njutare' ? (kval === 'lag' ? 70 : 150) : !harSkyffel(roll) ? 42 : kval === 'lag' ? 90 : kval === 'mellan' ? 210 : 360, mat.svav), M = svav.mesh.userData as Svav['data']
   fjarran.visible = false
   grupp.add(svav.mesh)
   const p = new Vector3(), v = new Vector3(), forra = new Vector3(), bladfart = new Vector3()
@@ -96,7 +97,7 @@ export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
     const k = inre.scale.x, v = grupp.rotation.y, s = Math.sin(v), c = Math.cos(v), p = grupp.position, [X, Z] = i7({ x: p.x + (x * c + z * s) * k, z: p.z + (z * c - x * s) * k })
     return (fotyta7(X, Z) - p.y) / k
   }
-  let takgir = 0, dammSkuld = 0, snoSkuld = 0, andSkuld = 0, rokSkuld = 0
+  let takgir = 0, dammSkuld = 0, snoSkuld = 0, andSkuld = 0, rokSkuld = 0, strimma = 0
   const tathet = kval === 'lag' ? 0.45 : kval === 'mellan' ? 1 : 1.6
 
   return {
@@ -125,14 +126,14 @@ export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
       u.x = ror.liv[0]; u.y = ror.liv[1]; u.z = ror.liv[2]
       if (avstand >= luftnara) return
       inre.updateWorldMatrix(true, false)
-      const W = inre.matrixWorld, P = ror.ut, y0 = grupp.matrixWorld.elements[13], stel = r.hallning === 'kora' || r.hallning === 'cykla' || r.hallning === 'sitt' || r.hallning === 'klattra', lut = r.hallning === 'skottatak' ? Math.tan(r.tak?.lutning ?? 0.45) : 0
+      const W = inre.matrixWorld, P = ror.ut, y0 = grupp.matrixWorld.elements[13], stel = r.hallning === 'kora' || r.hallning === 'cykla' || r.hallning === 'sitt' || r.hallning === 'klattra', satt = r.hallning === 'njut' ? (r.stol?.nere ?? 1) : 0, lut = r.hallning === 'skottatak' ? Math.tan(r.tak?.lutning ?? 0.45) : 0
 
       // Skuggorna följer fötterna och kroppen
       const natt = uNatt.value as number, [lx, lz] = ror.lut
       for (let i = 0; i < 2; i++) {
         const o = I.fot + i * FOT, s = i ? M.fotH : M.fotV
         p.set(P[o], -lx * P[o] - lz * P[o + 2], P[o + 2] + 0.05).applyMatrix4(W)
-        s.set(p.x, p.y, p.z, stel ? 0 : max(0, 1 - P[o + 1] * 7 * +!(lx || lz)) * 0.8)
+        s.set(p.x, p.y, p.z, stel ? 0 : max(0, 1 - P[o + 1] * 7 * +!(lx || lz)) * (0.8 - 0.25 * satt))
       }
       p.set(P[0] * 0.7, 0, P[2] * 0.5 + 0.03).applyMatrix4(W)
       M.kropp.set(p.x, p.y, p.z, r.hallning === 'kora' || r.hallning === 'klattra' ? 0 : 0.5 + 0.06 * (1 - natt))
@@ -178,6 +179,26 @@ export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
           }
         }
       }
+      if (h.glod > 0 && nara2 && dt > 0) {
+        // Cigarren: en tunn strimma från glöden, och när han andas ut ett långsamt moln som driver bort
+        const tunt = kval === 'lag' ? 0.5 : 1, drar = h.glod - 1, g0 = e[8] * r.fart * 0.6, g1 = e[10] * r.fart * 0.6
+        rokSkuld += min(dt, 0.1) * tunt * 9; strimma += dt
+        while (rokSkuld > 1) {
+          rokSkuld--
+          p.copy(sk.glod).applyMatrix4(W)
+          const a = Math.sin(strimma * 1.7) * 0.02, b = Math.sin(strimma * 1.1 + 2) * 0.02
+          svav.fod(BIT.rok, p.x, p.y + 0.004, p.z, VIND[0] * 0.5 + a + (rnd() - 0.5) * 0.02 + g0, 0.16 + 0.05 * rnd(), VIND[1] * 0.5 + b + (rnd() - 0.5) * 0.02 + g1, 1.9 + 0.9 * rnd(), 0.006, 0.045 + 0.03 * rnd(), rnd(), y0, 0.13 + 0.1 * drar)
+        }
+        if (h.bloss > 0) {
+          andSkuld += min(dt, 0.1) * tunt * 13 * (0.35 + 0.65 * h.bloss)
+          while (andSkuld > 1) {
+            andSkuld--
+            p.copy(sk.mun).applyMatrix4(W); v.copy(sk.framat).transformDirection(W)
+            const k = 0.34 + 0.16 * rnd()
+            svav.fod(BIT.rok, p.x, p.y, p.z, v.x * k + VIND[0] + (rnd() - 0.5) * 0.07, v.y * k + 0.03 + 0.07 * rnd(), v.z * k + VIND[1] + (rnd() - 0.5) * 0.07, 3.2 + 1.8 * rnd(), 0.014, 0.15 + 0.15 * rnd(), rnd(), y0, 0.085 * h.bloss + 0.025)
+          }
+        }
+      }
       if (h.blast > 0 && nara2 && dt > 0) {
         // Där luften tar i marken virvlar det upp damm, och en och annan smula far i väg. Löven sköter lov/
         const [lx, lz] = ror.lut
@@ -196,6 +217,8 @@ export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
       forra.copy(sk.blad).applyMatrix4(W)
       svav.uppdatera(dt)
     },
+    // Bara han med cigarren: hans rök lever länge, och han byter plats medan han är gömd
+    borjaOm: roll === 'njutare' ? () => { ror.borjaOm(); svav.tom() } : undefined,
     async forbered() {
       if (!harSommar(roll)) return
       for (const k of [kval, 'fjarran'] as const) { await new Promise((r) => setTimeout(r)); if (!borta) hamta(k, !sommar) }
@@ -209,6 +232,8 @@ export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
   }
 }
 const abs2 = Math.abs
+/** Den svaga vind som tar cigarröken, meter i sekunden i världens x och z. */
+const VIND = [0.05, -0.09] as const
 
 const stegar = new Map<Kvalitet, { geo: BufferGeometry; antal: number }>()
 /** Aluminiumstege, 5 m längs +y med pinnar var 28:e centimeter. Luta den mot taket: `stege.rotation.x` = lutningen från lodlinjen (0,26 passar klättraren). */

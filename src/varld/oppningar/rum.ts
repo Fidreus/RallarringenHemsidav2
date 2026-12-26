@@ -330,7 +330,7 @@ function vardagsrum(s: Samling, r: () => number, lampor: Lampa[], fonster: Oppni
   lampor.push({ p: new Vector3(9.3, 1.6, -6.8), farg: VARM, styrka: 0.8, r: 0.15 })
 }
 
-const RUM: Record<RumNamn, RumsDef> = {
+export const RUM: Record<RumNamn, RumsDef> = {
   kok: { x0: V, x1: B - V, y0: 0.12, y1: 2.42, z0: -2.4, z1: U - V, vagg: rgb(0.75, 0.69, 0.58), golv: GOLV, fyllnad: 0.38, inred: kok },
   hall: { x0: 4.1, x1: 6.2, y0: 0.06, y1: 2.42, z0: -2.9, z1: -V, vagg: rgb(0.7, 0.68, 0.64), golv: rgb(0.2, 0.19, 0.18), fyllnad: 0.2, inred: hall },
   kontor: { x0: 6.32, x1: W - V, y0: 0.12, y1: 2.42, z0: -3.3, z1: -V, vagg: rgb(0.42, 0.205, 0.092), golv: GOLV, fyllnad: 0.2, inred: kontor },

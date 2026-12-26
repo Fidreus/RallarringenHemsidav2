@@ -4,7 +4,7 @@
  */
 import { Bone, Matrix4, Quaternion, Skeleton, Vector3 } from 'three/webgpu'
 import { cos, klamp, lin, max, sin, sqrt, type P3 } from './form'
-import { ARMSTEG, B, BENSTEG, ca, LED, MUGG, OVERARM, sa, SKYFFEL, SLANGBEN, UNDERARM } from './kropp'
+import { ARMSTEG, B, BENSTEG, ca, CIGARR, LED, MUGG, OVERARM, sa, SKYFFEL, SLANGBEN, UNDERARM } from './kropp'
 import { BLASVILA, enhetRam, slangben, utanpa, type Ram } from './blasare'
 
 /** Var i raden allt ligger. Armar: handled 3, handens vridning 4, armbågens riktning 3, fingrar, tumme. Fötter: ankelns x, sulans y, ankelns z när foten står platt, gir, nick (hälen upp), knä utåt, tå.
@@ -108,6 +108,29 @@ export function iHanden(P: Pose, bal: Bal, i: number, r: number, punkt: Vector3,
   _w.set(1, 0, 0).applyQuaternion(_q); skaft.set(0, 1, 0).applyQuaternion(_q)
   punkt.copy(_g).addScaledVector(_w, 0.074).addScaledVector(_h.crossVectors(_w, skaft).multiplyScalar(i ? -1 : 1), 0.016 + r)
 }
+/** Så långt är pekfingret och långfingret böjda från handen när hela greppet är g (som i lösaren nedan). */
+const krokt = (g: number) => lin(0.06, 1.35, g)
+/** Springan mellan pekfingret och långfingret, i handens mått: knogen längs fingrarna och in mot handflatan, vidare längs fingret, och åt tummen till. */
+const SPRINGA = [0.088, 0.004, 0.042, 0.0218] as const
+/** Lägger cigarren mellan pekfingret och långfingret på den hand som redan är ställd, med munänden på handflatans sida. Den följer då med vad armen än gör. */
+export function cigarrIHanden(P: Pose, bal: Bal, i: number) {
+  iHanden(P, bal, i, 0, _u, _k) // stannar handen på vägen om armen inte når
+  const o = I.arm + i * ARM, a = krokt(P[o + 10]), [k, inn, u, t] = SPRINGA
+  _q.fromArray(P, o + 3).multiply(_q2.copy(HANDVILA[i]).invert())
+  _w.set(1, 0, 0).applyQuaternion(_q); _f.set(0, 1, 0).applyQuaternion(_q); _h.crossVectors(_w, _f).multiplyScalar(i ? -1 : 1)
+  _g.fromArray(P, o).addScaledVector(_w, k + u * cos(a)).addScaledVector(_h, inn + u * sin(a)).addScaledVector(_f, t)
+  _g.toArray(P, I.skyffel); _q.setFromUnitVectors(_Z, _k.copy(_w).multiplyScalar(sin(a)).addScaledVector(_h, -cos(a))).toArray(P, I.skyffel + 3)
+  P[I.skyffelS] = 1
+}
+/** Tvärtom: handen ställs så att cigarren hamnar i punkten p med glöden åt `glod`. finger = ungefär dit fingrarna pekar. */
+export function cigarrTill(P: Pose, i: number, p: Vector3, glod: Vector3, finger: Vector3, pol: Vector3, grepp: number) {
+  const a = krokt(grepp), [k, inn, u, t] = SPRINGA
+  _k.copy(glod).normalize(); _u.copy(finger).addScaledVector(_k, -finger.dot(_k)).normalize()
+  _w.copy(_u).multiplyScalar(cos(a)).addScaledVector(_k, sin(a)); _h.copy(_k).multiplyScalar(-cos(a)).addScaledVector(_u, sin(a)) // handens riktning och handflatans
+  _f.crossVectors(_h, _w).multiplyScalar(i ? -1 : 1)
+  _g.copy(p).addScaledVector(_f, -t).addScaledVector(_u, -u).addScaledVector(_w, -k).addScaledVector(_h, -inn)
+  skrivArm(P, i, _g, ram(_w, _f, _q).multiply(HANDVILA[i]), pol, grepp, 0.15)
+}
 /** Handens vridning när fingrarna pekar åt d och tummen åt f. */
 export const handram = (d: Vector3, f: Vector3, i: number, ut: Quaternion) => ram(d, f, ut).multiply(HANDVILA[i])
 /** Platsen på skaftet s meter från handtaget. */
@@ -153,8 +176,8 @@ function tvaLeder(S: Vector3, W: Vector3, e: Vector3, l1: number, l2: number) {
 export class Skelett {
   readonly skelett: Skeleton
   readonly bal = new Bal()
-  /** Mynnen för snö och ånga, i kroppens mått: munnen, muggens kant, skyffelns blad. */
-  readonly mun = new Vector3(); readonly kopp = new Vector3(); readonly blad = new Vector3(); readonly framat = new Vector3()
+  /** Mynnen för snö, ånga och rök, i kroppens mått: munnen, muggens kant, skyffelns blad, cigarrens glöd. */
+  readonly glod = new Vector3(); readonly mun = new Vector3(); readonly kopp = new Vector3(); readonly blad = new Vector3(); readonly framat = new Vector3()
   private ben: Bone[]
   constructor() {
     const vila: Vector3[] = Array.from({ length: B.antal }, () => new Vector3())
@@ -228,6 +251,7 @@ export class Skelett {
     if (this.blas) { this.stallBlas(P); return }
     const sk = I.skyffel
     _d.fromArray(P, sk); _qh.fromArray(P, sk + 3); this.satt(B.skyffel, _d, _qh, _s.setScalar(max(1e-4, P[I.skyffelS])))
+    this.glod.set(0, 0, CIGARR.glod).applyQuaternion(_qh).add(_d)
     this.blad.set(...SKYFFEL.blad).applyQuaternion(_qh).add(_d); this.satt(B.last, this.blad, _qh, _s.setScalar(max(1e-4, P[I.last])))
     _d.fromArray(P, I.mugg); _qh.fromArray(P, I.mugg + 3); this.satt(B.mugg, _d, _qh, _s.setScalar(max(1e-4, P[I.muggS])))
     this.kopp.set(0, MUGG.hojd / 2, 0).applyQuaternion(_qh).add(_d)

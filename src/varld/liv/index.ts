@@ -11,6 +11,7 @@ import { former, tillRam } from '../gata/husB/form'
 import { lasSnodjup, snodjup } from '../../spel/gokart/bild/snodjup'
 import { skapaHimlen } from '../nyar/himlen'
 import { tabla } from '../nyar/tabla'
+import { ytterdorr } from '../oppningar'
 import type { Kvalitet, Lage, Sammanhang } from '../typer'
 import { uNatt, uSno } from '../miljo'
 import { HANGER, HOPPAR } from './nissar/hang'
@@ -52,6 +53,7 @@ type Gar = Pick<Varelse, 'x' | 'z' | 'yaw' | 'syns' | 'ror'> & { y?: number | nu
 class Gangare<V extends Gar = Varelse> {
   y = NaN
   avstand = 0
+  #gomd = true
   constructor(readonly v: V, readonly f: Figur, readonly syns: number) {}
   /** `i` = sitter i det här (hytten eller sadeln). */
   stall(dt: number, k: Vector3, varld: Object3D, i: Object3D | null, sitt: Readonly<Rorelse>) {
@@ -63,13 +65,15 @@ class Gangare<V extends Gar = Varelse> {
       return
     }
     if (g.parent !== varld) varld.add(g)
-    if (!v.syns) { g.visible = false; this.y = NaN; return }
+    if (!v.syns) { g.visible = false; this.#gomd = true; this.y = NaN; return }
     const y = v.y ?? under(v.x, v.z)
     this.y = Number.isNaN(this.y) || Math.abs(y - this.y) > 1.5 ? y : this.y + (y - this.y) * (1 - Math.exp(-dt * ((v.y ?? null) === null ? 14 : 22)))
     g.position.set(v.x, this.y, v.z); g.rotation.set(0, v.yaw, 0)
     this.avstand = Math.hypot(k.x - v.x, k.y - this.y, k.z - v.z)
     // Den som är för långt bort varken ritas eller räknas
     g.visible = this.avstand < this.syns
+    if (g.visible && this.#gomd) f.borjaOm?.()
+    this.#gomd = !g.visible
     if (g.visible) f.uppdatera(dt, v.ror, this.avstand)
   }
 }
@@ -128,7 +132,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   const v70 = fordon && (await bygg('V70:n', () => fordon.skapaV70(ctx))), lastare = fordon && (await bygg('hjullastaren', () => fordon.skapaLastare(ctx))), cykel = fordon && (await bygg('lådcykeln', () => fordon.skapaLadcykel(ctx)))
   const besok: Fordon[] = []
   if (fordon) for (let i = 0; i < BESOK[kval]; i++) { const f = await bygg('en besöksbil', () => fordon.skapaBesoksbil(ctx, i)); if (f) besok.push(f) }
-  const skottare = manniska && (await bygg('han på 7', () => manniska.skapaManniska(ctx, 'skottare'))), forare = manniska && (await bygg('han med hjullastaren', () => manniska.skapaManniska(ctx, 'lastare'))), cyklist = manniska && (await bygg('cyklisten', () => manniska.skapaManniska(ctx, 'cyklist')))
+  const skottare = manniska && (await bygg('han på 7', () => manniska.skapaManniska(ctx, 'skottare'))), forare = manniska && (await bygg('han med hjullastaren', () => manniska.skapaManniska(ctx, 'lastare'))), cyklist = manniska && (await bygg('cyklisten', () => manniska.skapaManniska(ctx, 'cyklist'))), njutare = manniska && (await bygg('han med kaffet på 66', () => manniska.skapaManniska(ctx, 'njutare')))
   const stege = manniska && (await bygg('stegen', () => manniska.skapaStege(ctx)))
 
   const takfalt = manniska && (await bygg('det skottade taket', () => manniska.skapaTakfalt(ctx, TAK7.falt.map(([a, b, c, d]) => [a, b, c / Math.cos(TAK7.lut), d / Math.cos(TAK7.lut)] as const), [0.4, 0.2, 0.15])))
@@ -154,7 +158,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   const nyRegi = () => (nyar && busmapp ? new Regi('jul', kval, matt, skapaFalt('jul', busmapp.GILLET), (r, i) => new busmapp!.Nyarsregi(r, i, tabla)) : new Regi(lage, kval, matt, undefined, null, !vinter))
   let lage: Lage = ctx.lage, regi = nyRegi(), gangare: Gangare[] = [], vilda: Gangare<Vild>[] = [], vilt: Viltregi | null = null, vagnar: Vagn[] = [], besoksvagnar: Vagn[] = []
   const figurer: (Figur | Fordon)[] = [], lagg = <T extends Figur | Fordon>(f: T | null) => { if (f) { grupp.add(f.grupp); figurer.push(f) } }
-  for (const f of [sigge, katt12, vegas, v70, lastare, cykel, ...besok, skottare, forare, cyklist, barn, ...harar, ...radjur]) lagg(f)
+  for (const f of [sigge, katt12, vegas, v70, lastare, cykel, ...besok, skottare, forare, cyklist, barn, njutare, ...harar, ...radjur]) lagg(f)
   if (flock) grupp.add(flock.grupp)
   if (tomte) grupp.add(tomte.grupp)
   if (lov) grupp.add(lov.grupp)
@@ -194,7 +198,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   const knyt = () => {
     regi.farKora = (i) => { const g = korande.get(i); return i < egna || (!!g && grannar!.kanAka(g)) }
     const g = (v: Varelse, f: Figur | null, s: number) => (f ? [new Gangare(v, f, s)] : []), b = (q: Bil, f: Fordon | null) => (f ? [new Vagn(q, f, sBil, GLAS[kval], q === regi.ladcykel)] : [])
-    gangare = [...g(regi.sigge, sigge, sDjur), ...g(regi.katt12, katt12, sDjur), ...g(regi.vegas, vegas, sDjur), ...g(regi.skottare, skottare, sFolk), ...g(regi.forare, forare, sFolk), ...g(regi.cyklist, cyklist, sFolk), ...g(regi.klippare, barn, sFolk)]
+    gangare = [...g(regi.sigge, sigge, sDjur), ...g(regi.katt12, katt12, sDjur), ...g(regi.vegas, vegas, sDjur), ...g(regi.skottare, skottare, sFolk), ...g(regi.forare, forare, sFolk), ...g(regi.cyklist, cyklist, sFolk), ...g(regi.klippare, barn, sFolk), ...g(regi.njutare, njutare, sFolk)]
     vagnar = [...b(regi.v70, v70), ...b(regi.lastare, lastare), ...b(regi.ladcykel, cykel)]
     slappUt()
     knytBesok()
@@ -497,6 +501,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
       vem.set(e[12], e[13], e[14])
       oga.x = e[12]; oga.y = e[13]; oga.z = e[14]; oga.sx = -e[8]; oga.sz = -e[10]
       regi.stega(dt, oga)
+      ytterdorr.oppen = regi.kaffe?.dorr ?? 0
       slappFram(dt, tid)
       // Den som åker runt i området ska få se tomten, och inte bara ha tur
       if (tomte && jul() && !nyar && !vinter && !lopp && regi.aker.t > 12 && tid > nastaTomte) { nastaTomte = tid + 100; tomte.kom() }
@@ -504,7 +509,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
       if (nyar) { himlen.uppdatera(dt); firare?.uppdatera(dt, tid, vem) }
     },
     kasta() {
-      kastad = true
+      kastad = true; ytterdorr.oppen = 0
       grannar?.allaHem()
       for (const f of figurer) f.kasta()
       firare?.kasta(); prylar?.kasta(); lucka?.kasta(); lov?.kasta(); faglar?.kasta(); klippare?.kasta(); klippgras?.kasta(); flock?.kasta(); tomte?.kasta(); stege?.kasta(); takfalt?.kasta()

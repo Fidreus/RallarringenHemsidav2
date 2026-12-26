@@ -8,6 +8,7 @@ import { slump } from '../slump'
 import { munstycke, type Blas } from './blas'
 import { nyKlippning, type Klippning } from './klippning/matt'
 import { Klippregi } from './klippning/regi'
+import { Kaffestund } from './kaffestund'
 import { snodjup } from '../../spel/gokart/bild/snodjup'
 import type { Kvalitet, Lage } from '../typer'
 import { Hang, harLykta, HOPPAR, nisskala } from './nissar/hang'
@@ -176,6 +177,9 @@ export class Regi {
   readonly klippare = new Varelse('klippare', KROPP.barn, slump(12))
   readonly klippning: Klippning = nyKlippning()
   readonly klippregi: Klippregi | null
+  /** Han som ibland tar sitt kaffe framför 66 på sommaren. */
+  readonly njutare = new Varelse('njutare', KROPP.folk, slump(66))
+  readonly kaffe: Kaffestund | null
   /** Han på 64 som kör hjullastaren. */
   readonly forare = new Varelse('förare', KROPP.folk, slump(64))
   readonly cyklist = new Varelse('cyklist', KROPP.folk, slump(62))
@@ -265,7 +269,7 @@ export class Regi {
     const jul = lage === 'jul', antal = jul && nissar ? NISSAR[kvalitet] : 0
     for (let i = 0; i < antal; i++) { const v = new Varelse(`nisse${i}`, KROPP.nisse, slump(900 + i * 17)); v.hang = v.ror.fonster = new Hang(nisskala(i), harLykta(i)); this.nissar.push(v) }
     this.skottare.ror.takt = 2
-    this.alla = [this.sigge, this.katt12, this.vegas, this.forare, this.cyklist, this.skottare, ...this.nissar, this.klippare]
+    this.alla = [this.sigge, this.katt12, this.vegas, this.forare, this.cyklist, this.skottare, ...this.nissar, this.klippare, this.njutare]
     this.#varv = { medurs: varvet('medurs', 'norr', 'soder'), moturs: varvet('moturs', 'soder', 'norr') }
     // Bara fönster som går att nå från gatan: en trädgård med stängd grind får vara ifred
     const p0 = slingpunkt(0.3)
@@ -277,6 +281,7 @@ export class Regi {
     this.#stallen = [mitt(this.v70, vx, vz), mitt(this.ladcykel, cx, cz), [tx, tz, 2.2, 4.4]] // lastaren står längs gatan
     this.ladcykel.moturs = true
     this.klippregi = lage === 'dag' ? new Klippregi(this, this.klippare, this.klippning, { notera: (vad) => this.#notera(vad), omigen: (v) => (v === this.katt12 ? this.satt(v, this.#katt12(false), 0) : this.#omigen(v)) }) : null
+    this.kaffe = lage === 'dag' ? new Kaffestund(this.njutare, { notera: (vad) => this.#notera(vad), hus: (X, Z, r) => this.#hus(66, X, Z, r), ga: (v, x, z, fart, yaw) => this.ga(v, x, z, fart, 'ga', yaw) }) : null
     this.nyar = nyar && nyar(this, {
       notera: (vad, v) => this.#notera(vad, v), hus: (nr, X, Z, r) => this.#hus(nr, X, Z, r), parkering: (x, z) => this.#parkering(x, z), far: (v, p) => this.#far(v, p), nyfiken: (v) => this.#nyfiken(v),
       trafik: (m, nasta) => { this.#manus = m.map((q) => ({ m: q, steg: 0 })); this.#nasta = nasta }, lastaren: () => this.#lastaren(), besokarna: () => this.#besokarna(),
@@ -299,6 +304,7 @@ export class Regi {
     { const p = this.lage === 'jul' ? this.#vid7(-4.6, 1.3) : this.#vid7(-1, 0.75); skottare.stall(p.x, p.z, husut(7)); skottare.syns = true; this.satt(skottare, this.#pa7(), 0) }
     this.blas.styrka = this.#svep.gas = this.#svep.varvar = this.#svep.undan = this.#blasrad = 0
     if (this.klippregi) { this.satt(this.klippare, this.klippregi.manus(), 3); this.klippregi.borja() }
+    if (this.kaffe) { this.kaffe.borja(); this.satt(this.njutare, this.kaffe.manus(), 3) }
     this.#delaIn()
     const [cx, cz] = this.#ficka62.v70; this.v70.stall(cx, cz, this.#in62); this.v70.syns = true
     const [bx, bz] = this.#ficka62.cykel; this.ladcykel.stall(bx, bz, this.#in62); this.ladcykel.syns = true
@@ -1433,6 +1439,7 @@ export class Regi {
   #steg(dt: number) {
     this.tid += dt; this.#bild++; this.#dt = dt
     this.nyar?.stega(dt)
+    this.kaffe?.stega(dt)
     this.sokare.stega(Math.max(60, Math.round(19200 * dt))) // lika mycket letande per sekund hur fort skärmen än ritar
     // Trafiken
     for (let i = 0; i < this.#manus.length; i++) {
@@ -1817,6 +1824,7 @@ export class Regi {
       this.satt(v, this.#askadare(v), 1)
     }
     this.klippregi?.lopp()
+    this.kaffe?.lopp()
     // Han på 7 skottar eller blåser vidare, men inte ända ut till banan
     const s = this.skottare
     if (s.syns && s.y === null && !s.fard) {

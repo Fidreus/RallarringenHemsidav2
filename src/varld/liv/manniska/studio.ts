@@ -2,6 +2,7 @@
  * studio.html?modul=liv/manniska&visa=roller&lage=jul   Kameran i världens mått, figurerna står i en rad längs x runt origo.
  * visa = roller (alla fem), ga, spring, skotta, tak, fika, vinka, klattra, cykla, kora, sta: en rad med rörelsens faser bredvid varandra.
  * blas = lövblåsen från höger till vänster i svepet, hälften stående och hälften gående. blastak = på ett tak som faller åt höger, vänster, framåt och bakåt. Bägge med lage=dag, då han på 7 har sina sommarkläder: roll=skottare&visa=ga,sta,klattra&lage=dag.
+ * njut = han i stolen framför 66, en bit längre fram i lugnet för var och en. nere= (0 står, 1 sitter) och upp=1 när han ska resa sig. Med stolen: modul=hus,mark,liv/manniska&ram=66&visa=njut&antal=1&pa=7.2,0.98,24&lage=dag
  * Flera åt gången går bra: raderna står 14 m isär, den första vid z = 0, nästa vid z = -14.
  * pa=x,z,grader;x,z,grader ställer raderna i världen i stället, i husramen för nr 66: modul=hus,jul,mark,liv/manniska&ram=66&visa=skotta,ga&antal=2&pa=1,5,0;-1,9,90
  * roll=, antal=, takt=, fart=, svep= (radianer åt vänster, samma för alla), gles=1 (den form som används långt bort), t= (sekunder längre fram), levande=1 (rör sig i stället för att stå i var sin fas).
@@ -63,6 +64,7 @@ export default (ctx: Sammanhang): StudioScen => {
     else if (v === 'fika') rad(v, z, n || 6, 1.0, roll ?? 'lastare', { hallning: 'fika' }, 1.0, 1.55)
     else if (v === 'vinka') rad(v, z, n || 4, 1.1, roll ?? 'granne', { hallning: 'vinka', fart: fart ?? 0 }, 2, 0.145)
     else if (v === 'klattra') rad(v, z, n || 5, 1.2, 'skottare', { hallning: 'klattra', fart: 0.4 }, 0.8, 1.4 / 5, 0)
+    else if (v === 'njut') { const nere = Number(q.get('nere') ?? 1); rad(v, z, n || 8, 1.5, 'njutare', { hallning: 'njut', stol: { nere, upp: q.has('upp'), kopp: [0.63, 0.72, 0.13] } }, 1, 2) }
     else rad(v, z, n || 4, 1.3, roll ?? (v === 'cykla' ? 'cyklist' : 'forare'), { hallning: v as Hallning, fart: v === 'cykla' ? 4 : v === 'kora' ? 8 : 0 }, 1, 0.285)
   })
   return { del: [{ grupp: allt, uppdatera(dt, t, k) { for (const d of fler) d.uppdatera!(dt, t, k) }, kasta() { for (const d of fler) d.kasta() } }], kamera: [0, 1.5, 5.5, 0, 0.95, 0, 40] }

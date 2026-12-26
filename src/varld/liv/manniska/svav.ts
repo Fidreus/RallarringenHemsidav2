@@ -39,10 +39,12 @@ export class Svav {
     d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = t; d[o + 4] = vx; d[o + 5] = vy; d[o + 6] = vz; d[o + 7] = liv; d[o + 8] = r0; d[o + 9] = r1; d[o + 10] = slag; d[o + 11] = fro; d[o + 12] = mark; d[o + 13] = tat; d[o + 14] = tak; d[o + 15] = kant
     this.dod = max(this.dod, t + liv); this.a = min(this.a, o); this.b = max(this.b, o + 16)
   }
+  /** Allt som svävar är borta på en gång. */
+  tom() { this.data.tid = 0; this.dod = -1; for (let i = FAST; i < this.n; i++) this.d[i * 16 + 3] = -1e4; this.a = 0; this.b = this.d.length }
   uppdatera(dt: number) {
     const u = this.mesh.userData, r = this.buf.updateRanges
     u.tid = this.data.tid += dt
-    if (this.data.tid > 600 && this.dod < this.data.tid) { this.data.tid = 0; this.dod = -1; for (let i = FAST; i < this.n; i++) this.d[i * 16 + 3] = -1e4; this.a = 0; this.b = this.d.length } // håller tiden liten, så att den räcker till i shadern
+    if (this.data.tid > 600 && this.dod < this.data.tid) this.tom() // håller tiden liten, så att den räcker till i shadern
     this.geo.instanceCount = this.data.tid < this.dod ? this.n : FAST
     if (this.b < 0) return
     // Är kön tom har förra omgången kommit fram, annars växer den tills den gör det

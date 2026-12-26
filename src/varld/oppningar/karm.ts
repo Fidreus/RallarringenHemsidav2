@@ -1,6 +1,7 @@
 // Fönster, dörr, port och takfönster. Allt byggs i öppningens egen ram: hålets mitt i x, underkant y = 0, väggens utsida z = 0.
 import { BoxGeometry, Color, CylinderGeometry, Matrix4, Path, Shape, ShapeGeometry, SphereGeometry } from 'three/webgpu'
 import { MATT, takhojd, type Oppning } from '../hus/matt'
+import { STEG } from '../tomt'
 import type { Samling } from './geo'
 
 export interface Delar { ute: Samling; inne: Samling; glas: Samling; takglas: Samling; sno: Samling }
@@ -187,8 +188,9 @@ export function altandorr(d: Delar, op: Oppning, f: Farger, r: Slump) {
 }
 
 /** Ytterdörr med solfjädersfönster och två fyllningar, efter kvällsfotot. */
-export function dorr(d: Delar, op: Oppning, f: Farger, o: { fin: boolean }, r: Slump) {
-  const s = d.ute, { b, h } = op, F = -0.05, seg = o.fin ? 28 : 14
+export function dorr(d: Delar, op: Oppning, f: Farger, o: { fin: boolean; /** Dörrbladet för sig, så att det går att öppna. */ blad?: Pick<Delar, 'ute' | 'glas'> }, r: Slump) {
+  let s = d.ute
+  const { b, h } = op, F = -0.05, seg = o.fin ? 28 : 14
   // Karm och tröskel
   s.med({ farg: f.karm, grov: 0.5, adring: 0.7 })
   s.karm(-b / 2, -0.03, b / 2, h, [[0, 0.02], [0.009, 0.02], [0.009, F + 0.004]])
@@ -198,8 +200,12 @@ export function dorr(d: Delar, op: Oppning, f: Farger, o: { fin: boolean }, r: S
   s.lada(-b / 2, -op.y, -0.12, b / 2, -0.012, 0.03, { fas: 0.004 })
   s.lada(-b / 2 + 0.01, -0.012, -0.12, b / 2 - 0.01, 0.004, -0.02, { fas: 0.003 })
 
+  // Ett blad som svänger ut måste gå fritt över trappstegets stenar (STEG i tomt.ts): tröskeln når upp jämnt med dem, och bladet börjar strax ovanför
+  if (o.blad) s.lada(-b / 2 + 0.01, 0, -0.12, b / 2 - 0.01, STEG.h - op.y + 0.002, 0.012, { fas: 0.002 })
+
   // Dörrblad med hål för fönstret
-  const x = b / 2 - 0.015, y0 = 0.008, y1 = h - 0.014, cy = 1.51, R = 0.28
+  s = (o.blad ?? d).ute
+  const x = b / 2 - 0.015, y0 = o.blad ? STEG.h - op.y + 0.006 : 0.008, y1 = h - 0.014, cy = 1.51, R = 0.28
   s.med({ farg: f.dorr, grov: 0.4, adring: 0.12, glod: 0.35 }) // ljus som studsar mellan innertaket och plattorna
   const form = new Shape().moveTo(-x, y0).lineTo(x, y0).lineTo(x, y1).lineTo(-x, y1).closePath()
   form.holes.push(new Path().moveTo(-R, cy).lineTo(R, cy).absarc(0, cy, R, 0, Math.PI, false) as Path)
@@ -222,7 +228,7 @@ export function dorr(d: Delar, op: Oppning, f: Farger, o: { fin: boolean }, r: S
     s.geom(g, new Matrix4().makeTranslation(0, cy, F - 0.006).multiply(new Matrix4().makeRotationZ(a)).multiply(new Matrix4().makeTranslation((R + 0.03) / 2, 0, 0)))
   }
   const t = (r() - 0.5) * 0.002
-  d.glas.ruta([-R, cy, F - 0.013], [R, cy, F - 0.013 + t], [R, cy + R, F - 0.013], [-R, cy + R, F - 0.013 + t])
+  ;(o.blad ?? d).glas.ruta([-R, cy, F - 0.013], [R, cy, F - 0.013 + t], [R, cy + R, F - 0.013], [-R, cy + R, F - 0.013 + t])
   // Mjölkigt glas innanför
   s.med({ farg: new Color(0.33, 0.33, 0.41), grov: 0.6 })
   s.ruta([-R - 0.01, cy - 0.01, F - 0.03], [R + 0.01, cy - 0.01, F - 0.03], [R + 0.01, cy + R + 0.01, F - 0.03], [-R - 0.01, cy + R + 0.01, F - 0.03])
@@ -241,14 +247,34 @@ export function dorr(d: Delar, op: Oppning, f: Farger, o: { fin: boolean }, r: S
     s.geom(cyl(0.0085, 0.11, 12), lage(-b / 2 + 0.012, y, F + 0.008))
     s.lada(-b / 2 + 0.014, y - 0.045, F, -b / 2 + 0.034, y + 0.045, F + 0.002, { utan: 'z-' })
   }
+  if (o.blad) bladetsInsida(s, x, y0, y1, F, cy, R, hx, f, seg)
+  s = d.ute
   s.med({ farg: new Color(0.78, 0.78, 0.8), grov: 0.35 })
   s.lada(b / 2 + 0.05, 0.93, 0.03, b / 2 + 0.088, 1.03, 0.052, { fas: 0.006, utan: 'z-' })
   s.med({ farg: new Color(0.02, 0.02, 0.03), grov: 0.12 })
   s.geom(cyl(0.011, 0.004, 18), lage(b / 2 + 0.069, 0.998, 0.053, 'z'))
   // Insidan mot hallen
   d.inne.med({ farg: f.karm, grov: 0.5 })
-  d.inne.ruta([x, 0, -0.11], [-x, 0, -0.11], [-x, y1, -0.11], [x, y1, -0.11], 4, 8)
+  if (!o.blad) d.inne.ruta([x, 0, -0.11], [-x, 0, -0.11], [-x, y1, -0.11], [x, y1, -0.11], 4, 8)
   d.inne.karm(-b / 2, 0, b / 2, h, [[0.02, -0.11], [0, -0.11], [0, -VAGG - 0.013]])
+}
+
+/** Kanterna och baksidan på en dörr som går att öppna: vit och slät, med rutan och handtaget. */
+function bladetsInsida(s: Samling, x: number, y0: number, y1: number, F: number, cy: number, R: number, hx: number, f: Farger, seg: number) {
+  const I = -0.108, bak = new Matrix4().makeTranslation(0, 0, I).multiply(new Matrix4().makeRotationY(Math.PI)), form = new Shape().moveTo(-x, y0).lineTo(x, y0).lineTo(x, y1).lineTo(-x, y1).closePath()
+  form.holes.push(new Path().moveTo(-R, cy).lineTo(R, cy).absarc(0, cy, R, 0, Math.PI, false) as Path)
+  s.med({ farg: f.karm, grov: 0.45 })
+  s.geom(new ShapeGeometry(form, seg), bak)
+  s.ruta([-x, y0, I], [-x, y0, F - 0.02], [-x, y1, F - 0.02], [-x, y1, I]).ruta([x, y0, F - 0.02], [x, y0, I], [x, y1, I], [x, y1, F - 0.02])
+  s.ruta([-x, y1, F], [x, y1, F], [x, y1, I], [-x, y1, I]).ruta([-x, y0, I], [x, y0, I], [x, y0, F], [-x, y0, F])
+  // Kanten runt rutan, så att det inte går att se in mellan den och bladet från sidan
+  bagprofil(s, 0, cy, [[R, I + 0.021], [R, I]], seg)
+  s.ruta([-R, cy, I + 0.021], [R, cy, I + 0.021], [R, cy, I], [-R, cy, I])
+  s.med({ farg: new Color(0.33, 0.33, 0.41), grov: 0.4 })
+  s.ruta([R + 0.01, cy - 0.01, I + 0.02], [-R - 0.01, cy - 0.01, I + 0.02], [-R - 0.01, cy + R + 0.01, I + 0.02], [R + 0.01, cy + R + 0.01, I + 0.02])
+  s.med({ farg: STAL, grov: 0.28, metall: 1 })
+  s.geom(cyl(0.025, 0.01, 22), lage(hx, 0.925, I - 0.005, 'z')).geom(cyl(0.0095, 0.05), lage(hx, 0.925, I - 0.03, 'z')).geom(cyl(0.0095, 0.125), lage(hx - 0.055, 0.925, I - 0.052, 'x'))
+  s.lada(hx - 0.022, 1.0, I - 0.018, hx + 0.022, 1.12, I, { fas: 0.0, utan: 'z+' })
 }
 
 /** Vit takskjutport med tre sektioner, djupt indragen i en mörk smyg. */

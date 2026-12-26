@@ -1,7 +1,7 @@
 // Provar gångläget utan webbläsare: går åt alla håll från hela gatan och kontrollerar att man varken hamnar i ett hus eller fastnar på gatan.
 // Kör sedan den riktiga styrningen (Titta) med låtsad skärm: klick, tangenter, hjul och åkningar vid varje hus.
 //   node verktyg/gaprov.mjs [dag|jul|nyar]
-// Med dag följs också han som blåser löv på 7 ett helt varv, och barnet på 12 som klipper gräset en runda. Sist mäts en timme av "Livet på gatan": hur länge var och en visas.
+// Med dag följs också han som blåser löv på 7 ett helt varv, och barnet på 12 som klipper gräset en runda. Sist mäts tre timmar av "Livet på gatan": hur länge var och en visas.
 // Med nyar provas också blicken mot himlen, tolvslaget, grannarna på gräset, katterna i fönstren och nissarnas bus, med låtsade figurer och den riktiga tablån.
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -322,10 +322,10 @@ if (lage === 'dag') {
   }
 }
 // --- Vem visar "Livet på gatan"? ----------------------------------------------------------------------------------------
-// En timme på sommaren med det riktiga livet: alla som är ute ska få sin del, ingen ska ta över, och kameran ska stanna så länge att man hinner se vad som händer
+// Tre timmar på sommaren med det riktiga livet (på en timme avgör slumpen om den som syns minst får sin del): alla som är ute ska få sin del, ingen ska ta över, och kameran ska stanna så länge att man hinner se vad som händer
 if (lage === 'dag') {
   ;[B, H] = [1600, 900]
-  const { skapaLiv } = await server.ssrLoadModule('/src/varld/liv/index.ts'), { Regi } = await server.ssrLoadModule('/src/varld/liv/regi.ts'), { uSno } = await server.ssrLoadModule('/src/varld/miljo.ts'), slump = Math.random, DT = 0.1, TIMME = 3600, FRON = [1, 2, 3], tid = {}, scener = [], vantat = {}
+  const { skapaLiv } = await server.ssrLoadModule('/src/varld/liv/index.ts'), { Regi } = await server.ssrLoadModule('/src/varld/liv/regi.ts'), { uSno } = await server.ssrLoadModule('/src/varld/miljo.ts'), slump = Math.random, DT = 0.1, TIDEN = 3 * 3600, FRON = [1, 2, 3, 4, 5, 6, 7, 8, 9], tid = {}, scener = [], vantat = {}
   // Så stor del av tiden ska var och en synas, minst och högst
   const DEL = { sigge: [0.1, 0.36], vegas: [0.08, 0.32], katt12: [0.03, 0.2], skottare: [0.08, 0.3], klippare: [0.1, 0.32], lastare: [0.02, 0.2], v70: [0.005, 0.12], ladcykel: [0.005, 0.12], hare: [0.03, 0.22], radjur: [0.03, 0.24] }
   let borta = 0, bada = 0
@@ -340,7 +340,7 @@ if (lage === 'dag') {
     q.t.prov.scen.add(liv.grupp)
     q.t.prov.liv = { get foljbara() { return liv.foljbara }, tomte: null, foljer: (id) => { vem = id } }
     q.t.gaTill('livet')
-    for (let i = 0, nu = null; i < TIMME / FRON.length / DT; i++) {
+    for (let i = 0, nu = null; i < TIDEN / FRON.length / DT; i++) {
       q.kam.updateMatrixWorld(); liv.uppdatera(DT, i * DT, q.kam); q.t.uppdatera(DT)
       const t = i * DT
       if (vem !== nu) { if (nu) scener.push(t - nar); nu = vem; nar = t; if (vem) { vantat[vem] = Math.max(vantat[vem] ?? 0, t - (sett[vem] ?? 0)) } }
@@ -352,9 +352,9 @@ if (lage === 'dag') {
   }
   Math.random = slump; Regi.prototype.stega = stega
   const antal = scener.length, korta = scener.filter((s) => s < 7).length, mitt = scener.sort((a, b) => a - b)[antal >> 1]
-  const text = `livet på gatan en timme (${FRON.length} olika förlopp på 20 minuter): ${Object.entries(tid).sort((a, b) => b[1] - a[1]).map(([id, s]) => `${id} ${((100 * s) / TIMME).toFixed(0)} % (längst borta ${vantat[id].toFixed(0)} s)`).join(', ')}. ${antal} scener, hälften över ${mitt.toFixed(0)} s, ${korta} under 7 s. Klipparen och lövblåsaren i gång samtidigt ${((100 * bada * DT) / TIMME).toFixed(0)} % av tiden`
+  const text = `livet på gatan i tre timmar (${FRON.length} olika förlopp på 20 minuter): ${Object.entries(tid).sort((a, b) => b[1] - a[1]).map(([id, s]) => `${id} ${((100 * s) / TIDEN).toFixed(0)} % (längst borta ${vantat[id].toFixed(0)} s)`).join(', ')}. ${antal} scener, hälften över ${mitt.toFixed(0)} s, ${korta} under 7 s. Klipparen och lövblåsaren i gång samtidigt ${((100 * bada * DT) / TIDEN).toFixed(0)} % av tiden`
   if (process.env.VISA) console.log(text)
-  ok(Object.entries(DEL).every(([id, [min, max]]) => (tid[id] ?? 0) >= min * TIMME && (tid[id] ?? 0) <= max * TIMME) && mitt >= 11 && korta < antal * 0.12 && !borta && bada * DT > TIMME * 0.3 && Math.max(vantat.klippare ?? 999, vantat.skottare ?? 999) < 420, text)
+  ok(Object.entries(DEL).every(([id, [min, max]]) => (tid[id] ?? 0) >= min * TIDEN && (tid[id] ?? 0) <= max * TIDEN) && mitt >= 11 && korta < antal * 0.12 && !borta && bada * DT > TIDEN * 0.3 && Math.max(vantat.klippare ?? 999, vantat.skottare ?? 999) < 420, text)
 }
 if (nyar) await (await import('./gaprov_nyar.mjs')).default({ server, ny, ok, g, husytor, inne, karta, Vector3, hojd, ingen, B, H })
 console.log(`${visning}: ${vaggar.length} väggar, ${stolpar.length} stolpar och ${husytor.length} slutna rum räknades på ${rakna.toFixed(0)} ms (allt ${laddtid.toFixed(0)} ms). ${start} promenader, ${steg} steg, ${tidSteg.toFixed(3)} ms per steg, i snitt ${(sum / start).toFixed(0)} m, kortast ${minst.toFixed(1)} m.`)

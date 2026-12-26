@@ -2,7 +2,7 @@
 import { BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SpotLight, Vector3 } from 'three/webgpu'
 import { medSno, uNatt, uSno } from '../miljo'
 import { slump } from '../slump'
-import { BRUNNAR, ELSKAP, GATLYKTA, MURAR, SOPKARL, TRADGARDSLAMPA, UPPFART_KANT, VENTIL } from '../tomt'
+import { BRUNNAR, ELSKAP, GATLYKTA, MURAR, SOPKARL, STEG, STOLAR, TRADGARDSLAMPA, UPPFART_KANT, UTEBORD, VENTIL } from '../tomt'
 import type { Kvalitet } from '../typer'
 import { Bygge, matris, svarv, type V3, type Yta } from './bygge'
 import { T, brus, markTextur, type Nod } from './brus'
@@ -12,12 +12,8 @@ const VAV: Yta = { farg: [0.118, 0.116, 0.112], ra: 0.85, slag: 3 }
 const SVART: Yta = { farg: [0.018, 0.018, 0.02], ra: 0.42 }
 const JARN: Yta = { farg: [0.085, 0.052, 0.042], ra: 0.68, metall: 0.35, slag: 4 }
 
-export { TRADGARDSLAMPA }
+export { STEG, STOLAR, TRADGARDSLAMPA, UTEBORD }
 export const LADDSTOLPE = { x: -4.9, z: -0.42, h: 1.22 }
-export const UTEBORD = { x: 8.02, z: 0.72, h: 0.72, r: 0.3 }
-export const STOLAR = [{ x: 7.2, z: 0.98, rot: 0.42 }, { x: 8.98, z: 0.95, rot: -0.2 }]
-/** Låg avsats framför entrédörren: hörnen i husramen, 8 cm hög. */
-export const STEG = { h: 0.08, horn: [[4.23, 0.01], [6.08, 0.01], [6.08, 0.98], [5.52, 1.5], [4.23, 1.5]] as [number, number][] }
 
 function lock(b: Bygge, x: number, z: number, r: number, y = 0.017, slat = false) {
   // Ram, lock och mönster av upphöjda knastrar i ringar

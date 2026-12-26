@@ -90,6 +90,18 @@ På sommaren går ett litet barn och klipper gräsmattan framför nr 12. Barnet 
 
 Prov utan webbläsare: `node verktyg/livprov.mjs dag` (mattans kant, katterna, händerna på styret) och `node verktyg/klippprov.mjs` (raderna, växten, stråna). I webbläsaren: `?lage=dag&folj=klippare`, och barnet för sig i `studio.html?modul=liv/klippning&lage=dag`.
 
+## Kaffet framför 66
+
+På sommaren kommer en man i stråhatt då och då ut genom ytterdörren på 66 med kaffe och cigarr. Han sätter sig i stolen närmast dörren, sitter några minuter och går in igen. Han är en påhittad figur och ska inte likna någon. I snön finns han inte, och under ett lopp är han inne.
+
+- **Regin** (`varld/liv/kaffestund.ts`) styr vägen ut och in, hur öppen dörren är, och när han sätter och reser sig. Stolen, bordet och trappsteget står i `varld/tomt.ts`.
+- **Rytmen** (`liv/manniska/njutning.ts`) är bara tider: ett bloss ungefär var trettionde sekund, röken ut långsamt efteråt, och en klunk emellan. Cigarren och koppen är aldrig vid munnen samtidigt.
+- **Figuren** är en vanlig människa i `liv/manniska/` med rollen `njutare`. Röken är samma svaga puffar som andedräkten, fast långsammare.
+- **Dörren** (`varld/oppningar/`): en dörr med `oppnas` får ett eget blad som svänger på gångjärnen, med en insida. Hur öppen den är läses ur `ytterdorr`, som `liv/index.ts` skriver. När den öppnas når dagsljuset in i hallen. Alla andra dörrar är kvar i de stora näten.
+- Han går inte att välja under "Följ någon", eftersom nr 66 inte ska framhävas.
+
+Prov utan webbläsare: `node verktyg/livprov.mjs dag` (dörren, trappsteget, stolen, rytmen). För sig: `studio.html?modul=liv/manniska&visa=njut&antal=1&lage=dag`.
+
 ## Harar, rådjur och fåglar
 
 På sommaren rör sig några harar, en rådjursget och en bock på gräsytorna, och ett tjugotal fåglar på tak, plank och gräs. I snön är de färre: en hare, geten och de fåglar som stannar över vintern. På nyår smäller det, och då är alla borta. Hur många det är i varje kvalitet, och måtten, står i `varld/liv/vilt/matt.ts`.

@@ -110,7 +110,7 @@ export function kroppsmaterial(kvalitet: Kvalitet) {
 }
 
 /** Slag av svävande bitar. */
-export const BIT = { fot: 0, kropp: 1, puff: 2, damm: 3, klump: 4, glid: 5 } as const
+export const BIT = { fot: 0, kropp: 1, puff: 2, damm: 3, klump: 4, glid: 5, rok: 6 } as const
 
 /**
  * Allt som svävar runt en människa i ett ritanrop. iA = plats + född, iB = fart + liv, iC = storlek från och till, slag, frö, iD = markens höjd, täthet, takets lutning, meter till takfoten.
@@ -124,8 +124,8 @@ export function svavmaterial(kvalitet: Kvalitet) {
   const slag = (i: number): Nod => T.step(T.abs(C.z.sub(i)), 0.5), fot = slag(BIT.fot), kropp = slag(BIT.kropp), klump = slag(BIT.klump), glid = slag(BIT.glid), platt = fot.add(kropp)
   const t = tid.sub(A.w).max(0).min(Bi.w), l = t.div(Bi.w).min(1), lever = T.step(l, 0.999).mul(T.step(0.0001, Bi.w))
   // Kast: luftmotstånd för damm och puffar, ren kastbana för klumparna
-  const k = T.mix(T.float(2.4), T.float(0.35), klump.add(glid)), vag = Bi.xyz.mul(T.float(1).sub(k.mul(t).negate().exp()).div(k)), puff = slag(BIT.puff)
-  const tyngd = T.mix(T.mix(T.float(-0.42), T.float(0.10), puff), T.float(-4.7), klump)
+  const rok = slag(BIT.rok), k = T.mix(T.mix(T.float(2.4), T.float(1.1), rok), T.float(0.35), klump.add(glid)), vag = Bi.xyz.mul(T.float(1).sub(k.mul(t).negate().exp()).div(k)), puff = slag(BIT.puff)
+  const tyngd = T.mix(T.mix(T.mix(T.float(-0.42), T.float(0.10), puff), T.float(0.07), rok), T.float(-4.7), klump) // cigarrök stiger sakta
   const fritt = A.xyz.add(vag).add(T.vec3(0, tyngd.mul(t.mul(t)).div(T.mix(t.add(0.5), T.float(1), klump)), 0)).toVar()
   // På taket: glider längs lutningen till takfoten, faller sedan
   const sida = Bi.xz.div(Bi.xz.length().max(1e-3)), lut = D.z, kantT = D.w.max(0.01).div(Bi.xz.length().max(0.1)), pa = t.min(kantT), fri = t.sub(kantT).max(0)
@@ -155,7 +155,7 @@ export function svavmaterial(kvalitet: Kvalitet) {
     const al = T.mix(luft, hel, bit)
     // Ljuset: himlen uppifrån och solen från sidan, samma värden som gokartspelets rök
     const nx = u.x.mul(vn.x).sub(u.y.mul(vn.y)), ny = u.x.mul(vn.y).add(u.y.mul(vn.x)), N = T.vec3(nx, ny, T.float(1).sub(r.mul(r)).max(0).sqrt()), upp = T.cameraViewMatrix.mul(T.vec4(0, 1, 0, 0)).xyz, sol = T.cameraViewMatrix.mul(T.vec4(uSol, 0)).xyz
-    const ljus = T.mix(T.vec3(0.46, 0.51, 0.58), T.vec3(0.115, 0.155, 0.265), uNatt).mul(N.dot(upp).mul(0.4).add(0.8)).add(T.mix(T.vec3(0.95, 0.86, 0.72), T.vec3(0.045, 0.03, 0.025), uNatt).mul(N.dot(sol).mul(0.6).add(0.4).max(0.05))).mul(nattdamp).mul(T.mix(T.vec3(0.6, 0.49, 0.36), T.vec3(1), uSno)) // snö på vintern, damm och smulor på sommaren
+    const ljus = T.mix(T.vec3(0.46, 0.51, 0.58), T.vec3(0.115, 0.155, 0.265), uNatt).mul(N.dot(upp).mul(0.4).add(0.8)).add(T.mix(T.vec3(0.95, 0.86, 0.72), T.vec3(0.045, 0.03, 0.025), uNatt).mul(N.dot(sol).mul(0.6).add(0.4).max(0.05))).mul(nattdamp).mul(T.mix(T.vec3(0.6, 0.49, 0.36), T.vec3(1), uSno.max(is(BIT.rok)))) // snö på vintern, damm och smulor på sommaren, och röken är alltid vit
     return T.mix(T.vec4(ljus.mul(al), al), T.vec4(0, 0, 0, skugga), sk)
   })()
   m.blending = CustomBlending

@@ -41,13 +41,13 @@ class RumsMaterial extends MeshStandardNodeMaterial {
   }
 }
 
-export function rumsMaterial(ctx: Sammanhang) {
+export function rumsMaterial(ctx: Sammanhang, /** Dagsljus in genom en öppen dörr, 0 till 1. */ inslapp?: Node<'float'>) {
   const m = new RumsMaterial()
   const a = ctx.kvalitet !== 'lag' ? adring().mul(yta.z) : float(0), bas = farg.mul(a.mul(0.22).add(1))
   m.colorNode = bas.mul(0.68) // dubbla glas släpper in ungefär två tredjedelar av dagsljuset
   m.roughnessNode = yta.x
   m.metalnessNode = yta.y
-  m.aoNode = sken.a
+  m.aoNode = inslapp ? sken.a.add(inslapp).min(1) : sken.a
   // yta.w = lampans egen strålning.
   m.emissiveNode = bas.mul(sken.rgb).add(farg.mul(yta.w)).mul(uNatt)
   return m

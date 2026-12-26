@@ -1,5 +1,6 @@
 // Fönster, dörr, garageport, takfönster och rummen innanför.
-import { Color, Group, Mesh, MeshStandardNodeMaterial, SpotLight, type BufferGeometry, type Texture } from 'three/webgpu'
+import { positionLocal, smoothstep, uniform, varying } from 'three/tsl'
+import { Color, Group, Matrix4, Mesh, MeshStandardNodeMaterial, SpotLight, type BufferGeometry, type Texture } from 'three/webgpu'
 import { OPPNINGAR66, TAKFONSTER, oppningsMatris, type Oppning } from '../hus/matt'
 import { SKUGGLAGER, uNatt, uSno } from '../miljo'
 import { placera66 } from '../plats'
@@ -8,7 +9,7 @@ import type { Del, Sammanhang } from '../typer'
 import { Samling } from './geo'
 import { altandorr, dorr, foder, fonster, fonstermatt, garageport, takfonster, type Delar } from './karm'
 import { glasMaterial, rumsMaterial, snoMaterial, speglingsnod, takglasMaterial, uteMaterial } from './material'
-import { byggRum, type RumNamn } from './rum'
+import { byggRum, RUM, type RumNamn } from './rum'
 import { byggPanorama, panoramasteg } from './spegling'
 import { byggUterum, type UterumsVal } from './uterum'
 
@@ -33,12 +34,14 @@ export interface OppningsSpec {
   ljusUt?: boolean
   /** Uterummet på baksidan. Kräver `bak` i husets egen spec. */
   uterum?: UterumsVal
+  /** Dörren som går att öppna, och hur öppen den är just nu: 0 = stängd, 1 = öppen. */
+  oppnas?: { id: string; hur: { readonly oppen: number } }
   /** Hus som aldrig ses på nära håll: enklare rum som inte kastar skugga. */
   fjarr?: boolean
 }
 
 /** Färgerna är avlästa ur fotona: vita foder, mörk smyg på utbyggnaden och porten, gråvit dörr. */
-export const SPEC66: Required<Omit<OppningsSpec, 'uterum'>> = {
+export const SPEC66: Required<Omit<OppningsSpec, 'uterum' | 'oppnas'>> = {
   foder: 0xe6e6e2, foderTopp: 0xe6e6e2, karm: 0xe9e9e6, dorr: 0xdfd8c8, port: 0xe8eaec, smyg: 0x15182a,
   morkSmyg: ['kok', 'kok-syd', 'kok-nord', 'garage'], frostade: ['garage-syd', 'gavel-n-3', 'kupa'], ila: ['entre', 'entre-sida', 'kok-nord', 'gavel-n-3', 'kupa'],
   rum: { kok: 1, hall: 0.25, kontor: 1, sov: 0.5, vardagsrum: 0.8 }, takfonster: TAKFONSTER, ljusUt: true, fjarr: false
@@ -77,6 +80,7 @@ export function byggOppningar(oppningar: Oppning[], egen: OppningsSpec, ctx: Sam
   const c = (h: number) => new Color(h)
   const farger = { foder: c(spec.foder), foderTopp: c(egen.foderTopp ?? spec.foder), karm: c(spec.karm), smyg: c(spec.smyg), dorr: c(spec.dorr), port: c(spec.port), bleck: c(0xe4e6e6) }
   const d: Delar = { ute: new Samling(), inne: new Samling(), glas: new Samling(), takglas: new Samling(), sno: new Samling() }
+  const blad = egen.oppnas ? { ute: new Samling(), glas: new Samling(), pivot: new Group() } : undefined
   const satt = (o: Oppning) => { const m = oppningsMatris(o); for (const s of [d.ute, d.inne, d.glas, d.sno]) s.ram(m) }
 
   const byggEn = (o: Oppning) => {
@@ -86,7 +90,14 @@ export function byggOppningar(oppningar: Oppning[], egen: OppningsSpec, ctx: Sam
     if (!dorren) foder(d.ute, o, farger, ljusbredvid && { op: ljusbredvid, dx: ljusbredvid.mitt - o.mitt, dy: ljusbredvid.y - o.y })
     if (o.slag === 'garageport') garageport(d, o, farger)
     else if (o.slag === 'altandorr') altandorr(d, o, farger, r)
-    else if (o.slag === 'dorr') dorr(d, o, farger, { fin }, r)
+    else if (o.slag === 'dorr') {
+      const bladet = blad && o.id === egen.oppnas!.id ? blad : undefined
+      if (bladet) { // bladet ritas runt gångjärnet
+        const g = new Matrix4().makeTranslation(-o.b / 2 + 0.012, 0, -0.042)
+        bladet.pivot.applyMatrix4(oppningsMatris(o).multiply(g)); g.invert(); bladet.ute.ram(g); bladet.glas.ram(g)
+      }
+      dorr(d, o, farger, { fin, blad: bladet }, r)
+    }
     else fonster(d, o, farger, { mork: spec.morkSmyg.includes(o.id), frostad: spec.frostade.includes(o.id), grovt: grad < 2 || BAKOM.has(o.vagg), bank: o.rum === 'kok' ? 0.12 : o.rum === 'kontor' ? 0.14 : 0.03, plisse: o.rum === 'kok', glod: rumAv(o) ? (spec.rum[rumAv(o)!] ?? 0) : 0, sno: spec.ila.includes(o.id) ? 0 : 1, fin }, r)
   }
   const rumAv = (o: Oppning) => (o.rum && !spec.frostade.includes(o.id) && o.slag !== 'garageport' ? RUM_FOR[o.rum] : undefined)
@@ -101,7 +112,7 @@ export function byggOppningar(oppningar: Oppning[], egen: OppningsSpec, ctx: Sam
   spec.takfonster.forEach((t) => takfonster(d, t, fin))
 
   const grupp = new Group(), geometrier: BufferGeometry[] = [], material: MeshStandardNodeMaterial[] = []
-  const lagg = (s: Samling, namn: string, m: MeshStandardNodeMaterial, o: { kastar?: boolean; ordning?: number } = {}) => {
+  const lagg = (s: Samling, namn: string, m: MeshStandardNodeMaterial, o: { kastar?: boolean; ordning?: number } = {}, till = grupp) => {
     if (!s.antal) { m.dispose(); return }
     const g = s.bygg(), mesh = new Mesh(g, m)
     mesh.name = `oppningar-${namn}`
@@ -110,15 +121,23 @@ export function byggOppningar(oppningar: Oppning[], egen: OppningsSpec, ctx: Sam
     mesh.renderOrder = o.ordning ?? 0
     mesh.matrixAutoUpdate = false
     geometrier.push(g); material.push(m)
-    grupp.add(mesh)
+    till.add(mesh)
     return mesh
   }
   lagg(d.ute, 'ute', uteMaterial(ctx, d.ute.lyser), { kastar: true })
-  lagg(d.inne, 'rum', rumsMaterial(ctx))
+  // Står ytterdörren öppen når dagsljuset in i hallen, mest närmast tröskeln. Bara där: uterummet och rummen bredvid ligger i samma nät
+  const uOppen = uniform(0), p = positionLocal, H = RUM.hall
+  const hallen = blad && varying(smoothstep(H.x0 - 0.1, H.x0, p.x).mul(smoothstep(H.x1, H.x1 + 0.1, p.x).oneMinus()).mul(smoothstep(-0.04, 0.02, p.z).oneMinus()).mul(smoothstep(H.z0 - 0.1, H.z0, p.z)).mul(smoothstep(H.y1, H.y1 + 0.1, p.y).oneMinus()).mul(smoothstep(H.z0 - 1.5, 0, p.z).mul(0.5).add(0.12)).mul(uOppen))
+  lagg(d.inne, 'rum', rumsMaterial(ctx, hallen))
   // Inredningens skuggor kastas av väggar och några lådor
   if (skugga) lagg(skugga, 'skugga', new MeshStandardNodeMaterial(), { kastar: true })?.layers.set(SKUGGLAGER)
   const spegel = speglingsnod(panorama(fin))
   lagg(d.glas, 'glas', glasMaterial(spegel), { ordning: 2 })
+  if (blad?.ute.antal) {
+    grupp.add(blad.pivot)
+    lagg(blad.ute, 'dörrblad', uteMaterial(ctx, blad.ute.lyser), { kastar: true }, blad.pivot)
+    lagg(blad.glas, 'dörrglas', glasMaterial(spegel), { ordning: 2 }, blad.pivot)
+  }
   lagg(d.takglas, 'takglas', takglasMaterial())
   const sno = lagg(d.sno, 'sno', snoMaterial())
 
@@ -139,13 +158,17 @@ export function byggOppningar(oppningar: Oppning[], egen: OppningsSpec, ctx: Sam
       if (spegel.value !== p) spegel.value = p
       forbered(fin)
       if (sno) sno.visible = uSno.value > 0.02
+      if (blad) { const u = egen.oppnas!.hur.oppen; blad.pivot.rotation.y = -1.62 * (uOppen.value = u * u * (3 - 2 * u)) }
     },
     kasta() { geometrier.forEach((g) => g.dispose()); material.forEach((m) => m.dispose()); lampor.forEach(([l]) => l.dispose()) }
   }
 }
 
+/** Ytterdörren på 66. Livet på gatan öppnar den när någon går ut eller in (liv/kaffestund.ts). */
+export const ytterdorr = { oppen: 0 }
+
 export function skapaOppningar(ctx: Sammanhang): Del {
-  const del = byggOppningar(OPPNINGAR66, { ...SPEC66, uterum: { ljus: 0.35 } }, ctx)
+  const del = byggOppningar(OPPNINGAR66, { ...SPEC66, uterum: { ljus: 0.35 }, oppnas: { id: 'entre', hur: ytterdorr } }, ctx)
   placera66(del.grupp)
   return del
 }

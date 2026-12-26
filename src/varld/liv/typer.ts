@@ -1,6 +1,6 @@
 /**
  * Livet på gatan: katterna på 12, Vegas på 66, nissarna och tomten, V70:n och lådcykeln på 62, hjullastaren från 64 som plogar gatan,
- * han på 7 som skottar allt på vintern och blåser löv på sommaren, och andra bilar som kör förbi.
+ * han på 7 som skottar allt på vintern och blåser löv på sommaren, en man med stråhatt som ibland tar sitt kaffe framför 66 på sommaren, och andra bilar som kör förbi.
  * Figurerna (djur, nissar, fordon, manniska) vet hur de ser ut och rör sig. Regin (regi.ts) vet var de är och vad de vill, utan three.
  * index.ts sätter ihop dem till en del av världen.
  */
@@ -16,6 +16,8 @@ export type Hallning = 'ga' | 'spring' | 'sta' | 'sitt' | 'ligg' | 'tvatta' | 's
   | 'blas'
   // Barnet på 12 på sommaren: skjuter gräsklipparen framför sig, med händerna på styret (klippning/)
   | 'klipp'
+  // Han framför 66 på sommaren: sitter bekvämt i stolen med kaffe och cigarr, och reser sig ur den. Se `stol`
+  | 'njut'
   // Nissar: hoppar upp och hänger i fönsterblecket för att kunna titta in
   | 'hanga'
   // Nissar på nyår: tänder något i snön, hukar sig med händerna för öronen, hoppar av glädje, skakar av sig snö
@@ -45,6 +47,8 @@ export interface Rorelse {
   fonster?: Hang
   /** Bara 'blas': dit röret pekar från kroppens riktning, radianer åt vänster. Regin sveper det fram och tillbaka, se blas.ts. */
   svep?: number
+  /** Bara 'njut': nere = 0 när han står framför stolen, 1 när han sitter. Regin flyttar honom lika långt som fötterna behöver för att stå still (STEGET i kaffestund.ts). upp = han tar koppen, för han ska snart resa sig. kopp = där koppen står på bordet, meter från stolens mitt: [åt vänster, uppåt, framåt]. */
+  stol?: { nere: number; upp: boolean; kopp: readonly [number, number, number] }
   /**
    * På taket och stegen: lutning = takets fall framåt i radianer (stegens lutning från lodlinjen), kant = meter framåt till takfoten, fall = meter ner från takfoten till marken.
    * gir = åt vilket håll taket faller, som yaw i världen, för den som går åt ett annat håll än nerför. Finns den gäller lutningen ditåt.
@@ -57,6 +61,8 @@ export interface Figur {
   grupp: Object3D
   /** `avstand` = meter till kameran: långt bort räcker en enklare form. */
   uppdatera(dt: number, r: Readonly<Rorelse>, avstand: number): void
+  /** Den har varit gömd och syns igen: det den höll på med då ska inte hänga kvar. */
+  borjaOm?(): void
   /** En bils strålkastare träffar den: styrkan 0 till 1, och riktningen mot lyktorna i världen. */
   lys?(styrka: number, x: number, y: number, z: number): void
   /** Bygger kläderna för den andra årstiden i förväg. */

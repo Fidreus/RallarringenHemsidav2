@@ -4,6 +4,7 @@
 // Grannarna på gräset går med, så att ingen springer in i den som ska tända. Sist kommer det som händer en flik i bakgrunden: sidan sover förbi tolvslaget, och lopp, repriser och omstarter avlöser varandra.
 // I sommarvyn provas han på 7 med lövblåsen: att han inte går utanför taket, in i skorstenen eller på takfönstret, att röret och luften aldrig hoppar eller går genom något, och hur mycket av tomten och taket som luften når.
 // Där provas också barnet på 12 som klipper gräset: att ingenting hamnar utanför mattan eller i något, att händerna når styret, att ingen katt kommer nära, att allt händer och hur mycket som blir klippt.
+// Och han som tar sitt kaffe framför 66: att han går genom dörren när den är öppen, sitter mitt i stolen med fötterna stilla, är inne under ett lopp, och tar ett bloss ungefär var trettionde sekund.
 // Vinter är som jul men utan nissar, så då provas att de andra klarar sig själva. Hararna och rådjuren har ett eget prov, viltprov.mjs.
 // Slumpen är densamma varje gång, men en annan bildtakt eller ett annat frö ger en annan timme: prova gärna 24, 30, 47 och 60. Bildtakten 0 är ojämn, som en dator med mycket att göra.
 import { dirname, resolve } from 'node:path'
@@ -222,6 +223,41 @@ if (!jul) for (let X = 0.9; X < 9.9; X += 0.06) for (let Z = 0.4; Z < 6.3; Z += 
   const s = Math.sin(a), c = Math.cos(a), i = (x, z) => paMattan(X + c * x + s * z, Z - s * x + c * z)
   if (i(0, -KM.BAKOM) > 0.2 && [[K.bredd / 2, K.nos], [K.bredd / 2, -0.2], [K.bredd / 2, -0.65], [K.styre.bredd / 2, K.styre.z]].every(([x, z]) => i(x, z) > 0 && i(-x, z) > 0)) { kniven(nas, X, Z, K.knivar); break }
 }
+// Kaffestunden framför 66
+const { STEGET } = await server.ssrLoadModule('/src/varld/liv/kaffestund.ts'), { Njutning, BLOSS } = await server.ssrLoadModule('/src/varld/liv/manniska/njutning.ts'), { STOLAR } = await server.ssrLoadModule('/src/varld/tomt.ts'), { ur66 } = await server.ssrLoadModule('/src/varld/liv/vagar.ts')
+const kaffe = { tid: 0, satt: 0, ute: 0, langst: 0, sedan: null, fel: 0 }, HUS66 = ur66(0, 0), UT66 = ur66(0, 1).map((v, i) => v - HUS66[i])
+function provaKaffe(lopp = false) {
+  const v = R.njutare, k = R.kaffe, s = v.ror.stol
+  if (!k || lopp) { if (v.syns || (k && k.dorr)) felet('kaffet', lopp ? 'han är ute under loppet' : `han finns i ${vad}`); return }
+  kaffe.tid += DT
+  if (!v.syns) { if (k.dorr > 0) felet('kaffet', `dörren står öppen när han är inne ${klocka()}`); return }
+  kaffe.ute += DT
+  const Z = (v.x - HUS66[0]) * UT66[0] + (v.z - HUS66[1]) * UT66[1]
+  if (Z > -0.45 && Z < 0.5 && k.dorr < 0.7) felet('kaffet', `han går genom dörren när den är öppen till ${k.dorr.toFixed(2)} ${vid(v)}`)
+  if (Z > -0.2 && Z < 1.35 && v.stilla !== 'njut' && v.fard && v.y !== null && Math.abs(v.y - hojd(v.x, v.z) - 0.08) > 0.01) felet('kaffet', `han står inte på trappsteget ${vid(v)}`)
+  if (v.stilla === 'njut') {
+    const m = STEGET * (1 - s.nere), S = STOLAR[0], p = ur66(S.x + Math.sin(S.rot) * m, S.z + Math.cos(S.rot) * m), fel = Math.hypot(p[0] - v.x, p[1] - v.z)
+    kaffe.fel = Math.max(kaffe.fel, fel)
+    if (fel > 0.015) felet('kaffet', `fötterna glider ${(fel * 100).toFixed(1)} cm när han sätter sig ${klocka()}`)
+    if (Math.abs(vinkel(v.yaw - 1.647 - S.rot)) > 0.04) felet('kaffet', `han sitter snett i stolen ${klocka()}`)
+    if (s.nere === 1) { kaffe.satt += DT; kaffe.sedan ??= R.tid; kaffe.langst = Math.max(kaffe.langst, R.tid - kaffe.sedan) }
+  } else kaffe.sedan = null
+}
+if (!jul) { // Rytmen: ett bloss ungefär var trettionde sekund, rök som kommer ut långsamt, och aldrig cigarren och koppen vid munnen samtidigt
+  const N = new Njutning(slump(66 + FRO)), dt = 1 / 60, tider = []; let forra = 0, rok = 0, kortast = 99, klunkar = 0, l = 0
+  N.borja(true)
+  for (let t = 0; t < 1800; t += dt) {
+    N.stega(dt, 1, false)
+    if (N.bloss !== forra) { forra = N.bloss; tider.push(t) }
+    if (N.ut > 0.02) rok += dt; else { if (rok) kortast = Math.min(kortast, rok); rok = 0 }
+    if (N.lyft > 0 && !l) klunkar++
+    l = N.lyft
+    if (N.lyft > 0.02 && (N.upp > 0.02 || N.ut > 0.02)) { felet('kaffet', `dricker och röker samtidigt ${t.toFixed(0)} s in`); break }
+  }
+  const mellan = tider.slice(1).map((t, i) => t - tider[i]), snitt = mellan.reduce((a, b) => a + b, 0) / mellan.length
+  kaffe.rytm = `ett bloss var ${snitt.toFixed(0)} s (${Math.min(...mellan).toFixed(0)} till ${Math.max(...mellan).toFixed(0)}), röken kommer ut på minst ${kortast.toFixed(1)} s, ${klunkar} klunkar på en halvtimme`
+  if (Math.min(...mellan) < BLOSS[0] - 1 || Math.max(...mellan) > BLOSS[1] + 8 || Math.abs(snitt - 30) > 3 || kortast < 4 || klunkar < 30) felet('kaffet', kaffe.rytm)
+}
 function provaKlipp(lopp = false) {
   const v = R.klippare, k = R.klippning
   if (jul) { if (v.syns || k.syns || k.gar) felet('klipper gräs i snön', klocka()); return }
@@ -300,7 +336,7 @@ for (; R.tid < sek; steg++) {
     if (v.framme || v.vantar || v.paus > R.tid || Math.hypot(v.x - s.x, v.z - s.z) > 0.4) { s.x = v.x; s.z = v.z; s.t = R.tid } else if (R.tid - s.t > 12) { felet('fastnat', `${v.namn} ${vid(v)} (${v.gor}) på väg till ${v.malPunkt.x.toFixed(1)},${v.malPunkt.z.toFixed(1)}`); s.t = R.tid }
   }
   if (nyar) provaNyar()
-  provaLov(); provaKlipp()
+  provaLov(); provaKlipp(); provaKaffe()
   let rullar = 0
   for (const b of R.bilar) {
     if (!b.syns) { forra.delete(b); stilla.delete(b); if (b === R.lastare) lagt.length = 0; continue }
@@ -341,6 +377,7 @@ if (nyar) {
   if ((n['bus avbrutet'] ?? 0) > (n.bus ?? 0) * 0.2) felet('för många avbrutna bus', `${n['bus avbrutet']} av ${n.bus}`)
 } else for (const [k, m] of [['sigge på vägen', 20], ['sigge stoppar', 5], ['sigge hälsar på', 6], ['sigge hemma', 3], ['katt12 på trappan', 8], ['katt12 smyger', jul ? 6 : 4], ['vegas vaktar', 15], ['vegas går rundan', 2], ['vegas utflykter', 12], ['v70 hem', 3], ['lastaren fikat', 3], ['lådcykeln en runda', 3], ['besöksbil', 18], ['besök parkerar', 2]]) krav(k, m)
 if (!jul) for (const [k, m] of [['klipparen en runda', 5], ['klipparen vinkar', 10], ['klipparen ser sig om', 6], ['klipparen sitter i gräset', 12], ['klipparen sitter fast', 5], ['klipparen jublar', 8], ['klipparen springer ett varv', 5], ['klipparen ser en bil', 15], ['katt undan klipparen', 5]]) krav(k, m)
+if (!jul) for (const [k, m] of [['kaffe går ut', 4], ['kaffe sätter sig', 4], ['kaffe går in', 3]]) krav(k, m)
 if (!jul) for (const k of ['7 uppfarten', '7 gången', '7 taket', '7 baksidan', '7 gräsmattan']) krav(k, 8)
 if (vinter && (R.nissar.length || Object.keys(n).some((k) => /nisse/.test(k)))) felet('nissar i vintervyn', `${R.nissar.length} stycken`)
 if (jul && !nyar) for (const [k, m] of [['lastaren plogat uppfarten', 3], ['7 uppfarten', 8], ['7 taket', 8], ...(vinter ? [] : [['nisse hänger', kval === 'lag' ? 80 : 120], ['nisse antecknar vad den såg', kval === 'lag' ? 60 : 90], ['nisse framme', 200], ['nisse gömmer sig', 20], ['nisse antecknar', 100], ['nisse vinkar', 40]])]) krav(k, m)
@@ -351,7 +388,7 @@ for (const k of ['sigge', 'vegas', 'lastare', 'skottare', ...(jul && !vinter ? [
 if (sek >= 600) { // Ett lopp mitt i allt: ingen på gatan, och sedan tillbaka
   const kvar = { x: R.klippning.x, z: R.klippning.z, klippte: R.klippning.gar > 0.5 }; kla.nu = null
   R.sattLopp(true); fest?.lopp(true); kla.f = null
-  kor(90, () => { if (nyar) himlen(DT); R.stega(DT, kam); if (nyar) { for (const q of tabla.igang) if (q.nr && q.fran === 'nisse' && !bus.skott.has(q.nr)) { bus.skott.set(q.nr, q.slag); if (R.falt.gata(q.x, q.z) < 3) felet('bus på banan', `${q.slag} ${vid(q)}`) } } provaKlipp(true); if (R.bilar.some((b) => b.syns)) felet('lopp', 'en bil är kvar'); for (const v of R.alla) if (v.syns && v.y === null && R.falt.gata(v.x, v.z) < 1.4) felet('lopp', `${v.namn} ${R.falt.gata(v.x, v.z).toFixed(1)} m från gatan ${vid(v)}`) })
+  kor(90, () => { if (nyar) himlen(DT); R.stega(DT, kam); if (nyar) { for (const q of tabla.igang) if (q.nr && q.fran === 'nisse' && !bus.skott.has(q.nr)) { bus.skott.set(q.nr, q.slag); if (R.falt.gata(q.x, q.z) < 3) felet('bus på banan', `${q.slag} ${vid(q)}`) } } provaKlipp(true); provaKaffe(true); if (R.bilar.some((b) => b.syns)) felet('lopp', 'en bil är kvar'); for (const v of R.alla) if (v.syns && v.y === null && R.falt.gata(v.x, v.z) < 1.4) felet('lopp', `${v.namn} ${R.falt.gata(v.x, v.z).toFixed(1)} m från gatan ${vid(v)}`) })
   R.sattLopp(false); fest?.lopp(false); kla.f = null
   if (kvar.klippte && Math.hypot(kvar.x - R.klippning.x, kvar.z - R.klippning.z) > 0.05) felet('rundan tappade bort sig efter loppet', klocka())
   kor(30, (_, i) => { const d = DT * (i % 7 ? 1 : 7); if (nyar) himlen(d); R.stega(d, kam) })
@@ -401,6 +438,7 @@ console.log(`${vad}, ${kval}: ${(sek / 60).toFixed(0)} min på ${((performance.n
 console.log(`Minsta avstånd: ${Object.entries(minst).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}\n  ${Object.values(kort).join('\n  ')}`)
 if (jul && !vinter) console.log(`I fönstren: ${hangt.alla} hopp (${(hangt.alla / Math.max(1, sek / 60)).toFixed(1)} i minuten, ${hangt.missar} missade första gången, ${hangt.avbrutna} avbrutna) i ${hangt.fonster.size} olika fönster på ${hangt.hus.size} hus, blecket ${hangt.lagst.toFixed(2)} till ${hangt.hogst.toFixed(2)} m upp`)
 else console.log(`Lövblåsen på 7: luften når ${andel(ytan.mark).toFixed(0)} procent av ${(ytan.mark.size * RUTA * RUTA).toFixed(0)} m² mark och ${andel(ytan.tak).toFixed(0)} procent av taket. Närmast takets kant ${lov.kant.toFixed(2)} m, skorstenen ${lov.skorsten.toFixed(2)} m, takfönstret ${lov.fonster.toFixed(2)} m. Röret högst ${lov.svep.toFixed(1)} rad/s och minst ${(lov.under * 100).toFixed(0)} cm över ytan, ${lov.vagg.toFixed(2)} m från närmaste vägg eller häck (${lov.var})`)
+if (!jul) console.log(`Kaffet framför 66: ute ${((kaffe.ute / kaffe.tid) * 100).toFixed(0)} procent av tiden, sitter ${((kaffe.satt / kaffe.tid) * 100).toFixed(0)} och som längst ${(kaffe.langst / 60).toFixed(1)} minuter. Fötterna glider högst ${(kaffe.fel * 1000).toFixed(1)} mm. ${kaffe.rytm}`)
 if (!jul) console.log(`Gräset på 12: ${kla.varv.length} hela rundor, klippt ${Math.min(...kla.varv.map((q) => q.andel)).toFixed(1)} till ${Math.max(...kla.varv.map((q) => q.andel)).toFixed(1)} procent av ${(nas.reduce((a, b) => a + b, 0) * KRUTA * KRUTA).toFixed(1)} m² på ${(kla.varv.reduce((a, q) => a + q.tid, 0) / Math.max(1, kla.varv.length)).toFixed(0)} s med motorn på (den går ${((100 * kla.gas) / kla.tid).toFixed(0)} procent av tiden). Klipparen minst ${(kla.kant * 100).toFixed(1)} cm innanför kanten, styret ${kla.styre.toFixed(2)} m från närmaste vägg, barnets mitt ${kla.barn.toFixed(2)} m innanför kanten och ${kla.gata.toFixed(2)} m från gatan. Hjulen minst ${kla.sten.toFixed(2)} m och fötterna ${kla.fot.toFixed(2)} m från kantstenen som den ritas. Till styret ${kla.grepp.map((q) => q.toFixed(3)).join(' till ')} m. Närmaste katt ${kla.katt.toFixed(2)} m, ${kla.kattvid ?? ''}, väntat ${kla.vantat.toFixed(0)} s på dem`)
 console.log(`Hjullastaren: ledvinkeln högst ${(tungt.ledvinkel * 57.3).toFixed(1)} grader, hjulen spårar på ${(tungt.spar * 100).toFixed(1)} cm när (${tungt.sparvid ?? ''}), närmast en vägg ${tungt.vagg.toFixed(2)} m ${tungt.var}`)
 if (nyar) {

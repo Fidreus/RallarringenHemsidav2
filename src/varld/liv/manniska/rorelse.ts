@@ -5,11 +5,13 @@
 import { Quaternion, Vector3 } from 'three/webgpu'
 import { slump } from '../../slump'
 import { munstycke, ROR } from '../blas'
+import { STEGET } from '../kaffestund'
 import type { Hallning, Rorelse } from '../typer'
 import { HANDTAG } from './blasare'
 import { abs, atan2, brus, cos, exp, floor, hypot, klamp, lin, max, min, mjuk, PI, sin, sqrt, TAU } from './form'
-import { B, BENSTEG, LED, STEGE } from './kropp'
-import { ankel, ARM, blanda, FOT, friArm, grepp, I, iHanden, laggMugg, laggSkyffel, nahojd, nyPose, paSkaft, skaftaxel, handram, Skelett, vrid, type Pose } from './pose'
+import { B, BENSTEG, CIGARR, LED, MUGG, STEGE } from './kropp'
+import { Njutning } from './njutning'
+import { ankel, ARM, blanda, cigarrIHanden, cigarrTill, FOT, friArm, grepp, I, iHanden, laggMugg, laggSkyffel, nahojd, nyPose, paSkaft, skaftaxel, skrivArm, handram, Skelett, vrid, type Pose } from './pose'
 
 const mot = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - exp(-k * dt))
 const rest = (x: number) => x - floor(x)
@@ -83,7 +85,7 @@ class Fotter {
 }
 
 /** Det som händer i en bild och som ska synas i luften. */
-export interface Handelser { /** Andas ut: styrka 0..1 */ ande: number; /** Snö lämnar bladet: styrka 0..1 */ kast: number; /** Snö som skjuts nerför taket */ skjut: number; /** Kaffet ryker */ rok: boolean; /** Lövblåsen blåser: 0..1 */ blast: number }
+export interface Handelser { /** Andas ut: styrka 0..1 */ ande: number; /** Snö lämnar bladet: styrka 0..1 */ kast: number; /** Snö som skjuts nerför taket */ skjut: number; /** Kaffet ryker */ rok: boolean; /** Lövblåsen blåser: 0..1 */ blast: number; /** Cigarren: 0 = ingen, 1 = den ligger och glöder, 2 = han drar */ glod: number; /** Cigarröken ur munnen: 0..1 */ bloss: number }
 
 /** Egna rörelser ovanpå de vanliga, för en som står, går eller springer: skåla, peka, vinka med ett tomtebloss (firare/gester.ts). */
 export interface Tillagg {
@@ -99,6 +101,8 @@ const HEM: Partial<Record<Hallning, number[]>> = { ga: [0.085, -0.02, 0.09, -0.0
 /** Vad han gör i stället när lövblåsen är på: den ena sysslan finns bara med snö, den andra bara utan. */
 const UTAN_SNO: Partial<Record<Hallning, Hallning>> = { skotta: 'blas', skottatak: 'blas', fika: 'sta' }
 const STAHEM = HEM.sta!
+/** Sitsens höjd på stolen framför 66 (mark/prylar.ts), där han sjunker ner i tyget. */
+const SITS = 0.42
 /** Här provas sulan mot taket, meter framåt och åt sidan från foten, och röret mot benet, meter från handen. */
 const SULA = [[-0.08, -0.03], [-0.08, 0.03], [0.02, 0], [0.09, -0.03], [0.09, 0.03]] as const, BENPROV = [0.15, 0.25, 0.4, 0.55, 0.7, 0.85, 1.05] as const
 
@@ -136,7 +140,7 @@ function pinne(fas: number, bas: number, S: number, ut: Vector3) {
 
 export class Rorelser {
   readonly ut = nyPose()
-  readonly h: Handelser = { ande: 0, kast: 0, skjut: 0, rok: false, blast: 0 }
+  readonly h: Handelser = { ande: 0, kast: 0, skjut: 0, rok: false, blast: 0, glod: 0, bloss: 0 }
   readonly fotter = new Fotter()
   readonly liv = [0, 0, 0]
   /** Fordonets vev och ratt, om människan sitter i ett (sate.userData.vev och .ratt i radianer). */
@@ -157,6 +161,9 @@ export class Rorelser {
   /** Så fort gruppen verkligen flyttades sedan förra bilden, framåt och åt vänster, m/s. null = r.fart rakt fram. */
   mark: [fram: number, vanster: number] | null = null
   private sida = 0
+  /** Kaffe i vänster hand och cigarr i höger, hela tiden. */
+  cigarr = false
+  private njutning: Njutning
   /** Takets höjd under en punkt i kroppens ram, från gruppens origo räknat: där står skorna, också på en nock där fallet byter håll under honom. */
   takyta: ((x: number, z: number) => number) | null = null
   /** Röret har hängt på ryggen och har långt fram till handen: det får ta lite längre tid. */
@@ -166,7 +173,7 @@ export class Rorelser {
   /** 0..1, på ett tak bär han röret högre: där reser sig nästa takfall framför honom. */
   private patak = 0
   /** skala = hur mycket större figuren ritas än skelettet. Mått ute i världen (farten, marken, sadeln, stegen) delas med den. */
-  constructor(private s: Skelett, private skyffel: boolean, fro: number, private skala = 1) { this.rnd = slump(fro); this.anda = this.rnd() }
+  constructor(private s: Skelett, private skyffel: boolean, fro: number, private skala = 1) { this.rnd = slump(fro); this.anda = this.rnd(); this.njutning = new Njutning(this.rnd) }
 
   /** Redskapet följer kläderna. Byts de under gång ställs han om på en gång, för det gör kläderna också. */
   redskap(skyffel: boolean, blas: boolean) {
@@ -174,26 +181,30 @@ export class Rorelser {
     this.skyffel = skyffel; this.blasare = blas; this.s.redskap(blas)
   }
 
+  /** Nästa bild är den första: hållningen tas på en gång i stället för att glida över från den förra. */
+  borjaOm() { this.hall = null }
+
   uppdatera(dt: number, r: Readonly<Rorelse>) {
     const h = this.blasare ? UTAN_SNO[r.hallning] ?? r.hallning : r.hallning === 'blas' ? 'sta' : r.hallning, forst = this.hall === null, { ny, ut } = this
     if (h !== this.hall) {
       // Reser den sig, kliver av eller ner: fötterna börjar där de är och kliver själva på plats. Annars står de kvar.
       this.lyftfot = !forst && (!STAENDE.has(this.hall!) || this.hall === 'skottatak' || h === 'skottatak')
       if (!forst && STAENDE.has(h) && !STAENDE.has(this.hall!)) this.fotter.fran(ut)
-      this.fran.set(ut); this.over = forst ? 1 : 0; this.franstege = this.blasare && this.hall === 'klattra'; this.hall = h; this.halltid = 0; if (h === 'skotta' || h === 'skottatak') this.tag = 0.86; if (h === 'klattra') this.klatt = 0
+      this.fran.set(ut); this.over = forst ? 1 : 0; this.franstege = this.blasare && this.hall === 'klattra'; this.hall = h; this.halltid = 0; if (h === 'skotta' || h === 'skottatak') this.tag = 0.86; if (h === 'klattra') this.klatt = 0; if (h === 'njut') this.njutning.borja((r.stol?.nere ?? 1) > 0.999)
     }
     this.tid += dt; this.halltid += dt
-    const stelt = h === 'cykla' || h === 'kora' || h === 'klattra' || h === 'sitt'
+    const stelt = h === 'cykla' || h === 'kora' || h === 'klattra' || h === 'sitt' || h === 'njut'
     this.over = min(1, this.over + dt / (stelt || this.franstege ? 0.6 : 0.42))
     this.fart = forst ? r.fart : mot(this.fart, r.fart, 14, dt); this.svang = forst ? r.svang : mot(this.svang, r.svang, 10, dt)
     this.sprang = mot(this.sprang, klamp(max(h === 'spring' ? mjuk(0.8, 1.6, abs(r.fart)) : 0, mjuk(2.1, 2.7, abs(r.fart)))), forst ? 1e3 : 6, dt)
     this.titta(dt, r)
-    const k = this.h; k.kast = k.skjut = k.ande = 0; k.rok = h === 'fika'; k.blast = h === 'blas' ? mjuk(0.05, 0.4, this.halltid) : 0
+    const k = this.h; k.kast = k.skjut = k.ande = 0; k.rok = h === 'fika'; k.blast = h === 'blas' ? mjuk(0.05, 0.4, this.halltid) : 0; k.glod = +this.cigarr; k.bloss = 0
     ny.fill(0, 0, I.arm); ny[I.skyffelS] = ny[I.last] = ny[I.muggS] = ny[I.rull] = ny[I.rull + 1] = ny[I.hall] = 0
     if (this.blasare) this.taklutning(dt, r, forst)
     if (STAENDE.has(h) || !(stelt)) this.staende(dt, h, r)
     else if (h === 'cykla') this.cykla(dt, r)
     else if (h === 'klattra') this.klattra(dt, r)
+    else if (h === 'njut') this.njuter(dt, r)
     else this.sitter(h, r)
     if (this.blasare) { if (!ny[I.skyffelS]) this.hangRor(ny); this.skaka(h) }
     // Den nya hållningen tar över mjukt. Fötterna på marken sköter sig själva när bägge hållningarna står.
@@ -207,6 +218,7 @@ export class Rorelser {
         this.overYtan(ut, this.franstege || h === 'klattra' ? sin(PI * t) : 0, h !== 'klattra')
         if (this.fran[I.hall] === 1 && ny[I.hall] === 1) this.taHandtag(ut) // handen släpper inte på vägen
       }
+      if (this.cigarr) cigarrIHanden(ut, this.s.bal, 1) // bålen är den nyas, och den skiljer sig inte mycket
     } else ut.set(ny)
     this.andas(dt, h)
     // Halsdukens ände: en fjäder som luftdraget och svängen drar i
@@ -343,6 +355,7 @@ export class Rorelser {
     if (blaser) this.blasArmar(P, gar)
     else if (this.blasare) this.barRor(P, gar, a1, bas, boj, inat)
     if (this.skyffel && h !== 'fika') this.barSkyffel(P, h, gar, a1)
+    if (this.cigarr) this.barKaffe(P, gar)
     this.tillagg?.armar(P, B, dt)
   }
   private arm2 = nyPose()
@@ -570,6 +583,66 @@ export class Rorelser {
     _b.set(0, 1, 0).applyQuaternion(_q); _c.set(0.42, 0.12, 0.9); _d.set(-0.75, -0.9, 0.05)
     grepp(P, 1, _e, _b, _c, _d, 0.034)
     if (f.bada > 0) { _c.set(-0.42, 0.1, 0.9); _d.set(0.75, -0.9, 0.05); _a.copy(_e).addScaledVector(_b, -0.012); grepp(Q, 0, _a, _b, _c, _d, 0.036); blanda(P, P, Q, mjuk(0, 1, f.bada), I.arm, I.arm + ARM) }
+  }
+
+  /** På väg med kaffet i ena handen och cigarren i den andra. */
+  private barKaffe(P: Pose, gar: number) {
+    const B = this.s.bal, o = I.arm + ARM
+    this.kopp(this.koppfram(_e, 0.004 * gar * cos(this.fotter.fas * 2 * TAU)), 0, 1, P)
+    friArm(this.arm2, B, 1, 0.1, 0.2, 0.75, 0.3, 0.2); blanda(P, P, this.arm2, 0.55, o, o + ARM)
+    P[o + 10] = 0.2; P[o + 11] = 0.15
+    cigarrIHanden(P, B, 1)
+  }
+  /** Koppen framför bröstet, lite åt vänster. */
+  private koppfram(ut: Vector3, gung = 0) { const B = this.s.bal; return ut.set(0.115, -0.045 + 0.005 * sin(this.anda * TAU) + gung, 0.3).applyQuaternion(B.qBrost).add(B.pBrost) }
+  /** Koppen i punkten p och vänsterhanden om den. nara = 1 framför kroppen, 0 ute åt sidan på bordet. */
+  private kopp(p: Vector3, tipp: number, nara: number, P: Pose) {
+    laggMugg(P, p, tipp); vrid(tipp, 0, 0, _q)
+    _b.set(0, 1, 0).applyQuaternion(_q); _c.set(lin(0.55, -0.42, nara), lin(-0.05, 0.12, nara), 0.85); _d.set(0.75, -0.9, lin(-0.25, 0.05, nara))
+    grepp(P, 0, p, _b, _c, _d, 0.034)
+  }
+  /** Sätter sig, sitter och reser sig med kaffe och cigarr. Stolen är låg och ryggen lutar: han sitter en bit bakåtlutad med underarmarna på armstöden. */
+  private njuter(dt: number, r: Readonly<Rorelse>) {
+    const P = this.ny, Q = this.arm2, B = this.s.bal, N = this.njutning, m = 1 / this.skala, s = klamp(r.stol?.nere ?? 1), t = this.tid, and = sin(this.anda * TAU), mitt = sin(s * PI), ner = mjuk(0.06, 1, s), S = STAHEM
+    N.stega(dt, s, !!r.stol?.upp)
+    this.h.bloss = N.ut; this.h.glod = 1 + N.drar
+    // Fötterna står kvar där de stod framför stolen. När han har kommit till rätta skjuter han fram den ena
+    for (let i = 0; i < 2; i++) { const o = I.fot + i * FOT, j = i * 3, fram = i * N.lugn; P[o] = S[j] + (i ? -0.02 : 0.02) * fram; P[o + 1] = 0.03 * sin(PI * fram); P[o + 2] = S[j + 1] + STEGET * m * s + 0.13 * fram; P[o + 3] = S[j + 2]; P[o + 4] = 0; P[o + 5] = lin(0.06, 0.13, s) }
+    P[2] = lin(0, -0.075, ner); P[3] = lin(0, -0.2, ner) + 0.34 * mitt; P[6] = lin(0, -0.03, ner) + 0.4 * mitt + 0.014 * and - 0.03 * N.njuter + 0.02 * N.drar
+    P[1] = min(lin(min(nahojd(P, 0), nahojd(P, 1)) - 0.01, SITS * m + 0.09 - LED.back[1], ner), min(nahojd(P, 0), nahojd(P, 1)))
+    P[4] = 0.03 * brus(t * 0.13, 7) * N.lugn; P[8] = 0.03 * brus(t * 0.17, 9) * N.lugn; P[I.axlar] = P[I.axlar + 1] = 0.004 * and + 0.01 * N.drar - 0.006 * N.njuter
+    this.huvud(P, 1 - 0.75 * max(N.upp, N.lyft))
+    P[9] += 0.05 * N.upp - 0.17 * N.njuter - 0.12 * N.klunk
+    P[10] = lin(P[10], 0.62, N.njuter) // röken ut åt sidan, så att den inte skymmer ansiktet från gatan
+    this.liv[0] = max(this.liv[0], 0.4 * N.njuter + 0.25 * N.drar)
+    B.stall(P)
+
+    // Högerhanden: hänger när han står, vilar på armstödet när han sitter, och för cigarren till munnen
+    const a = I.arm + ARM, vila = mjuk(0.35, 1, s)
+    friArm(P, B, 1, 0.05, 0.2, 0.52, 0.3, 0.2)
+    if (vila > 0) { this.armstod(Q, 1, m); blanda(P, P, Q, vila, a, a + ARM) }
+    P[a + 10] = 0.2; P[a + 11] = 0.15
+    if (N.upp > 0) {
+      _b.set(-0.34, -0.1, 0.94).normalize().applyQuaternion(B.qHuvud); B.pahuvud(0, 1.5945, 0.093, _a).addScaledVector(_b, CIGARR.mun)
+      cigarrTill(Q, 1, _a, _b, _c.set(0.5, 0.8, 0.2).applyQuaternion(B.qHuvud), _d.set(-0.75, -0.8, 0.05), 0.2)
+      blanda(P, P, Q, N.upp, a, a + ARM)
+    }
+    cigarrIHanden(P, B, 1)
+
+    // Koppen: framför bröstet, på bordet eller vid munnen. Handen följer den, eller vilar
+    const k = r.stol?.kopp ?? [0.6, 0.72, 0.11], tipp = -N.klunk * 0.72, c = cos(tipp), z = sin(tipp)
+    _e.set(k[0] * m, k[1] * m + MUGG.hojd / 2, k[2] * m).lerp(this.koppfram(_f), N.bar); _e.y += 0.07 * sin(PI * N.bar)
+    B.pahuvud(0, 1.5945, 0.1, _a); _a.y += -0.0575 * c - 0.037 * z - 0.02; _a.z += -0.0575 * z + 0.037 * c - 0.008
+    _e.lerp(_a, N.lyft)
+    this.kopp(_a.copy(_e), tipp, max(N.bar, N.lyft), P)
+    if (N.hand < 1) { this.armstod(Q, 0, m); blanda(P, Q, P, N.hand, I.arm, I.arm + ARM) }
+  }
+  /** Underarmen på stolens armstöd, med handen över framkanten. */
+  private armstod(P: Pose, i: number, m: number) {
+    const k = i ? -1 : 1
+    _a.set(0.288 * k * m, 0.683 * m, 0.19 * m); _d.set(0.5 * k, -1, -0.2)
+    if (i) handmot(_c.set(0, -0.28, 0.96), _b.set(0.5, -0.85, 0.1), 1, _q); else handmot(_c.set(-0.08, -0.5, 0.86), _b.set(-0.25, -0.95, 0), 0, _q) // glöden uppåt och utåt
+    skrivArm(P, i, _a, _q, _d, 0.28, 0.25)
   }
 
   private cykla(dt: number, r: Readonly<Rorelse>) {
