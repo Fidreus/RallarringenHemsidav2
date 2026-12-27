@@ -1,6 +1,6 @@
 /**
  * Grannarnas bilar på uppfarterna (platser.ts). På håll är alla ett enda nät (fjarr.glb, byggt av verktyg/bilar_fjarr.mjs) som finns från första bilden.
- * Kommer kameran nära en bil hämtas dess riktiga modell, och byts in när den är hemma. 66:ans Teslor och grannarnas är samma filer och samma material.
+ * Kommer kameran nära en bil hämtas dess riktiga modell, och byts in när den är hemma. Model Y är samma fil som 66:ans. Model 3 på 38 är en Long Range och har en egen (grannfil i matt.ts).
  */
 import { BufferAttribute, BufferGeometry, Euler, Frustum, Group, Matrix4, Mesh, Quaternion, Vector3, Vector4, type Camera, type Material, type Object3D } from 'three/webgpu'
 import { hojd } from '../gata/hojd'
@@ -12,10 +12,10 @@ import { SKUGGLAGER, uSno } from '../miljo'
 import type { Del, Kvalitet, Sammanhang } from '../typer'
 import { bildavstand, Lan, natur, vanligDetalj } from './bil'
 import { fjarrMaterial, LACKER, skuggMaterialMang } from './material'
-import { BILMATT, FINA, fordonsmatt, tillMitten, type Bilmatt, type BilModell, type Lack } from './matt'
+import { BILMATT, FINA, fordonsmatt, grannfil, tillMitten, type Bilmatt, type BilModell, type Lack } from './matt'
 import { GRANNBILAR, tomma, type Grannbil } from './platser'
 
-/** Så nära (meter, se Bil.avstand) ritas den riktiga modellen. På längre håll skiljer de sig mindre än en bildpunkt eller två, utom Model 3: där är fjärrmodellens framskärmar 5 till 8 centimeter lägre. */
+/** Så nära (meter, se Bil.avstand) ritas den riktiga modellen. På längre håll skiljer de sig mindre än en bildpunkt eller två. */
 const NARA: Record<Kvalitet, number> = { lag: 15, mellan: 24, hog: 38 }
 const NARA_FIN = 14 // meter: så nära byts den lätta modellen mot den högupplösta, för dem som har en
 const TROGHET = 2, FORSPRANG = 25 // meter: byter tillbaka senare än den byter in, och börjar hämta i god tid
@@ -89,7 +89,7 @@ export async function skapaGrannbilar(ctx: Sammanhang): Promise<Del> {
     q.hamtad = true
     const { modell, lack } = q.b
     try {
-      const fil = await l.fil(`${modell}_lag`)
+      const fil = await l.fil(`${grannfil(modell)}_lag`)
       if (kastad) return l.lamna()
       const detalj = vanligDetalj(fil.detalj, modell), nat = natur(fil, lack, l, { skugga: false, detalj })
       egna.push(detalj)
@@ -106,7 +106,7 @@ export async function skapaGrannbilar(ctx: Sammanhang): Promise<Del> {
     q.finHamtad = true
     const { modell, lack } = q.b
     try {
-      const fil = await l.fil(`${modell}_hog`, 'hog')
+      const fil = await l.fil(`${grannfil(modell)}_hog`, 'hog')
       if (kastad) return l.lamna()
       const detalj = vanligDetalj(fil.detalj, modell), nat = natur(fil, lack, l, { skugga: false, detalj }), grupp = new Group().add(...Object.values(nat))
       egna.push(detalj)
@@ -173,7 +173,7 @@ const BENSIN: BilModell[] = ['mini', 'passat']
  * Skuggan, skenet på vägen och avgaserna är desamma som på de andra bilarna där. `lack` behövs bara om bilen har en annan färg än grannens.
  */
 export async function laddaGrannbil(modell: BilModell, ctx: Sammanhang, lack: Lack = GRANNBILAR.find((b) => b.modell === modell)?.lack ?? BILMATT[modell].lack): Promise<Fordon> {
-  const l = new Lan(), m = BILMATT[modell], niva = ctx.kvalitet === 'hog' && FINA.includes(modell) ? 'hog' : 'lag', [fil, enkla] = await Promise.all([l.fil(`${modell}_${niva}`), l.fil('fjarr')]), t = tillMitten(m), L = m.langd / 2, kor = new Vector4(), lykta = stralkastaren(fil.detalj)
+  const l = new Lan(), m = BILMATT[modell], niva = ctx.kvalitet === 'hog' && FINA.includes(modell) ? 'hog' : 'lag', [fil, enkla] = await Promise.all([l.fil(`${grannfil(modell)}_${niva}`), l.fil('fjarr')]), t = tillMitten(m), L = m.langd / 2, kor = new Vector4(), lykta = stralkastaren(fil.detalj)
   const kropp = new Group(), detalj = vanligDetalj(fil.detalj, modell, true), { sno: _, ...nat } = natur(fil, lack, l, { rullar: true, skugga: false, detalj }), nara = new Group().add(...Object.values(nat))
   const geo = fjarrgeometri(enkla[modell], lack === 'rod' ? 'vit' : lack, new Matrix4(), false), langt = new Mesh(geo, fjarrMaterial())
   lykta.z -= t

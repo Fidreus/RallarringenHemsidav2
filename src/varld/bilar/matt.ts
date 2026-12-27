@@ -13,6 +13,8 @@ export const BILMATT = {
 export type BilModell = keyof typeof BILMATT
 /** Grannbilar som också har en högupplöst modell (<modell>_hog.glb). Den hämtas i hög kvalitet när kameran är nära. */
 export const FINA: BilModell[] = ['passatgte']
+/** Filen som grannens bil ritas med. Model 3 på 38 är en Long Range med egen stötfångare, 66:ans är en Performance. */
+export const grannfil = (m: BilModell) => (m === 'model3' ? 'model3lr' : m)
 export type Bilmatt = (typeof BILMATT)[BilModell]
 /** Från modellens origo, mitt mellan axlarna, till bilens mitt. */
 export const tillMitten = (m: Bilmatt) => (m.fram - m.bak) / 2

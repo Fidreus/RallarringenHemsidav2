@@ -1,16 +1,17 @@
-// Gör klart 66:ans Model 3 Performance utan Blender: ändrar i model3_hog.glb och model3_lag.glb där de ligger. Körs en gång på nybyggda filer.
-//   node verktyg/bilar_fin.mjs      efter verktyg/blender/bygg.py och verktyg/bilar_fjarr.mjs, i den ordningen. Filer som redan är klara lämnas i fred.
+// Gör klart 66:ans Model 3 Performance utan Blender: ändrar i model3_hog.glb och model3_lag.glb där de ligger. Körs en gång på nybyggda filer. Gör också grannens vanliga Model 3, model3lr_lag.glb, av samma orörda filer.
+//   node verktyg/bilar_fin.mjs      efter verktyg/blender/bygg.py och före verktyg/bilar_fjarr.mjs. Filer som redan är klara lämnas i fred.
 // 1. Fälgarna: nästan svarta blad med ljusare, fräst kant, en smal ljus ring ytterst och lägre däckssidor. 2. Stänkskydd bakom framhjulen.
 // 3. Huven och dess två veck, i bilar_huv.mjs. 4. Fronten, i bilar_front.mjs: skärmarna, huvens framkant och lyktorna rättas och stötfångaren byggs ny. 5. Hur skymd varje punkt på plåten är (springor, fickorna i fronten, under sidorna) räknas ut och läggs i lackens COLOR_0. Bara den röda lacken läser det.
-// Fälgarnas nya färger och stänkskydden är märkta, så att vanligDetalj i src/varld/bilar/bil.ts kan ge grannens Model 3 dess vanliga fälgfärg tillbaka och ta bort skydden. Formen på huv och front delar de.
+// Grannens (Long Range) får bara steg 3 och 4, med stötfångaren i bilar_lr.mjs: samma huv och skärmar, men de vanliga fälgarna och inga stänkskydd. Vinge, skyltext och märken tas bort först i webbläsaren (vanligDetalj i src/varld/bilar/bil.ts).
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { boj, front } from './bilar_front.mjs'
 import { huv, matHuv } from './bilar_huv.mjs'
+import { LONG_RANGE } from './bilar_lr.mjs'
 import { kurva } from './bilar_matt.mjs'
 
 const mapp = fileURLToPath(new URL('../public/tillgangar/modeller/bilar/', import.meta.url)), AXEL = 1.4375, NAV = 0.3365, R = 0.254
-/** Färgerna (roten ur, 0..255, och råhet) som bygg.py ger fälgen och dess ring, och de nya. Samma tal står i bil.ts. */
+/** Färgerna (roten ur, 0..255, och råhet) som bygg.py ger fälgen och dess ring, och de nya.  */
 const FALG = [67, 67, 69, 92], RING = [62, 62, 65, 61], BLAD = [36, 36, 38, 96], EGG = [122, 122, 125, 74], KANT = [104, 104, 107, 70], SKYDD = [35, 35, 34, 150]
 
 function las(fil) {
@@ -143,7 +144,7 @@ function skymning(lack, hinder, antal = 128) {
 }
 
 let W = null, karta = null // fronten flyttas likadant i båda nivåerna, uträknat på den höga
-const filer = ['hog', 'lag'].map((niva) => { const fil = `${mapp}model3_${niva}.glb`; return { niva, fil, ...las(fil) } }), klara = filer.filter((f) => f.j.asset.extras?.klar)
+const oppna = (niva) => { const fil = `${mapp}model3_${niva}.glb`; return { niva, fil, ...las(fil) } }, filer = ['hog', 'lag'].map(oppna), klara = filer.filter((f) => f.j.asset.extras?.klar)
 if (klara.length === 1) throw new Error(`bara model3_${klara[0].niva}.glb är klar. Båda måste vara orörda när fronten räknas ut: hämta tillbaka dem med git show c7a1edf:<fil>`)
 if (klara.length) console.log('model3: redan klar')
 const klart = []
@@ -157,4 +158,10 @@ for (const { niva, fil, j, nat } of klara.length ? [] : filer) {
   console.log('  plåten ser i medeltal', (ao.reduce((s, v) => s + v, 0) / ao.length).toFixed(2), 'av omgivningen')
   klart.push(() => skriv(fil, j, nat))
 }
-for (const spara of klart) spara() // först när båda har räknats ut: går något fel är filerna orörda
+// Grannens vanliga Model 3 (Long Range) görs av samma orörda fil: samma huv och skärmar, men egen stötfångare och de vanliga fälgarna. Den visas bara i den lätta nivån
+for (const niva of klara.length ? [] : ['lag']) {
+  console.log(`model3lr_${niva}`)
+  const { j, nat } = oppna(niva); huv(nat, karta, niva === 'hog'); front(nat, W, niva === 'hog', LONG_RANGE)
+  klart.push(() => skriv(`${mapp}model3lr_${niva}.glb`, j, nat))
+}
+for (const spara of klart) spara() // först när alla har räknats ut: går något fel är filerna orörda

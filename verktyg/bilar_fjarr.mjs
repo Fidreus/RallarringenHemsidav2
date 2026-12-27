@@ -1,6 +1,6 @@
-// Bygger bilarna som de ser ut på håll: ur <modell>_lag.glb till en enda fil med ungefär 2 000 trianglar per bil.
+// Bygger bilarna som de ser ut på håll: ur <modell>_lag.glb till en enda fil med 2 000 till 3 000 trianglar per bil.
 //   node verktyg/bilar_fjarr.mjs [antal trianglar]     skriver public/tillgangar/modeller/bilar/fjarr.glb. Kör om när en bil byggts om.
-//   Model 3 ska då vara som före bilar_fin.mjs (git show c7a1edf:<fil>), vilken bil det än gäller. Kör bilar_fin.mjs efteråt.
+//   Körs efter bilar_fin.mjs: Model 3 på håll är grannens, och görs av model3lr_lag.glb.
 // 1. Allt som inte syns utifrån tas bort (kupén, hjulhusen, rutornas insidor). 2. Springor under en centimeter sys ihop, och lösa småbitar tas bort.
 // 3. Rutor, lack och smådelar förenklas var för sig. 4. Hjulen blir enkla skivor med fälgens medelfärg, och en mörk kärna innanför plåten gör att det aldrig går att se rakt igenom.
 // Ett material räcker: COLOR_0 = roten ur färgen + råhet, TEXCOORD_0 = metall och lack (bilens egen färg läggs i när världen byggs), TEXCOORD_1 = snö och frost.
@@ -9,6 +9,16 @@ import { fileURLToPath } from 'node:url'
 import { MeshoptSimplifier as M } from 'three/addons/libs/meshopt_simplifier.module.js'
 
 const mapp = fileURLToPath(new URL('../public/tillgangar/modeller/bilar/', import.meta.url)), MODELLER = ['mini', 'xc60', 'passat', 'passatgte', 'model3', 'modelY'], ANTAL = Number(process.argv[2] ?? 1600)
+/**
+ * Det som är eget för Model 3. fil: grannens är en Long Range. utan: de svarta remsorna i huvens springa, som annars blir en bred kil på håll. lack: så många trianglar plåten får, så att nosen förblir jämn.
+ * hal: mörk botten i luftintaget, som förenklingen annars öppnar så att marken syns igenom: [x, z] från mitten och utåt, och höjden nere och uppe.
+ * snofritt: här ligger ingen snö fastän det är nära täcket, på nosen framför huven och inne i lyktorna.
+ */
+const EGET = { model3: {
+  fil: 'model3lr', lack: 1500, hal: { linje: [[0, 2.25], [0.3, 2.235], [0.45, 2.195], [0.57, 2.125]], ner: 0.225, upp: 0.35 },
+  utan: ([x, y, z], [r, , , ra]) => Math.round(r * 255) === 16 && Math.round(ra * 255) === 230 && z > 0.86 && y > 0.58 && Math.abs(x) < 0.82,
+  snofritt: (x, y, z, lack) => (lack ? z > 2.215 || (z > 1.9 && y < 0.64) : z > 1.3)
+} }
 const TYP = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, TAL = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }, HELT = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 }
 
 /** Näten i en GLB: namn, läge i meter, normal, färg och uv som flyttal. */
@@ -27,7 +37,7 @@ function las(fil) {
 }
 
 const GLAS = Math.fround(0.131), A = 10 // per hörn: normal, färg (roten ur), råhet, metall, lack, frost på rutan i jul
-function samla(nat) {
+function samla(nat, utan) {
   const P = [], V = [], I = []
   const lagg = (o, egen, med = () => true) => {
     const bas = P.length / 3
@@ -35,10 +45,10 @@ function samla(nat) {
     for (let t = 0; t < o.ix.length; t += 3) if (med(o.ix[t])) I.push(bas + o.ix[t], bas + o.ix[t + 1], bas + o.ix[t + 2])
   }
   lagg(nat.lack, () => [0.5, 0.5, 0.5, 0.22, 0, 1, 0])
-  const { c, uv } = nat.detalj, g = nat.glas.c
+  const { p, c, uv } = nat.detalj, g = nat.glas.c
   // Lampornas insida lyser ljust i dagsljus, resten av smådelarna har sin egen färg
   const skylt = skyltar(nat)
-  lagg(nat.detalj, (i) => [c[i * 4], c[i * 4 + 1], c[i * 4 + 2], Math.max(0.12, c[i * 4 + 3]), uv[i * 2], 0, 0], (i) => !skylt.some((s) => s.har(i)) && !vinge(nat.detalj, i))
+  lagg(nat.detalj, (i) => [c[i * 4], c[i * 4 + 1], c[i * 4 + 2], Math.max(0.12, c[i * 4 + 3]), uv[i * 2], 0, 0], (i) => !skylt.some((s) => s.har(i)) && !vinge(nat.detalj, i) && !utan?.(p.subarray(i * 3, i * 3 + 3), c.subarray(i * 4, i * 4 + 4)))
   // Rutorna är täta på håll: kupén bakom är nästan svart. Lyktglasen utelämnas så att lamporna syns
   lagg(nat.glas, (i) => [GLAS, 0.14, 0.15, 0.1, 0, 0, g[i * 4 + 3] > 0.8 ? 0.45 : 0.15], (i) => g[i * 4 + 3] > 0.3 && g[i * 4] < 0.92 && !(g[i * 4] > g[i * 4 + 1] + 0.01))
   return { P: new Float32Array(P), V, I: new Uint32Array(I) }
@@ -127,7 +137,7 @@ function utanSmatt(P, I, minst) {
   return I.filter((_, n) => { const l = lada.get(rot(k[n - (n % 3)])); return Math.hypot(l[3] - l[0], l[4] - l[1], l[5] - l[2]) > minst })
 }
 /** Enkla hjul och den mörka kärnan, som egna hörn sist i listorna. */
-function enkelt(nat, axlar, p, v, ix) {
+function enkelt(nat, axlar, p, v, ix, hal) {
   const horn = (x, y, z, n, egen) => { p.push(x, y, z); v.push(...n, ...egen); return p.length / 3 - 1 }, d = nat.detalj, SV = 12
   const gummi = [0.14, 0.14, 0.14, 0.85, 0, 0, 0], mork = [0.09, 0.09, 0.09, 0.9, 0, 0, 0]
   for (const { z, r, ut } of axlar) {
@@ -151,6 +161,7 @@ function enkelt(nat, axlar, p, v, ix) {
     }
   }
   for (const { s, horn: h } of skyltar(nat)) { const [a, b, c, e] = h.map(([x, y, z]) => horn(x, y, z + s * 0.012, [0, 0, s], [0.87, 0.88, 0.87, 0.34, 0, 0, 0])); s > 0 ? ix.push(a, b, c, a, c, e) : ix.push(a, c, b, a, e, c) }
+  if (hal) { const h = [...hal.linje.slice(1).map(([x, z]) => [-x, z]).reverse(), ...hal.linje].map(([x, z]) => [hal.ner, hal.upp].map((y) => horn(x, y, z, [0, 0, 1], mork))); for (let i = 1; i < h.length; i++) ix.push(h[i - 1][0], h[i][0], h[i - 1][1], h[i - 1][1], h[i][0], h[i][1]) }
   // Kärnan: några snitt längs bilen, en bit innanför plåten. Det lägsta och smalaste inom en kvarts meter räknas, så att den inte sticker upp där huven lutar
   const snitt = [], fack = new Map()
   let bak = 9, fram = -9
@@ -177,7 +188,8 @@ const bitar = [], vyer = [], acc = [], mesh = [], noder = [{ name: 'fjarr', chil
 let bytes = 0
 const lagg = (a, mal, steg) => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), fyll = (4 - (b.length % 4)) % 4; vyer.push({ buffer: 0, byteOffset: bytes, byteLength: b.length, target: mal, ...(steg ? { byteStride: steg } : {}) }); bitar.push(b, Buffer.alloc(fyll)); bytes += b.length + fyll; return vyer.length - 1 }
 for (const namn of MODELLER) {
-  const nat = las(`${mapp}${namn}_lag.glb`), { P, V, I } = samla(nat), axlar = hjul(nat)
+  const eget = EGET[namn] ?? {}
+  const nat = las(`${mapp}${eget.fil ?? namn}_lag.glb`), { P, V, I } = samla(nat, eget.utan), axlar = hjul(nat)
   const ihjul = (i) => axlar.some((q) => Math.abs(P[i * 3]) > q.ut - 0.3 && Math.hypot(P[i * 3 + 1] - q.r, P[i * 3 + 2] - q.z) < q.r + 0.006), hela = synliga(P, I), utan = hela.filter((_, n) => { const t = n - (n % 3); return !(ihjul(hela[t]) && ihjul(hela[t + 1]) && ihjul(hela[t + 2])) })
   const Q = sy(P, utan), syns = utanSmatt(Q, utan, 0.09), sno = snokarta(nat.sno)
   // Hörn som är lika i allt delas, annars vet förenklingen inte vad som sitter ihop
@@ -191,23 +203,26 @@ for (const namn of MODELLER) {
   for (let t = 0; t < syns.length; t += 3) { const [a, b, c] = [horn(syns[t]), horn(syns[t + 1]), horn(syns[t + 2])], s = (i, j) => p[i * 3] === p[j * 3] && p[i * 3 + 1] === p[j * 3 + 1] && p[i * 3 + 2] === p[j * 3 + 2]; if (!s(a, b) && !s(b, c) && !s(a, c)) ix.push(a, b, c) }
   const pf0 = new Float32Array(p), vf0 = new Float32Array(v), fore = ix.length / 3, vikt = [0.25, 0.25, 0.25, 0.6, 0.6, 0.6, 0.1, 0.1, 0.8, 0.2]
   const extra = { p: [], v: [], ix: [] }
-  enkelt(nat, axlar, extra.p, extra.v, extra.ix)
+  enkelt(nat, axlar, extra.p, extra.v, extra.ix, eget.hal)
   // Rutor, lack och smådelar var för sig, annars äter de upp varandra i skarvarna. Rutorna först, sedan delar de andra på resten
   const slag = (i) => (vf0[i * A + 8] > 0.5 ? 'lack' : vf0[i * A + 3] === GLAS ? 'glas' : 'detalj'), del = { glas: [], lack: [], detalj: [] }, kvar = []
   let fel = 0, rest = ANTAL - extra.ix.length / 3
   for (let t = 0; t < ix.length; t += 3) del[slag(ix[t])].push(ix[t], ix[t + 1], ix[t + 2])
   for (const [namnet, andel, hogst] of [['glas', 0.16, 0.012], ['lack', 0.6, 0.02], ['detalj', 1, 0.04]]) {
     let r = new Uint32Array(del[namnet])
-    const mal = Math.min(Math.round(rest * andel) * 3, r.length)
+    const mal = Math.min(Math.max(0, namnet === 'lack' && eget.lack || Math.round(rest * andel)) * 3, r.length)
     for (const [flaggor, grans] of [[[], hogst / 3], [['Permissive'], hogst / 2], [['Permissive', 'Prune'], hogst]]) { const [b, e] = M.simplifyWithAttributes(r, pf0, 3, vf0, A, vikt, null, mal, grans, flaggor); r = b; fel = Math.max(fel, e); if (r.length <= mal * 1.05) break }
     kvar.push(...r); rest -= r.length / 3
   }
   const pf = Float32Array.from([...pf0, ...extra.p]), vf = Float32Array.from([...vf0, ...extra.v]), r = [...kvar, ...extra.ix.map((i) => i + pf0.length / 3)]
   const anv = [...new Set(r)], om = new Map(anv.map((q, i) => [q, i])), S = Math.max(...anv.flatMap((i) => [Math.abs(pf[i * 3]), Math.abs(pf[i * 3 + 1]), Math.abs(pf[i * 3 + 2])])) * 1.0001, N = anv.length
   const lp = new Int16Array(N * 4), ln = new Int8Array(N * 4), lc = new Uint8Array(N * 4), lu = new Uint8Array(N * 4), b8 = (x) => Math.max(0, Math.min(255, Math.round(x * 255)))
+  const snor = anv.map((i) => { const [x, y, z] = pf.subarray(i * 3, i * 3 + 3); return vf[i * A + 1] > 0.6 && !eget.snofritt?.(x, y, z, vf[i * A + 8] > 0.5) ? sno(x, y, z) : 0 })
+  // Där plåten har en skarp kant finns samma punkt flera gånger: ligger det ingen snö på den ena gör det inte det på den andra, annars öppnas en glipa när snön lyfts
+  if (EGET[namn]) { const minst = new Map(), id = (i) => pf.subarray(i * 3, i * 3 + 3).join(); anv.forEach((i, k) => minst.set(id(i), Math.min(minst.get(id(i)) ?? 1, snor[k]))); anv.forEach((i, k) => { snor[k] = minst.get(id(i)) }) }
   anv.forEach((i, k) => {
     const [nx, ny, nz, cr, cg, cb, ra, me, la, fr] = vf.subarray(i * A, i * A + A), [x, y, z] = pf.subarray(i * 3, i * 3 + 3)
-    lp.set([x, y, z].map((q) => Math.round((q / S) * 32767)), k * 4); ln.set([nx, ny, nz].map((q) => Math.round(q * 127)), k * 4); lc.set([cr, cg, cb, ra].map(b8), k * 4); lu.set([b8(me), b8(la), b8(ny > 0.6 ? sno(x, y, z) : 0), b8(fr)], k * 4)
+    lp.set([x, y, z].map((q) => Math.round((q / S) * 32767)), k * 4); ln.set([nx, ny, nz].map((q) => Math.round(q * 127)), k * 4); lc.set([cr, cg, cb, ra].map(b8), k * 4); lu.set([b8(me), b8(la), b8(snor[k]), b8(fr)], k * 4)
   })
   const min = [0, 1, 2].map((c) => Math.min(...anv.map((_, k) => lp[k * 4 + c]))), max = [0, 1, 2].map((c) => Math.max(...anv.map((_, k) => lp[k * 4 + c]))), nya = (o) => acc.push(o) - 1, uv = lagg(lu, 34962, 4)
   const at = { POSITION: nya({ bufferView: lagg(lp, 34962, 8), componentType: 5122, normalized: true, count: N, type: 'VEC3', min, max }), NORMAL: nya({ bufferView: lagg(ln, 34962, 4), componentType: 5120, normalized: true, count: N, type: 'VEC3' }), COLOR_0: nya({ bufferView: lagg(lc, 34962, 4), componentType: 5121, normalized: true, count: N, type: 'VEC4' }), TEXCOORD_0: nya({ bufferView: uv, componentType: 5121, normalized: true, count: N, type: 'VEC2' }), TEXCOORD_1: nya({ bufferView: uv, byteOffset: 2, componentType: 5121, normalized: true, count: N, type: 'VEC2' }) }

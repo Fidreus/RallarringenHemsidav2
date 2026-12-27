@@ -1,4 +1,4 @@
-// Räknehjälp som bilar_fin.mjs, bilar_huv.mjs och bilar_front.mjs delar. Ett nät är { p, n, ix, c, uv }: läge, normal, trianglar, färg och kant, som vanliga listor.
+// Räknehjälp som bilar_fin.mjs, bilar_huv.mjs, bilar_front.mjs, bilar_nos.mjs och bilar_lr.mjs delar. Ett nät är { p, n, ix, c, uv }: läge, normal, trianglar, färg och kant, som vanliga listor.
 export const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((q) => q / l) }
 export const kryss = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 export const mjuk = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
