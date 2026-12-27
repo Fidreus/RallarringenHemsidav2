@@ -6,6 +6,7 @@
 import { Euler, Matrix4, Quaternion, Vector3, type BufferGeometry, type InstancedMesh } from 'three/webgpu'
 import type { Bana, Lopp } from '../typer'
 import { HALVHOJD, klippare, vinkarm, vinkgubbe, type Niva } from './sakmodeller'
+import { markVid } from './niva'
 import { snodjup } from './snodjup'
 
 /** Klipparens väg: loppets klocka, sträcka längs banan, sida. Ut genom infarten där muren slutar, och in under bandet på andra sidan. */
@@ -23,14 +24,19 @@ export interface Gast {
   uppdatera(lopp: Lopp, dt: number): void
 }
 
+/** Platserna är valda på gatan. En annan bana kan ha ett hus eller en väg där, och då kommer ingen. */
+const ledigt = (bana: Bana, platser: readonly (readonly [s: number, sida: number])[]) => !bana.korsar || platser.every(([s, sida]) => { const { x, z } = bana.punkt(s, sida), { vaggar, stolpar } = bana.nara(x, z, 1); return bana.underlag(x, z) === 'gras' && !vaggar.length && !stolpar.length })
+const INGEN: Gast = { flack: { x: 0, z: 0, r: 0 }, uppdatera() {} }
+
 export function skapaGast(bana: Bana, jul: boolean, n: Niva, lagg: (namn: string, g: BufferGeometry) => InstancedMesh): Gast {
   const flack = { x: 0, z: 0, r: 0 }, start = bana.punkt(-3), P = { x: 0, z: 0, rikt: 0 }
   const lage = (m: Matrix4, x: number, y: number, z: number, rx: number, ry: number, rz: number) => m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s)
   const satt = (o: InstancedMesh, m: Matrix4) => { o.setMatrixAt(0, m); o.instanceMatrix.needsUpdate = true }
   let klocka = 0
 
+  if (!ledigt(bana, jul ? [[GUBBE.s, GUBBE.sida]] : [...VAG.map((v) => [v[1], v[2]] as const), [RUNDA.s, RUNDA.sida]])) return INGEN
   if (jul) {
-    const kropp = lagg('vinkgubbe', vinkgubbe(n)), arm = lagg('vinkarm', vinkarm(n)), { x, z } = bana.punkt(GUBBE.s, GUBBE.sida), y = bana.hojd(x, z) + snodjup(x, z), mot = Math.atan2(x - start.x, z - start.z)
+    const kropp = lagg('vinkgubbe', vinkgubbe(n)), arm = lagg('vinkarm', vinkarm(n)), { x, z } = bana.punkt(GUBBE.s, GUBBE.sida), y0 = markVid(bana, x, z, GUBBE.s), y = y0 + snodjup(x, z, y0), mot = Math.atan2(x - start.x, z - start.z)
     let iver = 0
     return {
       flack,
@@ -77,7 +83,7 @@ export function skapaGast(bana: Bana, jul: boolean, n: Niva, lagg: (namn: string
       x += dx * k; z += dz * k
       ny = false
       flack.x = x; flack.z = z
-      const sx = Math.sin(rikt), cz = Math.cos(rikt), fram = bana.hojd(x - sx * 0.4, z - cz * 0.4), bak = bana.hojd(x + sx * 0.4, z + cz * 0.4), w = klocka * 31
+      const sx = Math.sin(rikt), cz = Math.cos(rikt), fram = markVid(bana, x - sx * 0.4, z - cz * 0.4, s), bak = markVid(bana, x + sx * 0.4, z + cz * 0.4, s), w = klocka * 31
       satt(robot, lage(_m, x, (fram + bak) / 2 + 0.006 * Math.sin(w * 1.3), z, (fram - bak) / 0.8 + 0.01 * Math.sin(w), rikt + (star ? 0.12 * Math.sin(klocka * 9) : 0), 0.012 * Math.sin(w * 0.8)))
     }
   }

@@ -1,9 +1,10 @@
 // Provar gokartspelets topplista: reglerna i node mot en låtsasserver, och rutorna i en webbläsare utan 3D-världen.
-//   node verktyg/toppprov.mjs                      reglerna, ett par sekunder
-//   node verktyg/toppprov.mjs --bilder [mapp]      även rutorna, med bilder. Standard: .foto/topp. Med storlekar sist (390x844 1280x720) bara de
+//   node verktyg/toppprov.mjs                      reglerna och det som sparas i webbläsaren, ett par sekunder
+//   node verktyg/toppprov.mjs --bilder [mapp]      även rutorna (banvalet, pilarna genom menyn och resultatet vid ett varv också), med bilder. Standard: .foto/topp. Med storlekar sist (390x844 1280x720) bara de
 //   node verktyg/toppprov.mjs --tavlan [mapp]      bara tavlan i startmenyn. Ligger det bilder i .foto/tavla/bak (jul*.png, dag*.png, 1920x1080 ur menyn utan rutor) visas den mot dem
 // Låtsasservern följer kontraktet i docs/SPEL.md och kan gå ner, hänga sig och svara skräp.
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer as webbserver } from 'node:http'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,24 +17,24 @@ const ok = (villkor, text) => { if (!villkor) fel++; console.log(`  ${villkor ? 
 
 const vite = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [], entries: [] }, cacheDir: resolve(rot, 'node_modules/.vite-toppprov') })
 const ladda = (f) => vite.ssrLoadModule(`/src/spel/gokart/${f}.ts`)
-const { rensaNamn, ordna, skapaTopplista, servern, visad, placering, MEST } = await ladda('topplista'), { minstaTider, skapaLopp } = await ladda('lopp'), { skapaBana } = await ladda('bana'), { dagtext, tidtext } = await ladda('ui/text')
+const { rensaNamn, ordna, skapaTopplista, servern, visad, placering, listnamn, banaFor, MEST } = await ladda('topplista'), { minstaTider, skapaLopp } = await ladda('lopp'), { skapaBana } = await ladda('bana'), { dagtext, tidtext } = await ladda('ui/text')
 
 // --- Låtsasservern -----------------------------------------------------------------------------------------
 /** Så lite som en riktig server behöver göra. `hur`: uppe, nere (500), hanger (svarar aldrig), skrap (en webbsida). */
 function latsasserver({ minst = { varv: 14, lopp: 42, bullar: 20 }, perMinut = 20 } = {}) {
-  const s = { hur: 'uppe', listor: {}, anrop: [], tider: [] }
+  const s = { hur: 'uppe', stora: true, listor: {}, anrop: [], tider: [] }
   /** Ger [kod, svar]. */
   s.svara = (metod, url, text) => {
-    const lista = new URL(url, 'http://topp').searchParams.get('lista'), slag = /^(?:dag|jul)-(varv|lopp|bullar)$/.exec(lista ?? '')?.[1]
+    const lista = new URL(url, 'http://topp').searchParams.get('lista'), [, slag, stor] = /^(?:dag|jul)-(varv|lopp|bullar)(-stora)?$/.exec(lista ?? '') ?? []
     s.anrop.push(`${metod} ${lista}`)
     if (s.hur === 'nere') return [500, 'trasig']
     if (s.hur === 'skrap') return [200, '<!doctype html><title>Logga in på nätet</title>']
-    if (!slag) return [400, '{}']
+    if (!slag || (stor && !s.stora)) return [400, '{}'] // `stora` falskt: en server från före Stora varvet
     const rader = (s.listor[lista] ??= [])
     if (metod === 'GET') return [200, JSON.stringify({ rader })]
     let r
     try { r = JSON.parse(text) } catch { return [400, '{}'] }
-    if (typeof r.id !== 'string' || r.id.length > 40 || typeof r.namn !== 'string' || rensaNamn(r.namn) !== r.namn || !(r.tid >= minst[slag]) || r.tid > 3600 || !(r.nar <= Date.now() + 6e4)) return [400, '{}']
+    if (typeof r.id !== 'string' || r.id.length > 40 || typeof r.namn !== 'string' || rensaNamn(r.namn) !== r.namn || !(r.tid >= (stor ? 120 : minst[slag])) || r.tid > 3600 || !(r.nar <= Date.now() + 6e4)) return [422, '{}']
     s.tider = s.tider.filter((t) => t > Date.now() - 6e4)
     if (s.tider.length >= perMinut) return [429, '{}']
     s.tider.push(Date.now())
@@ -139,7 +140,7 @@ const PROV = {
     ok(!namnen(t, 'jul-lopp').includes('') && s().listor['jul-lopp'].length === 1, 'datorn hamnar aldrig på listan')
     // Två flikar
     const nyast = skapaTopplista({ lagring: () => m }), gammal = skapaTopplista({ lagring: () => m })
-    kor(nyast, null, 90, 'Ny', { lage: 'fri' }); await gammal.hamta('jul')
+    kor(nyast, null, 90, 'Ny', { lage: 'fri' }); await gammal.hamta('gatan', 'jul')
     ok(namnen(gammal, 'jul-bullar').join() === 'Ny', 'det som sparats i en annan flik syns när listan öppnas')
     const a = skapaTopplista({ lagring: () => m }), b = skapaTopplista({ lagring: () => m })
     kor(a, 25, null, 'A', { arstid: 'dag' }); kor(b, 24, null, 'B', { arstid: 'dag' })
@@ -167,24 +168,24 @@ const PROV = {
   async ordningsfoljd() {
     for (const [get, post, vad] of [[5, 40, 'listan svarar före raden'], [40, 5, 'listan frågades före raden men svarar efter']]) {
       const s = trogserver(get, post), t = skapaTopplista({ lagring: minnet, server: s })
-      await t.hamta('jul')
-      kor(t, 25, 80, 'Kalle'); void t.hamta('jul')
+      await t.hamta('gatan', 'jul')
+      kor(t, 25, 80, 'Kalle'); void t.hamta('gatan', 'jul')
       await vanta(() => !t.lager.getState().ko.length); await vila(60)
       ok(namnen(t, 'jul-varv').join() === 'Kalle' && namnen(t, 'jul-lopp').join() === 'Kalle', `${vad}: den nya tiden står kvar på båda listorna`)
     }
     const m = minnet(), s = trogserver(1, 1), flik = (o) => skapaTopplista({ lagring: () => m, server: s, ...o }), a = flik(), b = flik(), l = latslopp(), jag = kart(27)
-    a.anmal(l, jag); await b.hamta('jul'); await vila(20)
+    a.anmal(l, jag); await b.hamta('gatan', 'jul'); await vila(20)
     ok(!s.listor['jul-varv'] && b.lager.getState().ko.length === 1, 'en annan flik skickar inte raden medan loppet pågår')
     jag.bastaVarv = 24.5; a.anmal(l, jag); a.skriv('Kalle'); a.spara()
     ok(await vanta(() => !a.lager.getState().ko.length) && s.listor['jul-varv'].length === 1 && s.listor['jul-varv'][0].namn === 'Kalle' && s.listor['jul-varv'][0].tid === 24.5, 'så det bästa varvet kommer fram, med rätt namn')
-    a.anmal(latslopp(), kart(26)); await flik({ klocka: () => Date.now() + 36e5 + 1 }).hamta('jul')
+    a.anmal(latslopp(), kart(26)); await flik({ klocka: () => Date.now() + 36e5 + 1 }).hamta('gatan', 'jul')
     ok(await vanta(() => s.listor['jul-varv'].length === 2), 'en flik som stängdes mitt i ett lopp: raden skickas av nästa efter en timme')
     // Gatans lista kommer först efter målgången, och enheten har tio bättre tider
     const e = minnet(); e.setItem('rallarrallyt-topp', JSON.stringify({ namn: 'Förr', listor: { 'jul-varv': Array.from({ length: 10 }, (_, i) => rad(20 + i / 10)) }, ko: [] }))
     const q = trogserver(1, 1), t = skapaTopplista({ lagring: () => e, server: q }), nu = () => t.lager.getState(), p = () => placering(nu(), 'varv', nu().nya, nu().nya.rader.varv)
     kor(t, 30, null, undefined)
     ok(p().plats === null && p().kvar > 0, 'för långsam för enheten medan gatans lista är okänd')
-    await t.hamta('jul')
+    await t.hamta('gatan', 'jul')
     ok(p().gata && p().plats === 1 && !q.listor['jul-varv'], 'men får sin plats, och sitt namnfält, när gatans lista kommer')
     t.skriv('Kalle'); t.spara()
     ok(await vanta(() => !nu().ko.length) && q.listor['jul-varv']?.[0].namn === 'Kalle', 'och skickas med namnet man valde')
@@ -195,7 +196,7 @@ const PROV = {
     kor(t, 25.5, null, undefined)
     ok(visad(nu(), 'jul-lopp').vantar && !visad(nu(), 'jul-varv').vantar, 'innan servern svarat går det inte att säga att en lista är tom')
     ok(!visad(nu(), 'jul-varv').gata && placering(nu(), 'varv', nu().nya, nu().nya.rader.varv).plats === 1, 'enhetens lista visas direkt')
-    await t.hamta('jul')
+    await t.hamta('gatan', 'jul')
     const p = placering(nu(), 'varv', nu().nya, nu().nya.rader.varv)
     ok(p.gata && p.plats === 3, 'serverns lista tar över när den kommer, med den egna raden på plats')
     ok(!s.anrop.some((a) => a.startsWith('POST')), 'inget skickas förrän namnet är bestämt')
@@ -213,13 +214,13 @@ const PROV = {
       kor(t, 23 - s.listor['jul-varv'].length / 100, null, `Under ${hur}`)
       ok(Date.now() - fore < 50 && namnen(t, 'jul-varv').includes(`Under ${hur}`), `${vad}: raden syns ändå, och ingen väntar`)
       ok(await vanta(() => nu().tyst) && nu().ko.length === 1, `${vad}: raden ligger i kön`)
-      await t.hamta('jul')
+      await t.hamta('gatan', 'jul')
       ok(nu().ko.length === 1 && visad(nu(), 'jul-varv').gata, `${vad}: den gamla listan finns kvar`)
       s.hur = 'uppe'
-      await t.hamta('jul')
+      await t.hamta('gatan', 'jul')
       ok(!nu().ko.length && !nu().tyst && s.listor['jul-varv'].some((r) => r.namn === `Under ${hur}`), 'uppe igen: raden kommer fram')
       s.listor['jul-varv'] = s.listor['jul-varv'].filter((r) => r.namn !== `Under ${hur}`)
-      await t.hamta('jul')
+      await t.hamta('gatan', 'jul')
     }
     // Sidan stängs medan servern är nere, och öppnas en annan dag
     s.hur = 'nere'
@@ -227,10 +228,10 @@ const PROV = {
     s.hur = 'uppe'
     const t2 = ny()
     ok(t2.lager.getState().ko.length === 2, 'kön överlever att sidan stängs')
-    await t2.hamta('jul')
+    await t2.hamta('gatan', 'jul')
     ok(!t2.lager.getState().ko.length && s.listor['jul-varv'][0].namn === 'Sen' && s.listor['jul-lopp'][0].namn === 'Sen', 'och skickas nästa gång')
     ok(!visad(t2.lager.getState(), 'jul-bullar').vantar && visad(t2.lager.getState(), 'dag-varv').vantar && !visad(skapaTopplista({ lagring: minnet }).lager.getState(), 'jul-varv').vantar, 'tom på riktigt när den svarat, och alltid utan server')
-    { s.hur = 'nere'; const t3 = ny(minnet()); await t3.hamta('jul'); s.hur = 'uppe'; ok(!visad(t3.lager.getState(), 'jul-varv').vantar && visad(t3.lager.getState(), 'dag-varv').vantar, 'svarar den inte gäller enhetens lista, även om den är tom') }
+    { s.hur = 'nere'; const t3 = ny(minnet()); await t3.hamta('gatan', 'jul'); s.hur = 'uppe'; ok(!visad(t3.lager.getState(), 'jul-varv').vantar && visad(t3.lager.getState(), 'dag-varv').vantar, 'svarar den inte gäller enhetens lista, även om den är tom') }
     // Samma rad två gånger: svaret kom bort på vägen
     const r = s.listor['jul-varv'][0], k = servern(adress, 250), svar = await k.skicka('jul-varv', r)
     ok(svar.plats === 1 && svar.rader.filter((o) => o.id === r.id).length === 1, 'samma rad två gånger blir en rad')
@@ -242,16 +243,128 @@ const PROV = {
     const g = ny(minnet())
     s.tider = Array(20).fill(Date.now()); kor(g, 21, null, 'Ivrig')
     ok(await vanta(() => g.lager.getState().tyst) && g.lager.getState().ko.length === 1, 'för många i minuten: raden väntar')
-    s.tider = []; await g.hamta('jul')
+    s.tider = []; await g.hamta('gatan', 'jul')
     ok(s.listor['jul-varv'][0].namn === 'Ivrig', 'och kommer fram sedan')
     // Långsamt svar på en gammal fråga
-    let slapp; const sen = { hamta: () => new Promise((r) => { slapp = () => r([]) }), skicka: async (_, r) => ({ rader: [r], plats: 1 }) }, o = skapaTopplista({ lagring: minnet, server: sen }), h = o.hamta('jul')
+    let slapp; const sen = { hamta: () => new Promise((r) => { slapp = () => r([]) }), skicka: async (_, r) => ({ rader: [r], plats: 1 }) }, o = skapaTopplista({ lagring: minnet, server: sen }), h = o.hamta('gatan', 'jul')
     kor(o, 25, null, 'Kvick'); await vanta(() => !o.lager.getState().ko.length)
     slapp(); await Promise.race([h, new Promise((r) => setTimeout(r, 50))])
     ok(namnen(o, 'jul-varv').join() === 'Kvick', 'ett gammalt svar skriver inte över ett nytt')
     s.stang()
   }
 }
+// --- Flera banor, och det som sparas i webbläsaren --------------------------------------------------------------
+/** Ett lopp som reglerna ser det, på en viss bana. */
+const banlopp = (bana, o = {}) => ({ ...latslopp({ bana, ...o }), bana: { id: bana }, minst: bana === 'gatan' ? MINST : { varv: 128, lopp: 128 } })
+/** En ny flik: modulerna körs om och läser webbläsarens minne på nytt. */
+const flik = async () => { vite.moduleGraph.invalidateAll(); return { L: await ladda('lager'), T: await ladda('topplista') } }
+/** Kör ett helt lopp genom spellagret, som motorn gör: varvet, och sedan resultatet. */
+function korLagret(L, bana, lage, tid, { arstid = 'jul', data = null, forare = 'rav' } = {}) {
+  const jag = { id: 0, forare, manniska: true, bastaVarv: tid, mal: tid, plats: 1 }
+  const lopp = { ...banlopp(bana, { lage, arstid }), karts: [jag], ordning: [0], hittade: [], tid, nyttSpoke: () => (data ? { tid, forare, arstid, data } : null) }
+  L.useSpel.setState({ skede: 'kor' })
+  L.visaMatare(lopp, [{ typ: 'varv', kart: 0, varv: 1, tid, rekord: false }], 0)
+  L.visaResultat(lopp)
+}
+const minnesbild = (m) => JSON.stringify([...m.m].filter(([n]) => n.includes('stora')).sort())
+
+Object.assign(PROV, {
+  banorna() {
+    ok(listnamn('gatan', 'jul', 'varv') === 'jul-varv' && listnamn('stora', 'dag', 'lopp') === 'dag-lopp-stora' && banaFor('dag-lopp-stora') === 'stora' && banaFor('jul-bullar') === 'gatan', 'gatans listor heter som förut, andra har banan sist')
+    const m = minnet(), t = skapaTopplista({ lagring: () => m }), kord = (bana, lage, tid) => { t.anmal(banlopp(bana, { lage }), kart(tid, lage === 'tid' ? null : tid)); t.skriv('K'); t.spara() }
+    const listor = () => Object.entries(t.lager.getState().listor).filter(([, r]) => r.length).map(([l]) => l).sort().join()
+    kord('gatan', 'lopp', 80)
+    ok(listor() === 'jul-lopp,jul-varv' && !m.m.has('rallarrallyt-topp-stora'), 'gatan som förut, och ingen nyckel för en bana man inte kört')
+    const gatan = m.getItem('rallarrallyt-topp')
+    kord('stora', 'lopp', 200)
+    ok(listor() === 'jul-lopp,jul-lopp-stora,jul-varv', 'ett lopp på Stora varvet fyller bara loppets lista')
+    kord('stora', 'tid', 190)
+    ok(listor() === 'jul-lopp,jul-lopp-stora,jul-varv,jul-varv-stora', 'och tidskörning bara varvets')
+    kord('stora', 'fri', 300)
+    ok(listor().split(',').length === 4, 'fri körning har ingen lista där')
+    ok(JSON.stringify(JSON.parse(m.getItem('rallarrallyt-topp')).listor) === JSON.stringify(JSON.parse(gatan).listor) && !m.getItem('rallarrallyt-topp').includes('stora'), 'gatans nyckel har bara gatans listor')
+    ok(Object.keys(JSON.parse(m.getItem('rallarrallyt-topp-stora'))).join() === 'listor,ko', 'Stora varvet har en egen nyckel')
+    ok(skapaTopplista({ lagring: () => m }).lager.getState().listor['jul-varv-stora'][0].tid === 190, 'som läses nästa gång')
+  },
+  /** Sidan är ny men servern backad: raderna för Stora varvet väntar, resten går som vanligt. */
+  async backadServer() {
+    const s = latsasserver({ perMinut: 1e9 }), adress = await s.starta(), m = minnet(), t = skapaTopplista({ lagring: () => m, server: servern(adress, 250) }), nu = () => t.lager.getState()
+    s.stora = false
+    t.anmal(banlopp('stora'), kart(200, 200)); t.skriv('Stor'); t.spara()
+    await t.hamta('stora', 'jul')
+    ok(nu().ko.length === 1 && !nu().tyst && !visad(nu(), 'jul-lopp-stora').vantar && visad(nu(), 'jul-lopp-stora').rader.length === 1, '400 på Stora varvet: raden väntar, och listan räknas inte som tyst')
+    kor(t, 26, 80, 'Kort')
+    ok(await vanta(() => nu().ko.length === 1) && s.listor['jul-lopp'][0].namn === 'Kort', 'gatans rader går iväg, fast de står efter i kön')
+    await t.hamta('gatan', 'jul')
+    s.hur = 'nere'
+    for (let i = 0; i < 45; i++) kor(t, 25 - i / 100, null, 'Full')
+    ok(nu().ko.filter((k) => k.lista === 'jul-varv').length === 40 && nu().ko.some((k) => k.lista === 'jul-lopp-stora'), 'en full kö för gatan tränger inte ut den')
+    await vanta(() => nu().tyst); await vila(100)
+    s.hur = 'uppe'; s.stora = true
+    await t.hamta('gatan', 'jul')
+    ok(await vanta(() => !nu().ko.some((k) => k.lista === 'jul-lopp-stora')) && s.listor['jul-lopp-stora'][0].namn === 'Stor', 'uppdaterad igen: raden kommer fram')
+    const n = skapaTopplista({ lagring: minnet, server: servern(adress, 250) })
+    s.tider = []
+    n.anmal({ ...banlopp('stora'), minst: { varv: 1, lopp: 1 } }, kart(5, 5)); n.skriv('Fusk'); n.spara()
+    ok(await vanta(() => !n.lager.getState().ko.length) && !s.listor['jul-lopp-stora'].some((r) => r.namn === 'Fusk'), 'men ett riktigt nej (422) gäller där också')
+    s.stang()
+  },
+  async rekorden() {
+    const m = minnet(), sparat = { val: { lage: 'tid', forare: 'alg', svarighet: 'vild', hjalpratt: true, ljud: false }, rekord: { dag: { varv: { tid: 25.5, forare: 'alg' }, lopp: {}, bullar: 3, bullartid: null, med: {} }, jul: { varv: { tid: 30.25, forare: 'rav' }, lopp: { lugn: { plats: 2, tid: 95, forare: 'rav' } }, bullar: 0, bullartid: null, med: { rav: { varv: 30.25, lopp: {} } } } }, sett: 2, saksett: {} }
+    m.setItem('rallarrallyt', JSON.stringify(sparat)); m.setItem('rallarrallyt-spoke2-jul', '{"tid":30.25,"forare":"rav","arstid":"jul","data":[1,2,3,4,5,6,7,8]}')
+    globalThis.localStorage = m
+    let { L } = await flik()
+    const r = () => L.lasSpel().rekord
+    ok(r().gatan.dag.varv.tid === 25.5 && r().gatan.jul.lopp.lugn.plats === 2 && r().stora.jul.varv === null && L.lasSpel().val.bana === 'gatan' && L.lasSpoke('jul').tid === 30.25, 'det gamla minnet läses som gatans, och Stora varvet är tomt')
+    L.andraVal({ bana: 'stora' })
+    const gatan = JSON.stringify(sparat.rekord)
+    ok(JSON.stringify(JSON.parse(m.getItem('rallarrallyt')).rekord) === gatan && Object.keys(JSON.parse(m.getItem('rallarrallyt'))).join() === 'val,rekord,sett,saksett', 'gatans nyckel skrivs i samma form, med oförändrade rekord')
+    korLagret(L, 'stora', 'tid', 190.5, { data: [1.23456, 2.005, -3.14159, 3.14159, 100.555, 0, 7.001, -1.23456] })
+    korLagret(L, 'stora', 'lopp', 201)
+    const sp = JSON.parse(m.getItem('rallarrallyt-stora-spoke1-jul'))
+    ok(sp.bana === 'stora' && sp.data.join() === '1.23,2.01,-3.14,3.142,100.56,0,7,-1.235' && L.lasSpoke('jul', 'stora').tid === 190.5, `spöket har egen nyckel, läget i hundradelar och riktningen i tusendelar (${sp.data.slice(0, 4)})`)
+    ok(JSON.parse(m.getItem('rallarrallyt-stora')).rekord.jul.varv.tid === 190.5 && JSON.parse(m.getItem('rallarrallyt-stora')).rekord.jul.lopp.lagom.tid === 201 && JSON.stringify(JSON.parse(m.getItem('rallarrallyt')).rekord) === gatan && L.lasSpoke('jul').tid === 30.25, 'rekorden på Stora varvet rör inte gatans')
+    ;({ L } = await flik())
+    ok(r().stora.jul.varv.tid === 190.5 && r().gatan.jul.varv.tid === 30.25 && L.lasSpel().val.bana === 'stora' && L.loppval().rekord === null, 'allt finns kvar nästa gång, också vald bana')
+    L.andraVal({ lage: 'tid' }); L.sattArstid('jul')
+    ok(L.loppval().rekord === 190.5 && L.loppval().spoke.tid === 190.5 && L.loppval().bana === 'stora', 'och loppet får banans rekord och spöke')
+    // Ett långt spöke som inte får plats
+    const full = minnet(), tak = full.setItem
+    full.setItem = (n, v) => { if (v.length > 4000) throw new Error('QuotaExceededError'); tak(n, v) }
+    globalThis.localStorage = full
+    ;({ L } = await flik())
+    korLagret(L, 'stora', 'tid', 180, { data: Array(8000).fill(1.5) })
+    ok(JSON.parse(full.getItem('rallarrallyt-stora')).rekord.jul.varv.tid === 180 && !full.getItem('rallarrallyt-stora-spoke1-jul') && JSON.parse(full.getItem('rallarrallyt-topp-stora')).listor['jul-varv-stora'][0].tid === 180 && L.lasSpoke('jul', 'stora').tid === 180, 'får spöket inte plats sparas rekordet och raden ändå, och spöket gäller tills sidan stängs')
+    delete globalThis.localStorage
+  },
+  /** Spelets egen kod från före banorna, i en flik som stått öppen. Den sparar, och inget nytt får försvinna. */
+  async gammalFlik() {
+    const till = resolve(rot, `.foto/gammal-flik-${process.pid}`), git = (f) => spawnSync('git', ['-C', rot, 'show', `c4dfebe:src/spel/gokart/${f}.ts`], { encoding: 'utf8' })
+    if (git('lager').status !== 0) return console.log('  --   den gamla koden går inte att hämta ur git här')
+    mkdirSync(`${till}/spel/gokart`, { recursive: true })
+    try {
+      for (const f of ['lager', 'topplista', 'typer']) writeFileSync(`${till}/spel/gokart/${f}.ts`, git(f).stdout)
+      const m = minnet()
+      globalThis.localStorage = m
+      const gl = (f) => vite.ssrLoadModule(`/.foto/gammal-flik-${process.pid}/spel/gokart/${f}.ts`)
+      vite.moduleGraph.invalidateAll()
+      const G = { L: await gl('lager'), T: await gl('topplista') }
+      korLagret(G.L, 'gatan', 'tid', 29, { data: [1, 2, 3, 4, 5, 6, 7, 8] }); G.T.topplista.skriv('Gammal'); G.T.topplista.spara()
+      const { L, T } = await flik()
+      L.andraVal({ bana: 'stora' })
+      korLagret(L, 'stora', 'tid', 190, { data: [1, 2, 3, 4, 5, 6, 7, 8] }); T.topplista.skriv('Ny'); T.topplista.spara()
+      const fore = minnesbild(m)
+      ok(fore.includes('rallarrallyt-stora-spoke1-jul') && fore.includes('rallarrallyt-topp-stora') && JSON.parse(fore).length === 3, 'den nya fliken har rekord, spöke och topplista för Stora varvet')
+      // Den gamla fliken vet inget om det och skriver över sina egna nycklar
+      G.L.andraVal({ svarighet: 'vild' }); G.L.spel.sett()
+      korLagret(G.L, 'gatan', 'tid', 28, { data: [1, 2, 3, 4, 5, 6, 7, 8] }); G.T.topplista.skriv('Gammal'); G.T.topplista.spara()
+      await G.T.topplista.hamta('jul')
+      ok(minnesbild(m) === fore, 'en gammal flik som sparar rör inget av det')
+      const ny = await flik(), s = ny.L.lasSpel()
+      ok(s.rekord.stora.jul.varv.tid === 190 && ny.L.lasSpoke('jul', 'stora').tid === 190 && s.rekord.gatan.jul.varv.tid === 28 && ny.L.lasSpoke('jul').tid === 28 && ny.T.useTopp.getState().listor['jul-varv-stora'][0].namn === 'Ny' && ny.T.useTopp.getState().listor['jul-varv'].length === 2, 'nästa nya flik ser både det gamla och det nya')
+    } finally { rmSync(till, { recursive: true, force: true }); delete globalThis.localStorage }
+  }
+})
 for (const [namn, prov] of Object.entries(PROV)) { console.log(namn); try { await prov() } catch (e) { fel++; console.log('  FEL ', e) } }
 await vite.close()
 const bild = arg.findIndex((a) => a === '--bilder' || a === '--tavlan')
@@ -280,12 +393,12 @@ lager.kopplaMotor({ starta() {}, paus() {}, fortsatt() {}, avsluta() {}, ljud() 
 lager.spel.oppna(arstid)
 const FORARE = ['rav', 'alg', 'igelkott', 'skata', 'ekorre', 'gravling']
 /** Ett färdigt lopp, med mig på den plats tiden ger. */
-const mal = (tid, varv, lage = 'lopp', o = {}) => {
+const mal = (tid, varv, lage = 'lopp', o = {}, bana = 'gatan') => {
   const jag = { id: 0, forare: o.forare ?? 'rav', manniska: true, bastaVarv: varv, mal: tid }, andra = lage === 'lopp' ? FORARE.filter((f) => f !== jag.forare).map((forare, i) => ({ id: i + 1, forare, manniska: false, bastaVarv: 25.2 + i / 3, mal: 78 + i * 1.7 })) : []
   const karts = [jag, ...andra], ordning = [...karts].sort((a, b) => a.mal - b.mal).map((k) => k.id)
   karts.forEach((k) => { k.plats = ordning.indexOf(k.id) + 1 })
-  const lopp = { val: { lage, forare: jag.forare, svarighet: 'lagom', hjalpratt: false, varv: 3, arstid, ...o }, karts, ordning, hittade: lage === 'fri' ? Array(10).fill(true) : [], tid, minst: { varv: 13.8, lopp: 41.4, bullar: 21.8 }, nyttSpoke: () => null }
-  lager.andraVal({ lage })
+  const lopp = { bana: { id: bana }, val: { lage, forare: jag.forare, svarighet: 'lagom', hjalpratt: false, varv: bana === 'gatan' ? 3 : 1, arstid, ...o }, karts, ordning, hittade: lage === 'fri' ? Array(10).fill(true) : [], tid, minst: { varv: 13.8, lopp: 41.4, bullar: 21.8 }, nyttSpoke: () => null }
+  lager.andraVal({ lage, bana })
   lager.useSpel.setState({ skede: 'kor' })
   if (varv) for (const t of [varv + 1.31, varv + 0.42, varv]) lager.visaMatare(lopp, [{ typ: 'varv', kart: 0, varv: 1, tid: t, rekord: false }], 0)
   lager.visaResultat(lopp)
@@ -416,21 +529,85 @@ createRoot(ram).render(createElement(Spelrutor))`
     server.listor['jul-varv'] = lista(23.4, 0.3, 'varv'); server.listor['jul-lopp'] = lista(72, 0.5, 'lopp')
     s = await oppna(1280, 720, { server })
     await s.waitForFunction(() => T.topplista.lager.getState().gata['jul-lopp'])
-    ok(/^Topplista\. Snabbaste loppet\. Hela gatan$/.test(await s.locator('.rr-tavla:visible').getAttribute('aria-label')) && (await s.locator('.rr-tavla:visible li').first().textContent()).includes('Kalle 1:12,00'), 'gatans ledare på tavlan i menyn')
+    ok(/^Topplista\. Snabbaste loppet\. Gatan, alla förare$/.test(await s.locator('.rr-tavla:visible').getAttribute('aria-label')) && (await s.locator('.rr-tavla:visible li').first().textContent()).includes('Kalle 1:12,00'), 'gatans ledare på tavlan i menyn')
     await s.evaluate(() => T.mal(77.123, 24.612)); await s.waitForSelector('.rr-toppruta'); await foto(s, 'server-resultat')
-    { const t = await s.locator('.rr-topptext').textContent(); ok(/^Plats 5 på gatans topplista/.test(t) && !/Loppet/.test(t), `platsen gäller hela gatan, och det som bara räckte på enheten blandas inte in: ${t}`) }
+    { const t = await s.locator('.rr-topptext').textContent(); ok(/^Plats 5 på topplistan för gatan/.test(t) && !/Loppet/.test(t), `platsen gäller hela gatan, och det som bara räckte på enheten blandas inte in: ${t}`) }
     server.hur = 'nere'
     await s.locator('#rr-toppnamn').fill('Sven'); await s.getByRole('button', { name: 'Spara' }).click(); await s.waitForTimeout(100)
     ok((await laget(s)).topp.ko.length === 1, 'servern är nere: raden väntar')
     server.hur = 'uppe'
     await s.getByRole('button', { name: 'Se topplistan' }).click()
     await s.waitForFunction(() => !T.topplista.lager.getState().ko.length)
-    ok(/hela gatan/.test(await s.locator('.rr-topplista').textContent()) && server.listor['jul-varv'].some((r) => r.namn === 'Sven'), 'den kommer fram när listan öppnas'); await foto(s, 'server-lista')
+    ok(/på gatan, bland alla som kört/.test(await s.locator('.rr-topplista').textContent()) && server.listor['jul-varv'].some((r) => r.namn === 'Sven'), 'den kommer fram när listan öppnas'); await foto(s, 'server-lista')
     await s.context().close()
   }
+  if (!matt.length) { await banorna(); await pilarna() }
   await las.close()
   slapp()
   console.log(`       bilderna ligger i ${mapp}`)
+
+  /** Banvalet: allt som står i rutorna följer den valda banan, och inget flyttar sig när man byter. */
+  async function banorna() {
+    for (const [w, h] of [[1280, 720], [390, 844], [844, 390], [667, 375]]) {
+      const n = `${w}x${h} banor`, s = await oppna(w, h)
+      const laget = () => s.evaluate(() => ['.rr-falt', '.rr-titel', '.rr-banrad', '.rr-segment', '.rr-forarrad', '.rr-sista', '.rr-knapprad'].map((q) => { const r = document.querySelector(`.rr-ark ${q}`).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join() }).join(' '))
+      for (const lage of ['lopp', 'tid', 'fri']) {
+        await s.evaluate((lage) => T.lager.andraVal({ bana: 'gatan', lage }), lage); await s.waitForTimeout(420)
+        const fore = await laget()
+        await s.locator('.rr-banrad label', { hasText: 'Stora varvet' }).click(); await s.waitForTimeout(420)
+        ok((await laget()) === fore && (await s.evaluate(() => T.lager.lasSpel().val.bana)) === 'stora', `${n}: inget flyttar sig när banan byts i ${lage}`)
+        await granska(s, `${n} Stora varvet ${lage}`); await foto(s, `${w}x${h}-stora-${lage}`)
+      }
+      ok(!(await s.locator('.rr-sista .rr-bullrad').count()) && /Kör hela vägen runt i din egen takt/.test(await s.locator('.rr-meny').textContent()), `${n}: fri körning utan gömda bullar`)
+      await s.getByRole('button', { name: 'Topplista', exact: true }).click(); await s.waitForSelector('.rr-topplista')
+      const flikar = () => s.locator('.rr-topplista .rr-segment label').allTextContents()
+      ok((await s.locator('input[name="rr-listbana"]:checked').getAttribute('value')) === 'stora' && !(await flikar()).some((t) => /Bullar|Pepparkakor/.test(t)), `${n}: listan börjar på menyns bana, utan bullar`)
+      await granska(s, `${n} listan`); await foto(s, `${w}x${h}-stora-lista`)
+      await s.locator('.rr-topplista .rr-segment label', { hasText: 'Gatan' }).click()
+      await s.locator('.rr-topplista .rr-segment label', { hasText: 'Pepparkakor' }).click()
+      await s.locator('.rr-topplista .rr-segment label', { hasText: 'Stora varvet' }).click()
+      ok((await s.locator('input[name="rr-lista"]:checked').getAttribute('value')) === 'varv' && (await s.evaluate(() => T.lager.lasSpel().val.bana)) === 'stora', `${n}: byte av bana i listan: en lista som banan saknar blir varvet, och menyns val står kvar`)
+      await s.keyboard.press('Escape'); await s.waitForSelector('.rr-meny')
+      // Ett varv: tiden står en enda gång
+      for (const lage of ['lopp', 'tid']) {
+        await s.evaluate((lage) => T.mal(171.42, 171.42, lage, {}, 'stora'), lage); await s.waitForSelector('.rr-resultat')
+        const kolumner = await s.locator('.rr-resultat tbody tr:first-child > *').count(), text = await s.locator('.rr-resultat .rr-val').textContent()
+        ok(kolumner === (lage === 'lopp' ? 3 : 0) && !/Dina varv|Bästa varv/.test(text) && !(await s.locator('.rr-varvlista').count()), `${n}: resultatet i ${lage} utan dubbla tider`)
+        await granska(s, `${n} resultatet ${lage}`); await foto(s, `${w}x${h}-stora-resultat-${lage}`)
+        await s.evaluate(() => T.lager.spel.tillMenyn()); await s.waitForSelector('.rr-meny')
+      }
+      await s.context().close()
+    }
+  }
+
+  /** Pil upp och ner går genom menyns grupper i ordning, och sidledes byter man inom gruppen. */
+  async function pilarna() {
+    for (const [w, h] of [[1280, 720], [390, 844], [320, 568], [844, 390]]) {
+      const s = await oppna(w, h), tvar = h < 521
+      const nu = () => s.evaluate(() => { const e = document.activeElement; return e.type === 'radio' ? e.name.slice(3) : e.type === 'checkbox' ? 'koppling' : e.textContent.trim() })
+      /** Grupperna i den ordning de nås. Kopplingarna ligger på sin egen rad bara på smala skärmar. */
+      const ga = async (tangent, till) => {
+        const v = [await nu()]
+        for (let i = 0; i < 9 && v.at(-1) !== till; i++) { await s.keyboard.press(tangent); const x = await nu(); if (x !== v.at(-1)) v.push(x) }
+        return v.filter((x) => x !== 'koppling').join(' > ')
+      }
+      for (const [lage, grupper] of [['lopp', ['lage', 'forare', 'svar']], ['fri', ['lage', 'forare']]]) {
+        await s.evaluate((lage) => T.lager.andraVal({ bana: 'gatan', lage, forare: 'rav' }), lage)
+        await s.locator('.rr-meny button[type=submit]').focus()
+        const upp = [...grupper].reverse(), toppen = tvar ? 'lage' : 'bana', vagUpp = await ga('ArrowUp', toppen)
+        ok(vagUpp === ['Kör', ...upp, ...(tvar ? [] : ['bana'])].join(' > '), `${w}x${h} pil upp i ${lage}: ${vagUpp}`)
+        const vagNer = await ga('ArrowDown', 'Kör')
+        ok(vagNer === [...(tvar ? [] : ['bana']), ...grupper, 'Kör'].join(' > '), `${w}x${h} pil ner i ${lage}: ${vagNer}`)
+        // Banan: en vågrät rad. På en telefon på tvären står den till vänster om Kör
+        if (tvar) await s.keyboard.press('ArrowLeft')
+        else await ga('ArrowUp', 'bana')
+        ok((await nu()) === 'bana', `${w}x${h} banvalet nås i ${lage}`)
+        await s.keyboard.press('ArrowRight')
+        ok((await s.evaluate(() => T.lager.lasSpel().val.bana)) === 'stora', `${w}x${h} pil höger väljer nästa bana`)
+      }
+      await s.context().close()
+    }
+  }
 
   /** Tavlan i startmenyn: rätt lista, bytet, och att den aldrig ligger i vägen. */
   async function tavlan() {
@@ -450,7 +627,7 @@ createRoot(ram).render(createElement(Spelrutor))`
         antal: 1, ...i, a, falt: !!falt, spill, tom: [...t[0].querySelectorAll('.rr-tavltom, .rr-tavlkort')].filter(syns).length, ut: [rubrik, ...li].filter((e) => !hel(e)).length, utanfor: falt ? !(a.bottom <= ram(falt).bottom + 0.6 && a.right <= ram(falt).right + 0.6 && a.top >= ram(falt).top - 0.6) : !(a.right <= innerWidth && a.bottom <= innerHeight && a.top >= 0 && a.left >= ram(document.querySelector('.rr-ark')).right),
         kapat: text.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.parentElement.scrollWidth > e.parentElement.clientWidth + 1 && !e.matches('.rr-tavlnamn b')).map((e) => e.textContent).filter((t) => t.length < 14), brutet: text.filter((e) => e.getClientRects().length > 1 || ram(e).bottom - ram(e).top > parseFloat(getComputedStyle(e).fontSize) * 3).map((e) => e.textContent),
         horn: falt ? [...falt.querySelectorAll('.rr-horn')].filter(syns).filter((e) => krock(ram(e))).length : 0, for_sma: text.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 13).map((e) => e.textContent),
-        stilla: ['.rr-falt', '.rr-titel', '.rr-segment', '.rr-forarrad', '.rr-sista', '.rr-knapprad'].map((q) => Object.values(ram(document.querySelector(`.rr-ark ${q}`))).map(Math.round).join()).join(' ') + ' ' + Object.values(a).map(Math.round).join(), kor: ram(document.querySelector('.rr-stor')).bottom <= innerHeight, under: t[0].contains(document.elementFromPoint((a.left + a.right) / 2, (a.top + a.bottom) / 2)) || !!t[0].querySelector('button, input, a, [tabindex]')
+        stilla: ['.rr-falt', '.rr-titel', '.rr-banrad', '.rr-segment', '.rr-forarrad', '.rr-sista', '.rr-knapprad'].map((q) => Object.values(ram(document.querySelector(`.rr-ark ${q}`))).map(Math.round).join()).join(' ') + ' ' + Object.values(a).map(Math.round).join(), kor: ram(document.querySelector('.rr-stor')).bottom <= innerHeight, under: t[0].contains(document.elementFromPoint((a.left + a.right) / 2, (a.top + a.bottom) / 2)) || !!t[0].querySelector('button, input, a, [tabindex]')
       }
     })
     const ratt = (m, arstid, [, slag, namn]) => { const l = minne.listor[`${arstid}-${slag}`] ?? []; return m.rubrik === namn && m.rader.length === Math.min(l.length, m.platser) && m.rader.every((r, i) => r.startsWith(l[i].namn || 'Hemlig förare') && r.endsWith(tidtext(l[i].tid))) && m.min.join() === l.flatMap((r, i) => (r.namn === 'Lisa' && i < m.platser ? [i + 1] : [])).join() }
@@ -519,7 +696,7 @@ createRoot(ram).render(createElement(Spelrutor))`
     await s.evaluate(() => T.lager.useSpel.setState({ arstid: 'dag' })); await s.waitForTimeout(420)
     ok(ratt(await las(s), 'dag', LAGEN[2]), 'tavlan följer sidans Dag och Jul')
     for (const namn of ['Topplista', 'Så kör du']) { await s.getByRole('button', { name: namn, exact: true }).click(); ok((await las(s)).antal === 0, `borta när ${namn} är öppen`); await s.keyboard.press('Escape'); await s.waitForSelector('.rr-meny') }
-    ok(await s.getByRole('region', { name: 'Topplista. Snabbast till alla tio. Den här enheten' }).getByRole('listitem').count() === 10 && !(await s.locator('.rr-tavla [aria-live], .rr-tavla [role=status]').count()), 'en märkt lista som inte läses upp av sig själv')
+    ok(await s.getByRole('region', { name: 'Topplista. Snabbast till alla tio. Gatan, den här enheten' }).getByRole('listitem').count() === 10 && !(await s.locator('.rr-tavla [aria-live], .rr-tavla [role=status]').count()), 'en märkt lista som inte läses upp av sig själv')
     await s.context().close()
     // Mindre rörelse
     s = await oppna(1280, 720, { minne, lugn: true })
@@ -532,7 +709,7 @@ createRoot(ram).render(createElement(Spelrutor))`
     server.listor['jul-lopp'] = lista(72, 0.5, 'lopp').slice(0, 4)
     s = await oppna(1280, 720, { server })
     await s.waitForTimeout(300)
-    { const m = await las(s); ok(!m.tom && !m.rader.length && m.etikett === 'Topplista. Snabbaste loppet. Hela gatan', `medan svaret dröjer: bara lediga platser, "${m.etikett}"`) }
+    { const m = await las(s); ok(!m.tom && !m.rader.length && m.etikett === 'Topplista. Snabbaste loppet. Gatan, alla förare', `medan svaret dröjer: bara lediga platser, "${m.etikett}"`) }
     svara(); await s.waitForFunction(() => document.querySelector('.rr > .rr-tavla li').textContent.includes('Kalle')); await s.waitForTimeout(420)
     ok((await las(s)).rader.length === 4, 'sedan rullar gatans tider in')
     await s.evaluate(() => T.lager.andraVal({ lage: 'fri' })); await s.waitForTimeout(420)

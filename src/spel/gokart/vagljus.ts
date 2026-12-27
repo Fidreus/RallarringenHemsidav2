@@ -10,6 +10,7 @@ import { paRemsan } from '../../varld/gatukant'
 import { AVFYRNING, FEST } from '../../varld/nyar/platser'
 import { korsar } from './fysik'
 import type { Bana, P2 } from './typer'
+import { bit, langs } from './vaning'
 
 export interface Vagljus {
   kappar: { x: number; z: number; s: number; sida: -1 | 1 }[]
@@ -38,6 +39,14 @@ export const underTak = (x: number, z: number, r: number, tak = TAK()) => tak.so
 })
 
 export function vagljus(b: Bana): Vagljus {
+  // Där banan går över, under eller förbi sig själv räknas platsen från sin egen sträcka, och inget ställs på en annan bits väg, under tak eller i ett hopp
+  const vid = (x: number, z: number, s: number) => (b.korsar ? b.narmast(x, z, bit(b, s)) : b.narmast(x, z))
+  const pagatan = (x: number, z: number, s: number, m: number) => {
+    if (!b.korsar) return true
+    if (b.tak(x, z, b.profil(s)) < Infinity || b.hopp.some((h) => langs(b, h.fot - 3, s) > 0 && langs(b, s, h.landning) > 0)) return false
+    const q = b.narmast(x, z), p = b.punkter[q.i]
+    return Math.abs(langs(b, q.s, s)) < 25 || Math.abs(q.sida) > (q.sida < 0 ? p.vanster : p.hoger) + m
+  }
   const { langd: L } = b, hart = (x: number, z: number) => { const u = b.underlag(x, z); return u === 'asfalt' || u === 'sten' }
   const kappar: Vagljus['kappar'] = [], marschaller: Vagljus['marschaller'] = [], slingor: Vagljus['slingor'] = []
   const fri = (x: number, z: number, r: number) => { const q = b.nara(x, z, r + 1); return q.vaggar.every((v) => tillStracka(x, z, v.a, v.b) > r + (v.tjock ?? 0.1)) && q.stolpar.every((s) => Math.hypot(s.x - x, s.z - z) > r + s.r) }
@@ -45,13 +54,15 @@ export function vagljus(b: Bana): Vagljus {
   // Käpparna står tätare i kurvorna, där man behöver se dem mest
   for (const sida of [-1, 1] as const) {
     for (let s = sida < 0 ? 5 : 5 + KAPPSTEG / 2; s < L - 3;) {
-      const p = b.punkter[Math.floor((s / L) * b.punkter.length) % b.punkter.length], kant = sida < 0 ? p.vanster : p.hoger, q = b.punkt(s, sida * (kant + 0.3)), intill = b.punkt(s, sida * (kant + 1.5)), langre = paRemsan(intill.x, intill.z) ? b.punkt(s, sida * (kant + 2.8)) : intill, forra = kappar[kappar.length - 1]
+      const s0 = s, p = b.punkter[Math.floor((s / L) * b.punkter.length) % b.punkter.length], kant = sida < 0 ? p.vanster : p.hoger, q = b.punkt(s, sida * (kant + 0.3)), intill = b.punkt(s, sida * (kant + 1.5)), langre = paRemsan(intill.x, intill.z) ? b.punkt(s, sida * (kant + 2.8)) : intill, forra = kappar[kappar.length - 1]
       s += Math.abs(p.krok) > 0.03 ? KAPPSTEG * 0.62 : KAPPSTEG
       // Inte där en uppfart eller en sidogata börjar (vid ön ligger den armerade remsan emellan), inte i balarna, och inte framför paket, plattor och ramper
       if (kant < 0.8 || hart(langre.x, langre.z) || !fri(q.x, q.z, 0.35)) continue
       if (b.ramper.some((r) => Math.hypot(r.x - q.x, r.z - q.z) < 5) || b.losa.some((l) => Math.hypot(l.x - q.x, l.z - q.z) < 0.7)) continue
-      if (Math.abs(b.narmast(q.x, q.z).sida) < kant - 0.4 || (forra && forra.sida === sida && Math.hypot(forra.x - q.x, forra.z - q.z) < 2.5)) continue
-      kappar.push({ x: q.x, z: q.z, s: b.narmast(q.x, q.z).s, sida })
+      const n = vid(q.x, q.z, s0)
+      if (!pagatan(q.x, q.z, s0, 0.3)) continue
+      if (Math.abs(n.sida) < kant - 0.4 || (forra && forra.sida === sida && Math.hypot(forra.x - q.x, forra.z - q.z) < 2.5)) continue
+      kappar.push({ x: q.x, z: q.z, s: n.s, sida })
     }
   }
 
@@ -68,7 +79,7 @@ export function vagljus(b: Bana): Vagljus {
     for (; kvar < l; kvar += ELDSTEG) {
       const x0 = v.a[0] + (dx / l) * kvar, z0 = v.a[1] + (dz / l) * kvar, n = b.narmast(x0, z0), p = b.punkt(n.s, n.sida + Math.sign(n.sida) * 0.55, ELD), { x, z } = p, m = b.punkt(n.s, 0)
       // Inte heller inne i ett hus: då går det en husvägg mellan den och vägen
-      if (Math.abs(n.sida) > 13 || !fri(x, z, 0.3) || hus.some((h) => korsar(m.x, m.z, x, z, h)) || underTak(x, z, 0.5, tak) || brinner.some((h) => tillStracka(x, z, h.a, h.b) < 1.3)) continue
+      if (Math.abs(n.sida) > 13 || !pagatan(x, z, n.s, 1) || !fri(x, z, 0.3) || hus.some((h) => korsar(m.x, m.z, x, z, h)) || underTak(x, z, 0.5, tak) || brinner.some((h) => tillStracka(x, z, h.a, h.b) < 1.3)) continue
       if (Math.hypot(x - FEST.x, z - FEST.z) < FEST.r + 1 || Math.hypot(x - AVFYRNING.x, z - AVFYRNING.z) < AVFYRNING.r + 1 || marschaller.some((m) => Math.hypot(m.x - x, m.z - z) < ELDSTEG * 0.7)) continue
       marschaller.push({ x, z })
     }

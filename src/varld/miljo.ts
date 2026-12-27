@@ -42,8 +42,11 @@ export const nattbild = (c: Node<'vec3'>) => c.mul(mix(vec3(1), mix(nattens, vec
  * Ett detaljerat nät kan då ha castShadow = false och låta en enkel kropp skugga i sitt ställe.
  */
 export const SKUGGLAGER = 1
-/** Sätt `skuggor` till true medan stora saker med skugga far fram (bilspel). Då ritas den nära skuggkartan om varje bild. */
-export const rorelse = { skuggor: false }
+/**
+ * Sätt `skuggor` till true medan stora saker med skugga far fram (bilspel). Då ritas den nära skuggkartan om varje bild.
+ * `langbana` är sant medan en bana som går långt utanför gatan körs: då gäller de enklare formerna på håll (fjarran.ts) även inne på gatan.
+ */
+export const rorelse = { skuggor: false, langbana: false }
 
 export const SNOFARG = new Color(0.86, 0.9, 0.96)
 

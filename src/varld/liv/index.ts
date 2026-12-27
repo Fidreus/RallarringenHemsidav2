@@ -4,6 +4,7 @@
  * Varje mapp läses in för sig: går en av dem sönder försvinner bara den.
  */
 import { Group, MathUtils, Vector3, type Camera, type Object3D } from 'three/webgpu'
+import { andrum } from '../andrum'
 import { fordonsmatt } from '../bilar/matt'
 import { KORANDE, type Grannbil } from '../bilar/platser'
 import { hojd } from '../gata/hojd'
@@ -23,7 +24,7 @@ import type { Prylar } from './nissar/prylar'
 import type { Bil } from './trafik'
 import type { Figur, Foljbar, Fordon, Liv, Rorelse, Tomte } from './typer'
 import type { Faglar, Omgivning, Vild, Viltfigur, Viltregi } from './vilt'
-import { husram, husut, skapaFalt } from './vagar'
+import { husram, husut, sattKorridor, skapaFalt, type Korridor } from './vagar'
 
 /** Så många meter bort ritas de: djur, människor, bilar. */
 const SYNS: Record<Kvalitet, [number, number, number]> = { lag: [30, 55, 170], mellan: [90, 140, 260], hog: [130, 170, 320] }
@@ -152,7 +153,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   // Grannarnas bilar kommer när filerna är hämtade: livet väntar inte på dem, men regin behöver måtten redan nu
   const egna = besok.length, alltid = egna ? hamtas.length : 0
   matt.besok?.push(...KORANDE[kval].slice(0, alltid).map((g) => fordonsmatt(g.modell)))
-  let kastad = false, lopp = false, nyar = !!ctx.nyar && ctx.lage === 'jul', vinter = !!ctx.vinter && ctx.lage === 'jul', firare: Firare | null = null, prylar: Prylar | null = null, lucka: Lucka | null = null
+  let kastad = false, lopp = false, nyar = !!ctx.nyar && ctx.lage === 'jul', vinter = !!ctx.vinter && ctx.lage === 'jul', banans: Korridor | null = null, firare: Firare | null = null, prylar: Prylar | null = null, lucka: Lucka | null = null
   // Nyår har sin egen regi ovanpå julens (nyar.ts). Den läses in först när den behövs
   let busmapp = nyar ? await import('./nyar').catch(ned('nyårsregin')) : null
   const nyRegi = () => (nyar && busmapp ? new Regi('jul', kval, matt, skapaFalt('jul', busmapp.GILLET), (r, i) => new busmapp!.Nyarsregi(r, i, tabla)) : new Regi(lage, kval, matt, undefined, null, !vinter))
@@ -485,11 +486,16 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
 
   return {
     grupp, foljbara, tomte,
-    async forbered() { for (const f of figurer) if ('forbered' in f) await f.forbered?.(); await faglar?.forbered() },
+    async forbered() { for (const f of figurer) if ('forbered' in f) await f.forbered?.(); await andrum(); await faglar?.forbered() },
     async forberedNyar() { const fanns = !!firare, nya = await byggBus(); await byggFirare(); return firare && !fanns ? [firare.grupp, ...nya] : nya },
     sattNyar(pa) { if (nyar === pa) return; nyar = pa; if (firare) { firare.grupp.visible = pa; if (pa) firare.borja() } byt() },
     sattVinter(pa) { if (vinter === pa) return; vinter = pa; byt() },
-    lopp(pagar) { lopp = pagar; firare?.lopp(pagar); regi.sattLopp(pagar); vilt?.lopp(pagar); slappFaglar((f) => f.lopp(pagar)); if (pagar) grannar?.allaHem() },
+    lopp(pagar, korridor = null) {
+      // En annan bana: alla går hem och söker sig nya platser vid sidan av den
+      if (pagar && lopp && korridor !== banans) { regi.sattLopp(false); vilt?.lopp(false) }
+      sattKorridor((banans = pagar ? korridor : null))
+      lopp = pagar; firare?.lopp(pagar); regi.sattLopp(pagar); vilt?.lopp(pagar); slappFaglar((f) => f.lopp(pagar)); if (pagar) grannar?.allaHem()
+    },
     foljer(id) { regi.foljs = id },
     sattLage(nytt) {
       if (nytt === lage) return
@@ -510,6 +516,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
     },
     kasta() {
       kastad = true; ytterdorr.oppen = 0
+      if (banans) sattKorridor(null)
       grannar?.allaHem()
       for (const f of figurer) f.kasta()
       firare?.kasta(); prylar?.kasta(); lucka?.kasta(); lov?.kasta(); faglar?.kasta(); klippare?.kasta(); klippgras?.kasta(); flock?.kasta(); tomte?.kasta(); stege?.kasta(); takfalt?.kasta()

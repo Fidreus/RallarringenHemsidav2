@@ -1,11 +1,12 @@
 // Fönster, dörr, garageport, takfönster och rummen innanför.
 import { positionLocal, smoothstep, uniform, varying } from 'three/tsl'
-import { Color, Group, Matrix4, Mesh, MeshStandardNodeMaterial, SpotLight, type BufferGeometry, type Texture } from 'three/webgpu'
+import { Color, Group, Matrix4, Mesh, MeshStandardNodeMaterial, SpotLight, Vector3, type BufferGeometry, type Texture } from 'three/webgpu'
 import { OPPNINGAR66, TAKFONSTER, oppningsMatris, type Oppning } from '../hus/matt'
 import { SKUGGLAGER, uNatt, uSno } from '../miljo'
 import { placera66 } from '../plats'
 import { slump } from '../slump'
 import type { Del, Sammanhang } from '../typer'
+import { HALL, Pahall } from '../fjarran'
 import { Samling } from './geo'
 import { altandorr, dorr, foder, fonster, fonstermatt, garageport, takfonster, type Delar } from './karm'
 import { glasMaterial, rumsMaterial, snoMaterial, speglingsnod, takglasMaterial, uteMaterial } from './material'
@@ -108,8 +109,9 @@ export function byggOppningar(oppningar: Oppning[], egen: OppningsSpec, ctx: Sam
   const start = d.inne.antal
   oppningar.filter((o) => { const n = rumAv(o); return !n || spec.rum[n] === undefined }).forEach(byggEn)
   d.inne.baka(start, (_p, _n, _e, ut) => { ut[0] = ut[1] = ut[2] = 0; ut[3] = 0.05 })
-  if (egen.uterum) byggUterum(d, egen.uterum, farger, grad)
+  const spar: [number, number][] = egen.uterum ? [byggUterum(d, egen.uterum, farger, grad)] : [], takstart = d.inne.antal
   spec.takfonster.forEach((t) => takfonster(d, t, fin))
+  spar.push([takstart, d.inne.antal])
 
   const grupp = new Group(), geometrier: BufferGeometry[] = [], material: MeshStandardNodeMaterial[] = []
   const lagg = (s: Samling, namn: string, m: MeshStandardNodeMaterial, o: { kastar?: boolean; ordning?: number } = {}, till = grupp) => {
@@ -128,7 +130,15 @@ export function byggOppningar(oppningar: Oppning[], egen: OppningsSpec, ctx: Sam
   // Står ytterdörren öppen når dagsljuset in i hallen, mest närmast tröskeln. Bara där: uterummet och rummen bredvid ligger i samma nät
   const uOppen = uniform(0), p = positionLocal, H = RUM.hall
   const hallen = blad && varying(smoothstep(H.x0 - 0.1, H.x0, p.x).mul(smoothstep(H.x1, H.x1 + 0.1, p.x).oneMinus()).mul(smoothstep(-0.04, 0.02, p.z).oneMinus()).mul(smoothstep(H.z0 - 0.1, H.z0, p.z)).mul(smoothstep(H.y1, H.y1 + 0.1, p.y).oneMinus()).mul(smoothstep(H.z0 - 1.5, 0, p.z).mul(0.5).add(0.12)).mul(uOppen))
-  lagg(d.inne, 'rum', rumsMaterial(ctx, hallen))
+  const rum = lagg(d.inne, 'rum', rumsMaterial(ctx, hallen))
+  // På långt håll är en ruta är några få bildpunkter, och rummet bakom den en enda färg (fjarran.ts)
+  let slatt: Mesh | undefined, pahall: Pahall | undefined
+  if (rum) {
+    const g = d.inne.platta(oppningar.map((o) => ({ m: oppningsMatris(o), b: o.b, h: o.h })), spar)
+    slatt = new Mesh(g, rum.material)
+    slatt.name = 'oppningar-rum-slatt'; slatt.receiveShadow = true; slatt.matrixAutoUpdate = false; slatt.visible = false
+    geometrier.push(g); grupp.add(slatt)
+  }
   // Inredningens skuggor kastas av väggar och några lådor
   if (skugga) lagg(skugga, 'skugga', new MeshStandardNodeMaterial(), { kastar: true })?.layers.set(SKUGGLAGER)
   const spegel = speglingsnod(panorama(fin))
@@ -150,9 +160,14 @@ export function byggOppningar(oppningar: Oppning[], egen: OppningsSpec, ctx: Sam
     grupp.add(l, l.target)
     lampor.push([l, styrka])
   }
+  const mitt = new Vector3()
   return {
     grupp,
-    uppdatera() {
+    uppdatera(_dt, _tid, kamera) {
+      if (rum && slatt) {
+        if (!pahall) { rum.updateWorldMatrix(true, false); mitt.copy(rum.geometry.boundingSphere!.center).applyMatrix4(rum.matrixWorld); pahall = new Pahall(mitt.x, mitt.z, HALL) }
+        slatt.visible = pahall.ny(kamera); rum.visible = !slatt.visible
+      }
       for (const [l, styrka] of lampor) l.intensity = styrka * uNatt.value
       const p = panorama(fin)
       if (spegel.value !== p) spegel.value = p

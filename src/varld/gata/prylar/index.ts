@@ -4,7 +4,7 @@ import { uNatt, uSno } from '../../miljo'
 import type { Del, Kvalitet, Sammanhang } from '../../typer'
 import { nivaVarld } from '../../mark/hojd'
 import { hojd, type P2 } from '../data'
-import { Samnat, type Bit } from '../samnat'
+import { Samnat, utomSyn, type Bit } from '../samnat'
 import { NARA66, avstRekt, mjuk, tillRam } from '../mark/former'
 import { Nat, Snonat } from './form'
 import { brevlada, lykta, skap, skyltar, type Ljus } from './gatan'
@@ -63,7 +63,7 @@ function fotskuggor() {
 }
 
 /** Hur mycket lyktorna lyser på varje hörn: starkast rakt under armaturen, mindre på det som är vänt bort. */
-function belys(g: BufferGeometry, L: Ljus[]) {
+export function belys(g: BufferGeometry, L: Ljus[]) {
   const P = g.attributes.position.array, N = g.attributes.normal.array, n = P.length / 3, ut = new Float32Array(n), { center: c, radius } = g.boundingSphere!, nara = L.filter((l) => Math.hypot(l.p[0] - c.x, l.p[2] - c.z) < radius + 13)
   for (let k = 0; k < n; k++) {
     let e = 0
@@ -166,7 +166,7 @@ export async function skapaGatuprylar(ctx: Sammanhang): Promise<Del> {
   const sk = skenet(ljus)
   lagg(fotskuggor(), mat.fot, 'fot', 1)
   lysnat.push(lagg(sk.pol, mat.pol, 'pol', 2), lagg(sk.sprajt, mat.sprajt, 'sprajt', 6))
-  // Snö och ljus ritas med en enda triangel när de inte syns, så att deras shader ändå är byggd när läget byts
+  // Snö och ljus har en triangel kvar när de ligger utom synhåll, så att deras shader ändå är byggd när läget byts
   let ljusPa: boolean | undefined
   const senast = new Vector3(1e9, 0, 0), ny = new Vector3()
   const folj = (kamera?: Camera) => {
@@ -179,7 +179,7 @@ export async function skapaGatuprylar(ctx: Sammanhang): Promise<Del> {
       for (const k of om) packa(k)
     }
     if (kamera) for (const n of naten) if (n === naten[2] && uSno.value <= 0.005) n.vila(); else n.uppdatera(kamera)
-    if (l !== ljusPa) { ljusPa = l; for (const m of lysnat) m.geometry.setDrawRange(0, l ? Infinity : 3) }
+    if (l !== ljusPa) { ljusPa = l; for (const m of lysnat) { m.geometry.setDrawRange(0, l ? Infinity : 3); utomSyn(m, !l) } }
   }
   folj()
   const d = performance.now() - t0

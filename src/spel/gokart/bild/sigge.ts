@@ -7,6 +7,7 @@ import { skapaSigge } from '../../../varld/liv/djur'
 import type { Rorelse } from '../../../varld/liv/typer'
 import type { Sammanhang } from '../../../varld/typer'
 import type { Bilddel } from '../typer'
+import { markVid } from './niva'
 import { snodjup } from './snodjup'
 
 const SYNS = 90, FLYTT = 1.5 // meter: längre än så går han inte mellan två bilder, då har han bytt plats
@@ -25,7 +26,8 @@ export async function skapaSiggebild(ctx: Sammanhang, kamera: PerspectiveCamera)
       const bak = (1 - alfa) / 120, nx = S.x - S.vx * bak, nz = S.z - S.vz * bak, hopp = !(Math.hypot(nx - x, nz - z) < FLYTT)
       x = nx; z = nz
       r.fart = S.fart; r.svang = S.svang; r.hallning = S.hallning; r.blick[0] = S.blick[0]; r.blick[1] = S.blick[1]
-      g.position.set(x, lopp.bana.hojd(x, z) + snodjup(x, z), z)
+      const y = markVid(lopp.bana, x, z, S.s)
+      g.position.set(x, y + snodjup(x, z, y), z)
       g.rotation.y = S.rikt + Math.PI
       const avstand = kamera.position.distanceTo(g.position)
       if (hopp && 'hoppa' in figur) (figur as typeof figur & { hoppa(r: Rorelse, sek?: number): void }).hoppa(r, 1)

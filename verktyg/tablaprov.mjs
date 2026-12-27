@@ -186,6 +186,22 @@ for (const dt of [1 / 60, 1 / 24, 0.25]) {
   }, (t) => { t.mangd = 0 })
   ska(`smällarna i snön: ${b.flest} blixtar på en sekund`, b.flest > 0 && b.flest <= 3)
 }
+// Gokartens bana utanför gatan: ingen raket startar närmare den än 30 meter, varken i tolvslaget, runt om eller vid målet
+{
+  const { raketplats } = await server.ssrLoadModule('/src/spel/gokart/nyar.ts'), { TRAKTHINDER } = await server.ssrLoadModule('/src/varld/trakten/hinder.ts'), { inne } = await server.ssrLoadModule('/src/spel/gokart/banor/gemensamt.ts'), { skapaBana } = await server.ssrLoadModule('/src/spel/gokart/bana.ts')
+  // Den som flyttas hamnar aldrig i ett hus
+  const stora = raketplats(skapaBana('jul', 'lopp', true, 'stora'))
+  for (const [x, z] of [...TRADGARDAR, ...RUNTOM, ...LANGTBORT, ...program().map(({ s }) => [s.x, s.z])]) { const q = stora(x, z); if (q.x !== x || q.z !== z) ska(`raketen från ${x.toFixed(0)}, ${z.toFixed(0)} flyttas in i ett hus`, !TRAKTHINDER.hus.some((k) => inne(q.x, q.z, k))) }
+  const punkter = Array.from({ length: 900 }, (_, i) => { const v = (i / 900) * Math.PI * 2; return { x: -30 + Math.cos(v) * 110 + Math.cos(v * 5) * 30, z: -40 + Math.sin(v) * 190 } }), avst = (x, z) => Math.min(...punkter.map((p) => Math.hypot(p.x - x, p.z - z)))
+  let skott = 0, flyttade = 0, narmast = 1e9
+  const las = new Set()
+  kor('2026-12-31T23:59:30', 330, 1 / 20, (t, s) => {
+    if (Math.floor(s / 40) !== Math.floor((s - 1 / 20) / 40)) t.salut(-30 + 110 * Math.cos(s), -40 + 190 * Math.sin(s), 1)
+    for (const q of t.igang) if (q.nr && !las.has(q.nr) && q.slag !== 'fontan') { las.add(q.nr); skott++; narmast = Math.min(narmast, avst(q.x, q.z)); ska(`raketen från ${q.x.toFixed(0)}, ${q.z.toFixed(0)} startar under marken`, Math.abs(q.y - hojd(q.x, q.z)) < 0.5) }
+  }, (t) => { const f = raketplats({ punkter }); t.flytta = (x, z) => { const q = f(x, z); if (q.x !== x || q.z !== z) flyttade++; return q } })
+  ska(`en raket startar ${narmast.toFixed(1)} m från banan`, narmast >= 30)
+  ska(`för få skott att pröva (${skott}, ${flyttade} flyttade)`, skott > 200 && flyttade > 50)
+}
 await server.close()
 console.log(fel.length ? `FEL:\n  ${fel.join('\n  ')}` : 'Inga fel')
 process.exit(fel.length ? 1 : 0)

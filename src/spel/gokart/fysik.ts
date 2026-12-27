@@ -18,6 +18,7 @@ import type { Lage } from '../../varld/typer'
 import {
   FORARE, STEG, TOPPFART, type Bana, type ForarId, type Handelse, type Kart, type Losdel, type LosdelLage, type Narmast, type SiggeLage, type Stolpe, type Styrning, type Underlag, type Vagg
 } from './typer'
+import { bit, hoppVid, olikaPlan, skilda } from './vaning'
 
 // --- Talen -----------------------------------------------------------------------------------------
 
@@ -49,11 +50,14 @@ export const TURBOFART = 1.32
 const TURBODRAG = 22
 const PLATTURBO = 0.75
 const TRICKTURBO = 0.6 //     sladdknappen i luften efter en ramp ger en liten turbo vid landningen
-const TYNGDKRAFT = 17 //      lite mer än på riktigt, annars svävar karten
+export const TYNGDKRAFT = 17 //      lite mer än på riktigt, annars svävar karten
 const HOPP = 2.5 //           m/s uppåt, 0,3 s i luften och två decimeter högt: man ser det men hinner inte tappa kontrollen
 /** Två cirklar, en över varje axel, räcker som form: rund nos glider av kanter. */
 export const AXEL = 0.42
 export const KROPP = 0.56
+/** Så mycket plats i höjdled tar en kart: under tunnelns tak, och under det som hör till vägen ovanpå. */
+export const HOG = 1.35
+const SKJUTSTAK = 7.6 //     m/s uppåt som mest från en stor ramp: med turbo flyger man längre, inte högre
 const VOLT = 1 //            sekunder snurr för den som landar i halmbalarna efter den stora rampen
 const RAMPKANT = 0.5 //       så nära rampens sida kommer kartens mitt
 const HJALPMINST = 0.6 //     så mycket av ratten har hjälpratten alltid, så fort som den låter det gå (m/s)
@@ -84,8 +88,10 @@ export const greppPa = (arstid: Lage, u: Underlag = 'asfalt') => YTOR[arstid][u]
 
 /** Låga saker går att hoppa över: höjden i meter. */
 export const LAG: Partial<Record<Vagg['slag'], number>> = { halm: 0.6, mur: 0.4 }
+/** Från rampens kant till marken: höjden efter `d` meter i farten `v`, för den som kör rakt över en stor ramp. */
+export const flyghojd = (r: { hojd: number; langd: number; skjuts?: number }, v: number, d: number) => { const t = d / v; return r.hojd + Math.min(SKJUTSTAK, (v * r.hojd / r.langd) * (r.skjuts ?? 1)) * t - (TYNGDKRAFT / 2) * t * t }
 /** Halva tjockleken på väggarna och hur mycket de studsar. Halm och häck äter upp smällen. */
-export const TJOCK: Record<Vagg['slag'], number> = { hus: 0, hack: 0.45, mur: 0.15, staket: 0.05, halm: 0.3, grans: 0.03 }
+export const TJOCK: Record<Vagg['slag'], number> = { hus: 0, hack: 0.45, mur: 0.15, staket: 0.05, halm: 0.3, racke: 0.05, grans: 0.03 }
 const STUDS: Record<string, number> = { hus: 0.24, mur: 0.24, staket: 0.2, grans: 0.12, halm: 0.12, hack: 0.1, buske: 0.05, trad: 0.22, lykta: 0.25, sten: 0.22, bil: 0.2, annat: 0.2 }
 /** Lösa saker: radie, hur mycket fart karten tappar, studs, hur segt de rullar. */
 const LOS: Record<Losdel['slag'], { r: number; h: number; tapp: number; studs: number; rull: number; lyft: number }> = {
@@ -127,18 +133,18 @@ export function runtSigge(S: Pick<SiggeLage, 's' | 'sida'>, langd: number, k: { 
 
 // --- Kartarna ----------------------------------------------------------------------------------------
 
-export function nyKart(id: number, forare: ForarId, manniska: boolean, plats: { x: number; z: number; rikt: number }): Kart {
+export function nyKart(id: number, forare: ForarId, manniska: boolean, plats: { x: number; z: number; rikt: number; s?: number }): Kart {
   return {
     id, forare, manniska, x: plats.x, y: 0, z: plats.z, rikt: plats.rikt, vx: 0, vy: 0, vz: 0, fart: 0, hjul: 0, luft: false, nick: 0, krang: 0, underlag: 'asfalt',
     sladd: 0, sladdtid: 0, gnista: 0, turbo: 0, snurr: 0, fika: 0, vast: 0, fred: 0, sug: 0, sak: null, antal: 0, lottar: 0,
-    varv: 0, s: 0, sida: 0, strack: 0, plats: id + 1, varvtid: 0, bastaVarv: null, mal: null, felhall: false
+    varv: 0, s: plats.s ?? 0, sida: 0, strack: 0, plats: id + 1, varvtid: 0, bastaVarv: null, mal: null, felhall: false
   }
 }
 export const TOM: Styrning = { styr: 0, gas: 0, broms: 0, sladd: false, sak: false, bakat: false, tillbaka: false }
 
 /** Det fysiken minns om en kart men som ingen annan behöver veta. */
 interface Minne {
-  gir: number; knapp: boolean; nar: Narmast; hopp: boolean; trick: boolean; hogt: number; over: boolean; markvy: number; lufttid: number
+  gir: number; knapp: boolean; nar: Narmast; hopp: boolean; trick: boolean; forhand: boolean; hogt: number; over: boolean; markvy: number; lufttid: number
   snurrtid: number; snurrfran: number; krockvila: number; knuffvila: number; plattvila: number; bakvand: number; spinn: number; accel: number; x0: number; z0: number
   /** Så länge karten stått och tryckt mot en vägg, och åt vilket håll väggarna trycker tillbaka. */
   kil: number; kx: number; kz: number
@@ -148,12 +154,12 @@ interface Minne {
   katt: number; stord: boolean; kattbesok: number
 }
 const nyttMinne = (): Minne => ({
-  gir: 0, knapp: false, nar: { s: 0, sida: 0, i: -1 }, hopp: false, trick: false, hogt: 0, over: false, markvy: 0, lufttid: 0,
+  gir: 0, knapp: false, nar: { s: 0, sida: 0, i: -1 }, hopp: false, trick: false, forhand: false, hogt: 0, over: false, markvy: 0, lufttid: 0,
   snurrtid: 0, snurrfran: 0, krockvila: 0, knuffvila: 0, plattvila: 0, bakvand: 0, spinn: 0, accel: 0, x0: NaN, z0: NaN, kil: 0, kx: 0, kz: 0,
   varv: 2 * Math.PI, vaj: 0, katt: 99, stord: false, kattbesok: 0
 })
 /** Lös sak i rörelse. */
-interface Lost extends LosdelLage { slag: Losdel['slag']; x0: number; z0: number; rikt: number; vx: number; vy: number; vz: number; gx: number; gy: number; gz: number; ror: boolean; borta: number }
+interface Lost extends LosdelLage { slag: Losdel['slag']; x0: number; y0?: number; z0: number; rikt: number; vx: number; vy: number; vz: number; gx: number; gy: number; gz: number; ror: boolean; borta: number }
 
 export interface FysikVal { arstid: Lage; hjalpratt?: boolean }
 export interface Fysik {
@@ -169,8 +175,8 @@ export interface Fysik {
   snurra(k: Kart, sek: number): void
   /** Hjulspinn efter en tjuvstart: nästan inget drag i `sek` sekunder. */
   hjulspinn(k: Kart, sek: number): void
-  /** Ställer karten stilla på en plats och glömmer sladd, sug och snurr. För "tillbaka till banan". */
-  placera(k: Kart, x: number, z: number, rikt: number): void
+  /** Ställer karten stilla på en plats och glömmer sladd, sug och snurr. För "tillbaka till banan". Skicka med sträckan `s`: på en bana i två våningar behövs den. */
+  placera(k: Kart, x: number, z: number, rikt: number, s?: number): void
   /** Något annat än en kart (en boll, en gräsklippare) slår till de lösa sakerna med farten (vx, vz). `kart` = den som skickade den. Ger true om något träffades. */
   stot(x: number, y: number, z: number, r: number, vx: number, vz: number, kart: number, ut: Handelse[]): boolean
   /** Ställer tillbaka alla lösa saker. */
@@ -183,20 +189,26 @@ export const korsar = (ax: number, az: number, bx: number, bz: number, w: Vagg) 
   return (ex * (cz - az) - ez * (cx - ax)) * (ex * (dz - az) - ez * (dx - ax)) < 0 && (fx * (az - cz) - fz * (ax - cx)) * (fx * (bz - cz) - fz * (bx - cx)) < 0
 }
 
+/** Är den som är på höjden `niva` helt över eller helt under? Det mesta har ingen höjd och stoppar alltid. */
+const utanfor = (o: { y0?: number; y1?: number }, niva: number, hog = HOG) => (o.y1 !== undefined && niva >= o.y1) || (o.y0 !== undefined && niva + hog <= o.y0)
+/** Går väggen att passera? Låga saker utan egen höjd räknas från marken man står på. */
+const forbi = (w: Vagg, y: number, niva: number, hog = HOG) => { const lag = LAG[w.slag]; return lag !== undefined && w.y1 === undefined ? y > lag : utanfor(w, niva, hog) }
+
 /** Något runt som ska hållas utanför väggar och stolpar: karten, en boll, en gräsklippare. */
 export interface Kropp { x: number; z: number; vx: number; vz: number }
 export interface Traff { slag: string; nx: number; nz: number; djup: number; fart: number }
 const traff: Traff = { slag: '', nx: 0, nz: 0, djup: 0, fart: 0 }
 /**
- * Trycker ut en cirkel ur väggar och stolpar och studsar farten. `dx`, `dz` flyttar cirkeln från kroppens mitt, `y` är höjden över marken.
+ * Trycker ut en cirkel ur väggar och stolpar och studsar farten. `dx`, `dz` flyttar cirkeln från kroppens mitt, `y` är höjden över marken och `niva`
+ * höjden i världen, för det som hör till en annan våning.
  * Ger den hårdaste träffen, eller null. Svaret återanvänds.
  */
-export function tryckUt(bana: Bana, p: Kropp, r: number, y = 0, studs = 1, dx = 0, dz = 0): Traff | null {
+export function tryckUt(bana: Bana, p: Kropp, r: number, y = 0, studs = 1, dx = 0, dz = 0, niva = NaN, hog = HOG): Traff | null {
   const { vaggar, stolpar } = bana.nara(p.x + dx, p.z + dz, r + 0.6)
   traff.fart = -1
   for (let i = 0; i < vaggar.length; i++) {
-    const w = vaggar[i], lag = LAG[w.slag]
-    if (lag !== undefined && y > lag) continue
+    const w = vaggar[i]
+    if (forbi(w, y, niva, hog)) continue
     const ax = w.a[0], az = w.a[1], ex = w.b[0] - ax, ez = w.b[1] - az, px = p.x + dx, pz = p.z + dz
     const t = klamp(((px - ax) * ex + (pz - az) * ez) / (ex * ex + ez * ez || 1), 0, 1), R = r + (w.tjock ?? TJOCK[w.slag])
     // Har cirkeln hamnat på andra sidan väggen sett från kroppens mitt ska den tillbaka, inte vidare ut
@@ -206,7 +218,7 @@ export function tryckUt(bana: Bana, p: Kropp, r: number, y = 0, studs = 1, dx = 
     }
     ut(p, px - ax - ex * t, pz - az - ez * t, R, w.slag, studs)
   }
-  for (let i = 0; i < stolpar.length; i++) { const s = stolpar[i]; ut(p, p.x + dx - s.x, p.z + dz - s.z, r + s.r, s.slag, studs) }
+  for (let i = 0; i < stolpar.length; i++) { const s = stolpar[i]; if (utanfor(s, niva, hog)) continue; ut(p, p.x + dx - s.x, p.z + dz - s.z, r + s.r, s.slag, studs) }
   return traff.fart >= 0 ? traff : null
 }
 function ut(p: Kropp, dx: number, dz: number, r: number, slag: string, studs: number) {
@@ -240,7 +252,7 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
   const minne = (k: Kart) => (minnen[k.id] ??= nyttMinne())
   let katt: SiggeLage | null = null
   const losa: Lost[] = bana.losa.filter((l) => !l.bara || l.bara === val.arstid).map((l) => ({
-    id: l.id, slag: l.slag, x: l.x, y: 0, z: l.z, rx: 0, ry: l.rikt, rz: 0, hel: true, x0: l.x, z0: l.z, rikt: l.rikt, vx: 0, vy: 0, vz: 0, gx: 0, gy: 0, gz: 0, ror: false, borta: 0
+    id: l.id, slag: l.slag, x: l.x, y: 0, z: l.z, rx: 0, ry: l.rikt, rz: 0, hel: true, x0: l.x, y0: l.y, z0: l.z, rikt: l.rikt, vx: 0, vy: 0, vz: 0, gx: 0, gy: 0, gz: 0, ror: false, borta: 0
   }))
 
   /** Rampernas höjd i en punkt, 0 utanför. Stiger rakt från 0 i bakkant till full höjd i framkant. */
@@ -252,7 +264,18 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
     }
     return h
   }
-  const mark = (x: number, z: number) => bana.hojd(x, z) + (bana.ramper.length ? ramphojd(x, z) : 0)
+  /** Marken under den som är på höjden `y`, med ramper. */
+  const mark = (x: number, z: number, y?: number) => bana.hojd(x, z, y) + (bana.ramper.length ? ramphojd(x, z) : 0)
+  /** Så mycket den stora rampen i punkten kastar upp karten, 0 om där inte finns någon. */
+  const skjuts = (x: number, z: number) => {
+    for (const r of bana.ramper) if (r.skjuts) {
+      const dx = x - r.x, dz = z - r.z, c = Math.cos(r.rikt), s = Math.sin(r.rikt)
+      if (Math.abs(dx * c - dz * s) <= r.bredd / 2 && Math.abs(-dx * s - dz * c) <= r.langd / 2) return r.skjuts
+    }
+    return 0
+  }
+  /** Farten uppåt över en kant. En stor ramp kastar upp karten mer än lutningen ger. */
+  const kast = (k: Kart, vy: number) => { const m = skjuts(k.x - 2 * k.vx * STEG, k.z - 2 * k.vz * STEG); return m ? Math.min(SKJUTSTAK, vy * m) : vy }
 
   const turbo: Fysik['turbo'] = (k, sek, h, styrka = Math.min(1, sek / 1.2)) => {
     if (k.snurr > 0) return
@@ -281,6 +304,8 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
    * så bara gasen intryckt räcker för ett helt varv men inte för att köra ifrån de andra.
    */
   const hjalp = { styr: 0, lyft: false }
+  /** Är karten som räknas just nu på väg mot ett stort hopp? Då gäller full fart, och ingen kan sakta ner den med sina saker. */
+  let zon = false
   function hjalpratt(k: Kart, st: Styrning, m: Minne) {
     hjalp.styr = st.styr
     hjalp.lyft = false
@@ -296,12 +321,16 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
     const fara = klamp((Math.max(om - p.hoger, -om - p.vanster) + 1.4) / 1.4, 0, 1), ledig = 1 - klamp((Math.abs(st.styr) - 0.05) / 0.4, 0, 1)
     const del = Math.max(ledig * 0.95, fara, HJALPMINST)
     hjalp.styr = st.styr + (auto - st.styr) * del
-    hjalp.lyft = k.turbo <= 0 && k.fart > Math.min(HJALPFART, q.fart * (vinter ? 0.86 : 1) + 0.8)
+    hjalp.lyft = k.turbo <= 0 && !zon && k.fart > Math.min(HJALPFART, q.fart * (vinter ? 0.86 : 1) + 0.8)
   }
 
   function stegKart(k: Kart, st: Styrning, h: Handelse[]) {
     const m = minne(k), f = FORARE[k.forare], dt = STEG
-    if (m.nar.i < 0) { bana.narmast(k.x, k.z, undefined, m.nar); k.y = mark(k.x, k.z) }
+    if (m.nar.i < 0) {
+      if (bana.korsar) { bana.narmast(k.x, k.z, bit(bana, k.s), m.nar); k.y = mark(k.x, k.z, bana.profil(m.nar.s)) } else { bana.narmast(k.x, k.z, undefined, m.nar); k.y = mark(k.x, k.z) }
+    }
+    zon = bana.hopp.length > 0 && hoppVid(bana, m.nar.s) !== null
+    if (zon) k.fred = Math.max(k.fred, 0.1)
     if (k.turbo > 0) k.turbo = Math.max(0, k.turbo - dt)
     if (k.fika > 0) k.fika = Math.max(0, k.fika - dt)
     if (k.vast > 0) k.vast = Math.max(0, k.vast - dt)
@@ -312,7 +341,7 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
     if (m.spinn > 0) m.spinn -= dt
     if (m.hogt > 0) m.hogt -= dt
 
-    k.underlag = bana.underlag(k.x, k.z)
+    k.underlag = bana.underlag(k.x, k.z, k.y)
     const yta = ytor[k.underlag], snurrar = k.snurr > 0, flyger = k.luft && !m.hopp, grepp = yta.grepp * f.grepp
     if (val.hjalpratt && k.manniska) hjalpratt(k, st, m)
     else { hjalp.styr = st.styr; hjalp.lyft = false }
@@ -327,7 +356,9 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
     // Hopp och sladd. Knappen ger ett litet skutt, och är den nere med ratten vriden när däcken tar i marken börjar sladden
     const knapp = st.sladd && !snurrar, tryck = knapp && !m.knapp
     m.knapp = st.sladd
-    if (tryck && !k.luft && F > 2) { k.luft = m.hopp = true; k.vy = HOPP; m.lufttid = 0; h.push({ typ: 'hopp', kart: k.id, styrka: 0.3 }) } else if (tryck && flyger && !m.trick && m.lufttid > 0.03) { m.trick = true; h.push({ typ: 'hopp', kart: k.id, styrka: 1 }) }
+    // På den stora rampen skulle ett skutt ta bort farten uppåt. Där räknas trycket som ett trick i förväg
+    if (tryck && !k.luft && bana.hopp.length && skjuts(k.x, k.z)) m.forhand = true
+    else if (tryck && !k.luft && F > 2) { k.luft = m.hopp = true; k.vy = HOPP; m.lufttid = 0; h.push({ typ: 'hopp', kart: k.id, styrka: 0.3 }) } else if (tryck && flyger && !m.trick && m.lufttid > 0.03) { m.trick = true; h.push({ typ: 'hopp', kart: k.id, styrka: 1 }) }
     if (k.sladd) {
       if (!knapp || F < SLADDFART * 0.7) slappSladd(k, F < SLADDFART * 0.7 ? null : h)
       else if (!k.luft) {
@@ -378,7 +409,7 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
       H = H1
 
       const boost = k.turbo > 0, yt = boost ? 1 - (1 - yta.topp) * 0.35 : yta.topp
-      const topp = TOPPFART * f.topp * yt * (boost ? TURBOFART : 1) * (k.fika > 0 ? 0.5 : 1) * (1 + 0.035 * Math.min(1, k.sug)) * (k.sladd ? 1 - SLADDFORLUST * Math.max(0, hjul * k.sladd) : 1 - SVANGFORLUST * hjul * hjul)
+      const topp = TOPPFART * f.topp * yt * (boost ? TURBOFART : 1) * (k.fika > 0 && !zon ? 0.5 : 1) * (1 + 0.035 * Math.min(1, k.sug)) * (k.sladd ? 1 - SLADDFORLUST * Math.max(0, hjul * k.sladd) : 1 - SVANGFORLUST * hjul * hjul)
       if (broms > 0 && F > 0.3) F = Math.max(0, F - BROMS * broms * (0.35 + 0.65 * yta.grepp) * dt)
       else if (broms > 0 && gas < 0.05) F = Math.max(-BACKFART * broms, F - 7 * dt)
       else if (F > topp) F = Math.max(topp, F - (F - topp + 0.6) * (yta.topp < 0.9 ? 2.6 : 1.7) * dt)
@@ -415,8 +446,8 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
     let nick = m.accel * 0.0045, krang = 0
     if (k.luft) nick = m.hopp ? 0.05 : klamp(k.vy * 0.045, -0.3, 0.3)
     else {
-      nick += Math.atan((mark(k.x + fx * 0.55, k.z + fz * 0.55) - mark(k.x - fx * 0.55, k.z - fz * 0.55)) / 1.1)
-      krang = klamp((m.gir * k.fart) / GREPP, -1.6, 1.6) * 0.07 + Math.atan(bana.hojd(k.x - fz * 0.5, k.z + fx * 0.5) - bana.hojd(k.x + fz * 0.5, k.z - fx * 0.5))
+      nick += Math.atan((mark(k.x + fx * 0.55, k.z + fz * 0.55, k.y) - mark(k.x - fx * 0.55, k.z - fz * 0.55, k.y)) / 1.1)
+      krang = klamp((m.gir * k.fart) / GREPP, -1.6, 1.6) * 0.07 + Math.atan(bana.hojd(k.x - fz * 0.5, k.z + fx * 0.5, k.y) - bana.hojd(k.x + fz * 0.5, k.z - fx * 0.5, k.y))
     }
     const mjuk = 1 - Math.exp(-13 * dt)
     k.nick += (nick - k.nick) * mjuk
@@ -424,9 +455,9 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
   }
 
   function stegHojd(k: Kart, m: Minne, h: Handelse[]) {
-    const g = mark(k.x, k.z)
+    const g = mark(k.x, k.z, k.y)
     if (!k.luft) {
-      if (k.y - g > 0.12) { k.luft = true; m.hopp = false; m.trick = false; m.hogt = k.y - g > 0.6 ? 2 : 0; m.lufttid = 0; k.vy = Math.max(0, m.markvy); h.push({ typ: 'hopp', kart: k.id, styrka: Math.min(1, 0.4 + k.vy / 8) }) } else {
+      if (k.y - g > 0.12) { k.luft = true; m.hopp = false; m.trick = m.forhand; m.forhand = false; m.hogt = k.y - g > 0.6 ? 2 : 0; m.lufttid = 0; k.vy = kast(k, Math.max(0, m.markvy)); h.push({ typ: 'hopp', kart: k.id, styrka: Math.min(1, 0.4 + k.vy / 8) }) } else {
         m.markvy += ((g - k.y) / STEG - m.markvy) * 0.3
         k.y = g
         k.vy = 0
@@ -436,15 +467,18 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
       m.lufttid += STEG
       k.vy -= TYNGDKRAFT * STEG
       k.y += k.vy * STEG
-      if (k.y <= g && k.vy < 0) {
+      if (bana.dack.length) { const t = bana.tak(k.x, k.z, k.y) - HOG; if (k.y > t && t > g) { k.y = t; k.vy = Math.min(0, k.vy) } }
+      // En ramp kan stiga fortare än ett skutt: den som skuttar strax före ska landa på plankan och inte sjunka ner i den
+      const brant = m.hopp && k.vy >= 0 && k.y < g && bana.hopp.length > 0
+      if (k.y <= g && (k.vy < 0 || brant)) {
         const fall = -k.vy
         k.y = g
         k.vy = 0
         k.luft = false
-        m.markvy = 0
+        if (!brant) m.markvy = 0 // farten uppför finns kvar till kanten
         if (!m.hopp || fall > 3) h.push({ typ: 'landning', kart: k.id, styrka: Math.min(1, fall / 8) })
         if (m.trick) turbo(k, TRICKTURBO, h, 0.5)
-        m.hopp = m.trick = m.over = false
+        m.hopp = m.trick = m.over = m.forhand = false
         m.hogt = Math.min(m.hogt, 0.5) // balarna räknas en kort stund till
       }
     }
@@ -466,9 +500,9 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
   function stegRamper(k: Kart, m: Minne, h: Handelse[], fx: number, fz: number) {
     for (const r of bana.ramper) {
       const dx = k.x - r.x, dz = k.z - r.z
-      if (dx * dx + dz * dz > 12) continue
+      if (dx * dx + dz * dz > (r.langd / 2 + RAMPKANT) ** 2 + (r.bredd / 2 + RAMPKANT) ** 2) continue
       const c = Math.cos(r.rikt), s = Math.sin(r.rikt), fram = -dx * s - dz * c, sida = dx * c - dz * s, a = r.bredd / 2 + RAMPKANT - Math.abs(sida), b = r.langd / 2 + RAMPKANT - fram
-      if (a <= 0 || b <= 0 || fram <= -r.langd / 2 || (Math.min(1, fram / r.langd + 0.5)) * r.hojd + bana.hojd(k.x, k.z) - k.y <= 0.28) continue
+      if (a <= 0 || b <= 0 || fram <= -r.langd / 2 || (Math.min(1, fram / r.langd + 0.5)) * r.hojd + bana.hojd(k.x, k.z, k.y) - k.y <= 0.28) continue
       const t = Math.sign(sida) || 1, nx = a < b ? c * t : -s, nz = a < b ? -s * t : -c
       traff.fart = -1
       ut(k, nx * 0.001, nz * 0.001, Math.min(a, b) + 0.001, 'annat', 1)
@@ -479,12 +513,12 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
   }
 
   function stegVaggar(k: Kart, m: Minne, h: Handelse[], fx: number, fz: number) {
-    let y = k.y - bana.hojd(k.x, k.z)
+    let y = k.y - bana.hojd(k.x, k.z, k.y)
     // Är framaxeln över balarna efter ett högt hopp så klarar sig resten också
     if (m.hogt > 0 && k.luft && !m.over) for (const w of bana.nara(k.x, k.z, 1).vaggar) if (w.slag === 'halm' && korsar(k.x, k.z, k.x + fx * AXEL, k.z + fz * AXEL, w)) m.over = true
     if (m.over) y = Math.max(y, 1)
     for (let sida = 1; sida >= -1; sida -= 2) {
-      const vx = k.vx, vz = k.vz, t = tryckUt(bana, k, KROPP, y, 1, fx * AXEL * sida, fz * AXEL * sida)
+      const vx = k.vx, vz = k.vz, t = tryckUt(bana, k, KROPP, y, 1, fx * AXEL * sida, fz * AXEL * sida, k.y)
       if (!t) continue
       const { nx, nz, fart, slag } = t, nos = fx * nx + fz * nz
       if (slag === 'halm' && m.hogt > 0 && !m.over && fart > 2) {
@@ -533,10 +567,10 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
   function hallInne(k: Kart) {
     const m = minne(k)
     if (Number.isFinite(m.x0) && (k.x !== m.x0 || k.z !== m.z0)) {
-      const { vaggar } = bana.nara(k.x, k.z, 1), y = m.over ? 1 : k.y - bana.hojd(k.x, k.z)
+      const { vaggar } = bana.nara(k.x, k.z, 1), y = m.over ? 1 : k.y - bana.hojd(k.x, k.z, k.y)
       for (let i = 0; i < vaggar.length; i++) {
-        const w = vaggar[i], lag = LAG[w.slag]
-        if ((lag !== undefined && y > lag) || !korsar(m.x0, m.z0, k.x, k.z, w)) continue
+        const w = vaggar[i]
+        if (forbi(w, y, k.y) || !korsar(m.x0, m.z0, k.x, k.z, w)) continue
         k.x = m.x0
         k.z = m.z0
         k.vx *= 0.2
@@ -552,7 +586,7 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
     if (k.luft || m.plattvila > 0 || k.snurr > 0) return
     for (const p of bana.turbo) {
       const dx = k.x - p.x, dz = k.z - p.z
-      if (dx * dx + dz * dz > 9) continue
+      if (dx * dx + dz * dz > 9 || olikaPlan(bana, p.s, m.nar.s, 9)) continue
       const c = Math.cos(p.rikt), s = Math.sin(p.rikt)
       if (Math.abs(dx * c - dz * s) > p.bredd / 2 + 0.3 || Math.abs(dx * s + dz * c) > p.langd / 2 + 0.3) continue
       m.plattvila = 1
@@ -565,7 +599,7 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
   function stegKnuffar(karts: readonly Kart[], h: Handelse[]) {
     for (let i = 0; i < karts.length; i++) for (let j = i + 1; j < karts.length; j++) {
       const a = karts[i], b = karts[j], dx = b.x - a.x, dz = b.z - a.z
-      if (dx * dx + dz * dz > 4.2 || Math.abs(a.y - b.y) > 0.8) continue
+      if (dx * dx + dz * dz > 4.2 || Math.abs(a.y - b.y) > 0.8 || olikaPlan(bana, a.s, b.s, 30)) continue
       const ax = -Math.sin(a.rikt) * AXEL, az = -Math.cos(a.rikt) * AXEL, bx = -Math.sin(b.rikt) * AXEL, bz = -Math.cos(b.rikt) * AXEL
       let djup = 0, nx = 0, nz = 0
       for (let p = -1; p <= 1; p += 2) for (let q = -1; q <= 1; q += 2) {
@@ -601,7 +635,7 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
   /** Karten får aldrig röra honom. Rakt på i fart: sladda runt. Snett på eller sakta: glid längs ringen. Tätt förbi utan att störa: en liten turbo. */
   function stegFredad(k: Kart, h: Handelse[]) {
     const S = katt!, m = minne(k), dx = S.x - k.x, dz = S.z - k.z, d2 = dx * dx + dz * dz
-    if (d2 > 196) { m.katt = 99; m.stord = false; return }
+    if (d2 > 196 || olikaPlan(bana, S.s, k.s, 30)) { m.katt = 99; m.stord = false; return }
     const v = Math.hypot(k.vx, k.vz), p = bana.punkter[Math.max(0, m.nar.i)]
     if (v > VAJMINST && k.snurr <= 0) {
       const fram = (dx * k.vx + dz * k.vz) / v, sida = (dx * k.vz - dz * k.vx) / v
@@ -650,7 +684,7 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
         for (const o of karts) {
           if (o === k || o.fart < 7) continue
           const dx = o.x - k.x, dz = o.z - k.z, fram = dx * fx + dz * fz
-          if (fram < 1.6 || fram > 9 || Math.abs(dx * -fz + dz * fx) > 0.9 + fram * 0.06 || Math.cos(o.rikt - k.rikt) < 0.88) continue
+          if (fram < 1.6 || fram > 9 || Math.abs(dx * -fz + dz * fx) > 0.9 + fram * 0.06 || Math.cos(o.rikt - k.rikt) < 0.88 || skilda(bana, o.s, k.s, 20)) continue
           suger = true
           break
         }
@@ -688,7 +722,7 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
         l.vy -= TYNGDKRAFT * dt
         l.x += l.vx * dt; l.y += l.vy * dt; l.z += l.vz * dt
         l.rx += l.gx * dt; l.ry += l.gy * dt; l.rz += l.gz * dt
-        const g = bana.hojd(l.x, l.z)
+        const g = bana.hojd(l.x, l.z, l.y)
         if (l.y < g) {
           l.y = g
           const v = Math.hypot(l.vx, l.vz)
@@ -699,8 +733,8 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
           if (l.slag === 'boll') { l.gx = l.vz / L.r; l.gz = -l.vx / L.r } else { const s = 1 - Math.min(1, 7 * dt); l.gx = l.gx * s; l.gz = l.gz * s }
           if (l.vy === 0 && v < 0.15) { l.ror = false; l.vx = l.vz = 0 }
         }
-        tryckUt(bana, l, L.r, l.y - g, 2)
-        if (katt) studsa(katt, l, L.r)
+        tryckUt(bana, l, L.r, l.y - g, 2, 0, 0, l.y)
+        if (katt && !(katt.y !== undefined && Math.abs(katt.y - l.y) > 1)) studsa(katt, l, L.r)
       }
       if (l.borta > 0 && (l.borta -= dt) <= 0) {
         // Kommer tillbaka när ingen är i närheten
@@ -711,7 +745,7 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
       }
     }
   }
-  const ater = (l: Lost) => { l.x = l.x0; l.z = l.z0; l.y = bana.hojd(l.x0, l.z0); l.rx = l.rz = 0; l.ry = l.rikt; l.vx = l.vy = l.vz = l.gx = l.gy = l.gz = 0; l.ror = false; l.hel = true; l.borta = 0 }
+  const ater = (l: Lost) => { l.x = l.x0; l.z = l.z0; l.y = bana.hojd(l.x0, l.z0, l.y0); l.rx = l.rz = 0; l.ry = l.rikt; l.vx = l.vy = l.vz = l.gx = l.gy = l.gz = 0; l.ror = false; l.hel = true; l.borta = 0 }
   losa.forEach(ater)
 
   return {
@@ -729,9 +763,10 @@ export function skapaFysik(bana: Bana, val: FysikVal): Fysik {
     turbo,
     snurra,
     hjulspinn(k, sek) { minne(k).spinn = sek },
-    placera(k, x, z, rikt) {
+    placera(k, x, z, rikt, s) {
       Object.assign(minne(k), nyttMinne())
-      k.x = x; k.z = z; k.y = mark(x, z); k.rikt = rikt
+      k.x = x; k.z = z; k.rikt = rikt
+      if (bana.korsar && s !== undefined) { const { nar } = minne(k); bana.narmast(x, z, bit(bana, s), nar); k.s = nar.s; k.sida = nar.sida; k.y = mark(x, z, bana.profil(nar.s)) } else k.y = mark(x, z)
       k.vx = k.vy = k.vz = k.fart = k.hjul = k.nick = k.krang = 0
       k.sladd = 0; k.sladdtid = 0; k.gnista = 0; k.turbo = k.snurr = k.sug = 0
       k.luft = k.felhall = false

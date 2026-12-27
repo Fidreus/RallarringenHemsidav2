@@ -169,10 +169,10 @@ function spokmaterial() {
   return { m, djup }
 }
 
-/** Remsan under karten: kontaktskugga, och på natten skenet från lamporna. Allt förmultiplicerat, så att ljus och skugga ryms i ett ritanrop. */
+/** Remsorna under kartarna: kontaktskugga, och på natten skenet från lamporna. Allt förmultiplicerat, så att ljus och skugga ryms i ett ritanrop för alla. */
 function markmaterial(lag: boolean, nyar: boolean) {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })
-  const l = T.uniform(new Vector4()).onObjectUpdate(({ object }: { object: Object3D }) => object.userData.mark), s = sken() // l: skuggans styrka, solens skugga i sidled och längs, höjd över marken
+  const l = T.attribute('mark', 'vec4'), broms = T.attribute('broms', 'float') // l: skuggans styrka, solens skugga i sidled och längs, höjd över marken
   const q = T.attribute('lokal', 'vec2'), lada = (p: Nod, hx: number, hz: number, mjuk: Nod | number) => T.smoothstep(mjuk, 0, T.length(T.max(T.abs(p).sub(T.vec2(hx, hz)), 0)))
   // Ljusets del dras mot kameran längs synlinjen. Den ligger kvar på samma plats i bilden, men skyms inte av spår i snön.
   const motKam = T.cameraPosition.sub(T.modelWorldMatrix.mul(T.vec4(T.positionGeometry, 1)).xyz)
@@ -185,7 +185,7 @@ function markmaterial(lag: boolean, nyar: boolean) {
     if (lag) skugga = T.max(skugga, T.max(lada(q.sub(l.yz.mul(0.45)), 0.42, 0.62, 0.22), lada(q.sub(l.yz.mul(0.95)), 0.16, 0.16, 0.2)).mul(0.66).mul(T.float(1).sub(uNatt)))
     const fram = q.y.negate().sub(0.86).toVar(), stral = (x: number) => { const t = q.x.sub(x).div(fram.max(0).mul(0.25).add(0.12)); return T.exp(t.mul(t).mul(-1.7)) }
     const ljus = stral(0.285).add(stral(-0.285)).mul(T.smoothstep(0, 0.55, fram)).mul(nyar ? T.exp(fram.max(0).mul(-0.36)).add(T.exp(fram.max(0).mul(-0.1)).mul(lag ? 0.42 : 0.27)).mul(T.smoothstep(16.4, 8.0, fram)) : T.exp(fram.max(0).mul(-0.36)).mul(T.smoothstep(7.4, 4.0, fram))).mul(uNatt)
-    const b = q.sub(T.vec2(0, 1.15)), bak = T.exp(b.mul(b).dot(T.vec2(3.2, 5.5)).negate()).mul(T.smoothstep(0.8, 1.0, q.y)).mul(uNatt.mul(0.045).add(s.x.mul(T.mix(0.05, 0.10, uNatt))))
+    const b = q.sub(T.vec2(0, 1.15)), bak = T.exp(b.mul(b).dot(T.vec2(3.2, 5.5)).negate()).mul(T.smoothstep(0.8, 1.0, q.y)).mul(uNatt.mul(0.045).add(broms.mul(T.mix(0.05, 0.10, uNatt))))
     const sno = uSno.mul(0.6).add(0.4)
     return T.vec4(T.vec3(1, 0.80, 0.52).mul(ljus).mul(sno).mul(nyar && !lag ? 0.3 : 0.36).add(T.vec3(1, 0.05, 0.03).mul(bak)), skugga.mul(l.x))
   })()
@@ -319,7 +319,7 @@ class Figur {
     if (abs(dg) < 1.2) this.gir = mot(this.gir, dg / steg, 14, dt)
     // I jul åker karten uppe på snön. Varje hjul känner sin höjd, så att den kränger över plogvallen, och snön ger efter lite
     if (jul) {
-      const c = cos(k.rikt), s = sin(k.rikt), h = (a: number, b: number) => snodjup(x + a * c + b * s, z - a * s + b * c) * 0.85, { x: B, z: L } = FASTEN.bakhjul
+      const c = cos(k.rikt), s = sin(k.rikt), h = (a: number, b: number) => snodjup(x + a * c + b * s, z - a * s + b * c, y) * 0.85, { x: B, z: L } = FASTEN.bakhjul
       const fv = h(-B, -L), fh = h(B, -L), bv = h(-B, L), bh = h(B, L), nu = [(fv + fh + bv + bh) / 4, (fv + fh - bv - bh) / (4 * L), (fh + bh - fv - bv) / (4 * B)]
       nu.forEach((v, i) => (this.sno[i] = forst ? v : mot(this.sno[i], v, 25, dt)))
     }
@@ -396,10 +396,10 @@ class Figur {
     s.x = mot(s.x, bromsar ? 1 : 0, 18, dt)
     s.y = k.vast > 0 ? (0.55 + 0.45 * sin(t * (k.vast < 1.5 ? 26 : 8))) * min(1, k.vast * 3) : 0
     s.z = mot(s.z, k.turbo > 0 ? 1 : 0, k.turbo > 0 ? 16 : 2.5, dt)
-    s.w = k.fred > 0 && k.vast <= 0 ? 0.5 + 0.5 * sin(t * 30) : 0
+    s.w = k.fred > 0.1 && k.vast <= 0 ? 0.5 + 0.5 * sin(t * 30) : 0 // i ett stort hopp är alla fredade med högst 0,1 s kvar (fysik.ts): där ska ingen blinka
     b.vast.scale.setScalar(k.vast > 0 ? 1 + 0.03 * s.y : 1)
     this.tack(jul, k.vast > 0)
-    this.hojd = bana ? klamp(y - bana.hojd(x, z), 0, 3) : 0
+    this.hojd = bana ? klamp(y - bana.hojd(x, z, y), 0, 3) : 0
     this.mark.w = this.hojd
   }
 
@@ -444,35 +444,43 @@ const SNITT: [number, number][] = [[2.1, 1.35], [1.0, 1.35], [0, 1.35], [-1.05, 
 const SNITT_NYAR: typeof SNITT = [...SNITT, [-10.4, 3.3], [-13.4, 4.0], [-17.4, 4.9]]
 const TVARS = [-1, 0, 1]
 
-class Markremsa {
+/** En remsa per kart, alla i samma nät. Det står vid spelarens kart, så att utjämningen i hög kvalitet ser det röra sig med den. */
+class Markremsor {
   readonly mesh: Mesh
   private g = new BufferGeometry()
-  private p: Float32Array
-  constructor(m: Material, readonly mark: Vector4, sken: Vector4, private snitt: typeof SNITT) {
-    const n = snitt.length * 3, lokal = new Float32Array(n * 2), index: number[] = []
-    this.p = new Float32Array(n * 3)
-    snitt.forEach(([z, b], i) => TVARS.forEach((s, j) => { lokal.set([s * b, z], (i * 3 + j) * 2); if (i && j) { const a = i * 3 + j; index.push(a - 4, a - 1, a - 3, a - 3, a - 1, a) } }))
-    const pos = new BufferAttribute(this.p, 3)
-    this.g.setAttribute('position', pos)
+  private p: BufferAttribute; private m: BufferAttribute; private b: BufferAttribute
+  constructor(mat: Material, private antal: number, private snitt: typeof SNITT) {
+    const n = snitt.length * 3, lokal = new Float32Array(n * antal * 2), index: number[] = []
+    // Raderna under kartarna först och sedan skenet framför dem, som bara ritas i mörker
+    snitt.forEach(([z, b], i) => { for (let r = 0; r < antal; r++) TVARS.forEach((s, j) => { const a = r * n + i * 3 + j; lokal.set([s * b, z], a * 2); if (i && j) index.push(a - 4, a - 3, a - 1, a - 3, a, a - 1) }) })
+    this.g.setAttribute('position', (this.p = new BufferAttribute(new Float32Array(n * antal * 3), 3)))
     this.g.setAttribute('lokal', new BufferAttribute(lokal, 2))
-    this.g.setIndex(index.map((_, i) => index[i - (i % 3) + [0, 2, 1][i % 3]]))
-    this.mesh = new Mesh(this.g, m)
+    this.g.setAttribute('mark', (this.m = new BufferAttribute(new Float32Array(n * antal * 4), 4)))
+    this.g.setAttribute('broms', (this.b = new BufferAttribute(new Float32Array(n * antal), 1)))
+    this.g.setIndex(index)
+    this.mesh = new Mesh(this.g, mat)
     this.mesh.name = 'skugga och sken'
     this.mesh.renderOrder = 2
-    this.mesh.userData = { mark, sken }
-    this.g.boundingSphere = new Sphere(new Vector3(0, 0, -3), snitt === SNITT ? 6.2 : 16)
+    this.mesh.frustumCulled = false
   }
-  stall(o: Object3D, bana: Bana | null, y: number, tand: boolean) {
-    const { p, mesh, snitt } = this, c = cos(o.rotation.y), s = sin(o.rotation.y), x0 = o.position.x, z0 = o.position.z, n = tand ? snitt.length : 4, lyft = 0.016 + uSno.value * 0.045
-    mesh.position.set(x0, 0, z0)
-    this.g.boundingSphere!.center.set(s * -3, y, c * -3)
+  /** Först av allt varje bild: var nätet står, och om skenet syns. */
+  borja({ x, z }: Vector3, tand: boolean) {
+    this.mesh.position.set(x, 0, z)
+    this.p.needsUpdate = this.m.needsUpdate = this.b.needsUpdate = true
+    this.g.setDrawRange(0, ((tand ? this.snitt.length : 4) - 1) * 12 * this.antal)
+  }
+  gom(r: number) { const n = this.snitt.length * 9; this.p.array.fill(0, r * n, (r + 1) * n) }
+  stall(r: number, { rot: o, mark: m, sken }: Figur, bana: Bana | null, y: number, tand: boolean) {
+    const { snitt, mesh } = this, N = snitt.length * 3, p = this.p.array, c = cos(o.rotation.y), s = sin(o.rotation.y), x0 = o.position.x, z0 = o.position.z, X = x0 - mesh.position.x, Z = z0 - mesh.position.z, n = tand ? snitt.length : 4, lyft = 0.016 + uSno.value * 0.045
+    // Intill en tunnelvägg når remsan utanför röret, och där är marken vallens krön flera meter upp. En sådan kant är en vägg, så där ligger remsan plant
+    const under = bana?.dack.length ? bana.hojd(x0, z0, y) : null
+    const mark = (x: number, z: number, d: number) => { const h = bana!.hojd(x, z, y), q = under !== null && Math.abs(h - under) > 0.5 + 0.13 * d ? under : h; return q + snodjup(x, z, y) }
     for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) {
-      const lx = TVARS[j] * snitt[i][1], lz = snitt[i][0], x = lx * c + lz * s, z = -lx * s + lz * c, k = (i * 3 + j) * 3
-      p[k] = x; p[k + 1] = (bana ? bana.hojd(x0 + x, z0 + z) + snodjup(x0 + x, z0 + z) : 0) + lyft; p[k + 2] = z
+      const lx = TVARS[j] * snitt[i][1], lz = snitt[i][0], x = lx * c + lz * s, z = -lx * s + lz * c, a = r * N + i * 3 + j, k = a * 3
+      p[k] = X + x; p[k + 1] = (bana ? mark(x0 + x, z0 + z, Math.abs(lz)) : 0) + lyft; p[k + 2] = Z + z
+      this.m.setXYZW(a, m.x, m.y, m.z, m.w)
+      this.b.array[a] = sken.x
     }
-    this.g.getAttribute('position').needsUpdate = true
-    const antal = (n - 1) * 12
-    if (this.g.drawRange.count !== antal) this.g.setDrawRange(0, antal)
   }
   kasta() { this.mesh.removeFromParent(); this.g.dispose() }
 }
@@ -494,13 +502,15 @@ export async function skapaKarts(forare: ForarId[], ctx: Sammanhang, val: KartVa
   const sol = solriktning(SOL.dag.azimut, SOL.dag.hojd), solut = min(2.2, 1 / max(0.3, Math.tan(Math.asin(sol.y)))), solL = Math.hypot(sol.x, sol.z) || 1
 
   const figurer = forare.map((f, i) => {
-    const fig = new Figur(f, modell(i), mat, null, i + 1), remsa = new Markremsa(markmat, fig.mark, fig.sken, ctx.nyar ? SNITT_NYAR : SNITT)
+    const fig = new Figur(f, modell(i), mat, null, i + 1)
     fig.mesh.castShadow = !lag // den stora skuggkartan ritas sällan om, då skulle skuggan ligga kvar på vägen
     fig.mesh.receiveShadow = true
     fig.sattJul(lage === 'jul')
-    grupp.add(fig.rot, remsa.mesh)
-    return { fig, remsa }
+    grupp.add(fig.rot)
+    return { fig }
   })
+  const remsor = new Markremsor(markmat, forare.length, ctx.nyar ? SNITT_NYAR : SNITT)
+  grupp.add(remsor.mesh)
 
   // Kaffekopparna svävar över dem som tar fikapaus: ett enda ritanrop för alla
   const koppnat = slaIhop([modell(spelare).nat.get('kopp')!], falu, vit).g, koppmat = ctx.kvalitet === 'hog' ? foljRorelse(kartmaterial(), 'hog') : mat, koppar = new InstancedMesh(koppnat, koppmat, Math.max(1, forare.length)), koppskala = new Float32Array(forare.length)
@@ -578,9 +588,9 @@ export async function skapaKarts(forare: ForarId[], ctx: Sammanhang, val: KartVa
       for (let i = 0; i < handelser.length; i++) handelse(handelser[i], lopp)
       let antal = 0
       for (let i = 0; i < figurer.length; i++) {
-        const { fig, remsa } = figurer[i], k = karts[i]
-        fig.rot.visible = remsa.mesh.visible = !!k
-        if (!k) continue
+        const { fig } = figurer[i], k = karts[i]
+        fig.rot.visible = !!k
+        if (!k) { remsor.gom(i); continue }
         // ligger någon tätt bakom?
         const fx = -sin(k.rikt), fz = -cos(k.rikt)
         let bakom = false
@@ -589,7 +599,6 @@ export async function skapaKarts(forare: ForarId[], ctx: Sammanhang, val: KartVa
         const m = fig.mark, c = cos(k.rikt), s = sin(k.rikt), sx = (-sol.x / solL) * solut, sz = (-sol.z / solL) * solut
         m.x = 1 / (1 + m.w * 1.6)
         m.y = sx * c - sz * s; m.z = sx * s + sz * c
-        remsa.stall(fig.rot, bana, k.y, tand)
         // koppen poppar fram, guppar och försvinner
         const mal = k.fika > 0.12 ? 1 : 0, sk = (koppskala[i] = mot(koppskala[i], mal, mal ? 12 : 16, dt))
         if (sk < 0.01) continue
@@ -597,12 +606,14 @@ export async function skapaKarts(forare: ForarId[], ctx: Sammanhang, val: KartVa
         _q.setFromAxisAngle(_u.set(0, 1, 0), k.rikt - 0.35 + sin(lopp.tid * 1.7) * 0.25).multiply(_q2.setFromAxisAngle(_u.set(1, 0, 0), 0.26)) // lutar bakåt, så att kaffet syns från kameran
         koppar.setMatrixAt(antal++, _k.compose(_kp, _q, _ks.setScalar(sk * (1.18 - 0.18 * sk))))
       }
+      if (figurer.length) remsor.borja((figurer[spelare] ?? figurer[0]).fig.rot.position, tand)
+      for (let i = 0; i < figurer.length; i++) if (karts[i]) remsor.stall(i, figurer[i].fig, bana, karts[i].y, tand)
       if (antal) koppar.instanceMatrix.needsUpdate = true
       koppar.count = antal
       korSpoke(lopp, dt, alfa)
     },
     kasta() {
-      figurer.forEach(({ fig, remsa }) => { fig.kasta(); remsa.kasta() })
+      figurer.forEach(({ fig }) => fig.kasta()); remsor.kasta()
       sattSpoke(null)
       koppar.removeFromParent()
       koppar.dispose()

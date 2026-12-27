@@ -9,7 +9,10 @@
  *   natt.avbryt()                        loppet lämnas: det som väntar smäller aldrig
  */
 import { FARG, type Tabla } from '../../varld/nyar/tabla'
-import type { Bana, Handelse, Lopp, Loppval } from './typer'
+import { TRAKTHINDER } from '../../varld/trakten/hinder'
+import { avst, inne } from './banor/gemensamt'
+import { BYGGNADER } from './banor/varlden'
+import type { Bana, Handelse, Lopp, Loppval, P2 } from './typer'
 import { tillStracka } from './vagljus'
 
 /** Det av tablån som loppet rör. */
@@ -20,6 +23,26 @@ export interface Nattlopp {
   handelser(lopp: Lopp, h: readonly Handelse[]): void
   vila(): void
   avbryt(): void
+}
+
+/** Närmare banan än så här skjuts aldrig en raket upp, meter. Gatans egna platser är valda för hand, så där gäller det inte. */
+const RAKETFRITT = 30
+/** Och så långt från närmaste husvägg. */
+const HUSFRITT = 2
+/** Närmaste plats som ligger långt nog från hela banan och inte i ett hus, till `tabla.flytta`. */
+export function raketplats(b: Bana) {
+  const hus: readonly (readonly (readonly number[])[])[] = [...BYGGNADER.map((h) => h.kontur), ...TRAKTHINDER.hus]
+  const ute = (x: number, z: number) => hus.every((k) => Math.abs(k[0][0] - x) + Math.abs(k[0][1] - z) > 200 || (!inne(x, z, k) && k.every((p, i) => { const q = k[(i + 1) % k.length]; return avst(x, z, p[0], p[1], q[0], q[1]) >= HUSFRITT })))
+  const klara = new Map<string, P2>(), langt = (x: number, z: number) => b.punkter.every((p) => (p.x - x) ** 2 + (p.z - z) ** 2 >= (RAKETFRITT + 0.1) ** 2), nog = (x: number, z: number) => langt(x, z) && ute(x, z)
+  return (x: number, z: number) => {
+    const namn = `${x.toFixed(1)},${z.toFixed(1)}`
+    let q = klara.get(namn)
+    if (!q && langt(x, z)) q = [x, z] // långt nog redan från början: där står den som vanligt
+    for (let r = 3; !q && r < 240; r += 3) for (let k = 0; k < 24 && !q; k++) { const X = x + Math.cos((k * Math.PI) / 12) * r, Z = z + Math.sin((k * Math.PI) / 12) * r; if (nog(X, Z)) q = [X, Z] }
+    if (klara.size > 300) klara.clear()
+    klara.set(namn, (q ??= [x, z]))
+    return { x: q[0], z: q[1] }
+  }
 }
 
 /** Hur stor saluten blir efter placeringen. En seger eller ett rekord får allt. */
@@ -58,6 +81,7 @@ export function fot(b: Bana, sida: number) {
 
 /** `forut` = den bästa sluttiden före det här loppet, null om det inte finns någon. */
 export function skapaNattlopp(t: Himlen, forut: (l: Lopp) => number | null): Nattlopp {
+  let fri: { bana: Bana; plats: ReturnType<typeof raketplats> } | null = null
   let mot: { x: number; z: number } | null = null, vanlig: number | null = null, fontaner = -1e9, nu: Lopp | null = null
   /** Dånet runt om tar paus medan lamporna räknar ner, så att startraketerna märks. Under tolvslaget rörs ingenting: det är samma för alla. */
   const upptaget = () => t.skede === 'nedrakning' || t.skede === 'tolvslag'
@@ -66,12 +90,14 @@ export function skapaNattlopp(t: Himlen, forut: (l: Lopp) => number | null): Nat
     else if (!pa && vanlig !== null) { if (!t.mangd) t.mangd = vanlig; vanlig = null }
   }
   const framfor = (x: number, z: number, rikt: number, fram: number, sida: number) => ({ x: x - Math.sin(rikt) * fram + Math.cos(rikt) * sida, z: z - Math.cos(rikt) * fram - Math.sin(rikt) * sida })
-  const malplats = (b: Bana) => { const p = b.punkt(0); return framfor(p.x, p.z, p.rikt, FRAM, SIDAN) }
+  /** På en bana utanför gatan kan platsen rakt fram ligga på banan. Då flyttas hela saluten, så att kameran också tittar dit den smäller. */
+  const undan = (b: Bana, q: { x: number; z: number }) => { if (!b.korsar) return q; if (fri?.bana !== b) fri = { bana: b, plats: raketplats(b) }; return fri.plats(q.x, q.z) }
+  const malplats = (b: Bana) => { const p = b.punkt(0); return undan(b, framfor(p.x, p.z, p.rikt, FRAM, SIDAN)) }
   function start(b: Bana) {
     if (upptaget()) return
     const p = b.punkt(0)
     for (const [sida, slag, farg, om] of [[-7, 'pion', FARG.gron, 0], [17, 'krysantemum', FARG.guld, 0.35]] as const) {
-      const q = framfor(p.x, p.z, p.rikt, STARTFRAM, sida), y = b.hojd(q.x, q.z)
+      const q = undan(b, framfor(p.x, p.z, p.rikt, STARTFRAM, sida)), y = b.hojd(q.x, q.z)
       t.skjut({ slag, fran: 'malet', ...q, y, mx: q.x, my: y + 36, mz: q.z, stig: 1.15, storlek: 15, farg, farg2: FARG.vit }, om)
     }
   }
@@ -96,7 +122,7 @@ export function skapaNattlopp(t: Himlen, forut: (l: Lopp) => number | null): Nat
         else if (e.typ === 'mal' && e.kart === jag.id) skjut(malkraft(l.val, e.plats, e.tid, jag.bastaVarv, forut(l)), malplats(l.bana))
         else if (e.typ === 'mal' && e.plats === 1 && jag.mal === null) { const p = malplats(l.bana); t.salut(p.x, p.z, LEDARE) }
         // Fri körning: den sista gömda saken. Man kan vara var som helst, så det smäller dit nosen pekar
-        else if (e.typ === 'hittade' && !e.kvar) skjut(1, framfor(jag.x, jag.z, jag.rikt, 55, 0))
+        else if (e.typ === 'hittade' && !e.kvar) skjut(1, undan(l.bana, framfor(jag.x, jag.z, jag.rikt, 55, 0)))
       }
       if (l.val.lage === 'fri') return
       for (let i = 0; i < l.karts.length; i++) {

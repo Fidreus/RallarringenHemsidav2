@@ -232,7 +232,7 @@ try {
     return s.url().includes('hus=40') && (await s.getByRole('button', { name: 'Hus nr 40' }).isVisible()) ? `flyttad ${avstand(a, b).toFixed(1)} m` : false
   })
   await steg('gokart: menyn, kör, pausa och tillbaka till gatan', async () => {
-    const skede = (v) => s.locator(`.rr[data-skede=${v}]`).waitFor(), fore = await kamera(s)
+    const skede = (v) => s.locator(`.rr[data-skede=${v}]`).waitFor(), fore = await stilla(s) // när kartan stängs far kameran till mitten av den fria bilden
     await s.getByRole('button', { name: 'Kör gokart' }).click()
     await skede('meny')
     await s.waitForTimeout(4000)
@@ -245,7 +245,8 @@ try {
     await s.keyboard.press('Escape')
     await skede('paus')
     await bild(s, '6-spelpaus')
-    await s.getByRole('button', { name: 'Byt förare eller läge' }).click()
+    await s.waitForTimeout(600) // pausrutan tar inte emot tryck den första halvsekunden
+    await s.getByRole('button', { name: 'Byt bana eller förare' }).click()
     await skede('meny')
     await s.getByRole('button', { name: 'Tillbaka till gatan' }).click()
     await s.locator('.rr').waitFor({ state: 'detached' })

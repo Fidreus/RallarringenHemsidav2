@@ -3,27 +3,29 @@ import type { Kvalitet } from '../varld/typer'
 import type { Visning } from './adress'
 
 /** Provbiten, resten av gatan (samma id som i varld/gata/index.ts) och sist det som rör sig och lyser: de på gatan, raketerna och natthimlen. */
-const DELAR = ['hus', 'grannar', 'bilar', 'jul', 'mark', 'oppningar', 'vaxter', 'gatumark', 'husA', 'husB', 'gatuvaxter', 'gatuprylar', 'gatujul', 'grannbilar', 'liv', 'nyar', 'ljus'] as const
+const DELAR = ['hus', 'grannar', 'bilar', 'jul', 'mark', 'oppningar', 'vaxter', 'gatumark', 'husA', 'husB', 'gatuvaxter', 'gatuprylar', 'gatujul', 'grannbilar', 'liv', 'nyar', 'ljus', 'trakten'] as const
 /**
  * Strax över det största som uppmätts på gokartbanans varv i alla riktningar, framför varje hus och uppifrån.
+ * Bilarna hos 66 är det mesta av sin del: den närmaste ritas med alla delar, och Model 3:ans front ensam tar mycket av det.
  * Livet är mätt från hela gatan åt alla håll under några minuter, med katter, harar och rådjur alldeles intill. Oftast är det en tiondel så mycket.
+ * Trakten har tagit över skogen längst bort och det grova utanför tomterna. När den är framme ritar gatumark ungefär hälften så mycket: tillsammans högst 440, 200 och 117.
  * Nyår har egna tak för det som inte är jul: festen på gräset, stjärnhimlen och tablåns alla 40 platser i luften på en gång. 36 av dem har setts fulla vid tolvslaget.
  */
 const TAK: Record<Kvalitet, Record<Exclude<Visning, 'vinter'>, number[]>> = {
   hog: {
-    dag: [89, 60, 65, 0, 145, 46, 355, 305, 520, 165, 640, 96, 0, 60, 220, 0, 0],
-    jul: [83, 87, 72, 173, 153, 48, 285, 305, 560, 185, 570, 124, 206, 65, 215, 0, 0],
-    nyar: [83, 87, 72, 173, 153, 48, 285, 305, 560, 185, 570, 124, 206, 65, 265, 235, 19]
+    dag: [89, 60, 81, 0, 145, 46, 355, 322, 520, 165, 640, 96, 0, 60, 220, 0, 0, 207],
+    jul: [83, 87, 88, 173, 153, 48, 285, 322, 560, 185, 570, 124, 206, 65, 215, 0, 0, 207],
+    nyar: [83, 87, 88, 173, 153, 48, 285, 322, 560, 185, 570, 124, 206, 65, 265, 235, 19, 207]
   },
   mellan: {
-    dag: [67, 60, 65, 0, 107, 34, 230, 130, 200, 150, 390, 56, 0, 60, 110, 0, 0],
-    jul: [48, 87, 72, 155, 118, 36, 192, 130, 215, 170, 370, 68, 135, 65, 105, 0, 0],
-    nyar: [48, 87, 72, 155, 118, 36, 192, 130, 215, 170, 370, 68, 135, 65, 135, 108, 17]
+    dag: [67, 60, 81, 0, 107, 34, 230, 138, 200, 150, 390, 56, 0, 60, 110, 0, 0, 118],
+    jul: [48, 87, 88, 155, 118, 36, 192, 138, 215, 170, 370, 68, 135, 65, 105, 0, 0, 118],
+    nyar: [48, 87, 88, 155, 118, 36, 192, 138, 215, 170, 370, 68, 135, 65, 135, 108, 17, 118]
   },
   lag: {
-    dag: [37, 39, 65, 0, 78, 20, 120, 96, 200, 76, 130, 40, 0, 60, 48, 0, 0],
-    jul: [35, 56, 72, 95, 78, 20, 117, 96, 215, 76, 130, 52, 53, 65, 48, 0, 0],
-    nyar: [35, 56, 72, 95, 78, 20, 117, 96, 215, 85, 130, 52, 53, 65, 40, 43, 14]
+    dag: [37, 39, 81, 0, 78, 20, 120, 104, 200, 76, 130, 40, 0, 60, 48, 0, 0, 65],
+    jul: [35, 56, 88, 95, 78, 20, 117, 104, 215, 76, 130, 52, 53, 65, 48, 0, 0, 65],
+    nyar: [35, 56, 88, 95, 78, 20, 117, 104, 215, 85, 130, 52, 53, 65, 40, 43, 14, 65]
   }
 }
 const SKUGGA: Record<Kvalitet, number> = { hog: 800, mellan: 540, lag: 330 } // per karta. Störst uppifrån, nere på gatan omkring 200 i lag

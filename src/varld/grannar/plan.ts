@@ -20,7 +20,7 @@ const vinkel = (a: number): P2 => [Math.cos(a), Math.sin(a)]
 export const hoger = (n: P2): P2 => [n[1], -n[0]] // åt höger sett utifrån mot en vägg med normalen n
 
 /** Huvudriktning för en rätvinklig kontur, 0..90 grader. */
-function riktning(k: number[][]) {
+export function riktning(k: number[][]) {
   let a = 0, b = 0
   k.forEach((p, i) => { const q = k[(i + 1) % k.length], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz), t = Math.atan2(dz, dx) * 4; a += l * Math.cos(t); b += l * Math.sin(t) })
   return Math.atan2(b, a) / 4
@@ -53,7 +53,7 @@ function passaA(b: Byggnad): Plats {
 }
 
 /** Delar en rätvinklig kontur i högst fyra överlappande rektanglar, störst först. */
-function rektanglar(k: P2[]): Rekt[] {
+export function rektanglar(k: P2[]): Rekt[] {
   const samla = (v: number[]) => { const s = [...v].sort((a, b) => a - b), ut: number[] = []; for (const x of s) if (!ut.length || x - ut[ut.length - 1] > 0.75) ut.push(x); return ut }
   const X = samla(k.map((p) => p[0])), Z = samla(k.map((p) => p[1])), nx = X.length - 1, nz = Z.length - 1
   const inne = (x: number, z: number) => { let t = false; k.forEach((a, i) => { const b = k[(i + 1) % k.length]; if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) t = !t }); return t }

@@ -11,13 +11,14 @@
  *   ljud.paus(true)  ljud.pa = false  ljud.kasta()
  *
  * Det som låter hela tiden (motorer, däck, vind) är noder som lever hela loppet och styrs med mjuka övergångar.
+ * I en tunnel svarar väggarna kort och hårt, och en motor på en annan våning hörs dovt genom taket.
  * Det som låter en gång (smällar, plingar) byggs av korta toner och brus som städar efter sig själva.
  */
 import type { Nyarsljud } from '../../varld/nyar/ljud'
 import type { Tabla } from '../../varld/nyar/tabla'
 import { slump } from '../../varld/slump'
 import type { Lage } from '../../varld/typer'
-import { STEG, TOPPFART, type Bilddel, type Foremal, type ForarId, type Handelse, type Kart, type Lopp, type SakId } from './typer'
+import { STEG, TOPPFART, type Bana, type Bilddel, type Foremal, type ForarId, type Handelse, type Kart, type Lopp, type SakId } from './typer'
 
 export interface LjudVal {
   arstid: Lage
@@ -93,6 +94,14 @@ function skarvlos(b: AudioBuffer, sek: number) {
   for (let k = 0; k < b.numberOfChannels; k++) { const d = b.getChannelData(k), L = d.length - n; for (let i = 0; i < n; i++) { const t = i / n; d[i] = d[i] * Math.sqrt(t) + d[L + i] * Math.sqrt(1 - t) } }
   return b.duration - sek
 }
+
+/** Hur mycket husen längs gatan svarar, och hur lite det är kvar av det på öppen väg och nere i en tunnel. */
+const HUSEKO = 0.22, OPPET = 0.05, RORET = 0.95
+/** Betongväggar några meter isär: en rad täta studsar, sedan ett kort surr. */
+const roreko = (ctx: BaseAudioContext) => bruslada(ctx, 0.42, (r, i, n) => {
+  const t = i / ctx.sampleRate, k = Math.round(t / 0.0094), traff = k > 0 && Math.abs(t - k * 0.0094 - (r() - 0.5) * 2e-5) < 0.5 / ctx.sampleRate ? (k % 2 ? 0.42 : -0.34) * 0.74 ** k : 0
+  return (traff + (t < 0.006 ? 0 : (r() * 2 - 1) * 0.055 * Math.exp(-t * 13))) * (i > n - 400 ? (n - i) / 400 : 1)
+}, 2, 31)
 
 /** Avgaspulsen som övertoner: starka i botten, en puckel där ljuddämparen sjunger, sedan snabbt svagare. */
 function avgasvag(ctx: BaseAudioContext, halv: boolean) {
@@ -220,7 +229,9 @@ export function skapaLjud(val: LjudVal): Speljud {
   let ctx: BaseAudioContext | null = null, eget = false, kastad = false
   let arstid = val.arstid, spelare = val.spelare ?? 0, pa = val.pa ?? true, musik = val.musik ?? true, styrka = val.styrka ?? 0.8
   let oron: Speljud['oron'] = null, gas: number | null = null, menyn = false, pausad = false, gissadGas = 0, forraFart = 0, lottrytm = 0, hordes = 0
-  let ut!: GainNode, spel!: GainNode, korta!: GainNode, sang!: GainNode, rum!: GainNode
+  let ut!: GainNode, spel!: GainNode, korta!: GainNode, sang!: GainNode, rum!: GainNode, summa!: GainNode, ekot!: Reglage
+  /** Tunnelns eko. Skapas av den första bana som har en, och är bara inkopplat medan det hörs. */
+  let ror: { in: GainNode; niva: Reglage; pa: boolean } | null = null, tunnlar: Bana | null = null, inne = false, hustid = 0, husnara = 1, rorslut = 0
   let vitt!: AudioBuffer, knaster!: AudioBuffer
   let motorer: Motor[] = [], matta!: { skrik: Matta; skrik2: Matta; kras: Matta; rull: Matta; vind: Matta }, laddton!: Bordun, tjut!: Bordun, klippton!: Bordun
   let fasta: AudioNode[] = [], kallor: AudioScheduledSourceNode[] = [], ljudande = 0
@@ -232,7 +243,8 @@ export function skapaLjud(val: LjudVal): Speljud {
   // Grunden --------------------------------------------------------------------------------------------
   function bygg(c: BaseAudioContext) {
     const nod = <N extends AudioNode>(n: N) => { fasta.push(n); return n }
-    const summa = nod(c.createGain()), press = nod(c.createDynamicsCompressor()), tak = nod(c.createWaveShaper()), eko = nod(c.createConvolver())
+    summa = nod(c.createGain())
+    const press = nod(c.createDynamicsCompressor()), tak = nod(c.createWaveShaper()), eko = nod(c.createConvolver())
     ut = nod(c.createGain()); spel = nod(c.createGain()); korta = nod(c.createGain()); sang = nod(c.createGain()); rum = nod(c.createGain())
     // Begränsaren tar hand om topparna, och kurvan efter den gör att det aldrig kan slå i taket.
     press.threshold.value = -15; press.knee.value = 10; press.ratio.value = 10; press.attack.value = 0.003; press.release.value = 0.18
@@ -243,7 +255,7 @@ export function skapaLjud(val: LjudVal): Speljud {
     spel.gain.value = pausad ? 0 : BAKGRUND
     korta.gain.value = 0.8
     sang.gain.value = 0.7
-    rum.gain.value = 0.22
+    ekot = new Reglage(rum.gain, HUSEKO)
     // Gatan svarar kort: husen står tjugo meter bort.
     const f = c.sampleRate
     let lag = 0
@@ -351,18 +363,20 @@ export function skapaLjud(val: LjudVal): Speljud {
 
   /** Avstånd och sida för något i världen, sett från kameran. */
   const hor = { g: 1, sida: 0, d: 0 }
-  function plats(x: number, z: number) {
+  function plats(x: number, z: number, y?: number) {
     if (!oron) { hor.g = 1; hor.sida = 0; hor.d = 0; return hor }
     const dx = x - oron.x, dz = z - oron.z, d = Math.hypot(dx, dz)
     hor.d = d
     hor.g = d > HORS ? 0 : (1 / (1 + (d / 7) ** 2)) * klamp((HORS - d) / 8)
+    // Kameran är drygt en meter över sin egen väg. Skiljer det mer än så ligger det ett tak emellan
+    if (tunnlar && y !== undefined && oron.y !== undefined && (inne || tunnlar.tak(x, z, y + 0.4) < Infinity)) hor.g *= 1 - 0.72 * klamp(Math.abs(y + 1.4 - oron.y) - 1.4)
     hor.sida = klamp(((dx * oron.hx + dz * oron.hz) / (d + 2.5)) * 0.85, -0.85, 0.85)
     return hor
   }
   /** Kanal för något som händer en kart. Den egna hörs rakt fram, de andra där de är. Null = för långt bort. */
   function vid(k: Kart, niva: number, eko = 1) {
     if (k.id === spelare) return kanal(niva, 0, eko)
-    const h = plats(k.x, k.z)
+    const h = plats(k.x, k.z, k.y)
     return h.g < 0.05 ? null : kanal(niva * h.g * 0.8, h.sida, eko)
   }
   /** Motorerna backar undan en stund, så att en fanfar hörs. */
@@ -380,7 +394,7 @@ export function skapaLjud(val: LjudVal): Speljud {
     const s = klamp(h.styrka), egen = k.id === spelare
     if (s < 0.05 || (h.mot === 'kart' && !egen && hittaSpelare && h.styrka < 0.3)) return
     if (!fick(h.mot === 'losdel' ? 'losdel' : 'krock', egen ? 0.09 : 0.16)) return
-    const p = egen ? null : plats(h.x, h.z)
+    const p = egen ? null : plats(h.x, h.z, k.y)
     if (p && p.g < 0.06) return
     const c = kanal((h.mot === 'kart' ? 0.12 + 0.88 * s : 0.35 + 0.65 * s) * (p ? p.g * 0.8 : 1), p ? p.sida : 0), v = 0.92 + rnd() * 0.16
     const duns = (f: number, g: number, d = 0.16) => ton(c, f * v * 1.5, f * v * 0.7, d, g, 'sine', 0, 0.003)
@@ -521,7 +535,7 @@ export function skapaLjud(val: LjudVal): Speljud {
       if (m.kart < 0) continue
       let k: Kart | null = null
       for (let j = 0; j < karts.length; j++) if (karts[j].id === m.kart) k = karts[j]
-      const h = k ? plats(k.x, k.z) : hor
+      const h = k ? plats(k.x, k.z, k.y) : hor
       if (!k || h.d > HORS) { m.niva.till(0, t, 0.03); m.slapp = 0.2; continue }
       if (h.d > samstD) { samstD = h.d; samst = m }
       let dop = 1
@@ -540,7 +554,7 @@ export function skapaLjud(val: LjudVal): Speljud {
     }
     if (!bast) return
     for (let i = 1; i < motorer.length; i++) if (motorer[i].kart < 0) {
-      const m = motorer[i], h = plats(bast.x, bast.z)
+      const m = motorer[i], h = plats(bast.x, bast.z, bast.y)
       m.kart = bast.id
       return motorljud(m, bast, gissa(bast), 0.09 * h.g, h.sida, 1, dt, t, true)
     }
@@ -575,11 +589,35 @@ export function skapaLjud(val: LjudVal): Speljud {
     let f: Foremal | null = null, d = 26
     for (let i = 0; i < lopp.foremal.length; i++) { const o = lopp.foremal[i]; if (o.slag !== 'klippare') continue; const e = plats(o.x, o.z).d; if (e < d) { d = e; f = o } }
     if (!f) { klippton.niva.till(0, t, 0.06); return }
-    const h = plats(f.x, f.z)
+    const h = plats(f.x, f.z, f.y)
     klippton.niva.till(0.07 * h.g, t, 0.05); klippton.sida.till(h.sida, t, 0.05)
     klippton.frekvens.till(126 + 9 * Math.sin(t * 21), t, 0.02)
     // Pipen kommer tätare ju närmare den är, om den inte är din egen
     if (f.agare !== spelare && fick('pip', 0.16 + d * 0.035)) ton(kanal(0.5 * h.g, h.sida), 1180, 1180, 0.05, 0.16, 'triangle', 0, 0.006)
+  }
+
+  /** Rummet man kör i: gatan mellan husen, öppen väg eller en tunnel. På gatan svarar husen hela vägen, precis som förut. */
+  function rummet({ bana }: Lopp, k: Kart, dt: number, t: number) {
+    tunnlar = bana.dack.length ? bana : null
+    if (!tunnlar) { inne = false; ror?.niva.till(0, t, 0.1) }
+    if (!bana.korsar) { ekot.till(HUSEKO, t, 0.3); return }
+    if ((hustid -= dt) <= 0) { hustid = 0.4; husnara = bana.nara(k.x, k.z, 22).vaggar.some((v) => v.slag === 'hus') ? 1 : 0 }
+    inne = !!tunnlar && bana.tak(k.x, k.z, k.y + 0.4) < Infinity
+    ekot.till(inne ? OPPET : blanda(OPPET, HUSEKO, husnara), t, inne ? 0.1 : 0.7)
+    if (!tunnlar) return
+    if (!ror) {
+      const c = ctx!, g = c.createGain(), eko = c.createConvolver()
+      eko.normalize = false
+      eko.buffer = roreko(c)
+      eko.connect(summa)
+      g.connect(eko)
+      fasta.push(g, eko)
+      ror = { in: g, niva: new Reglage(g.gain, 0), pa: false }
+    }
+    if (inne && !ror.pa) { spel.connect(ror.in); korta.connect(ror.in); ror.pa = true }
+    ror.niva.till(inne ? RORET : 0, t, inne ? 0.09 : 0.16)
+    if (ror.pa && !inne && (rorslut += dt) > 1.6) { spel.disconnect(ror.in); korta.disconnect(ror.in); ror.pa = false }
+    if (inne) rorslut = 0
   }
 
   // Slingan och vad som ska höras ---------------------------------------------------------------------------
@@ -627,6 +665,7 @@ export function skapaLjud(val: LjudVal): Speljud {
     const t = nu(), M = matta
     for (const m of motorer) { m.niva.till(0, t, 0.05); m.slapp = 0.3 }
     for (const x of [M.skrik, M.skrik2, M.kras, M.rull, M.vind, laddton, tjut, klippton]) x.niva.till(0, t, 0.05)
+    ror?.niva.till(0, t, 0.05)
     hordes = 0
   }
 
@@ -703,6 +742,7 @@ export function skapaLjud(val: LjudVal): Speljud {
         m.slapp = 0
         motorljud(m, k, last, k.mal !== null ? 0.1 : 0.14, 0, 1, dt, t, ny)
         dack(k, dt, t)
+        rummet(lopp, k, dt, t)
       }
       andra(lopp, dt, t)
       klipparen(lopp, t)
@@ -721,7 +761,7 @@ export function skapaLjud(val: LjudVal): Speljud {
       for (const b of [laddton, tjut, klippton]) b.kasta()
       for (const s of kallor) { s.onended = null; try { s.stop() } catch { /* hann inte börja */ } s.disconnect() }
       for (const n of fasta) n.disconnect()
-      motorer = []; kallor = []; fasta = []; slingor = {}
+      motorer = []; kallor = []; fasta = []; slingor = {}; ror = null
       if (eget) void (ctx as AudioContext).close().catch(() => {})
       ctx = null
     }

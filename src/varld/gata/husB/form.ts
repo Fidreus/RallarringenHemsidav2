@@ -186,12 +186,14 @@ function skymt(delar: Del[], v: Vagg): Halvplan[][] {
   return omr
 }
 
-function vaggarna(delar: Del[]): Vagg[] {
+/** `ner` = hur långt väggarna går ner under golvet. */
+function vaggarna(delar: Del[], ner = NER): Vagg[] {
   const ut: Vagg[] = []
   for (const d of delar) for (const r of d.rum) for (const [sida, n] of SIDOR) {
-    const x = sida[0] === 'x', k = r[sida], s0 = x ? r.z0 : r.x0, s1 = x ? r.z1 : r.x1, v: Vagg = { i: ut.length, del: d.i, sida, k, n, s0, s1, bitar: [], hal: [], under: NER }
+    const x = sida[0] === 'x', k = r[sida], s0 = x ? r.z0 : r.x0, s1 = x ? r.z1 : r.x1, v: Vagg = { i: ut.length, del: d.i, sida, k, n, s0, s1, bitar: [], hal: [], under: ner }
     if (s1 - s0 < 0.2) continue
-    const hel = inom([[s0, NER], [s1, NER], [s1, 12], [s0, 12]], d.plan.map((q): Halvplan => (p) => (x ? q.a * k + q.b * p[0] : q.a * p[0] + q.b * k) + q.c - TJ - p[1]))
+    // Taket klipper väggen: högsta huset runt om når över 12 m
+    const topp = Math.max(12, d.nock + 1), hel = inom([[s0, ner], [s1, ner], [s1, topp], [s0, topp]], d.plan.map((q): Halvplan => (p) => (x ? q.a * k + q.b * p[0] : q.a * p[0] + q.b * k) + q.c - TJ - p[1]))
     if (!hel.length) continue
     v.bitar = skymt(delar, v).reduce((b, o) => b.flatMap((p) => utanfor(p, o)), [hel]).filter((b) => yta(b) > 0.002)
     if (v.bitar.length) ut.push(v)
@@ -278,7 +280,7 @@ function form(h: HusB): Husform {
 }
 /** Fristående småhus och hus i bakgrunden: rektanglar med egna tak i en given ram, med samma räkning som gatans hus. */
 export interface Lada { r: Rekt; langs: 'x' | 'z'; fot: number; nock: number; slag: Del['slag']; /** Taksprång vid långsida och gavel. */ ut: [number, number]; /** Pulpettakets höga sida. */ hog?: Sida; oppen?: { sida: Sida; djup: number }; valmad?: boolean }
-export function ladform(nr: number, ram: Ram, niva: number, lador: Lada[], till: Tillagg[] = []): Husform {
+export function ladform(nr: number, ram: Ram, niva: number, lador: Lada[], till: Tillagg[] = [], ner = NER): Husform {
   const fack: Fack[] = [], delar = lador.map((l, i): Del => {
     const x = l.langs === 'x', gx = x ? l.ut[1] : l.ut[0], gz = x ? l.ut[0] : l.ut[1], r = l.r, v = { x0: r.x0 + gx, x1: r.x1 - gx, z0: r.z0 + gz, z1: r.z1 - gz }, d: Del = { i, anv: 'bostad', slag: l.slag, r, langs: l.langs, fot: l.fot, nock: l.nock, tan: 0, plan: [], v, rum: [v], valmad: l.valmad }
     planen(d, l.hog?.[1] === '1' ? [1e6, 1e6] : [-1e6, -1e6])
@@ -290,7 +292,7 @@ export function ladform(nr: number, ram: Ram, niva: number, lador: Lada[], till:
       fack.push({ r: f, del: i, slag: 'carport', stolpar: [P(v[`${b}0`] + 0.08), P(v[`${b}1`] - 0.08)], sidor: [sida, `${b}0`, `${b}1`] })
     }
     return d
-  }), vaggar = vaggarna(delar)
+  }), vaggar = vaggarna(delar, ner)
   return { hus: { nr, typ: 'B', niva } as HusB, ram, delar, vaggar, fack, oppningar: oppningarna({ nr }, ram, vaggar, till) }
 }
 

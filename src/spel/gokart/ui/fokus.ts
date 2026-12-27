@@ -10,9 +10,11 @@ const FOKUSBART = 'button:not(:disabled), input:not(:disabled), a[href]'
 const skrivs = (e: Event) => e.target instanceof HTMLInputElement && e.target.type === 'text'
 const synlig = (e: HTMLElement) => e.getClientRects().length > 0
 
+/** Radioknappens grupp, annars null. */
+const radio = (e: Element | null) => (e instanceof HTMLInputElement && e.type === 'radio' ? e.name : null)
 /** Bland flera val i en grupp går det att komma in bara via det valda, som i webbläsarens egna radioknappar. */
 function mal(ram: HTMLElement, nu: HTMLElement | null) {
-  const grupp = nu instanceof HTMLInputElement && nu.type === 'radio' ? nu.name : null
+  const grupp = radio(nu)
   return [...ram.querySelectorAll<HTMLElement>(FOKUSBART)].filter((e) => e !== nu && synlig(e) && !(e instanceof HTMLInputElement && e.type === 'radio' && e.name !== grupp && !e.checked))
 }
 const mitten = (e: HTMLElement) => { const r = (e.closest('label') ?? e).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r } }
@@ -23,7 +25,12 @@ function flytta(ram: HTMLElement, at: Riktning) {
   const a = mitten(nu), vagrat = at === 'v' || at === 'h', tecken = at === 'h' || at === 'n' ? 1 : -1
   let bast: HTMLElement | null = null, minst = Infinity
   for (const e of mal(ram, nu)) {
-    const b = mitten(e), fram = (vagrat ? b.x - a.x : b.y - a.y) * tecken
+    // En grupp är en vågrät rad: upp och ner lämnar den, och en annan grupp nås på hela sin bredd, inte bara där det valda står
+    const grupp = radio(e)
+    if (!vagrat && grupp && grupp === radio(nu)) continue
+    const b = mitten(e)
+    if (!vagrat && grupp) { b.r = e.closest('fieldset')!.getBoundingClientRect(); b.x = Math.min(b.r.right, Math.max(b.r.left, a.x)) }
+    const fram = (vagrat ? b.x - a.x : b.y - a.y) * tecken
     if (fram < 4) continue
     // Glappet i sidled räknas bara om ytorna inte ligger mitt för varandra.
     const sida = vagrat ? Math.max(0, b.r.top - a.r.bottom, a.r.top - b.r.bottom) : Math.max(0, b.r.left - a.r.right, a.r.left - b.r.right)

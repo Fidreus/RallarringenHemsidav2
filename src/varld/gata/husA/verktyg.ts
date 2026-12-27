@@ -3,6 +3,7 @@ import { Hus, Lager } from '../../grannar/enkelhus'
 import { dela, enhet, farg, kryss, linje, minus, mjuk, Nat, plus, prick, ton, utanfor, type V3, type V4 } from '../../hus/geo'
 import { ranna as finranna, stupror as finstupror } from '../../hus/lister'
 import { kupa, PANNA } from '../../hus/pannor'
+import { vagigt } from '../../fjarran'
 import { SOL } from '../../ljus/himmel'
 import { solriktning } from '../../plats'
 import type { Plats } from '../../grannar/plan'
@@ -121,13 +122,15 @@ export class Bygge {
 
   /** Tegel på ett takfall: vågor av geometri från takfoten till nocken, pannraderna i materialet. `start` = hur långt uppför pannorna börjar där ett annat tak går över, `slut` = var de slutar mot en valm. */
   tegel(t: Fall, c: V3, o: { start?: (u: number) => number; slut?: (u: number) => number; patina?: number; glest?: boolean } = {}) {
-    const { A, v, n, L, e, W } = t, nat = this.l.tak, s = this.fin ? [0, 0.17, 0.5, 0.83] : o.glest ? [0, 0.5] : [0, 0.27, 0.73], us: number[] = [0], pat = o.patina ?? 0.08
+    const { A, v, n, L, e, W } = t, s = this.fin ? [0, 0.17, 0.5, 0.83] : o.glest ? [0, 0.5] : [0, 0.27, 0.73], pat = o.patina ?? 0.08
+    let nat = this.l.tak, us: number[] = [0]
     for (let k = 0; k * 0.15 < W; k++) for (const q of s) { const u = (k + q) * 0.15; if (u > 0.004 && u < W - 0.004) us.push(u) }
     us.push(W)
-    const P = (u: number, w: number, h: number): V3 => plus(plus(plus(A, e, u), v, w), n, h), hu = us.map((u) => kupa(u % 0.3)), v0 = us.map((u) => Math.max(0, o.start?.(u) ?? 0)), v1 = us.map((u) => Math.max(0, o.slut?.(u) ?? L)), D = (w: number): V4 => [1, pat + 0.32 * mjuk(0.72, 1, w / L), 0.96, 0.86]
+    const P = (u: number, w: number, h: number): V3 => plus(plus(plus(A, e, u), v, w), n, h), D = (w: number): V4 => [1, pat + 0.32 * mjuk(0.72, 1, w / L), 0.96, 0.86]
+    let hu = us.map((u) => kupa(u % 0.3))
     // Varje remsa börjar en pannas tjocklek ovanför den under
     const remsa = (a: number, b: number, lyft: number) => {
-      const i0 = nat.p.length / 3, m = us.map((_, i) => Math.min(b, Math.max(a, v0[i]))), t = us.map((_, i) => Math.min(b, Math.max(m[i], v1[i])))
+      const v0 = us.map((u) => Math.max(0, o.start?.(u) ?? 0)), v1 = us.map((u) => Math.max(0, o.slut?.(u) ?? L)), i0 = nat.p.length / 3, m = us.map((_, i) => Math.min(b, Math.max(a, v0[i]))), t = us.map((_, i) => Math.min(b, Math.max(m[i], v1[i])))
       us.forEach((u, i) => { nat.horn(P(u, m[i], hu[i] + lyft * (1 - (m[i] - a) / (b - a))), n, u, m[i], c, D(m[i])); nat.horn(P(u, t[i], hu[i] + lyft * (1 - (t[i] - a) / (b - a))), n, u, t[i], c, D(t[i])) })
       for (let i = 0; i < us.length - 1; i++) if (t[i] - m[i] > 0.001 || t[i + 1] - m[i + 1] > 0.001) { const q = i0 + i * 2; nat.i.push(q, q + 2, q + 3, q, q + 3, q + 1) }
       // Framkanten med mörkret under
@@ -139,9 +142,12 @@ export class Bygge {
         nat.i.push(j, j + 1, j + 3, j, j + 3, j + 2)
       }
     }
-    const R = this.fin ? 2 : 0
+    const R = this.fin ? 2 : 0, fran = nat.i.length
     for (let r = 0; r < R; r++) remsa(r * PANNA.langd, (r + 1) * PANNA.langd, PANNA.tjock)
     remsa(R * PANNA.langd, L, R ? PANNA.tjock * 0.6 : 0)
+    // Slätt: delat bara där ett annat tak eller en valm skär
+    const delar = o.start || o.slut ? Math.ceil(W / 0.6) : 1, grovt = Array.from({ length: delar + 1 }, (_, i) => (W * i) / delar)
+    vagigt(this.l.tak, fran, () => new Nat(), (slat) => { nat = slat; us = grovt; hu = us.map(() => 0); remsa(0, L, 0) })
   }
 
   /** Snö på en liten yta med valfri form: tjock på mitten, rundad mot kanterna. */

@@ -9,6 +9,7 @@ import { uNatt, uSno } from '../miljo'
 import { placera66, tillVarld } from '../plats'
 import { slump } from '../slump'
 import { KLOTBUSKE, TRADGARDSLAMPA } from '../tomt'
+import { HALL, Pahall } from '../fjarran'
 import type { Del, Lage, Sammanhang } from '../typer'
 import { brus } from '../vaxter/nat'
 import { barrMaterial, kortMeshar, kuddMesh, SNO, snoMaterial } from './barr'
@@ -157,13 +158,15 @@ export async function skapaJul(ctx: Sammanhang): Promise<Del> {
   const skenet = sken.mesh([0.048, 0.032, 0.0165]) // l1 och l2 nedan lyser på samma snö
   lyft(new Group().add(skenet), niva, { lutning: false })
   const lamplista = [...nara, ...fjarran, ...bort]
-  g.add(...skapaLampor({ nara, fjarran, bort: bort.filter((l) => l.l) }, rnd, ctx.kvalitet), skenet)
+  const glasen = skapaLampor({ nara, fjarran, bort: bort.filter((l) => l.l) }, rnd, ctx.kvalitet)
+  g.add(...glasen, skenet)
   g.add(skapaGlod([...lamplista, { p: lampa[0].p, d: v3(0, 1, 0), r: 0.05, l: 0, styrka: 1.1, sockel: 'ingen', glod: 0.55 }, ...s.lagor.map((l): Lampa => ({ p: l.p.clone().add(v3(0, l.h * 0.3, 0)), d: v3(0, 1, 0), r: l.h * 0.12, l: l.h * 0.3, styrka: 0.75 * l.styrka, sockel: 'ingen', glod: l.h * 2.4, lever: true }))], rnd))
   await paus()
   const eld = lagor(s.lagor, rnd), roken = rok(v3(...SKORSTEN), ctx.kvalitet, rnd); g.add(eld, roken)
   roken.userData.alltid = true // syns över taken långt bort (gata/skymd.ts)
-  // Det som bara är någon bildpunkt långt bortifrån ritas inte. Lamporna och den stora granen syns alltid.
-  const sma = [meshar[0], meshar[2], meshar[3], ...kransen], har = tillVarld(6, 1, 4), oga = new Vector3()
+  // Det som bara är någon bildpunkt långt bortifrån ritas inte. Ljusen och den stora granen syns alltid: från Stora varvet (fjarran.ts) bara som glödkorten,
+  // som aldrig blir mindre än några bildpunkter, medan lampglasen själva är mindre än en.
+  const sma = [meshar[0], meshar[2], meshar[3], ...kransen], har = tillVarld(6, 1, 4), oga = new Vector3(), pahall = new Pahall(har.x, har.z, HALL)
   g.add(snofall(ctx.kvalitet, rnd, [
     [TRADGARDSGRAN.x, 1.2, TRADGARDSGRAN.z, 0.75], [STOR_GRAN.x, 2.6, STOR_GRAN.z, 4], [5.9, 1.75, 0.5, 0.6], [2.2, 1.5, 3.1, 0.8], [KLOTBUSKE.x, 0.9, KLOTBUSKE.z + 0.3, 0.5], [5.03, 0.3, 5.6, 0.5], [3.2, 4.2, 3.4, 0.7], [17.2, 5.6, 7.6, 2.2]
   ]))
@@ -184,6 +187,8 @@ export async function skapaJul(ctx: Sammanhang): Promise<Del> {
       for (const m of sma) m.visible = d < 65
       eld.visible = d < 45 // glöden runt lågorna ritas för sig och syns ändå
       for (const m of bortom) m.visible = d < 130
+      const slat = pahall.ny(kamera)
+      for (const m of glasen) m.visible = !slat
       if (jul) l2.intensity = 1.3 * (0.94 + 0.07 * Math.sin(tid * 9.1) + 0.05 * Math.sin(tid * 14.7 + 1) + 0.07 * Math.sin(tid * 3.3))
     },
     kasta() { slang.forEach((t) => t.dispose()); grupp.traverse((o) => { const m = o as Mesh; m.geometry?.dispose(); (m.material as Material | undefined)?.dispose() }); l1.dispose(); l2.dispose() }

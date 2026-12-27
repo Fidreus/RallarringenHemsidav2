@@ -5,7 +5,7 @@ import { SNOFARG, uSno } from '../../miljo'
 import { slump } from '../../slump'
 import { textur } from '../../texturer'
 import type { Kvalitet } from '../../typer'
-import { Genomlyst, mipniva, sattAlfa, uVinter, type N } from '../../vaxter/kort'
+import { Genomlyst, korthojd, mipniva, sattAlfa, uVinter, type N } from '../../vaxter/kort'
 import SKOG from '../../vaxter/skog.json'
 import KORT from '../../vaxter/skogkort.json'
 import { hojd } from '../data'
@@ -23,9 +23,10 @@ const mix = mix0 as (...a: N[]) => N
 function material(kvalitet: Kvalitet) {
   const m = new MeshStandardNodeMaterial({ side: DoubleSide, roughness: 0.9 }), A = (t: string): N => attribute(t, 'vec4'), sP = A('sP'), sF = A('sF'), pg = positionGeometry as N
   const mot = cameraPosition.sub(sP.xyz).mul(vec3(1, 0, 1)) as N, zd = normalize(mot) as N, xd = normalize(cross(vec3(0, 1, 0), zd) as N) as N
-  m.positionNode = sP.xyz.add(xd.mul(pg.x.mul(sP.w).mul(0.5).mul(sF.w))).add(vec3(0, pg.y.mul(sP.w), 0))
+  const barrkort = step(A('sC').y.sub(A('sV').y).abs().add(A('sC').x.sub(A('sV').x).abs()), 0.001) as N
+  m.positionNode = sP.xyz.add(xd.mul(pg.x.mul(sP.w).mul(0.5).mul(sF.w))).add(vec3(0, korthojd(pg.y as N, sP.w as N, barrkort), 0))
   const cell = mix(A('sC'), A('sV'), uVinter), k = varying(cell.xy.add((uv() as N).mul(cell.zw))) as N
-  const barr = varying(step(A('sC').y.sub(A('sV').y).abs().add(A('sC').x.sub(A('sV').x).abs()), 0.001)) as N, kal = barr.oneMinus().mul(uVinter)
+  const barr = varying(barrkort) as N, kal = barr.oneMinus().mul(uVinter)
   const f = (texture(textur('vaxter/skog.webp', { farg: true }), k) as N).bias(kal.mul(-1)) as N, no = (texture(textur('vaxter/skog_nor.webp'), k) as N).xyz.mul(2).sub(1)
   const x = varying(xd.mul(sF.w.sign())) as N, z = varying(zd) as N, nW = normalize(x.mul(no.x).add(vec3(0, 1, 0).mul(no.y)).add(z.mul(no.z)) as N) as N
   m.normalNode = (cameraViewMatrix as N).mul(vec4(nW, 0)).xyz.normalize()
@@ -37,13 +38,16 @@ function material(kvalitet: Kvalitet) {
   return m
 }
 
-export function skapaSkog(kvalitet: Kvalitet, fjarran: Map<Klossnamn, Fjarran[]>) {
+/** `egna` = andra kort i stället för skogen runt om (trakten): [sort, x, z, höjd], utan urval. */
+export function skapaSkog(kvalitet: Kvalitet, fjarran: Map<Klossnamn, Fjarran[]>, andra?: [Fjarran['sort'], number, number, number][]) {
   const r = slump(78), lista: Fjarran[] = [], start = new Map<Klossnamn, number>()
   for (const [namn, l] of fjarran) { start.set(namn, lista.length); lista.push(...l) }
   const egna = lista.length
-  for (const [sort, x, z, h] of SKOG as [Fjarran['sort'], number, number, number][]) {
+  for (const [sort, x, z, h] of andra ?? (SKOG as [Fjarran['sort'], number, number, number][])) {
     const s = r()
+    if (andra) { lista.push({ x, y: hojd(x, z), z, h, sort }); continue }
     if (x > -150 && x < 170 && z > -240 && z < 140 && !inuti(SYDOST, x, z)) continue
+    if (x > -183 && x < -165 && z > 321 && z < 349) continue // hållplatsen vid affären
     if (kvalitet === 'lag' && s < 0.35 && Math.hypot(x - 10, z + 20) > 260) continue
     lista.push({ x, y: hojd(x, z), z, h, sort })
   }
@@ -56,7 +60,7 @@ export function skapaSkog(kvalitet: Kvalitet, fjarran: Map<Klossnamn, Fjarran[]>
   const sP = new InstancedBufferAttribute(P, 4)
   g.setAttribute('sP', sP); g.setAttribute('sC', new InstancedBufferAttribute(C, 4)); g.setAttribute('sV', new InstancedBufferAttribute(V, 4)); g.setAttribute('sF', new InstancedBufferAttribute(F, 4)); g.instanceCount = n
   g.setIndex(b.index); g.setAttribute('position', b.getAttribute('position')); g.setAttribute('uv', b.getAttribute('uv')); g.boundingSphere = new Sphere(new Vector3(), 1e4)
-  const o = new Mesh(g, material(kvalitet)); o.frustumCulled = false
+  const o = new Mesh(g, material(kvalitet)); o.frustumCulled = false; o.renderOrder = 3 // efter lyktornas pölar, annars lyser stammarna en halvmeter upp
   return {
     o, antal: n,
     /** Släcker alla kort som hör till träd i flocken. */

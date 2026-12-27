@@ -1,5 +1,6 @@
 /** Mätarna. React ställer upp dem en gång, matverk.ts ändrar i dem medan man kör. */
 import { useEffect, useRef } from 'react'
+import { BANOR } from '../banor/lista'
 import { kopplaMatare, spel, useSpel } from '../lager'
 import type { SakId } from '../typer'
 import { KATT } from '../bild/katt'
@@ -26,29 +27,31 @@ function Snabb() {
 
 export function Matare() {
   const rot = useRef<HTMLDivElement>(null)
-  const { enhet, arstid } = useSpel(), lage = useSpel((s) => s.val.lage), korNu = useSpel((s) => s.skede === 'kor')
+  const { enhet, arstid } = useSpel(), lage = useSpel((s) => s.val.lage), bana = useSpel((s) => s.val.bana), korNu = useSpel((s) => s.skede === 'kor')
+  // Vid ett enda varv står det hur långt det är kvar i stället för vilket varv. I fri körning utan gömda bullar står det ingenting
+  const { gomda, regler } = BANOR[bana], ett = regler(1).varv[lage === 'tid' ? 'tid' : 'lopp'] === 1
   useEffect(() => {
     const m = new Matverk(rot.current!), av = kopplaMatare(m.rita)
     return () => { av(); m.kasta() }
-  }, [arstid, lage])
+  }, [arstid, lage, bana])
   return (
     <div ref={rot} className="rr-matare" data-enhet={enhet} data-spellage={lage} data-stilla={!korNu || undefined}>
       <div className="rr-info" aria-hidden="true">
         <p className="rr-plats" data-m="plats">
           {lage === 'lopp' && <><b data-m="siffra">1</b><i data-m="andelse">:a</i></>}
           {lage === 'tid' && <b className="rr-klocka" data-m="klocka" />}
-          {lage === 'fri' && <><b data-m="antal">0</b><i>av 10</i></>}
+          {lage === 'fri' && gomda > 0 && <><b data-m="antal">0</b><i>av {gomda}</i></>}
         </p>
-        {lage === 'fri' ? (
+        {lage === 'fri' ? gomda > 0 && (
           <div className="rr-kort rr-letar">
-            <p className="rr-bullrad" data-m="bullar">{Array.from({ length: 10 }, (_, i) => <span key={i}><Gomd arstid={arstid} /></span>)}</p>
+            <p className="rr-bullrad" data-m="bullar">{Array.from({ length: gomda }, (_, i) => <span key={i}><Gomd arstid={arstid} /></span>)}</p>
             <p data-m="doft" />
           </div>
         ) : (
           <dl className="rr-kort">
-            <div><dt>Varv</dt><dd data-m="varv" /></div>
+            <div><dt>{ett ? 'Kvar' : 'Varv'}</dt><dd data-m={ett ? 'kvar' : 'varv'} /></div>
             {lage === 'lopp' && <div><dt>Tid</dt><dd data-m="klocka" /></div>}
-            <div><dt>Bästa varv</dt><dd data-m="basta">–</dd></div>
+            {(lage === 'tid' || !ett) && <div><dt>Bästa varv</dt><dd data-m="basta">–</dd></div>}
           </dl>
         )}
       </div>

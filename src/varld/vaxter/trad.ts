@@ -4,6 +4,7 @@ import { attribute, color, float, mix as mix0, mx_noise_float, normalWorldGeomet
 import { nivaVarld } from '../mark/hojd'
 import { SNOFARG, uSno } from '../miljo'
 import { slump } from '../slump'
+import { HALL, Pahall } from '../fjarran'
 import type { Kvalitet } from '../typer'
 import { bladMaterial, Kortsats, PLAN, uVinter, type N, type V3 } from './kort'
 import META from './trad.json'
@@ -50,9 +51,10 @@ export async function skapaTrad(kvalitet: Kvalitet) {
   const im = new InstancedMesh(g, vedmaterial(), TRAD.length)
   matriser.forEach((M, i) => im.setMatrixAt(i, M))
   im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); grupp.add(im)
-  // De finaste kvistarna syns inte i skuggan, och inte på håll
+  // De finaste kvistarna syns inte i skuggan, och inte på håll. Från Stora varvet (fjarran.ts) är också grenarna tunnare än en bildpunkt: på sommaren räcker stammen
+  const pahall = new Pahall(TRAD.reduce((s, t) => s + t.x, 0) / TRAD.length, TRAD.reduce((s, t) => s + t.z, 0) / TRAD.length, HALL)
   let nu = Infinity
-  im.userData.glesa = (oga: Vector3) => { nu = TRAD.some((t) => p.set(t.x, Math.min(oga.y, m.skala * t.s), t.z).distanceTo(oga) < 20) ? Infinity : grovt; g.setDrawRange(0, nu) }
+  im.userData.glesa = (oga: Vector3) => { nu = pahall.ny({ position: oga }) && uVinter.value < 0.5 ? stam : TRAD.some((t) => p.set(t.x, Math.min(oga.y, m.skala * t.s), t.z).distanceTo(oga) < 20) ? Infinity : grovt; g.setDrawRange(0, nu) }
   // Under lövverket räcker stam och huvudgrenar, kala träd behöver även mellangrenarna
   im.onBeforeShadow = () => g.setDrawRange(0, lag || uVinter.value < 0.5 ? stam : grovt)
   im.onAfterShadow = () => g.setDrawRange(0, nu)

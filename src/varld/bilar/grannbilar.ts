@@ -30,9 +30,11 @@ export function allaHem() { ute.clear(); genast = true }
 /** Kan bilen åka i väg nu utan att den försvinner från uppfarten medan någon tittar? */
 export const kanAka = (b: Grannbil) => !sedda.has(b)
 
+/** 66:ans röda, som annars bara ritas i sitt eget material (material.ts). */
+const ROD = { kant: [0.12, 0.001, 0.009], rakt: [0.47, 0.0045, 0.03], metall: 0.72 }
 /** Fjärrmodellen med sin lack, flyttad av M. `sno` = den får ett täcke på vintern. */
-function fjarrgeometri(o: Mesh, lack: Exclude<Lack, 'rod'>, M: Matrix4, sno = true): BufferGeometry {
-  const a = o.geometry.attributes, n = a.position.count, S = o.scale.x, P = new Float32Array(n * 3), N = new Float32Array(n * 3), farg = new Uint8Array(n * 4), egen = new Uint8Array(n * 4), v = new Vector3(), { kant, rakt, metall } = LACKER[lack]
+export function fjarrgeometri(o: Mesh, lack: Lack, M: Matrix4, sno = true): BufferGeometry {
+  const a = o.geometry.attributes, n = a.position.count, S = o.scale.x, P = new Float32Array(n * 3), N = new Float32Array(n * 3), farg = new Uint8Array(n * 4), egen = new Uint8Array(n * 4), v = new Vector3(), { kant, rakt, metall } = lack === 'rod' ? ROD : LACKER[lack]
   for (let i = 0; i < n; i++) {
     const y = v.fromBufferAttribute(a.position, i).multiplyScalar(S).y, ar = a.uv.getY(i)
     v.applyMatrix4(M).toArray(P, i * 3)
@@ -68,7 +70,7 @@ function skugggeometri({ x, z, yaw }: Grannbil, m: Bilmatt): BufferGeometry {
 export async function skapaGrannbilar(ctx: Sammanhang): Promise<Del> {
   const l = new Lan(), grupp = new Group(), fil = await l.fil('fjarr'), grans = NARA[ctx.kvalitet], M = GRANNBILAR.map((b) => uppstalld(b, BILMATT[b.modell]))
   grupp.name = 'grannbilar'
-  const delar = GRANNBILAR.map((b, i) => fjarrgeometri(fil[b.modell], b.lack as Exclude<Lack, 'rod'>, M[i])), skuggor = GRANNBILAR.map((b) => skugggeometri(b, BILMATT[b.modell]))
+  const delar = GRANNBILAR.map((b, i) => fjarrgeometri(fil[b.modell], b.lack, M[i])), skuggor = GRANNBILAR.map((b) => skugggeometri(b, BILMATT[b.modell]))
   const fjarr = new Samnat(delar, fjarrMaterial()), mjuk = new Samnat(skuggor, skuggMaterialMang()), TOM: Uint32Array[] = []
   mjuk.mesh.receiveShadow = false; mjuk.mesh.renderOrder = 1
   grupp.add(fjarr.mesh, mjuk.mesh)

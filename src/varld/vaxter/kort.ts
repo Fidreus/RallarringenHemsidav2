@@ -37,6 +37,8 @@ export class Genomlyst extends PhysicalLightingModel {
   }
 }
 
+/** Höjden över foten i skogens kort. Granens och tallens bild slutar i en mörk platta med rötter: den sänks ner i marken, och toppen står kvar. */
+export const korthojd = (y: N, h: N, barr: N): N => { const ner = barr.mul(0.05) as N; return y.mul(ner.add(1)).sub(ner).mul(h) }
 /** Mipnivå för en atlaskoordinat, 0 och uppåt. */
 export const mipniva = (koord: N, matt: N): N => {
   const p = koord.mul(matt), dx: N = dFdx(p), dy: N = dFdy(p)

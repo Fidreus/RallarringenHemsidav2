@@ -1,7 +1,9 @@
 /** Tavlan: topplistan för det valda läget, genomskinlig över åkarna i startmenyn. Bara till för att titta på. Hela listan med alla uppgifter är Topplista.tsx. */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Lage } from '../../../varld/typer'
-import { arMin, MEST, useTopp, visad, type Listslag, type Topprad } from '../topplista'
+import { BANOR } from '../banor/lista'
+import { useSpel } from '../lager'
+import { arMin, listnamn, MEST, useTopp, visad, type Listslag, type Topprad } from '../topplista'
 import { FORARE } from '../typer'
 import { Portratt } from './Bilder'
 import { HEMLIG, LISTA, tidtext } from './text'
@@ -41,7 +43,7 @@ const Rad = ({ r, min, arstid }: { r: Topprad; min: boolean; arstid: Lage }) => 
 
 /** Alltid tio platser, de lediga också, så att tavlan är lika stor vad som än står på den. Hur många som syns avgör höjden (spel.css). */
 export function Tavla({ slag, arstid }: { slag: Listslag; arstid: Lage }) {
-  const s = useTopp(), lista = `${arstid}-${slag}` as const, { rader, gata, vantar } = visad(s, lista), { namn, tom } = LISTA[slag], galler = gata || vantar ? 'Hela gatan' : 'Den här enheten', [laget, kor] = tom[arstid].split('. ')
+  const s = useTopp(), bana = useSpel((v) => v.val.bana), lista = listnamn(bana, arstid, slag), { rader, gata, vantar } = visad(s, lista), { namn, tom } = LISTA[slag], vem = gata || vantar ? 'alla förare' : 'den här enheten', galler = `${BANOR[bana].namn}, ${vem}`, [laget, kor] = tom[arstid].split('. ')
   const plats = (i: number) => {
     const r = rader[i]
     if (r) return [r.id, <Rad r={r} min={arMin(s, lista, r)} arstid={arstid} />] as const
@@ -55,7 +57,7 @@ export function Tavla({ slag, arstid }: { slag: Listslag; arstid: Lage }) {
   }
   return (
     <section className="rr-tavla" aria-label={`Topplista. ${namn}. ${galler}`}>
-      <Rulle nyckel={lista} nr={0}><p className="rr-tavlrubrik"><b>{namn}</b> <span>{galler}</span></p></Rulle>
+      <Rulle nyckel={lista} nr={0}><p className="rr-tavlrubrik"><b>{namn}</b> <span className="rr-tavlstor">{galler}</span><span className="rr-tavlliten">{vem[0].toUpperCase() + vem.slice(1)}</span></p></Rulle>
       <ol role="list">
         {Array.from({ length: MEST }, (_, i) => {
           const [id, rad] = plats(i)

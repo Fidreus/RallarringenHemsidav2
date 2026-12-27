@@ -10,14 +10,15 @@
  */
 import { create } from 'zustand'
 import type { Lage } from '../../varld/typer'
+import { BANID, BANOR, tolkaBana } from './banor/lista'
 import { topplista } from './topplista'
-import { FORARE, type ForarId, type Handelse, type Lopp, type Loppval, type SakId, type Spellage, type Spoke, type Svarighet } from './typer'
+import { FORARE, type BanId, type ForarId, type Handelse, type Lopp, type Loppval, type SakId, type Spellage, type Spoke, type Svarighet } from './typer'
 
 export type Skede = 'meny' | 'laddar' | 'kor' | 'paus' | 'resultat'
 /** Det spelaren senast tog i. Styr vilka knappar som visas. */
 export type Enhet = 'tangentbord' | 'handkontroll' | 'pek'
 
-export interface Val { lage: Spellage; forare: ForarId; svarighet: Svarighet; hjalpratt: boolean; ljud: boolean }
+export interface Val { bana: BanId; lage: Spellage; forare: ForarId; svarighet: Svarighet; hjalpratt: boolean; ljud: boolean }
 
 export interface Arsrekord {
   /** Bästa varv i tidskörning. */
@@ -34,6 +35,7 @@ export interface Forarrekord { varv?: number; lopp?: Partial<Record<Svarighet, {
 
 export interface Resultatrad { forare: ForarId; jag: boolean; plats: number; tid: number | null; bastaVarv: number | null }
 export interface Resultat {
+  bana: BanId
   lage: Spellage
   arstid: Lage
   svarighet: Svarighet
@@ -89,7 +91,7 @@ export interface Spellager {
   laddar: { andel: number; vad: string }
   fel: string | null
   resultat: Resultat | null
-  rekord: Record<Lage, Arsrekord>
+  rekord: Record<BanId, Record<Lage, Arsrekord>>
   /** Så många gånger knapparna visats i början av ett lopp. */
   sett: number
   /** Så många gånger varje sak förklarats. */
@@ -104,8 +106,14 @@ export interface Spellager {
 
 // --- Minnet i webbläsaren. Sidan kan ligga i en ram utan lagring, då glöms allt när den stängs. ---------
 
-/** Tvåan i spökets nyckel byts när banan flyttas: ett spöke är lägen i världen, och ett från en äldre bana kör genom halmbalarna. */
-const NYCKEL = 'rallarrallyt', spoknyckel = (l: Lage) => `${NYCKEL}-spoke2-${l}`
+/**
+ * Gatans val, rekord och spöke har sina gamla nycklar, i sin gamla form. Andra banor har egna: en flik som varit öppen sedan före bytet, eller en
+ * backad version, skriver om gatans nyckel utan det den inte känner till.
+ */
+const NYCKEL = 'rallarrallyt', rekordnyckel = (b: BanId) => `${NYCKEL}-${b}`
+/** Siffran i spökets nyckel höjs när banan flyttas: ett spöke är lägen i världen, och ett från en äldre bana kör genom halmbalarna. */
+const SPOKNR: Record<BanId, number> = { gatan: 2, stora: 1 }
+const spoknyckel = (b: BanId, l: Lage) => `${NYCKEL}-${b === 'gatan' ? '' : `${b}-`}spoke${SPOKNR[b]}-${l}`
 const lasMinne = (n: string): unknown => { try { return JSON.parse(localStorage.getItem(n) ?? 'null') } catch { return null } }
 const skrivMinne = (n: string, v: unknown) => { try { localStorage.setItem(n, JSON.stringify(v)) } catch { /* fullt eller avstängt */ } }
 
@@ -139,13 +147,17 @@ function fran(): Pick<Spellager, 'val' | 'rekord' | 'sett' | 'saksett'> {
   const m = (lasMinne(NYCKEL) ?? {}) as { val?: Partial<Val>; rekord?: Partial<Record<Lage, Arsrekord>>; sett?: number; saksett?: Partial<Record<SakId, number>> }
   return {
     val: {
+      bana: tolkaBana(m.val?.bana),
       lage: ettAv(m.val?.lage, LAGEN, 'lopp'),
       forare: ettAv(m.val?.forare, FORAR_ID, 'rav'),
       svarighet: ettAv(m.val?.svarighet, SVARIGHETER, 'lugn'), // den som kör första gången ska kunna vinna
       hjalpratt: m.val?.hjalpratt === true,
       ljud: m.val?.ljud !== false
     },
-    rekord: { dag: lasRekord(m.rekord?.dag), jul: lasRekord(m.rekord?.jul) },
+    rekord: Object.fromEntries(BANID.map((b) => {
+      const r = b === 'gatan' ? m.rekord : (lasMinne(rekordnyckel(b)) as typeof m | null)?.rekord
+      return [b, { dag: lasRekord(r?.dag), jul: lasRekord(r?.jul) }]
+    })) as Spellager['rekord'],
     sett: arTal(m.sett) ? m.sett : 0,
     saksett: m.saksett && typeof m.saksett === 'object' ? m.saksett : {}
   }
@@ -156,13 +168,13 @@ export const useSpel = create<Spellager>(() => ({
 }))
 export const lasSpel = useSpel.getState
 const satt = useSpel.setState
-const spara = () => { const { val, rekord, sett, saksett } = lasSpel(); skrivMinne(NYCKEL, { val, rekord, sett, saksett }) }
+const spara = () => { const { val, rekord, sett, saksett } = lasSpel(); skrivMinne(NYCKEL, { val, rekord: rekord.gatan, sett, saksett }) }
 
-/** Senaste spöket per årstid, så att det kör bredvid även när webbläsaren inte får spara. */
-const spoken: Partial<Record<Lage, Spoke>> = {}
-export function lasSpoke(arstid: Lage): Spoke | null {
-  const s = spoken[arstid] ?? (lasMinne(spoknyckel(arstid)) as Spoke | null)
-  return s && arTal(s.tid) && Array.isArray(s.data) && s.data.length >= 8 && s.data.length % 4 === 0 && s.data.every(Number.isFinite) && FORAR_ID.includes(s.forare) ? { ...s, arstid } : null
+/** Senaste spöket per bana och årstid, så att det kör bredvid även när webbläsaren inte får spara. */
+const spoken: Partial<Record<string, Spoke>> = {}
+export function lasSpoke(arstid: Lage, bana: BanId = 'gatan'): Spoke | null {
+  const n = spoknyckel(bana, arstid), s = spoken[n] ?? (lasMinne(n) as Spoke | null)
+  return s && arTal(s.tid) && Array.isArray(s.data) && s.data.length >= 8 && s.data.length % 4 === 0 && s.data.every(Number.isFinite) && FORAR_ID.includes(s.forare) ? { ...s, bana, arstid } : null
 }
 
 // --- Motorn -------------------------------------------------------------------------------------------
@@ -196,8 +208,8 @@ export const andraVal = (v: Partial<Omit<Val, 'ljud'>>) => { satt((s) => ({ val:
 export function loppval(): Loppval {
   const { val, arstid } = lasSpel()
   return {
-    lage: val.lage, forare: val.forare, svarighet: val.svarighet, hjalpratt: val.hjalpratt, varv: 3, arstid,
-    fro: (Math.random() * 2 ** 32) >>> 0, spoke: val.lage === 'tid' ? lasSpoke(arstid) : null, rekord: val.lage === 'tid' ? lasSpel().rekord[arstid].varv?.tid ?? null : null
+    bana: val.bana, lage: val.lage, forare: val.forare, svarighet: val.svarighet, hjalpratt: val.hjalpratt, varv: BANOR[val.bana].regler(1).varv[val.lage === 'tid' ? 'tid' : 'lopp'], arstid,
+    fro: (Math.random() * 2 ** 32) >>> 0, spoke: val.lage === 'tid' ? lasSpoke(arstid, val.bana) : null, rekord: val.lage === 'tid' ? lasSpel().rekord[val.bana][arstid].varv?.tid ?? null : null
   }
 }
 
@@ -208,7 +220,7 @@ function kor(igen: boolean) {
   const gor = async () => {
     const m = motor!, val = loppval(), forlopp: Forlopp = (andel, vad) => { if (nr === omgang) satt({ laddar: { andel, vad } }) }
     varvtider = []
-    forraVarv = lasSpel().rekord[val.arstid].varv?.tid ?? null
+    forraVarv = lasSpel().rekord[val.bana ?? 'gatan'][val.arstid].varv?.tid ?? null
     try {
       await (igen && m.korIgen ? m.korIgen(val, forlopp) : m.starta(val, forlopp))
       if (nr !== omgang) return
@@ -307,20 +319,31 @@ export function visaMatare(lopp: Lopp, handelser: readonly Handelse[], dt: numbe
   ritare?.(lopp, handelser, dt)
 }
 
-const sattRekord = (arstid: Lage, r: Partial<Arsrekord>) => { satt((s) => ({ rekord: { ...s.rekord, [arstid]: { ...s.rekord[arstid], ...r } } })); spara() }
+/** Rekorden skrivs för banan som kördes, under den banans nyckel. */
+function sattRekord(bana: BanId, arstid: Lage, r: Partial<Arsrekord>) {
+  satt((s) => ({ rekord: { ...s.rekord, [bana]: { ...s.rekord[bana], [arstid]: { ...s.rekord[bana][arstid], ...r } } } }))
+  if (bana === 'gatan') spara()
+  else skrivMinne(rekordnyckel(bana), { rekord: lasSpel().rekord[bana] })
+}
+
+const avrunda = (v: number, delar: number) => Math.round(v * delar) / delar
 
 function sparaVarv(lopp: Lopp, tid: number, forare: ForarId) {
-  const { arstid } = lopp.val, { varv: forut, med } = lasSpel().rekord[arstid]
-  if (tid < (med[forare]?.varv ?? Infinity)) sattRekord(arstid, { med: { ...med, [forare]: { ...med[forare], varv: tid } } })
+  const { arstid } = lopp.val, bana = lopp.bana.id, { varv: forut, med } = lasSpel().rekord[bana][arstid]
+  if (tid < (med[forare]?.varv ?? Infinity)) sattRekord(bana, arstid, { med: { ...med, [forare]: { ...med[forare], varv: tid } } })
+  if (!forut || tid < forut.tid) sattRekord(bana, arstid, { varv: { tid, forare } })
+  // Spöket sist: det är stort, och får det inte plats ska rekorden ändå vara sparade
   const s = lopp.nyttSpoke()
-  if (s?.tid === tid) skrivMinne(spoknyckel(arstid), (spoken[arstid] = { ...s, data: s.data.map((v) => Math.round(v * 100) / 100) }))
-  if (!forut || tid < forut.tid) sattRekord(arstid, { varv: { tid, forare } })
+  if (s?.tid !== tid) return
+  const n = spoknyckel(bana, arstid) // data är x, y, z, riktning per läge: hundradelar för läget, tusendelar för riktningen
+  skrivMinne(n, (spoken[n] = { ...s, ...(bana !== 'gatan' && { bana }), data: s.data.map((v, i) => avrunda(v, i % 4 === 3 ? 1000 : 100)) }))
 }
 
 function sparaBullar(lopp: Lopp) {
   let n = 0
   for (const h of lopp.hittade) if (h) n++
-  if (n > lasSpel().rekord[lopp.val.arstid].bullar) sattRekord(lopp.val.arstid, { bullar: n })
+  const bana = lopp.bana.id, { arstid } = lopp.val
+  if (n > lasSpel().rekord[bana][arstid].bullar) sattRekord(bana, arstid, { bullar: n })
   return n
 }
 
@@ -336,7 +359,7 @@ function foresla({ lage, svarighet: s, hjalpratt }: Loppval, plats: number, tid:
 /** Räknar ihop loppet, sparar rekord och visar resultatet. */
 export function visaResultat(lopp: Lopp) {
   if (lasSpel().skede !== 'kor') return
-  const { lage, arstid, svarighet } = lopp.val, jag = jagI(lopp), gammalt = lasSpel().rekord[arstid]
+  const { lage, arstid, svarighet } = lopp.val, bana = lopp.bana.id, jag = jagI(lopp), gammalt = lasSpel().rekord[bana][arstid]
   const hittade = lage === 'fri' ? sparaBullar(lopp) : 0
   let forra: number | null = null, rekord = false, forstaSegern = false
   const klar = jag.mal ?? lopp.tid
@@ -347,20 +370,20 @@ export function visaResultat(lopp: Lopp) {
     const f = gammalt.lopp[svarighet]
     forra = f?.tid ?? null
     rekord = !f || jag.mal < f.tid
-    if (rekord || jag.plats < f!.plats) sattRekord(arstid, { lopp: { ...gammalt.lopp, [svarighet]: { plats: Math.min(jag.plats, f?.plats ?? 9), tid: Math.min(jag.mal, f?.tid ?? Infinity), forare: rekord ? jag.forare : f!.forare } } })
+    if (rekord || jag.plats < f!.plats) sattRekord(bana, arstid, { lopp: { ...gammalt.lopp, [svarighet]: { plats: Math.min(jag.plats, f?.plats ?? 9), tid: Math.min(jag.mal, f?.tid ?? Infinity), forare: rekord ? jag.forare : f!.forare } } })
     const med = gammalt.med[jag.forare], egen = med?.lopp?.[svarighet]
     forstaSegern = jag.plats === 1 && !SVARIGHETER.some((s) => med?.lopp?.[s]?.plats === 1)
-    sattRekord(arstid, { med: { ...gammalt.med, [jag.forare]: { ...med, lopp: { ...med?.lopp, [svarighet]: { plats: Math.min(jag.plats, egen?.plats ?? 9), tid: Math.min(jag.mal, egen?.tid ?? Infinity) } } } } })
+    sattRekord(bana, arstid, { med: { ...gammalt.med, [jag.forare]: { ...med, lopp: { ...med?.lopp, [svarighet]: { plats: Math.min(jag.plats, egen?.plats ?? 9), tid: Math.min(jag.mal, egen?.tid ?? Infinity) } } } } })
   } else if (lage === 'fri') {
     forra = gammalt.bullartid
-    rekord = hittade === lopp.hittade.length && (forra === null || klar < forra)
-    if (rekord) sattRekord(arstid, { bullartid: klar })
+    rekord = lopp.hittade.length > 0 && hittade === lopp.hittade.length && (forra === null || klar < forra)
+    if (rekord) sattRekord(bana, arstid, { bullartid: klar })
   }
   topplista.anmal(lopp, jag)
   satt({
     skede: 'resultat',
     resultat: {
-      lage, arstid, svarighet, forare: jag.forare, plats: jag.plats, tid: lage === 'lopp' ? jag.mal : klar,
+      bana, lage, arstid, svarighet, forare: jag.forare, plats: jag.plats, tid: lage === 'lopp' ? jag.mal : klar,
       rader: lopp.ordning.map((id, i) => { const k = lopp.karts[id]; return { forare: k.forare, jag: k === jag, plats: i + 1, tid: k.mal, bastaVarv: k.bastaVarv } }),
       varvtider: [...varvtider], bastaVarv: jag.bastaVarv, forra, rekord, hittade, gomda: lopp.hittade.length,
       stampel: forstaSegern ? `Första segern med ${FORARE[jag.forare].namn}` : !rekord || forra === null ? null : lage === 'lopp' && jag.plats > 3 ? 'Din bästa tid hittills' : 'Nytt rekord',

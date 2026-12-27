@@ -719,7 +719,7 @@ tar -C /mnt/user/appdata/rallarringen --exclude='*.ny' -czf /mnt/user/appdata/ra
 En varning om att något ändrades under tiden gör inget. Kolla vad som finns i kopiorna:
 
 ```
-for f in /mnt/user/appdata/rallarringen-kopior/topplista-*.tar.gz; do echo "$f: $(tar -tzf "$f" | grep -cE '^\./(dag|jul)-[a-z]+\.json$') listor"; done
+for f in /mnt/user/appdata/rallarringen-kopior/topplista-*.tar.gz; do echo "$f: $(tar -tzf "$f" | grep -cE '^\./(dag|jul)(-[a-z]+)+\.json$') listor"; done
 ```
 
 Den nya ska ha lika många listor som ligger i mappen nu (`borttagna.json` är ingen lista). Innan någon har kört är 0 rätt:
@@ -956,7 +956,7 @@ Inga hemligheter, inga ip-adresser till besökare.
 För den som ska ändra något. Allt ligger i `server/`, är vanlig JavaScript för Node 24 och använder inga paket.
 
 - `server.mjs` tar emot anropen. Överst i filen står alla inställningar.
-- `regler.mjs` är kontrollen av varje rad. Kontraktet med spelet står i [SPEL.md](SPEL.md) under Servern.
+- `regler.mjs` säger vilka listor och gränser varje bana har och kontrollerar varje rad. Gatans listor heter `jul-varv` och så vidare, andra banors har banan sist, `jul-varv-stora`, och får en egen fil i samma mapp. Uppdatering och backning rör aldrig filerna för listor som versionen inte känner till (dagskopian i en backad version tar inte med dem). Kontraktet med spelet står i [SPEL.md](SPEL.md) under Servern.
 - `lager.mjs` skriver listorna: en ny fil trycks ner på disken och byter sedan namn, så att ett strömavbrott aldrig lämnar en halv. 5000 rader per lista sparas, långt fler än de tio som syns: nästa kan flytta upp, och påhittade tider trycker inte ut de riktiga. Den tar också dagskopiorna och minns id på borttagna rader i `borttagna.json`.
 - `besokare.mjs` räknar hur ofta någon skickar, bara i minnet. Ingen adress skrivs någonstans. Från ett håll tas 10 rader emot i minuten och 200 per dygn, från ett helt nät i ipv6 30 och 300, och från alla tillsammans 120 och 3000. Taket per dygn ska vara lägre än antalet rader som sparas. Ett nät får också bara ha 200 anrop på gång samtidigt.
 - `filer.mjs` visar den byggda sidan, också på adresser med ett husnummer som `/40`, `komprimera.mjs` packar filerna när bilden byggs.

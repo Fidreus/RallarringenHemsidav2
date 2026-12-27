@@ -1,7 +1,7 @@
 // Listorna på disken: en fil per lista i datamappen. Servern är den enda som skriver i dem.
 //
 // En ny version skrivs i en egen fil, trycks ner på disken och byter sedan namn. Går strömmen mitt i finns antingen den gamla eller den nya, aldrig en halv.
-//   jul-varv.json          en lista. De andra fem heter likadant
+//   jul-varv.json          en lista. De andra heter likadant, se LISTOR i regler.mjs
 //   borttagna.json         id på rader som är borttagna. De kommer inte in igen
 //   kopior/2026-12-23/     filerna så som de var innan den dagens första ändring. De 14 senaste sparas
 import { mkdir, open, readdir, readFile, rename, rm } from 'node:fs/promises'

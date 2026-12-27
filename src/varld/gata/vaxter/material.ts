@@ -82,8 +82,8 @@ export function vedmaterial() {
 
 /** Medelljuset i hackyta.webp:s ruta med kala kvistar. */
 const KVISTLJUS = 0.083
-/** Häckarnas och klotens kärna: täta blad i en yta som speglas var meter, och snö som bygger på höjden. En kal häck är ett grenverk som det går att se igenom, glesast upptill. */
-export function karnmaterial(kvalitet: Kvalitet) {
+/** Häckarnas och klotens kärna: täta blad i en yta som speglas var meter, och snö som bygger på höjden. En kal häck är ett grenverk som det går att se igenom, glesast upptill. `frost` = så vita bladspetsarna på sidorna blir i snön, för häckar utan mycket blad framför: de blir annars svarta. */
+export function karnmaterial(kvalitet: Kvalitet, frost = 0) {
   const m = new MeshPhysicalNodeMaterial({ metalness: 0, side: DoubleSide }), kK = A('kK'), kF = A('kF'), wp = positionWorld as N, fl = mx_noise_float(wp.mul(2.1) as N) as N, stor = mx_noise_float(wp.mul(0.62) as N) as N, vag = (x: N): N => fract(x.mul(0.5)).mul(2).sub(1).abs()
   // Ytan speglas var meter: två svaga brus drar isär rutnätet utan att töja bladen
   const u = (uv() as N).add(vec2(stor.mul(0.34).add(fl.mul(0.05)), fl.mul(0.06).sub(stor.mul(0.24)))) as N
@@ -101,7 +101,8 @@ export function karnmaterial(kvalitet: Kvalitet) {
   // Ovansidan täcks helt, sidorna får bara det som fastnat i kvistarna
   // På kala kvistar ligger snön kvar i fläckar, inte som ett lock
   const flackvis = mix(float(1), smoothstep(-0.12, 0.1, fl.add(stor.mul(0.4)).add(fin.mul(0.12))), kal)
-  const s = smoothstep(0.42, 0.72, N0.y.add(fl.mul(0.22)).add(no.z.sub(0.5).mul(0.35))).max(smoothstep(0.35, 0.75, tj).mul(smoothstep(0.12, 0.4, N0.y))).mul(uSno as N).mul(flackvis) as N
+  const lock = smoothstep(0.42, 0.72, N0.y.add(fl.mul(0.22)).add(no.z.sub(0.5).mul(0.35))).max(smoothstep(0.35, 0.75, tj).mul(smoothstep(0.12, 0.4, N0.y))).mul(uSno as N).mul(flackvis) as N
+  const s = (frost ? lock.max(smoothstep(0.1, 1, no.z.add(fl.mul(0.25)).add(stor.mul(0.2))).mul(frost).mul(uSno as N)) : lock) as N
   // Grenverkets täckning: nära syns gluggarna mellan kvistarna, på håll bara hur mycket som släpps igenom
   const tackt = mix(float(1), ao.mul(-0.42).add(1).add(f.g.sub(KVISTLJUS).mul(9)).clamp().max(s), kal) as N
   m.colorNode = vec4(mix(blad.mul(mix(1, mix(0.45, 1, float(frontFacing as N)), kal)), color(SNOFARG).mul(fin.mul(0.04).add(0.97)), s), tackt)

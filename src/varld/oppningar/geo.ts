@@ -177,6 +177,55 @@ export class Samling {
     }
   }
 
+  /**
+   * Rummen som de ser ut på långt håll: en ruta strax innanför varje öppning, i medelvärdet av det som syns rakt in genom den.
+   * `spar` = hörn (fran, till) som ska vara kvar som de är, för det man ser genom stora glaspartier.
+   */
+  platta(oppningar: { m: Matrix4; b: number; h: number }[], spar: [number, number][]): BufferGeometry {
+    const ut = new Samling(), hall = new Set<number>(), inv = new Matrix4(), rn = new Matrix3(), tri = [new Vector3(), new Vector3(), new Vector3()]
+    const kvar = (k: number) => spar.some(([a, b]) => k >= a && k < b)
+    for (const o of oppningar) {
+      inv.copy(o.m).invert(); rn.getNormalMatrix(o.m)
+      // Ett rutnät av prov rakt in: i varje prov räknas bara det främsta, annars lyser bakväggen igenom gardiner och möbler
+      const farg = [0, 0, 0], lyser = [0, 0, 0], N = 12, djup = new Float64Array(N * N).fill(-Infinity), prov: ({ I: number[]; w: number[] } | undefined)[] = []
+      let vikt = 0, ljus = 0, grov = 0
+      for (let t = 0; t < this.i.length; t += 3) {
+        const I = this.i.slice(t, t + 3)
+        if (kvar(I[0])) continue
+        I.forEach((k, j) => tri[j].fromArray(this.p, k * 3).applyMatrix4(inv))
+        const [a, b, c] = tri, yta = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+        if (yta <= 0 || Math.min(a.z, b.z, c.z) > 0.05 || Math.max(a.z, b.z, c.z) < -4) continue
+        const fran = (v: number, l: number) => Math.max(0, Math.floor((v / l) * N)), till = (v: number, l: number) => Math.min(N - 1, Math.floor((v / l) * N))
+        for (let r = fran(Math.min(a.y, b.y, c.y), o.h); r <= till(Math.max(a.y, b.y, c.y), o.h); r++) for (let q = fran(Math.min(a.x, b.x, c.x) + o.b / 2, o.b); q <= till(Math.max(a.x, b.x, c.x) + o.b / 2, o.b); q++) {
+          const x = ((q + 0.5) / N - 0.5) * o.b, y = ((r + 0.5) / N) * o.h
+          const u = ((b.x - x) * (c.y - y) - (b.y - y) * (c.x - x)) / yta, v = ((c.x - x) * (a.y - y) - (c.y - y) * (a.x - x)) / yta, w = 1 - u - v
+          if (u < 0 || v < 0 || w < 0) continue
+          const z = u * a.z + v * b.z + w * c.z
+          if (z <= 0.05 && z > djup[r * N + q]) { djup[r * N + q] = z; prov[r * N + q] = { I, w: [u, v, w] } }
+        }
+      }
+      for (const p of prov) {
+        if (!p) continue
+        vikt++
+        p.I.forEach((k, j) => {
+          const s = p.w[j]
+          grov += this.y[k * 4] * s; ljus += this.s[k * 4 + 3] * s
+          for (let c = 0; c < 3; c++) { const f = this.c[k * 3 + c]; farg[c] += f * s; lyser[c] += f * (this.s[k * 4 + c] + this.y[k * 4 + 3]) * s }
+        })
+      }
+      if (!vikt) continue
+      const f = farg.map((x) => x / vikt), x = o.b / 2, bas = ut.antal
+      ut.ram(o.m).med({ farg: new Color(f[0], f[1], f[2]), grov: grov / vikt }).ruta([-x, 0, -0.12], [x, 0, -0.12], [x, o.h, -0.12], [-x, o.h, -0.12])
+      // Normalen inåt: rutan sitter längst fram i öppningen och skulle annars få solen, som aldrig når in i rummet bakom
+      { const e = new Vector3(0, 0, -1).applyMatrix3(rn).normalize(); for (let k = bas; k < ut.antal; k++) e.toArray(ut.n, k * 3) }
+      for (let k = bas; k < ut.antal; k++) ut.s.push(...lyser.map((e, c) => e / vikt / Math.max(1e-4, f[c])), ljus / vikt)
+    }
+    const flytt = new Map<number, number>()
+    for (let k = 0; k < this.antal; k++) if (kvar(k)) { hall.add(k); flytt.set(k, ut.antal); ut.p.push(...this.p.slice(k * 3, k * 3 + 3)); ut.n.push(...this.n.slice(k * 3, k * 3 + 3)); ut.u.push(...this.u.slice(k * 2, k * 2 + 2)); ut.c.push(...this.c.slice(k * 3, k * 3 + 3)); ut.y.push(...this.y.slice(k * 4, k * 4 + 4)); ut.s.push(...this.s.slice(k * 4, k * 4 + 4)); ut.g.push(this.g[k]) }
+    for (const k of this.i) if (hall.has(k)) ut.i.push(flytt.get(k)!)
+    return ut.bygg()
+  }
+
   bygg(): BufferGeometry {
     const g = new BufferGeometry()
     g.setAttribute('position', new Float32BufferAttribute(this.p, 3))

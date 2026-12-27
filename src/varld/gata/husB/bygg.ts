@@ -1,6 +1,7 @@
 // Ritar husen av typ B och C ur formen: väggar med hål, takfall som möts i ränndalar, takfötter, vindskivor, nockar, öppningar och snö.
-import { brus2, enhet, farg, kryss, mjuk, type Nat, plus, prick, ton, type V3, type V4 } from '../../hus/geo'
+import { brus2, enhet, farg, kryss, mjuk, Nat, plus, prick, ton, type V3, type V4 } from '../../hus/geo'
 import { kupa } from '../../hus/pannor'
+import { flytta, vagigt } from '../../fjarran'
 import { BETONG, lampa, sken, SVART, type Lager } from '../../grannar/enkelhus'
 import { slump } from '../../slump'
 import type { Op } from '../husA/form'
@@ -51,6 +52,7 @@ export class Rit {
       for (let i = 1; i < q.p.length; i += 3) q.p[i] += this.niva
       // Rummens slumptal hålls litet: glaset gör stora tal av det, och då syns avrundningen mellan bildpunkterna som prickar i gardinerna
       if (n === 'glas') for (let i = 2; i < q.d.length; i += 4) q.d[i] *= 0.02
+      if (n === 'tak') flytta(q, this.till.tak, () => new Nat(), this.niva)
       this.till[n].fogaTill(q)
     }
     // Lockläkten för sig, så att den kan hoppas över på håll och i skuggorna
@@ -196,12 +198,14 @@ export class Rit {
   }
   /** Tegel på en konvex bit av ett takfall: kuporna är geometri, pannraderna ligger i materialet. Vid takfoten syns pannornas vågiga framkant. */
   private tegel(b: V3[], n: V3, u: V3, v: V3, v0: number, D: (q: V3) => V4) {
-    const nat = this.l.tak, c = this.k.tak, q = b.map((p) => [prick(p, u), prick(p, v)] as P2), o = b[0], [U0, V0] = q[0], A = q.map((p) => p[0]), a0 = Math.min(...A), a1 = Math.max(...A)
+    const c = this.k.tak, q = b.map((p) => [prick(p, u), prick(p, v)] as P2), o = b[0], [U0, V0] = q[0], A = q.map((p) => p[0]), a0 = Math.min(...A), a1 = Math.max(...A)
     if (a1 - a0 < 0.01) return
     const S = [a0, a1, ...A]
+    const kanter = S.slice()
     for (let i = Math.floor(a0 / 0.15); i * 0.15 < a1; i++) for (const e of this.grad && !this.grov ? [0, 0.27, 0.73] : [0, 0.5]) { const a = (i + e) * 0.15; if (a > a0 + 0.004 && a < a1 - 0.004) S.push(a) }
+    const P = (a: number, e: number, h: number) => plus(plus(plus(o, u, a - U0), v, e - V0), n, h)
+    const lagg = (nat: Nat, S: number[], hoj: (a: number) => number) => {
     const us = S.sort((x, y) => x - y).filter((x, i, l) => !i || x - l[i - 1] > 0.003), i0 = nat.p.length / 3, rand: [number, number][] = []
-    const P = (a: number, e: number, h: number) => plus(plus(plus(o, u, a - U0), v, e - V0), n, h), hoj = (a: number) => kupa(((a % 0.3) + 0.3) % 0.3)
     for (const a of us) {
       const m = Math.min(a1 - 1e-4, Math.max(a0 + 1e-4, a)), y: number[] = []
       q.forEach((p, i) => { const r = q[(i + 1) % q.length]; if (p[0] > m !== r[0] > m) y.push(p[1] + ((r[1] - p[1]) * (m - p[0])) / (r[0] - p[0])) })
@@ -215,6 +219,10 @@ export class Rit {
     if (!rand.some(([lo]) => lo + v0 < 0.004)) return
     us.forEach((a, i) => { const [lo, h] = rand[i]; nat.horn(P(a, lo, h), F, a, 0, ljus, [0, 0.1, 0.9, 0.9]); nat.horn(P(a, lo + 0.006, -0.05), F, a, 0.05, mork, [0, 0.1, 0.5, 0.9]) })
     for (let i = 0; i < us.length - 1; i++) if (rand[i][0] + v0 < 0.004 && rand[i + 1][0] + v0 < 0.004) { const k = j0 + i * 2; nat.i.push(k, k + 1, k + 3, k, k + 3, k + 2) }
+    }
+    const fran = this.l.tak.i.length
+    lagg(this.l.tak, S, (a) => kupa(((a % 0.3) + 0.3) % 0.3))
+    vagigt(this.l.tak, fran, () => new Nat(), (slat) => lagg(slat, kanter, () => 0))
   }
   /** Ståndfalsar på plåttak. */
   private falsar(d: Del, p: Plan, c: V3) {

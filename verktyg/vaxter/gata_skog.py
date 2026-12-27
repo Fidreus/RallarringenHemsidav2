@@ -1,6 +1,7 @@
 """Läser ut trädens lägen i slänterna och dungarna runt gatan ur ortofotot: bara punkter och storlekar, bilden används inte till något annat.
   python verktyg/vaxter/gata_skog.py <orto.jpg> [kontrollbild.jpg]   (behöver numpy och cv2)
-orto.jpg = 0,16 m per bildpunkt med övre vänstra hörnet i (-150, -240). Ger src/varld/gata/vaxter/skogsrand.json: [sort, x, z, höjd, kronradie], sort b björk, r lövträd, t tall, g gran, s buske."""
+orto.jpg = 0,16 m per bildpunkt med övre vänstra hörnet i (-150, -240). Ger src/varld/gata/vaxter/skogsrand.json: [sort, x, z, höjd, kronradie], sort b björk, r lövträd, t tall, g gran, s buske.
+Träd som hamnat på vägar, stigar, hus och den långa gokartbanan är borttagna ur filen efteråt: kör inte om utan att göra det igen."""
 import json, os, sys
 import cv2, numpy as np
 ROT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')); M = .16; g = np.random.default_rng(12)

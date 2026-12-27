@@ -62,7 +62,7 @@ export async function byggKarnor(raka: Rak[], kroppar: Kropp[], m: Material, kva
     }
   }
   await paus()
-  for (const q of kroppar) kropp(natet(q.x, q.z), q, lag || q.grov ? 7 : 12, lag || q.grov ? 4 : 6)
+  for (const q of kroppar) kropp(natet(q.x, q.z), q, (lag && !q.rund) || q.grov ? 7 : 12, (lag && !q.rund) || q.grov ? 4 : 6)
   await paus()
   const delar: BufferGeometry[] = []
   for (const n of rutor.values()) { delar.push(n.bygg()); if (delar.length % 8 === 0) await paus() }

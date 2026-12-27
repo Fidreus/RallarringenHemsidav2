@@ -53,6 +53,11 @@
 .rr-falt { position: relative; flex: none; height: calc(clamp(118px, 25cqh, 320px) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); overflow: hidden; background: color-mix(in oklab, var(--rr-forare), #1b2632 12%); color: var(--rr-ljus); transition: background-color 0.35s; }
 .rr-falt .rr-slinga { position: absolute; left: 50%; top: -34%; width: auto; height: 270%; transform: translateX(-46%) rotate(-14deg); }
 .rr-slinga path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+/* En lång bana ligger ner bakom föraren. Strecken är i meter, som banan. */
+.rr-falt .rr-slinga:not([data-bana='gatan']) { left: 3%; top: calc(env(safe-area-inset-top) + 5%); width: 94%; height: 90%; transform: rotate(-4deg); }
+.rr-falt .rr-slinga:not([data-bana='gatan']) .rr-slinga-vag { stroke-width: 24; }
+.rr-laddar .rr-slinga:not([data-bana='gatan']) :is(.rr-slinga-vag, .rr-slinga-kord) { stroke-width: 15; }
+.rr-laddar .rr-slinga:not([data-bana='gatan']) .rr-slinga-mal { stroke-width: 6; }
 .rr-falt .rr-slinga-vag { stroke: rgb(0 0 0 / 0.14); stroke-width: 11; }
 .rr-falt .rr-slinga-kord, .rr-falt .rr-slinga-mal { stroke: none; }
 .rr-bage { position: absolute; inset: env(safe-area-inset-top) var(--in) 0; }
@@ -113,6 +118,23 @@
 .rr-segment span { display: grid; place-items: center; min-height: 44px; padding: 0 0.7em 1px; font-weight: 600; font-size: 1.06em; white-space: nowrap; }
 .rr-segment input:checked + span { background: var(--rr-tusch); color: var(--rr-papper); }
 .rr-segment input:focus-visible + span, .rr[data-enhet='handkontroll'] .rr-segment input:focus + span { outline: 3px solid var(--rr-marke); outline-offset: 3px; z-index: 1; }
+
+/* Banvalet: en rad rutor under ordmärket. */
+.rr-banblock { flex: none; padding: 12px var(--in) 0; }
+.rr-banrad { display: flex; min-width: 0; border: 1.5px solid var(--rr-tusch); overflow: auto hidden; scroll-snap-type: x proximity; scrollbar-width: none; }
+.rr-banrad label { position: relative; flex: 1 0 8.6em; display: grid; cursor: pointer; scroll-snap-align: start; }
+.rr-banrad label + label { border-left: 1.5px solid var(--rr-tusch); }
+.rr-banrad label > span { display: flex; align-items: center; gap: 0.6em; min-height: 49px; padding: 4px 0.7em; }
+.rr-bankarta { flex: none; width: 26px; height: 40px; overflow: visible; }
+.rr-bankarta path { fill: none; stroke: currentColor; stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.rr-bannamn { min-width: 0; line-height: 1.2; }
+.rr-bannamn :is(b, small) { display: block; white-space: nowrap; }
+.rr-bannamn b { font-weight: 700; }
+.rr-bannamn small { font-size: 0.86em; color: var(--rr-tusch2); }
+.rr-banrad input:checked + span { background: var(--rr-tusch); color: var(--rr-papper); }
+.rr-banrad input:checked + span small { color: inherit; }
+/* Ramen ligger innanför rutan: raden klipper det som sticker ut */
+.rr-banrad input:focus-visible + span, .rr[data-enhet='handkontroll'] .rr-banrad input:focus + span { outline: 3px solid var(--rr-marke); outline-offset: -5px; }
 
 /* Startraden: sex rutor i förarnas färger, den valda kliver fram. */
 .rr-forarrad { display: grid; grid-template-columns: repeat(6, 1fr); align-items: end; padding-top: 12px; }
@@ -231,6 +253,7 @@
 .rr-tabell td:first-child { width: 2.6em; padding-left: 10px; text-align: left; font-weight: 700; font-style: italic; }
 .rr-tabell tbody th { width: 100%; text-align: left; font-weight: 600; }
 .rr-tabell td:last-child { color: var(--rr-tusch2); padding-right: 10px; }
+.rr-tabell[data-ett] tr:not([data-jag]) td:last-child { color: inherit; }
 .rr-tabell tr[data-jag] > * { background: var(--rr-tusch); color: var(--rr-papper); border-color: transparent; }
 .rr-mini { display: block; position: relative; width: 1.9em; height: 1.9em; flex: none; overflow: hidden; }
 .rr-namn { display: flex; align-items: center; gap: 0.7em; }
@@ -268,6 +291,8 @@
 .rr-letar [data-doft='1'], .rr-letar [data-doft='2'] { color: var(--rr-marke); }
 
 .rr-pausknapp { right: var(--sh); top: var(--su); width: 46px; height: 46px; padding: 10px; background: var(--rr-papper); pointer-events: auto; }
+/* Utsnittet av en lång bana tonar ut i kanterna i stället för att kapas. */
+.rr-karta[data-utsnitt] { -webkit-mask: linear-gradient(90deg, #0000, #000 14% 86%, #0000), linear-gradient(#0000, #000 10% 90%, #0000); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, #0000, #000 14% 86%, #0000), linear-gradient(#0000, #000 10% 90%, #0000); mask-composite: intersect; }
 .rr-karta { right: calc(var(--sh) - 4px); top: calc(var(--su) + 54px); width: clamp(84px, 21cqmin, 190px); height: clamp(128px, 32cqmin, 290px); transition: opacity 0.4s; }
 [data-spellage='fri'] .rr-karta { width: clamp(118px, 31cqmin, 280px); }
 
@@ -467,7 +492,7 @@
 /* Smala rutor: stämpeln på egen rad, och inget som trängs. */
 @container rr (max-width: 419px) { .rr-stampel { flex: none; order: 2; margin-block: 2px 4px; } .rr-rubrikrad { flex-direction: column; align-items: flex-start; } }
 @container rr (max-width: 349px) {
-  .rr-tabell :is(td, th):last-child { display: none; }
+  .rr-tabell:not([data-ett]) :is(td, th):last-child { display: none; }
   .rr-tabell td, .rr-tabell tbody th { height: 2.1em; }
   .rr-pallfalt { height: 12cqh; }
   .rr-prova { padding-inline: 12px; }
@@ -494,10 +519,12 @@
 
 /* Topplistan --------------------------------------------------------------------------------------------- */
 .rr-topplista { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
-.rr-topplista header { position: sticky; top: 0; z-index: 2; display: grid; grid-template: 'rubrik kryss' auto 'flik flik' auto 'tid tid' auto / 1fr auto; align-items: center; gap: 8px 16px; padding: 10px var(--in) 6px; background: var(--rr-papper); }
+.rr-topplista header { position: sticky; top: 0; z-index: 2; display: grid; grid-template: 'rubrik kryss' auto 'bana bana' auto 'flik flik' auto 'tid tid' auto / 1fr auto; align-items: center; gap: 8px 16px; padding: 10px var(--in) 6px; background: var(--rr-papper); }
 .rr-topplista header .rr-rubrik { grid-area: rubrik; }
-.rr-topplista header .rr-segment { grid-area: flik; }
-.rr-topplista header .rr-segment + .rr-segment { grid-area: tid; }
+.rr-topplista header .rr-segment:nth-of-type(1) { grid-area: bana; overflow: auto hidden; scrollbar-width: none; }
+.rr-topplista header .rr-segment:nth-of-type(2) { grid-area: flik; }
+.rr-topplista header .rr-segment:nth-of-type(3) { grid-area: tid; }
+.rr-topplista header .rr-segment:nth-of-type(1) input:focus + span { outline-offset: -5px; }
 .rr-kryss { grid-area: kryss; width: 46px; height: 46px; padding: 9px; margin-right: -9px; background: none; color: inherit; cursor: pointer; }
 .rr-kryss path { fill: none; stroke: currentColor; stroke-width: 3; }
 .rr-topplista > .rr-rad { padding-inline: var(--in); }
@@ -534,17 +561,22 @@
 .rr-ark[data-skriver] .rr-knapprad { position: static; } /* det lilla som syns ovanför tangentbordet ska vara fältet */
 
 @container rr (min-width: 640px) {
-  .rr-topplista header { grid-template: 'rubrik rubrik kryss' auto 'flik tid tid' auto / 1fr auto auto; }
+  .rr-topplista header { grid-template: 'rubrik rubrik kryss' auto 'bana bana bana' auto 'flik tid tid' auto / 1fr auto auto; }
 }
 /* Telefon på tvären: två spalter. */
 @container rr (max-height: 520px) and (min-width: 560px) {
   .rr-topplista { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   .rr-topplista .rr-remsa { height: 14px; background-size: 14px 14px; }
-  .rr-topplista header { grid-template: 'rubrik flik tid kryss' auto / auto 1fr auto auto; padding-block: 6px 2px; }
+  .rr-topplista header { grid-template: 'rubrik bana bana kryss' auto 'flik flik tid tid' auto / auto 1fr auto auto; padding-block: 6px 2px; gap: 6px 16px; }
   .rr-topplista header .rr-rubrik { font-size: 1.7em; }
   .rr-topplista .rr-segment span { min-height: 41px; padding-inline: 0.6em; }
   .rr-topprader { display: grid; grid-template-rows: repeat(5, auto); grid-auto-flow: column; grid-auto-columns: calc(50% - 12px); gap: 0 24px; }
   .rr-toppruta { padding-block: 7px 9px; }
+}
+/* Liten telefon på tvären: Kör igen på egen rad, så att de två små får plats bredvid varandra. */
+@container rr (max-height: 520px) and (min-width: 560px) and (max-width: 759px) {
+  .rr-resultat .rr-knapprad:not(:has(.rr-prova)) { flex-wrap: wrap; gap: 2px 14px; }
+  .rr-resultat .rr-knapprad:not(:has(.rr-prova)) .rr-stor { flex: 1 1 100%; }
 }
 /* Tre små knappar i menyn ska få plats bredvid varandra. */
 @container rr (max-width: 349px) { .rr-langt { display: none; } .rr-toppruta input::placeholder { font-size: 0.8em; } }
@@ -613,6 +645,8 @@
 .rr-rulle[data-rullar] > :last-child { animation: rr-rullin 0.18s calc(var(--nr) * 16ms) var(--rr-hast) backwards; }
 @keyframes rr-rullut { to { transform: translateY(calc(-100% - 2px)); } } /* hela vägen ut, annars blir det kvar en hårfin linje av den vita raden */
 @keyframes rr-rullin { from { transform: translateY(calc(var(--fran, 100%) + 2px)); } }
+/* Bredvid arket står banans namn med i rubriken. I affischen är den för smal, och där syns banan i valet under. */
+.rr > .rr-tavla .rr-tavlliten, .rr-falt .rr-tavla .rr-tavlrubrik > .rr-tavlstor { display: none; }
 @container rr (min-width: 900px) and (min-height: 521px) {
   .rr-falt .rr-tavla { display: none; }
   .rr > .rr-tavla { --m: clamp(14px, 2.4cqw, 44px); --rubrik: 3.5em; display: flex; justify-content: center; inset: var(--m) var(--m) var(--m) auto; --fritt: calc(100cqw - clamp(560px, 50cqw, 47rem)); width: min(var(--fritt) - 2 * var(--m), max(18em, 0.4 * var(--fritt)), 22em); font-size: clamp(15.5px, min(2.1cqh, (var(--fritt) - 2 * var(--m)) / 18), 21px); animation: rr-in 0.4s 0.2s backwards; }
@@ -678,6 +712,36 @@
   .rr-falt .rr-tavltid { padding: 0 0.3em; }
   .rr-falt .rr-tavlledig > * { padding: 0 0.4em; }
 }
+
+/* Banvalet tar sin höjd från färgfältet, som är det enda på arket som går att krympa utan att något försvinner. */
+@container rr (max-width: 639px) and (min-height: 741px) { .rr-meny .rr-falt { height: calc(clamp(118px, min(25cqh, 75cqh - 435px), 320px) + env(safe-area-inset-top)); } }
+@container rr (min-width: 900px) and (min-height: 691px) { .rr-meny .rr-falt { height: clamp(110px, min(27cqh, 60cqh - 320px), 340px); } }
+@container rr (max-width: 639px) and (max-height: 740px) {
+  .rr-banblock { padding-top: 6px; }
+  .rr-banrad label > span { min-height: 44px; padding-block: 2px; }
+  .rr-meny .rr-falt { height: calc(max(78px, 14cqh) + env(safe-area-inset-top)); }
+}
+/* På de minsta telefonerna får raden om svårigheten ge plats. */
+@container rr (max-width: 559px) and (max-height: 620px) { .rr-meny .rr-lika:has(.rr-om-svar) { display: none; } }
+@container rr (min-width: 640px) and (min-height: 521px) and (max-height: 690px) {
+  .rr-banblock { padding-top: 6px; }
+  .rr-banrad label > span { min-height: 44px; padding-block: 2px; }
+  .rr-meny .rr-falt { height: calc(max(78px, 14cqh) + env(safe-area-inset-top)); }
+}
+/* Telefon på tvären: banvalet ligger under ordmärket i affischens spalt, i höjd med Kör. */
+@container rr (max-height: 520px) and (min-width: 560px) {
+  .rr-meny { --ban: 64px; grid-template: 'topp val' 1fr 'ban knapp' auto / minmax(220px, 35cqw) minmax(0, 1fr); }
+  .rr-meny .rr-topp { height: calc(100cqh - var(--ban)); }
+  .rr-banblock { grid-area: ban; align-self: end; position: sticky; bottom: 0; z-index: 2; height: var(--ban); padding: 6px 8px 10px max(var(--in), env(safe-area-inset-left)); background: var(--rr-papper); }
+  .rr-banrad { height: 48px; }
+  .rr-banrad label { flex-basis: 6.6em; }
+  .rr-banrad label > span { min-height: 45px; padding: 2px 0.5em; gap: 0.4em; }
+  .rr-bankarta { width: 20px; height: 36px; }
+  /* Fältet är högt och smalt här: banan ställs på snedden */
+  .rr-falt .rr-slinga:not([data-bana='gatan']) { left: -20%; top: 30%; width: 140%; height: 44%; transform: rotate(68deg); }
+}
+/* Liten telefon på tvären: bara namn och längd. Banan syns stor i affischen ovanför. */
+@container rr (max-height: 520px) and (min-width: 560px) and (max-width: 759px) { .rr-banrad .rr-bankarta { display: none; } .rr-banrad label { flex: 1 0 auto; } }
 
 @media (prefers-reduced-motion: reduce) {
   .rr *, .rr *::before, .rr *::after { transition-duration: 0.01s !important; animation-duration: 0.01s !important; animation-delay: 0s !important; }

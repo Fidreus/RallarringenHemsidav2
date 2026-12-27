@@ -35,7 +35,7 @@ export function Om({ stang, nyar }: { stang(): void; /** Visar nyår, också nä
           <button type="button" className="knapp" onClick={() => ruta.current?.close()}>Stäng</button>
         </div>
         <p>Rallarringen i Växjö på sommaren, på vintern, i juletid och på nyår. Husen, tomterna och gatan är uppmätta i flygfoton, drönarfoton och en film uppifrån. Det som inte syns där är gissat, till exempel en del dörrar, fönster och trädgårdar. Stämmer något inte med ditt hus? Säg till, så rättas det.</p>
-        <p>Gokartarna kör ett kort varv på gatan. Förarna är påhittade.</p>
+        <p>Gokartarna kör på gatan eller ett längre varv genom området. Förarna är påhittade.</p>
 
         <h3>Nyår på gatan</h3>
         <p>Från den 29 december till och med nyårsdagen är natten djupare och himlen full av raketer. Grannarna är ute med tomtebloss, och nissarna är kvar och busar. På nyårsafton räknas det ner till tolvslaget, som kommer samtidigt för alla som tittar.</p>

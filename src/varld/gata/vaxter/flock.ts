@@ -18,7 +18,8 @@ export interface Avstand {
   /** Andelen kort i de färdiga nivåerna, tätast först. */
   nivaer: number[]
 }
-interface Buff { data: InstancedInterleavedBuffer; n: number; kort: Mesh; ved?: Mesh; antal: number }
+/** `tri` = trianglar per exemplar, kort och ved. */
+interface Buff { data: InstancedInterleavedBuffer; n: number; kort: Mesh; ved?: Mesh; tri: number }
 /** Exemplarens mått för synfältet: mitt och radie. */
 interface Sort { namn: string; data: Float32Array; klot: Float32Array; n: number; av: Avstand; buff: Buff[]; skugga?: Buff; utanfor?: (i: number) => void }
 
@@ -46,7 +47,7 @@ export class Flock {
       const antal = Math.min(k.antal, Math.ceil(k.antal * andel)), o = nat(k.kort, data, 0, antal * 6, this.kort), w = k.ved
       const vn = w && Math.min(w.niva.length - 1, niva + this.grovt), v = w && nat(w.g, data, w.niva.slice(0, vn).reduce((a, b) => a + b, 0), w.niva[vn!], this.ved)
       this.grupp.add(o); if (v) this.grupp.add(v)
-      return { data, n: 0, kort: o, ved: v, antal }
+      return { data, n: 0, kort: o, ved: v, tri: antal * 2 + (v ? w!.niva[vn!] / 3 : 0) }
     }
     const s: Sort = { namn, data: new Float32Array(data), klot: new Float32Array(klot), n, av, buff: av.nivaer.map(buffert), utanfor }
     if (skugga) {
@@ -80,10 +81,10 @@ export class Flock {
         while (q + 1 < buff.length && av.nivaer[q + 1] >= f * (1 + MJUK)) q++
         this.skriv(buff[q], data, i, Math.max(0.004, f))
       }
-      // Några få exemplar i en gles nivå flyttar upp till den tätare. Bilden är densamma, för de överflödiga korten är redan nedkrympta av f, men det blir ett eller två ritanrop mindre
+      // Några få exemplar i en gles nivå flyttar upp till den tätare. Bilden är densamma, för de överflödiga korten är redan nedkrympta av f, men det blir ett eller två ritanrop mindre. Veden räknas med: nära har ett träd tio tusen trianglar i grenarna
       for (let q = buff.length - 1; q > 0; q--) {
         const a = buff[q], b = buff[q - 1]
-        if (a.n && b.n && a.n * (b.antal - a.antal) * 2 < IHOP) { (b.data.array as Float32Array).set((a.data.array as Float32Array).subarray(0, a.n * TAL), b.n * TAL); b.n += a.n; a.n = 0 }
+        if (a.n && b.n && a.n * (b.tri - a.tri) < IHOP) { (b.data.array as Float32Array).set((a.data.array as Float32Array).subarray(0, a.n * TAL), b.n * TAL); b.n += a.n; a.n = 0 }
       }
       for (const b of skugga ? [...buff, skugga] : buff) {
         for (const o of [b.kort, b.ved]) if (o) { (o.geometry as InstancedBufferGeometry).instanceCount = b.n; o.visible = b.n > 0 }

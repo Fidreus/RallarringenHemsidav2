@@ -95,7 +95,7 @@ await steg('Topplistan', async () => {
     if (s.kod === 200 && Array.isArray(v?.rader) && cache(s.h) === 'no-store' && !['HIT', 'STALE', 'EXPIRED', 'REVALIDATED', 'UPDATING'].includes(s.h['cf-cache-status'])) rader += v.rader.length
     else daliga.push(`${lista} ${s.kod}, ${cache(s.h)}${s.h['cf-cache-status'] ? `, ${s.h['cf-cache-status']}` : ''} ${stoppad(s)}`)
   }
-  kolla(!daliga.length, 'Topplistans sex listor svarar och cachas aldrig', daliga.join('; '), `${rader} rader`)
+  kolla(!daliga.length, `Topplistans ${LISTOR.length} listor svarar och cachas aldrig`, daliga.join('; '), `${rader} rader`)
 })
 await steg('Skicka till topplistan', async () => {
   // Ett tomt objekt är ingen rad och nekas alltid. Kommer nejet från vår server vet vi att det går att skicka

@@ -1,13 +1,20 @@
 // Reglerna för en rad på topplistan. Kontraktet mellan spelet och servern står i docs/SPEL.md, under "Servern".
 
-export const LISTOR = ['dag', 'jul'].flatMap((lage) => ['varv', 'lopp', 'bullar'].map((slag) => `${lage}-${slag}`))
+/**
+ * Banorna, deras listor och gränsen för var och en: fortare än så går det inte att köra, i sekunder. Siffrorna ligger en bit under spelets egna
+ * (`minstaTider`, gatans skrivs ut av verktyg/toppprov.mjs): en tid som spelet har visat får aldrig nekas här. verktyg/serverprov.mjs säger till
+ * om banan har ändrats så att de inte passar längre.
+ *
+ * Stora varvets gräns ligger strax under spelets egen `minstaTider`, som ger 126,8 s i alla årstider. Serverprovet säger ifrån om banan ändras.
+ */
+export const BANOR = {
+  gatan: { varv: 13.7, lopp: 41.6, bullar: 21.6 },
+  stora: { varv: 126, lopp: 126 }
+}
+/** En fil per lista. Gatans sex heter som de alltid har gjort och står först, andra banor har sitt id sist: `jul-varv-stora`. */
+export const LISTOR = Object.entries(BANOR).flatMap(([bana, g]) => ['dag', 'jul'].flatMap((lage) => Object.keys(g).map((slag) => `${lage}-${slag}${bana === 'gatan' ? '' : `-${bana}`}`)))
 /** Så många rader visar spelet. */
 export const VISAS = 10
-/**
- * Fortare än så går det inte att köra, i sekunder. Siffrorna ligger en bit under spelets egna, som skrivs ut av verktyg/toppprov.mjs: en tid som spelet
- * har visat får aldrig nekas här. verktyg/serverprov.mjs säger till om banan har ändrats så att de inte passar längre.
- */
-export const MINST = { varv: 13.7, lopp: 41.6, bullar: 21.6 }
 export const HOGST = 3600
 const FORARE = ['rav', 'alg', 'igelkott', 'skata', 'ekorre', 'gravling'], SVARIGHET = ['lugn', 'lagom', 'vild', null]
 
@@ -30,7 +37,8 @@ export function granska(lista, v, nu = Date.now(), gammal = false) {
   if (!namnDuger(namn)) return { fel: 'namn' }
   if (!FORARE.includes(forare)) return { fel: 'forare' }
   if (typeof tid !== 'number' || !(tid > 0 && tid <= HOGST) || Math.round(tid * 1000) / 1000 !== tid) return { fel: 'tid' }
-  if (!gammal && tid < MINST[lista.split('-')[1]]) return { fel: 'tid, så fort går det inte att köra' }
+  const [, slag, bana = 'gatan'] = lista.split('-')
+  if (!gammal && tid < BANOR[bana][slag]) return { fel: 'tid, så fort går det inte att köra' }
   if (!Number.isSafeInteger(nar) || nar < 0) return { fel: 'nar' }
   if (!SVARIGHET.includes(svarighet)) return { fel: 'svarighet' }
   if (typeof hjalpratt !== 'boolean') return { fel: 'hjalpratt' }

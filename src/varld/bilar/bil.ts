@@ -15,8 +15,11 @@ export interface Bil {
   sattLampor(styrka: number): void
   /** Avstånd från kameran till bilens mitt, omräknat till 50 graders bildvinkel: samma tal ger lika stor bil i bilden. */
   avstand(kamera: Camera): number
-  /** Snötäcket syns när uSno är över noll, och den fina modellen när kameran är närmare än `grans` meter. Anropa varje bild. */
-  uppdatera(avstand?: number, grans?: number): void
+  /** Snötäcket syns när uSno är över noll, och den fina modellen när kameran är närmare än `grans` meter. Anropa varje bild.
+   *  `slat` = så långt bort att den enkla formen (`enkel`) räcker. Utelämnad = som förra gången. */
+  uppdatera(avstand?: number, grans?: number, slat?: boolean): void
+  /** Den enkla formen från fjärrmodellen, om bilen har en. */
+  enkel?: Mesh
   kasta(): void
 }
 
@@ -164,7 +167,9 @@ export async function laddaBil(modell: 'model3' | 'modelY', ctx: Sammanhang): Pr
   const skugga = mjukSkugga(matt)
   grupp.add(skugga)
 
-  const uppdatera = (avstand?: number, grans = 8) => {
+  let pahall = false
+  const uppdatera = (avstand?: number, grans = 8, slat?: boolean) => {
+    pahall = slat ?? pahall
     if (avstand !== undefined && fin) {
       if (nara ? avstand > grans + TROGHET : avstand < grans) nara = !nara
       fin.del.visible = nara
@@ -172,12 +177,18 @@ export async function laddaBil(modell: 'model3' | 'modelY', ctx: Sammanhang): Pr
     }
     latt.sno.visible = uSno.value > 0.02
     if (fin) fin.sno.visible = latt.sno.visible
+    // Näten göms ett och ett: skuggkroppen i samma grupp ska fortsätta skugga
+    const enkel = bil.enkel
+    if (!enkel) return
+    enkel.visible = pahall
+    for (const d of [latt, fin]) if (d) for (const o of d.del.children) if (o.name !== 'skuggkropp') o.visible = !pahall && (o !== d.sno || uSno.value > 0.02)
   }
-  uppdatera()
-  return {
+  const bil: Bil = {
     grupp, matt, uppdatera,
     avstand: (kamera) => bildavstand(grupp, kamera),
     sattLampor(s) { for (const o of lampor) o.userData.lampa = s },
     kasta() { kastad = true; l.lamna(); skugga.geometry.dispose(); (skugga.material as Material).dispose() }
   }
+  uppdatera()
+  return bil
 }

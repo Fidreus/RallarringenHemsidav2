@@ -12,7 +12,7 @@ export function snotjocklek(k: Karta, x: number, z: number): number {
   const utanfor = avstRekt(x, z, k.hal)
   // Täcket runt nr 66 tunnas ut mot sin kant, så det gör det här också
   if (utanfor <= 0) return 0
-  const V = -k.prov(F.asfalt, x, z), S = -k.prov(F.skottat, x, z), E = -k.prov(F.tak, x, z), grov = k.grov
+  const V = -k.prov(F.asfalt, x, z), S = -k.prov(F.skottat, x, z), E = -k.prov(F.tak, x, z), grov = k.grov(x, z)
   const b0 = brusCpu(0, x, z, 21), b1 = brusCpu(1, x, z, 6.3), b2 = brusCpu(2, x, z, 5.2), b3 = brusCpu(3, x, z, 3.1)
   let t = 0.135 + 0.07 * (b0 - 0.5) + 0.022 * (b1 - 0.5) + 0.007 * (b2 - 0.5) + 0.002 * (b3 - 0.5)
   const s = S + 0.16 * (b2 - 0.5) - 0.25 * (grov - 1)
@@ -31,7 +31,7 @@ export function snotjocklek(k: Karta, x: number, z: number): number {
 }
 /** Tjocklek och lutning på snöns yta, till ut[n..n+2]. */
 export function lutningar(k: Karta, x: number, z: number, ut: Float32Array, n: number) {
-  const e = 0.11 * k.grov
+  const e = 0.11 * k.grov(x, z)
   ut[n] = snotjocklek(k, x, z)
   // Ett orört täcke långt från väg och hus är så gott som plant
   if (k.prov(F.asfalt, x, z) < -1.2 && k.prov(F.skottat, x, z) < -1.2 && k.prov(F.tak, x, z) < -0.8) return

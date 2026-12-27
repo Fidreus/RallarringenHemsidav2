@@ -8,6 +8,7 @@
  * Ingen träff kostar mer än en dryg sekund, den som just träffats är fredad en stund, och reflexvästen stoppar allt.
  */
 import { korsar, studsa, tryckUt, vinkel, type Fysik } from './fysik'
+import { bit, hoppVid, olikaPlan, skilda } from './vaning'
 import { STEG, type Bana, type Foremal, type Handelse, type Kart, type Narmast, type SakId, type Spellage, type Svarighet } from './typer'
 
 // --- Talen -----------------------------------------------------------------------------------------
@@ -105,9 +106,20 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
     foremal.forEach((f, i) => { if (f.slag === slag) { antal++; if (aldst < 0) aldst = i } })
     if (antal >= MAX) foremal.splice(aldst, 1)
     const f: Sak = { id: nr++, slag, x, y, z, rikt, agare: k.id, liv, vx: 0, vy: 0, vz: 0, alder: 0, rakna: 0, offer: -1, fart: 0, nar: { s: k.s, sida: k.sida, i: -1 }, svang: 0 }
+    // På en bana som korsar sig själv ärver den kastarens plats längs vägen
+    if (bana.korsar) { f.nar.i = bit(bana, k.s); f.s = k.s; f.sida = k.sida }
     foremal.push(f)
     return f
   }
+
+  /** Var på banan den är nu, när det spelar roll. */
+  function folj(f: Sak) {
+    if (!bana.korsar) return
+    bana.narmast(f.x, f.z, f.nar.i, f.nar)
+    f.s = f.nar.s; f.sida = f.nar.sida
+  }
+  /** Marken under den. Över ett stort hopp följer den bågen som kartarna tar. */
+  const under = (f: Sak, y: number) => { const g = bana.hojd(f.x, f.z, y); return bana.hopp.length && hoppVid(bana, f.nar.s) ? Math.max(g, bana.profil(f.nar.s)) : g }
 
   /** Ligger någon inom kasthåll åt det hållet? Bredare än siktet, för vägen svänger. */
   function nagon(k: Kart, karts: readonly Kart[], tecken: number) {
@@ -127,7 +139,7 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
     for (const o of karts) {
       if (o === k || o.mal !== null) continue
       const d = Math.hypot(o.x - k.x, o.z - k.z)
-      if (d > 26 || d < 1) continue
+      if (d > 26 || d < 1 || skilda(bana, o.s, k.s, 45)) continue
       const t = d / Math.max(8, fart - o.fart * Math.cos(o.rikt - rikt)), dx = o.x + o.vx * t - k.x, dz = o.z + o.vz * t - k.z, fel = vinkel(Math.atan2(-dx, -dz) - rikt)
       if (Math.abs(fel) < bast) { bast = Math.abs(fel); ut = rikt + fel; siktad = o.id }
     }
@@ -153,11 +165,11 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
         f.offer = val.svarighet === 'vild' ? -1 : siktad
         break
       }
-      case 'pol': { const x = k.x - fx * 2, z = k.z - fz * 2; lagg('pol', k, x, bana.hojd(x, z), z, rnd() * 6.28, POLLIV); break }
+      case 'pol': { const x = k.x - fx * 2, z = k.z - fz * 2; lagg('pol', k, x, bana.hojd(x, z, k.y), z, rnd() * 6.28, POLLIV); break }
       case 'klippare': {
         // Framför nosen, men aldrig på andra sidan en vägg: då börjar den under karten i stället
         const w = bana.nara(k.x, k.z, 1.8).vaggar.some((v) => korsar(k.x, k.z, k.x + fx * 1.9, k.z + fz * 1.9, v)) ? 0 : 1.5
-        const x = k.x + fx * w, z = k.z + fz * w, f = lagg('klippare', k, x, bana.hojd(x, z), z, k.rikt, KLIPPLIV)
+        const x = k.x + fx * w, z = k.z + fz * w, f = lagg('klippare', k, x, bana.hojd(x, z, k.y), z, k.rikt, KLIPPLIV)
         f.fart = Math.max(6, k.fart + 1)
         f.offer = framfor(f, karts)
         break
@@ -199,17 +211,18 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
       break
     }
     f.x += f.vx * STEG; f.y += f.vy * STEG; f.z += f.vz * STEG
-    const g = bana.hojd(f.x, f.z) + BOLLR, fart = Math.hypot(f.vx, f.vz)
+    folj(f)
+    const g = under(f, f.y - BOLLR) + BOLLR, fart = Math.hypot(f.vx, f.vz)
     // Studsar i låga skutt längs vägen, så att den alltid är i höjd med kartarna
     if (f.y < g) { f.y = g; f.vy = 2.1; f.vx *= 0.97; f.vz *= 0.97 }
-    if (tryckUt(bana, f, BOLLR, f.y - g + BOLLR, 3.4)) { if (++f.rakna > BOLLSTUDSAR) return false; f.liv = Math.min(f.liv, 2) }
-    if (fysik.fredad && studsa(fysik.fredad, f, BOLLR)) f.offer = -1
+    if (tryckUt(bana, f, BOLLR, f.y - g + BOLLR, 3.4, 0, 0, f.y - BOLLR, 2 * BOLLR)) { if (++f.rakna > BOLLSTUDSAR) return false; f.liv = Math.min(f.liv, 2) }
+    if (fysik.fredad && !olikaPlan(bana, fysik.fredad.s, f.s, 30) && studsa(fysik.fredad, f, BOLLR)) f.offer = -1
     if (fart < 4) return false
     f.rikt = Math.atan2(-f.vx, -f.vz)
     if (fysik.stot(f.x, f.y - BOLLR, f.z, BOLLR, f.vx * 0.5, f.vz * 0.5, f.agare, ut)) return false
     for (const k of karts) {
       const dx = k.x - f.x, dz = k.z - f.z
-      if (dx * dx + dz * dz < 0.9 && Math.abs(k.y + 0.4 - f.y) < 0.9 && traffa(f, k, tid, ut)) return false
+      if (dx * dx + dz * dz < 0.9 && Math.abs(k.y + 0.4 - f.y) < 0.9 && !olikaPlan(bana, k.s, f.s, 30) && traffa(f, k, tid, ut)) return false
     }
     return true
   }
@@ -217,12 +230,12 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
   function stegPol(f: Sak, karts: readonly Kart[], tid: number, ut: Handelse[]) {
     // En fläck där Sigge vill sitta glider undan
     const S = fysik.fredad
-    if (S) { const dx = f.x - S.x, dz = f.z - S.z, d = Math.hypot(dx, dz) || 1; if (d < POLR + 0.5) { f.x += (dx / d) * 2 * STEG; f.z += (dz / d) * 2 * STEG } }
+    if (S && !olikaPlan(bana, S.s, f.s, 30)) { const dx = f.x - S.x, dz = f.z - S.z, d = Math.hypot(dx, dz) || 1; if (d < POLR + 0.5) { f.x += (dx / d) * 2 * STEG; f.z += (dz / d) * 2 * STEG } }
     // Den sista stunden torkar den upp. Den som skuttar klarar sig, och den som har väst
     if (f.liv < 0.7) return true
     for (const k of karts) {
       const dx = k.x - f.x, dz = k.z - f.z
-      if (k.luft || k.vast > 0 || dx * dx + dz * dz > POLR * POLR || Math.abs(k.fart) < 3) continue
+      if (k.luft || k.vast > 0 || dx * dx + dz * dz > POLR * POLR || Math.abs(k.fart) < 3 || olikaPlan(bana, k.s, f.s, 30)) continue
       if (traffa(f, k, tid, ut) && ++f.rakna >= POLTRAFFAR) f.liv = Math.min(f.liv, 0.69)
     }
     return true
@@ -245,7 +258,7 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
     if (!o || o.mal !== null || varv(o.s - f.nar.s, bana.langd) < -4) { f.offer = framfor(f, karts); o = null; for (const k of karts) if (k.id === f.offer) o = k }
     f.fart = Math.min(KLIPPFART, f.fart + 9 * STEG)
     // Längs bästa spåret, och rakt på när den är nära
-    const n = bana.punkter.length, s = f.nar.s + 4.5, nara = o ? Math.hypot(o.x - f.x, o.z - f.z) : 99
+    const n = bana.punkter.length, s = f.nar.s + 4.5, nara = o && !skilda(bana, o.s, f.nar.s, 30) ? Math.hypot(o.x - f.x, o.z - f.z) : 99
     if (o && nara < 11) { const t = nara / f.fart * 0.6; P.x = o.x + o.vx * t; P.z = o.z + o.vz * t } else bana.punkt(s, bana.punkter[Math.floor((s / bana.langd) * n) % n].spar, P)
     const fel = vinkel(Math.atan2(-(P.x - f.x), -(P.z - f.z)) - f.rikt), max = KLIPPGIR * STEG
     f.rikt = vinkel(f.rikt + Math.max(-max, Math.min(max, fel * 0.2)))
@@ -254,15 +267,16 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
     f.x += f.vx * STEG
     f.z += f.vz * STEG
     // Runt Sigge i en båge i god tid, och studsar den ändå blir det åt sidan
-    const S = fysik.fredad, bort = S && Math.hypot(S.x - f.x, S.z - f.z)
+    const S = fysik.fredad && !olikaPlan(bana, fysik.fredad.s, f.nar.s, 30) ? fysik.fredad : null, bort = S && Math.hypot(S.x - f.x, S.z - f.z)
     if (S && bort! < 7) { const a = vinkel(Math.atan2(f.x - S.x, f.z - S.z) - f.rikt); if (Math.abs(a) < 0.9 && bort! * Math.abs(Math.sin(a)) < 1.5) f.rikt = vinkel(f.rikt - (a < 0 ? -1 : 1) * 5 * STEG) }
     if (S && studsa(S, f, 0.35)) f.rikt = Math.atan2(-f.vx, -f.vz)
-    if (tryckUt(bana, f, 0.35, 0, 0)) { f.rikt = Math.atan2(-f.vx, -f.vz); f.fart = Math.max(5, Math.hypot(f.vx, f.vz)) }
-    f.y = bana.hojd(f.x, f.z)
+    if (tryckUt(bana, f, 0.35, 0, 0, 0, 0, f.y)) { f.rikt = Math.atan2(-f.vx, -f.vz); f.fart = Math.max(5, Math.hypot(f.vx, f.vz)) }
+    folj(f)
+    f.y = under(f, f.y)
     fysik.stot(f.x, f.y, f.z, 0.35, f.vx * 0.5, f.vz * 0.5, f.agare, ut)
     for (const k of karts) {
       const dx = k.x - f.x, dz = k.z - f.z
-      if (k.id !== f.agare && dx * dx + dz * dz < 1.1 && Math.abs(k.y - f.y) < 0.5 && traffa(f, k, tid, ut)) return false
+      if (k.id !== f.agare && dx * dx + dz * dz < 1.1 && Math.abs(k.y - f.y) < 0.5 && !olikaPlan(bana, k.s, f.s, 30) && traffa(f, k, tid, ut)) return false
     }
     return true
   }
@@ -277,7 +291,7 @@ export function skapaSaker(bana: Bana, fysik: Fysik, val: Sakval, rnd: () => num
       const p = bana.paket[i]
       for (const k of karts) {
         const dx = k.x - p.x, dz = k.z - p.z
-        if (dx * dx + dz * dz > PAKETR * PAKETR || k.mal !== null || tagvila[k.id] > 0 || k.y - bana.hojd(p.x, p.z) > 1.2) continue
+        if (dx * dx + dz * dz > PAKETR * PAKETR || k.mal !== null || tagvila[k.id] > 0 || k.y - bana.hojd(p.x, p.z, k.y) > 1.2 || olikaPlan(bana, p.s, k.s, 9)) continue
         paket[i] = PAKETVILA
         tagvila[k.id] = TAGVILA
         ut.push({ typ: 'paket', kart: k.id, paket: p.id })

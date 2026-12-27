@@ -85,6 +85,7 @@ prov('mattan i världen', paMattan(...ur12(5, 3)) && !paMattan(...ur12(5, 0)) &&
 
 { // I jul: ingenting vid start, allt byggt men gömt efter forbered (världen bygger i förväg bara shaders för det gömda), och framme på sommaren
   const duk = new Proxy({}, { get: (_t, n) => (n === 'getImageData' || n === 'createImageData' ? (_x, _y, b = _x, h = _y) => ({ data: new Uint8ClampedArray(b * h * 4), width: b, height: h }) : /^create/.test(String(n)) ? () => ({ addColorStop() {} }) : () => {}), set: () => true })
+  globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16) // andrum() väntar på nästa bildruta
   globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => duk, style: {}, setAttribute() {} }), createElementNS: () => ({ style: {}, addEventListener() {}, setAttribute() {} }) }
   const M = await las('liv/klippning/index.ts'), { sattMiljo } = await las('miljo.ts'), ctx = { lage: 'jul', kvalitet: 'mellan' }, k = han(3, nyKlippning()), kam = { x: k.x, y: k.y + 2, z: k.z }
   const barn = M.skapaBarn(ctx, () => k), klippare = M.skapaKlippare(ctx), gras = M.skapaKlippgras(ctx), alla = [barn, klippare, gras]

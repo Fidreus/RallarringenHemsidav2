@@ -1,23 +1,29 @@
 /**
- * Topplistan: de tio snabbaste varven, loppen och bulljakterna, dag och jul för sig. Kontraktet för servern står i docs/SPEL.md.
+ * Topplistan: de tio snabbaste varven, loppen och bulljakterna, per bana och dag och jul för sig. Kontraktet för servern står i docs/SPEL.md.
  *
  *   topplista.anmal(lopp, kart)     vid varje varv och i mål. Tiden står på enhetens lista direkt, med namnet från förra gången
  *   topplista.skriv(text)           det som står i namnfältet just nu
  *   topplista.spara()               namnet är klart. Anropas också när resultatet lämnas: då gäller det som står i fältet
- *   topplista.hamta('jul')          frågar servern, om det finns någon
- *   visad(useTopp(), 'jul-varv')    raderna att visa, och om de gäller hela gatan
+ *   topplista.hamta('gatan', 'jul') frågar servern om banans listor, om det finns någon
+ *   visad(useTopp(), 'jul-varv')    raderna att visa (namnet byggs med listnamn), och om de gäller hela gatan
  *
  * Listorna bor hos en `Kalla`: alltid enheten (webbläsarens minne) och dessutom servern om VITE_TOPPLISTA är satt. Rader som servern inte
  * tagit emot väntar i en kö på enheten och skickas nästa gång den svarar. Inget här väntar på nätet, och inget kan störa loppet.
  */
 import { create } from 'zustand'
 import type { Lage } from '../../varld/typer'
-import { FORARE, type ForarId, type Kart, type Lopp, type Svarighet } from './typer'
+import { BANID, BANOR } from './banor/lista'
+import { FORARE, type BanId, type ForarId, type Kart, type Lopp, type Svarighet } from './typer'
 
 export type Listslag = 'varv' | 'lopp' | 'bullar'
-export type ListId = `${Lage}-${Listslag}`
+/** Gatans listor heter som de alltid har gjort. Andra banor har sitt id sist: `jul-varv-stora`. */
+export type ListId = `${Lage}-${Listslag}` | `${Lage}-${Listslag}-${Exclude<BanId, 'gatan'>}`
+export const listnamn = (bana: BanId, arstid: Lage, slag: Listslag): ListId => (bana === 'gatan' ? `${arstid}-${slag}` : `${arstid}-${slag}-${bana}`)
 export const LISTSLAG: readonly Listslag[] = ['varv', 'lopp', 'bullar']
 export const MEST = 10, NAMNLANGD = 14
+export const banaFor = (lista: string): BanId => BANID.find((b) => b !== 'gatan' && lista.endsWith(`-${b}`)) ?? 'gatan'
+/** Alla listor som finns. */
+const ALLA: ReadonlySet<ListId> = new Set(BANID.flatMap((b) => (['dag', 'jul'] as const).flatMap((a) => BANOR[b].listor.map((s) => listnamn(b, a, s)))))
 
 export interface Topprad {
   /** Slumpat. Samma id en gång till ger ingen ny rad, så det gör inget om en rad skickas två gånger. */
@@ -76,30 +82,52 @@ const platsI = (rader: readonly Topprad[], id: string) => rader.findIndex((r) =>
 type Lagring = () => Pick<Storage, 'getItem' | 'setItem'>
 interface Sparat { namn: string; listor: Listor; ko: Koad[] }
 const NYCKEL = 'rallarrallyt-topp', KOLANGD = 40, TIMME = 36e5
-const arLista = (v: unknown): v is ListId => /^(dag|jul)-(varv|lopp|bullar)$/.test(String(v))
+/**
+ * Gatan har sin gamla nyckel, i sin gamla form. Andra banor har egna: en flik som varit öppen sedan före bytet, eller en backad version, skriver
+ * om gatans nyckel utan det den inte känner till.
+ */
+const nyckel = (b: BanId) => (b === 'gatan' ? NYCKEL : `${NYCKEL}-${b}`)
 
 /** Webbläsarens minne. Är det spärrat eller trasigt gäller det som finns här tills sidan stängs. */
 function skapaMinne(lagring: Lagring) {
-  let nu: Sparat = { namn: '', listor: {}, ko: [] }, sparat = ''
+  const fack = BANID.map((bana) => ({ bana, listor: {} as Listor, ko: [] as Koad[], sparat: '' }))
+  let namn = ''
+  const ihop = (): Sparat => ({ namn, listor: Object.assign({}, ...fack.map((f) => f.listor)) as Listor, ko: fack.flatMap((f) => f.ko) })
+  let nu = ihop()
   return {
     /** Läses om varje gång: en annan flik kan ha skrivit. */
     las() {
-      try {
-        const t = lagring().getItem(NYCKEL)
-        if (!t || t === sparat) return nu
-        sparat = t
-        const m = JSON.parse(t) as Partial<Sparat> | null
-        nu = {
-          namn: rensaNamn(m?.namn),
-          listor: Object.fromEntries(Object.entries(m?.listor ?? {}).filter(([l]) => arLista(l)).map(([l, r]) => [l, ordna(tolkaAlla(r))])),
-          ko: (Array.isArray(m?.ko) ? m.ko : []).flatMap((k) => { const rad = tolka(k?.rad); return rad && arLista(k.lista) ? [{ lista: k.lista, rad, oklar: k.oklar === true }] : [] })
-        }
-      } catch { /* spärrat eller trasigt */ }
+      let nytt = false
+      for (const f of fack) {
+        const galler = (l: unknown): l is ListId => ALLA.has(l as ListId) && banaFor(l as string) === f.bana
+        try {
+          const t = lagring().getItem(nyckel(f.bana))
+          if (!t || t === f.sparat) continue
+          f.sparat = t
+          const m = JSON.parse(t) as Partial<Sparat> | null
+          if (f.bana === 'gatan') namn = rensaNamn(m?.namn)
+          f.listor = Object.fromEntries(Object.entries(m?.listor ?? {}).filter(([l]) => galler(l)).map(([l, r]) => [l, ordna(tolkaAlla(r))]))
+          f.ko = (Array.isArray(m?.ko) ? m.ko : []).flatMap((k) => { const rad = tolka(k?.rad); return rad && galler(k.lista) ? [{ lista: k.lista, rad, oklar: k.oklar === true }] : [] })
+          nytt = true
+        } catch { /* spärrat eller trasigt */ }
+      }
+      if (nytt) nu = ihop()
       return nu
     },
     skriv(ny: Partial<Sparat>) {
-      nu = { ...this.las(), ...ny }
-      try { const t = JSON.stringify(nu); lagring().setItem(NYCKEL, t); sparat = t } catch { /* fullt eller avstängt */ }
+      const m = { ...this.las(), ...ny }
+      namn = m.namn
+      for (const f of fack) {
+        f.listor = Object.fromEntries(Object.entries(m.listor).filter(([l]) => banaFor(l) === f.bana))
+        f.ko = m.ko.filter((k) => banaFor(k.lista) === f.bana).slice(-KOLANGD) // en banas kö tränger aldrig ut en annans
+        const gatan = f.bana === 'gatan'
+        if (!gatan && !f.sparat && !f.ko.length && !Object.keys(f.listor).length) continue // inget att spara än
+        try {
+          const t = JSON.stringify(gatan ? { namn, listor: f.listor, ko: f.ko } : { listor: f.listor, ko: f.ko })
+          if (gatan || t !== f.sparat) { lagring().setItem(nyckel(f.bana), t); f.sparat = t }
+        } catch { /* fullt eller avstängt */ }
+      }
+      nu = ihop()
     }
   }
 }
@@ -117,8 +145,8 @@ export const enheten = (minne: Minne) => ({
 
 // --- Servern --------------------------------------------------------------------------------------------
 
-/** Servern vill aldrig ha raden. Alla andra fel går över. */
-class Nekad extends Error {}
+/** Servern vill aldrig ha raden. Alla andra fel går över. Ett undantag: 400 för en annan bana än gatan, se `okand`. */
+class Nekad extends Error { constructor(readonly status: number) { super(`Topplistan sa nej, ${status}`) } }
 const NEKAR = [400, 409, 413, 422]
 
 /** Listorna för hela gatan. Allt som inte är ett riktigt svar inom tidsgränsen blir ett fel. */
@@ -126,7 +154,7 @@ export function servern(adress: string, tidsgrans = 6000): Kalla {
   const fraga = async (lista: ListId, body?: string) => {
     // Ren text: då slipper webbläsaren fråga servern om lov först
     const r = await fetch(`${adress}${adress.includes('?') ? '&' : '?'}lista=${lista}`, { method: body ? 'POST' : 'GET', body, cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(tidsgrans) })
-    if (!r.ok) throw NEKAR.includes(r.status) ? new Nekad() : new Error(`Topplistan svarade ${r.status}`)
+    if (!r.ok) throw NEKAR.includes(r.status) ? new Nekad(r.status) : new Error(`Topplistan svarade ${r.status}`)
     const svar = (await r.json()) as { rader?: unknown; plats?: unknown } | null
     if (!Array.isArray(svar?.rader)) throw new Error('Topplistan svarade något konstigt')
     return { rader: ordna(tolkaAlla(svar.rader)), plats: arTal(svar.plats) ? svar.plats : null }
@@ -136,8 +164,14 @@ export function servern(adress: string, tidsgrans = 6000): Kalla {
 
 // --- Topplistan ------------------------------------------------------------------------------------------
 
+/**
+ * En server som inte känner till banan (den har backats till en äldre version) svarar 400. Det betyder vänta, inte nej: raden ligger kvar i kön,
+ * och gatans rader går iväg som vanligt.
+ */
+const okand = (e: unknown, lista: ListId) => e instanceof Nekad && e.status === 400 && banaFor(lista) !== 'gatan'
+
 /** Tiderna från loppet som körs eller just är kört. `klar` = namnet är bestämt. */
-export interface Nya { arstid: Lage; rader: Partial<Record<Listslag, Topprad>>; klar: boolean }
+export interface Nya { bana: BanId; arstid: Lage; rader: Partial<Record<Listslag, Topprad>>; klar: boolean }
 export interface Topplager extends Sparat {
   /** Det servern svarat. Saknas listan är den inte hämtad. */
   gata: Listor
@@ -158,8 +192,8 @@ export function visad(s: Topplager, lista: ListId) {
 }
 
 /** Var en ny tid hamnade. Räcker den inte till hela gatans lista kan den ändå stå på enhetens. `kvar` = sekunder till plats tio, om alla tio är tagna. */
-export function placering(s: Topplager, slag: Listslag, { arstid }: Nya, rad: Topprad) {
-  const lista = `${arstid}-${slag}` as const, v = visad(s, lista), plats = platsI(v.rader, rad.id), hemma = plats ?? platsI(s.listor[lista] ?? [], rad.id)
+export function placering(s: Topplager, slag: Listslag, { bana, arstid }: Nya, rad: Topprad) {
+  const lista = listnamn(bana, arstid, slag), v = visad(s, lista), plats = platsI(v.rader, rad.id), hemma = plats ?? platsI(s.listor[lista] ?? [], rad.id)
   return { slag, tid: rad.tid, plats: hemma, gata: plats !== null && v.gata, kvar: plats === null && v.rader.length === MEST ? Math.max(0.01, rad.tid - v.rader[MEST - 1].tid) : null }
 }
 
@@ -168,7 +202,7 @@ export const arMin = (s: Topplager, lista: ListId, rad: Topprad) => rad.namn ===
 
 export function skapaTopplista({ lagring = () => localStorage, server = null, klocka = Date.now }: { lagring?: Lagring; server?: Kalla | null; klocka?(): number } = {}) {
   const minne = skapaMinne(lagring), enhet = enheten(minne)
-  const lager = create<Topplager>(() => ({ ...minne.las(), gata: {}, tyst: false, vantar: server ? (['dag', 'jul'] as const).flatMap((a) => LISTSLAG.map((l) => `${a}-${l}` as const)) : [], utkast: minne.las().namn, nya: null }))
+  const lager = create<Topplager>(() => ({ ...minne.las(), gata: {}, tyst: false, vantar: server ? [...ALLA] : [], utkast: minne.las().namn, nya: null }))
   const visa = (o: Partial<Topplager> = {}) => lager.setState({ ...minne.las(), ...o })
   let lopp: Lopp | null = null, nr = 0, skickar = false
 
@@ -179,14 +213,14 @@ export function skapaTopplista({ lagring = () => localStorage, server = null, kl
     senast[lista] = fraga
     visa({ gata: { ...lager.getState().gata, [lista]: rader }, tyst: false, vantar: utan(lista) })
     // Nu går det att säga om den nya tiden räcker till gatan, vad enheten än sa
-    const { nya } = lager.getState(), slag = LISTSLAG.find((l) => lista === `${nya?.arstid}-${l}`), rad = slag && nya!.rader[slag]
+    const { nya } = lager.getState(), slag = nya && LISTSLAG.find((l) => lista === listnamn(nya.bana, nya.arstid, l)), rad = slag && nya!.rader[slag]
     if (rad && !nya!.klar) { koa({ lista, rad, oklar: true }, false); visa() }
   }
 
   /** Bara det som har en chans skickas. Är gatans lista okänd får enhetens egen avgöra (`hemma`). */
   function koa(k: Koad, hemma: boolean) {
     const ko = minne.las().ko.filter((o) => o.rad.id !== k.rad.id), g = lager.getState().gata[k.lista]
-    minne.skriv({ ko: (g ? platsI(ordna([...g, k.rad]), k.rad.id) : hemma) ? [...ko, k].slice(-KOLANGD) : ko })
+    minne.skriv({ ko: (g ? platsI(ordna([...g, k.rad]), k.rad.id) : hemma) ? [...ko, k] : ko })
   }
   const kommande = () => { const { nya } = lager.getState(); return nya && !nya.klar ? Object.values(nya.rader).map((r) => r.id) : [] }
   /** Servern ändrar aldrig en rad, så den skickas först när namnet är bestämt. En flik som stängts mitt i bestämmer aldrig: efter en timme går raden iväg som den är. */
@@ -195,14 +229,16 @@ export function skapaTopplista({ lagring = () => localStorage, server = null, kl
   async function tomKo() {
     if (!server || skickar) return
     skickar = true
+    const vilar = new Set<BanId>() // banor som servern inte känner till just nu
     for (;;) {
-      const k = minne.las().ko.find((k) => !vantar(k))
+      const k = minne.las().ko.find((k) => !vilar.has(banaFor(k.lista)) && !vantar(k))
       if (!k) break
       try {
         const { rader } = await server.skicka(k.lista, k.rad)
         minne.skriv({ ko: minne.las().ko.filter((o) => o.rad.id !== k.rad.id) })
         svarade(k.lista, rader, ++nr) // räknas från svaret: en lista som frågats dessförinnan kan sakna raden
       } catch (e) {
+        if (okand(e, k.lista)) { vilar.add(banaFor(k.lista)); continue }
         if (!(e instanceof Nekad)) { visa({ tyst: true }); break }
         minne.skriv({ ko: minne.las().ko.filter((o) => o.rad.id !== k.rad.id) })
         visa()
@@ -221,7 +257,7 @@ export function skapaTopplista({ lagring = () => localStorage, server = null, kl
     if (!nya || nya.klar) return
     const namn = rensaNamn(utkast), rader: Nya['rader'] = {}
     minne.skriv({ namn })
-    for (const slag of LISTSLAG) if (nya.rader[slag]) lagg(`${nya.arstid}-${slag}`, (rader[slag] = { ...nya.rader[slag], namn }))
+    for (const slag of LISTSLAG) if (nya.rader[slag]) lagg(listnamn(nya.bana, nya.arstid, slag), (rader[slag] = { ...nya.rader[slag], namn }))
     visa({ utkast: namn, nya: { ...nya, rader, klar: true } })
     void tomKo()
   }
@@ -231,24 +267,28 @@ export function skapaTopplista({ lagring = () => localStorage, server = null, kl
     anmal(nytt: Lopp, jag: Kart) {
       if (!jag.manniska) return
       const { lage, arstid, svarighet, hjalpratt } = nytt.val
-      if (nytt !== lopp) { spara(); lopp = nytt; visa({ nya: { arstid, rader: {}, klar: false }, utkast: minne.las().namn }) }
-      const nya = lager.getState().nya!, rader = { ...nya.rader }, tider: Record<Listslag, number | null> = { varv: jag.bastaVarv, lopp: lage === 'lopp' ? jag.mal : null, bullar: lage === 'fri' ? jag.mal : null }
-      for (const slag of LISTSLAG) {
+      const bana = nytt.bana?.id ?? nytt.val.bana ?? 'gatan', { listor, regler } = BANOR[bana]
+      if (nytt !== lopp) { spara(); lopp = nytt; visa({ nya: { bana, arstid, rader: {}, klar: false }, utkast: minne.las().namn }) }
+      const nya = lager.getState().nya!, rader = { ...nya.rader }
+      // Går loppet över ett enda varv är varvet och loppet samma tid: då fyller det bara loppets lista
+      const ettVarv = lage === 'lopp' && regler(1).varv.lopp === 1
+      const tider: Record<Listslag, number | null> = { varv: ettVarv ? null : jag.bastaVarv, lopp: lage === 'lopp' ? jag.mal : null, bullar: lage === 'fri' ? jag.mal : null }
+      for (const slag of listor) {
         const tid = Math.floor((tider[slag] ?? 0) * 1000 + 1e-6) / 1000, forut = rader[slag]
         if (!(tid >= nytt.minst[slag]) || (forut && forut.tid <= tid)) continue // fortare än så går det inte att köra
         const rad = (rader[slag] = { id: forut?.id ?? `${klocka().toString(36)}-${Math.random().toString(36).slice(2, 10)}`, namn: lager.getState().namn, forare: jag.forare, tid, nar: klocka(), svarighet: lage === 'lopp' ? svarighet : null, hjalpratt })
-        lagg(`${arstid}-${slag}`, rad, true)
+        lagg(listnamn(bana, arstid, slag), rad, true)
       }
       visa({ nya: { ...nya, rader } })
     },
     skriv: (utkast: string) => lager.setState({ utkast }),
     spara,
-    async hamta(arstid: Lage) {
+    async hamta(bana: BanId, arstid: Lage) {
       visa() // en annan flik kan ha skrivit
       if (!server) return
-      await Promise.all(LISTSLAG.map(async (slag) => {
-        const lista = `${arstid}-${slag}` as const, fraga = ++nr
-        try { svarade(lista, await server.hamta(lista), fraga) } catch { visa({ tyst: true, vantar: utan(lista) }) }
+      await Promise.all(BANOR[bana].listor.map(async (slag) => {
+        const lista = listnamn(bana, arstid, slag), fraga = ++nr
+        try { svarade(lista, await server.hamta(lista), fraga) } catch (e) { visa({ tyst: !okand(e, lista), vantar: utan(lista) }) }
       }))
       if (!lager.getState().tyst) await tomKo()
     },

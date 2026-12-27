@@ -11,6 +11,7 @@
  * lika mycket värda. I fri körning strosar han längs gatan och slår sig ner där det passar.
  */
 import { AXEL, vinkel } from './fysik'
+import { bit, hoppVid, olikaPlan } from './vaning'
 import { STEG, type Bana, type Kart, type SiggeLage, type Spellage } from './typer'
 
 const GAFART = 1.25, STROSFART = 0.85 // m/s
@@ -36,8 +37,8 @@ export function skapaSiggerunda(bana: Bana, lage: Spellage, varvAntal: number, r
   /** Punkterna han går genom, i sträcka och sida. */
   let vag: [number, number][] = []
 
-  const stall = (s: number, sida: number, rikt: number) => { bana.punkt(s, sida, P); S.x = P.x; S.z = P.z; S.rikt = vinkel(rikt); S.vx = S.vz = S.fart = S.svang = 0; Q.i = -1; var_() }
-  const var_ = () => { bana.narmast(S.x, S.z, Q.i < 0 ? undefined : Q.i, Q); S.s = Q.s; S.sida = Q.sida }
+  const stall = (s: number, sida: number, rikt: number) => { bana.punkt(s, sida, P); S.x = P.x; S.z = P.z; S.rikt = vinkel(rikt); S.vx = S.vz = S.fart = S.svang = 0; Q.i = bana.korsar ? bit(bana, s) : -1; var_() }
+  const var_ = () => { bana.narmast(S.x, S.z, Q.i < 0 ? undefined : Q.i, Q); S.s = Q.s; S.sida = Q.sida; if (bana.korsar) S.y = bana.hojd(S.x, S.z, bana.profil(S.s)) }
   /** Vänd mot dem som kommer, lite snett. */
   const motDem = (s: number, sida: number) => bana.punkt(s, 0, P).rikt + Math.PI + 0.7 * Math.sign(sida)
 
@@ -47,7 +48,7 @@ export function skapaSiggerunda(bana: Bana, lage: Spellage, varvAntal: number, r
   function stopp(karts: readonly Kart[], x: number, z: number) {
     for (const k of karts) {
       const nu = till(k, S.x, S.z), sen = till(k, x, z)
-      if (nu > 9) continue
+      if (nu > 9 || olikaPlan(bana, k.s, S.s, 40)) continue
       // Den som är på väg förbi får komma förbi först. En som står still går han runt, men inte in i
       const v = Math.hypot(k.vx, k.vz), kommer = v > 1 && (k.vx * (S.x - k.x) + k.vz * (S.z - k.z)) / v > -0.5
       if ((sen < NARA + 0.15 && sen < nu) || (kommer && nu < NARA + 0.4 + v * 0.35)) return true
@@ -77,7 +78,7 @@ export function skapaSiggerunda(bana: Bana, lage: Spellage, varvAntal: number, r
   function sitt(karts: readonly Kart[]) {
     sta()
     let nara: Kart | null = null, d = 16
-    for (const k of karts) { const e = Math.hypot(k.x - S.x, k.z - S.z); if (e < d) { d = e; nara = k } if (e < 4.5 && k.snurr > 0) tvatt = 0.7 } // den som sladdar runt honom får en blick, sedan är tassen viktigare
+    for (const k of karts) { const e = olikaPlan(bana, k.s, S.s, 40) ? 99 : Math.hypot(k.x - S.x, k.z - S.z); if (e < d) { d = e; nara = k } if (e < 4.5 && k.snurr > 0) tvatt = 0.7 } // den som sladdar runt honom får en blick, sedan är tassen viktigare
     if ((tvatt -= STEG) < -4.5) tvatt = 2.5 + rnd() * 4
     if (nara && !(tvatt < 0 && nara.fart < 9)) {
       const fel = vinkel(Math.atan2(S.x - nara.x, S.z - nara.z) - S.rikt)
@@ -147,12 +148,13 @@ export function skapaSiggerunda(bana: Bana, lage: Spellage, varvAntal: number, r
   // --- Fri körning --------------------------------------------------------------------------------------------------------------
   /** Är det fritt för en katt hela vägen dit? */
   function fritt(s: number, sida: number) {
+    if (hoppVid(bana, s)) return false
     const a = bana.punkt(s, sida), n = Math.ceil(Math.hypot(a.x - S.x, a.z - S.z) / 0.5)
     for (let i = 1; i <= n; i++) {
       const x = S.x + ((a.x - S.x) * i) / n, z = S.z + ((a.z - S.z) * i) / n, { vaggar, stolpar } = bana.nara(x, z, 1)
       for (const o of stolpar) if (Math.hypot(o.x - x, o.z - z) < o.r + 0.5) return false
       for (const w of vaggar) { const ex = w.b[0] - w.a[0], ez = w.b[1] - w.a[1], t = Math.max(0, Math.min(1, ((x - w.a[0]) * ex + (z - w.a[1]) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(x - w.a[0] - ex * t, z - w.a[1] - ez * t) < 0.9) return false }
-      for (const r of bana.ramper) if (Math.hypot(r.x - x, r.z - z) < 2.6) return false
+      for (const r of bana.ramper) if (Math.hypot(r.x - x, r.z - z) < (r.slag === 'stor' ? r.langd : 2.6)) return false
       for (const p of bana.paket) if (Math.hypot(p.x - x, p.z - z) < 0.9) return false
       for (const l of bana.losa) if (Math.hypot(l.x - x, l.z - z) < 0.7) return false
     }
@@ -178,11 +180,11 @@ export function skapaSiggerunda(bana: Bana, lage: Spellage, varvAntal: number, r
 
   if (fri) {
     // En bit upp på gatan, så att man hinner se honom innan man är framme
-    stall(34, 0, motDem(34, 1))
+    const s = bana.siggefri ?? 34
+    stall(s, 0, motDem(s, 1))
     skede = 'sitter'; klocka = 9; S.ute = true; S.besok = 1
   } else {
     planera(0)
-    if (!bana.sigge.length) nasta = null
     if (lage === 'tid') { nasta = null; const p = bana.sigge[0]; if (p) stall(p.s, p.hem[0], motDem(p.s, p.hem[0])) } else hem()
   }
 

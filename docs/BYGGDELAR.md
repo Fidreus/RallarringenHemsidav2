@@ -13,6 +13,7 @@ Världen består av delar i `src/varld/<del>/`. Varje del är ren Three.js, bygg
 - Högst 16 texturer per material i WebGL 2, och skuggor och omgivningsljus tar upp till fem av dem.
 - Texturer hämtas från Poly Haven (CC0) via `tillgangar/<del>.json` och `npm run tillgangar`. UV i meter, `textur(fil)` i `texturer.ts`. Den försöker en gång till om nätet krånglar, och på dagen väntar den med julens bilder till efter den första bilden. I `lag` hämtas halvstora bilder ur `public/tillgangar/halv`: kör `python3 verktyg/halva.py` när en bild har ändrats eller kommit till.
 - Varje bild ritas i ett enda pass. Budgeten för trianglar per del står i `src/app/budget.ts`, och `serie.mjs` larmar när den spräcks.
+- **Långt håll** (`varld/fjarran.ts`): sett nere från marken långt utanför husen (kameran mer än 70 m från närmaste hus och under 25 m upp, alltså inte startvyn, turen eller någon plats på gatan) byts det som ändå är mindre än en och en halv bildpunkt mot enklare former. Från 150 m blir taken i etapperna släta, utan kupor och läkt. Från 180 m ritas 66:ans bilar som den enkla modellen, rummen bakom fönstren som en ruta i sin medelfärg, lamporna bara som glödkort och träden på sommaren bara som stam. Gränsen har 12 m tröghet, skuggorna är desamma och formerna byggs vid start. Ett nytt finmaskigt nät på gatan bör få en sådan form, med `Pahall`. Medan Stora varvet körs (`rorelse.langbana`) gäller det även inne på gatan, och från tre fjärdedelar av avstånden.
 - Ett material som far förbi (snö, gnistor, rök) sätter `mrtNode = mrt({ velocity: vec2(9, 9) })`. Då lämnar det inga spår i utjämningen i `hog`. Ett som rör sig på egen hand räknar ut sin egen `velocity`. Allt annat ska räknas som stilla.
 - Slump görs med `slump(frö)` så att världen ser likadan ut varje gång.
 - Inga registreringsskyltar, namn eller personer.
@@ -72,7 +73,8 @@ Med snö skottar han på 7 allt på tomten. Utan snö blåser han löv, över he
 - **Figuren** byter kläder och redskap med `uSno`. Lövblåsen (`manniska/blasare.ts`) ligger i samma nät som kroppen.
 - **Löven** (`varld/liv/lov/`) är ett ritanrop. `sim.ts` räknar bara dem som rör sig, och `ytor.ts` vet var mark, tak, väggar och häckar är. De som blåsts bort krymper undan efter en stund och nya singlar ner.
 - **Kameran** som följer honom (`app/titta/rundblick.ts`) väljer själv en fri sida och lyfter sig över det som skymmer. `app/titta/tomt7.ts` vet hur högt husen och häckarna når.
-- **Bytet mellan jul och dag** ska inte hacka. En del som har något tungt att bygga till det andra läget gör det i `forbered()`, som världen kör i bakgrunden en stund efter start.
+- **Bytet mellan jul och dag** ska inte hacka. En del som har något tungt att bygga till det andra läget gör det i `forbered()`, som världen kör i bakgrunden en stund efter start. Den väntar tills ingen kör gokart. Bygg en sak i taget och vänta på `andrum()` (`varld/andrum.ts`) emellan.
+- **Trakten i bakgrunden.** När allt annat är klart hämtas gatorna runt om också i de vanliga vyerna, i mellan och hög (`#hamtaRuntom` i `varld.ts`), om datorn räcker till (`orkarRuntom` i `app/gissa.ts`). Bygget får 5 ms av varje bild, och bara medan kameran är lugn (`KAMERARO`): aldrig på väg till ett hus, i ett lopp eller under nedräkningen. Allt som byggs i trakten går därför i steg med `andningspaus()` emellan: ett steg som tar 30 ms i ett svep syns som ett hack. Till sist tonas den in, och sedd högt uppifrån tonas bara det som ligger längre bort än 110 m. Väljer någon Stora varvet under tiden byggs resten så fort det går.
 
 Prov utan webbläsare: `node verktyg/livprov.mjs dag` (vägen, taket, röret) och `node verktyg/lovprov.mjs` (löven).
 
@@ -123,6 +125,57 @@ På sommaren rör sig några harar, en rådjursget och en bock på gräsytorna, 
 - **Hopsättningen** görs i `liv/index.ts`, som också väljer vilken hare och vilket rådjur kameran får följa (`?folj=hare`, `?folj=radjur`).
 
 Prov utan webbläsare: `node verktyg/viltprov.mjs` (väggar, bilar, flykten, var de håller till) och `node verktyg/fagelprov.mjs`. För sig: `studio.html?modul=liv/vilt/hare&ram=66`, och likadant `radjur` och `faglar`.
+
+## Trakten: träden och det längs vägarna
+
+`trakten/vaxter.ts` och `trakten/prylar.ts` ritar det som `data/trakten-prylar.json` räknar upp: träd, häckar, buskar, lyktor, räcken, stolpar, stenar, skyltar och småsaker. Samma data ger spelets väggar i `trakten/hinder.ts`. Filen görs av `node verktyg/trakten_prylar.mjs` ur `data/matning/trakten-prylar-matt.json` och ändras inte för hand. Kör om den när banans linje ändras: allt hålls minst 1,6 m från körytans kant, utom mittrefugens stolpar och det som står så nära på riktigt (lyktorna längs cykelvägen bakom tomterna, häckarna vid s 790 och s 2285). Ett träd som då får kronan i en husvägg flyttas längs vägen, till luckan mellan husen (`franHus`). Verktyget känner bara kartans vägar: det som ändå hamnade på ritad asfalt står för hand i `UR_ASFALTEN` och `PA_ASFALT` överst i det. Tomternas häckar och staket vid cykelvägen (data/matning) slutar minst 0,3 m utanför körytan, och i skogslistorna (`gata/vaxter/skogsrand.json`, `vaxter/skog.json`) står inga träd på väg eller stig. `node verktyg/vaxter/rensa.mjs` tar bort de kort ur `vaxter/skog.json` som står i ett hus: kör om det när husen runt om ändras. Räckena vid de två gångtunnlarna står inte här utan i `gata/tunnel.ts`.
+
+- Riktiga kronor finns bara helt nära, längre bort samma kort som skogen. Bara två kronformer används (lövträd har björkens form), för varje form är två ritanrop. Det som är fem meter eller högre är träd, inte buskar: rondellens två mörka på höjden till exempel.
+- Buskarna är flera klot i varandra med häckens blad i kors, och häckarnas fria ändar har en bit häck på tvären: egna slags klossar vore fler ritanrop.
+- Lyktornas ljus på marken är egna fläckar med gatans pölmaterial: markens material behöver inte veta något. I branta slänter är de finare, och de tonas bort vid tunnlarnas mynningar. Det som står i ljuset (stolpar, häckar, planket vid tunneln) ritas efter dem (`renderOrder` 3), annars lyser det nedtill.
+- Tak för det som syns: 50 000, 25 000 och 12 000 trianglar i hög, mellan och låg, och 10 ritanrop.
+- Lyktorna som i kartan stod inne i tomternas häckar är flyttade för hand i `UR_HACKEN`, och övergångsställenas skyltar vid affären står i `OVERGANGAR`, båda i verktyget. Varje fläck lyktljus lyfts på vintern över den högsta snövallen i den (`snolyft`), annars sticker vallen upp som en mörk flik.
+
+## De långa gokartbanorna
+
+Gatans egen bana räknas fram i spelet. De långa banorna är ren data i `data/banor/<id>.json`, så att världen kan hålla undan för dem utan att känna till spelet.
+
+- **Filen**: `linje` är en sluten slinga av `[x, z, halva körytans bredd]` med två meter mellan punkterna, från mållinjen och i körriktningen. `delar` ger sträckorna namn, i meter från målet. Höjden står inte där: den kommer ur marken, tunneln och hoppet.
+- **Så räknas den i världen**: `tillBanlinje(x, z)` i `varld/banlinjer.ts` ger avståndet till närmaste mittlinje och halva bredden där. Det som ska hållas fritt (snövallar, träd, häckar, stolpar) jämför `d - halv` med sin egen marginal. En ny fil i mappen räknas med av sig själv.
+- **Linjen är utjämnad i förväg**, så flytta inte enstaka punkter för hand: det känns som ett ryck i ratten. Minsta radien är 6 m.
+- **Stora varvet** (2,5 km) följer riktiga vägar och stigar. Det lämnar dem på fyra ställen: förbi radhusen vid (-73, -224), över gräsplanen till hoppet, över gräshörnet vid affären och i svängen in på gatan i nordöst.
+
+## Marken, vägarna och snön
+
+Gatans mark (`varld/gata/mark/`) och traktens (`varld/trakten/mark.ts`) är samma kod: en karta med avståndet till varje kant, ett nät som är finast där något händer, och tre material (asfalt, sten, grönt) som läser kartan. Bara området skiljer (`Omrade` i `former.ts`): gatans är `GATAN`, traktens står i `trakten/omrade.ts`.
+
+- **Gränsen** är rektangeln `KVAR` i `former.ts`. Innanför är det alltid gatans egen mark. Utanför ritar gatan en grövre mark i egna föremål, som göms när trakten är framme (`ersatts()`). Traktens nät tar gatans hörn längs kanten (`skarv`), så höjd, färg och snö går ihop. Flyttas `KVAR` ska den ligga i gräs och på hela 8 m i husramen.
+- **Vägarna** i trakten kommer ur kartan, men uppmätta linjer går före: `BYT` i `trakten/vagar.ts` ersätter en av kartans vägar, och där står också rondellerna, refugerna, stenytorna och den stora asfaltytan vid affären. `korbar` på en stenyta betyder att den plogas som väg. Infarterna till carportarna räknas ur husen (`trakten/infarter.ts`): rakt ut från den öppna sidan till närmaste väg.
+- **Målningen** står som linjer i `trakten/malning.ts` och klipps ut ur marknätets egna trianglar (`klipp.ts`), så att den alltid ligger på marken. Refugerna och kantstenen är geometri i `rondell.ts`.
+- **Där en lång bana går** ligger inga snövallar (`mark/plogfri.ts`), och går den över gräs är det nedkört (`nedkort` i `former.ts`): färgen, spåren i snön och grässtråna följer med av sig själva när linjen ändras.
+- **Skogen** (`trakten/skog.ts`) är rader av enskilda träd från 44 till 66 m från banan och utåt. Det täta krontaket ligger bakom dem, minst 100 m bort: på nära håll ser det ut som en vägg. Marken räcker 130 m utanför banan, och längst ut växer skogen ihop över vägarna. Kungsgårdsvägen norrut är förlängd dit för hand (`KUNGSNORR` i `vagar.ts`), för kartans utsnitt tar slut i det öppna.
+- **Trianglarna** styrs av tabellerna i `traktplan` (meter per ruta efter avståndet till banan). Marken är delad i rutor på hundra meter, så bara det framför kameran ritas.
+
+## Husen runt om
+
+En del av trakten (`varld/trakten/hus.ts`), som hämtas efter första bilden.
+
+- **Tabellen** `data/trakten-hus.json` görs av `node verktyg/trakten_hus.mjs`. Rätta i `data/matning/trakten-hus-matt.json` (uppmätta hus, och `karta` för enskilda byggnader ur kartan) och kör om. Kör om också när en banlinje har ändrats mycket: framsidan väljs mot banan. Fält som är gissade står i `gissat`.
+- **Formen**: kroppar och tak räknas som gatans hus (`gata/husB/form.ts`). Fönster och dörrar är inte inmätta ett och ett: varje hustyp har en planlösning i `trakten/husform.ts`, och det som ritas står i `husbygg.ts`.
+- **Tre former** efter avståndet till kameran (`GRANSER` i `hus.ts`). Bara hus inom 25 m från en bana har formen för nära håll, och bara hus inom 30 m kastar skugga. Fyra nät (`Samnat`) för väggar, tak, glas och snö.
+- **De enkla husen** i `gata/husB` ligger i egna nät, `husB-bak-*`, och göms när trakten har kommit (`trakten/ersatts.ts`). Tabellen måste därför ha alla hus som `bakhus()` ger.
+- **Hinder**: väggar och uterum finns som konturer i `trakten/hinder.ts`.
+
+## Höjderna och gångtunnlarna
+
+`gata/hojd.ts` ger markens höjd ur två nät. Rallarringen, tomterna och infarten ligger i `data/hojd.json` (två meter mellan punkterna). Vägarna och kvarteren runt om ligger i `data/hojd-ute.json` (fyra meter), som görs av `node verktyg/hojd_ute.mjs` ur höjderna i `data/matning/niva-ute.json`. Där står varje väg som en linje med bredd: den blir mjuk i längdled och plan i sidled. På gatan och tomterna räknas bara det gamla nätet, så där är varje tal detsamma som förut. Ändra i `niva-ute.json`, kör verktyget och läs vad det skriver ut om fel och lutning per väg.
+
+- **Två höjder på samma plats.** `hojd(x, z)` ger alltid den översta ytan: vägen över en tunnel, stigen i skärningen utanför. Det som är nere i röret står i `gata/tunnel.ts`: `TUNNLAR` ger ytan sedd uppifrån, taket och golvet, och `nere(x, z, y)` säger om någon på höjden y är nere i röret eller uppe på marken.
+- **Måtten** på båda tunnlarna, stigarna ner till dem och räckena står i `ROR` och `RACKEN` i samma fil. Den norra är uppmätt i foton. Golvet i den södra syns inte i något foto: det ligger så att vägen ryms ovanpå.
+- **Slänterna** räknas i `gata/skarning.ts` och läggs på marken i `hojd.ts`. `rojt` håller träd och buskar borta från mynningarna, och `iMynning` gräset.
+- **Modellen** ritas av `gata/mark/tunnel.ts` och finns från första bilden. Marknätet lämnar hål där (`TUNNELHAL`), och `skapaTunnelmark` fyller dem med marken intill röret. Den som ritar marken runt om ropar på den med sin egen karta och sina egna material, annars syns skarven: gatans mark gör det först, och trakten när den tar över. Längs hålets kant har båda näten ett hörn varje halvmeter.
+- **I spelet** ger `gata/tunnelhinder.ts` rörens sidor, mynningarnas kant och räckena, alla med lägsta och högsta höjd, så att vägen och tunneln inte stoppar varandra. De ligger i `TRAKTHINDER.vaggar`.
+- Tak för modellerna: 3 000, 2 000 och 1 000 trianglar i hög, mellan och låg.
 
 ## Studion
 

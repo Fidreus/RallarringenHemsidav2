@@ -5,6 +5,7 @@ import type { V3 } from '../../vaxter/kort'
 import { motKanten } from '../../gatukant'
 import { EGNA, GEMENSAMT, hojd, TOMTER, type Hack, type P2 } from '../data'
 import { lutning } from '../hojd'
+import { rojt } from '../skarning'
 import { lagePaVallen, ovardat } from '../vall'
 import { artnr, ARTER, tradmatt, type Art, type Klossnamn, type Tradslag } from './moduler'
 import RAND from './skogsrand.json'
@@ -13,7 +14,7 @@ import RAND from './skogsrand.json'
 export type Exemplar = Map<Klossnamn, { data: number[]; klot: number[] }>
 export interface Rak { a: P2; b: P2; /** Riktningen vid ändarna när häcken fortsätter runt en svag böj. */ fore?: P2; efter?: P2; h: number; w: number; som: Art; vin: Art; ton: V3; fro: number }
 /** Tät kropp i kärnnätet: klot eller kon. `grov` = få trianglar, för det som bara syns på håll. */
-export interface Kropp { grov?: boolean; x: number; z: number; r: number; y0: number; h: number; form: 'klot' | 'kon'; art: Art; ton: V3; stam?: boolean }
+export interface Kropp { grov?: boolean; /** Jämn rundning även i den enkla formen. */ rund?: boolean; x: number; z: number; r: number; y0: number; h: number; form: 'klot' | 'kon'; art: Art; ton: V3; stam?: boolean }
 export interface Fjarran { x: number; y: number; z: number; h: number; sort: 'b' | 'r' | 't' | 'g' }
 export interface Plan { ex: Exemplar; raka: Rak[]; kroppar: Kropp[]; fjarran: Map<Klossnamn, Fjarran[]>; /** Buskar utan kärna: bara till skuggan. */ skuggor: Kropp[] }
 
@@ -153,6 +154,6 @@ export function planera(kval: Kvalitet = 'mellan'): Plan {
   // Det flerstammiga trädet på den låga ryggen mot vägen, mitt för nr 68
   trad(-114.9, 40.4, 2.4, 6.9, 'lövträd')
   // Slänterna och dungarna runt om (verktyg/vaxter/gata_skog.py)
-  for (const [sort, x, z, H, R] of RAND as [string, number, number, number, number][]) { if (inuti(SKUGGAT, x, z) || (z > -9 && z < 76 && lagePaVallen(x, z)[0] > -3 && lagePaVallen(x, z)[1] > -0.5)) continue; if (sort === 's') sly(x, z, R, H); else trad(x, z, R, H, { b: 'björk', t: 'tall', g: 'gran', r: 'lövträd' }[sort]!, 4) }
+  for (const [sort, x, z, H, R] of RAND as [string, number, number, number, number][]) { if (inuti(SKUGGAT, x, z) || rojt(x, z, R) || (z > -9 && z < 76 && lagePaVallen(x, z)[0] > -3 && lagePaVallen(x, z)[1] > -0.5)) continue; if (sort === 's') sly(x, z, R, H); else trad(x, z, R, H, { b: 'björk', t: 'tall', g: 'gran', r: 'lövträd' }[sort]!, 4) }
   return { ex, raka, kroppar, fjarran, skuggor }
 }

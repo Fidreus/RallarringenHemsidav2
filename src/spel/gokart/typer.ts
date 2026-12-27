@@ -8,6 +8,69 @@ export type P2 = readonly [x: number, z: number]
 
 // --- Banan ---------------------------------------------------------------------------------------
 
+/** Banorna. `gatan` är den korta runt Rallarringen, `stora` går genom hela området. Namn, regler och ord står i banor/lista.ts. */
+export type BanId = 'gatan' | 'stora'
+
+/** Det som skiljer reglerna åt mellan en kort och en lång bana. */
+export interface Banregler {
+  /** Varv i ett lopp och i tidskörning. */
+  varv: { lopp: number; tid: number }
+  /** Sekunder innan ett lopp bryts. */
+  langst: number
+  /** Meter som ett varv kan kortas med genvägar, för den snabbaste möjliga tiden. */
+  genvag: number
+  /** Längsta klivet längs banan som räknas, meter. Den som tar en längre genväg får ingen sträcka förrän den är tillbaka där den var. */
+  kliv: number
+  /** Så många meter efter start är hjälpen till dem som ligger efter helt på. */
+  snoddin: number
+  /** Så långt varv ryms i ett spöke, sekunder. */
+  spoktid: number
+}
+/**
+ * Ett ställe där man kör både ovanpå och under: en tunnel eller en bro. Marken har annars bara en höjd per punkt, och den är alltid den översta.
+ * Den som är lägre än `tak` innanför `yta` är nere i röret. Har en bana inga däck räknas allt i ett plan, precis som på gatan.
+ */
+export interface Dack {
+  /** Röret sett uppifrån, hörnen i följd. */
+  yta: readonly P2[]
+  /** Takets undersida, y i världen. */
+  tak: number
+  /** Golvet nere i röret, y i världen. */
+  golv(x: number, z: number): number
+}
+/** Ett stycke där halmbalar delar vägen i två. Bästa spåret håller sig på `sida` (-1 vänster, 1 höger). */
+export interface Delning { s0: number; s1: number; sida: -1 | 1 }
+/**
+ * Ett stort hopp över en väg som går under. Allt i meter längs banan, i ordning: sats, fot, kant, landning. Mellan kanten och landningen finns ingen
+ * mark på banans höjd, bara vägen under. Den som hamnar där lyfts tillbaka till satsen och får försöka igen.
+ */
+export interface Hopp {
+  /** Hit lyfts den som missat, med plats nog att få upp farten. Härifrån och fram till landningen kör alla för fullt och är fredade. */
+  sats: number
+  /** Rampens fot och kant. */
+  fot: number
+  kant: number
+  /** Marken på andra sidan börjar, strax bortom bandet längs vägen under. I vanlig fart landar man flera meter längre fram. */
+  landning: number
+  /** Så fort måste man köra över kanten för att nå fram, m/s. */
+  fart: number
+  /** Halva landningsbanans bredd. Den som tar i mark längre ut än så har flugit över bandet. */
+  bredd: number
+  /** Rampens plats i `ramper`. */
+  ramp: number
+}
+/** Datorförarnas genväg över en ramp: av vägen vid `s`, i en båge upp på rampens linje, och från landningen längs `efter` tillbaka till banan. */
+export interface Genvag {
+  s: number
+  /** Rampens plats i `ramper`. */
+  ramp: number
+  /** Bågens radie, meter. */
+  bage: number
+  efter: readonly P2[]
+  /** Så långt in i loppet börjar någon vilja ta den även om ingen fått lust, meter. */
+  senast: number
+}
+
 export type Underlag = 'asfalt' | 'sten' | 'grus' | 'gras' | 'rabatt'
 
 /** En punkt på mittlinjen, en ungefär varannan meter. Slingan är sluten. */
@@ -27,16 +90,31 @@ export interface Banpunkt {
   /** Bästa spåret: förskjutning åt höger från mittlinjen, och den fart som går att hålla där (m/s, sommar). */
   spar: number
   fart: number
+  /** Banans egen höjd, bara på banor med däck eller stora hopp: där vägen går i luften eller under en annan. Saknas den ligger banan på marken. */
+  y?: number
 }
 
-/** `tjock` = halva tjockleken i meter när den avviker från det vanliga (TJOCK i fysik.ts). */
-export interface Vagg { a: P2; b: P2; slag: 'hus' | 'hack' | 'mur' | 'staket' | 'halm' | 'grans'; tjock?: number }
-export interface Stolpe { x: number; z: number; r: number; slag: 'trad' | 'lykta' | 'sten' | 'bil' | 'buske' | 'annat' | 'skylt' }
+/**
+ * `tjock` = halva tjockleken i meter när den avviker från det vanliga (TJOCK i fysik.ts).
+ * `y0` och `y1` = undersida och överkant, y i världen. Saknas de är väggen oändligt hög åt det hållet, som allt på gatan.
+ */
+export interface Vagg { a: P2; b: P2; slag: 'hus' | 'hack' | 'mur' | 'staket' | 'halm' | 'grans' | 'racke'; tjock?: number; y0?: number; y1?: number }
+export interface Stolpe {
+  x: number; z: number; r: number; slag: 'trad' | 'lykta' | 'sten' | 'bil' | 'buske' | 'annat' | 'skylt'; y0?: number; y1?: number
+  /** Vad en skylt visar. Saknas det räknar bilden ut det ur platsen: Sigges, en strax före ett stort hopp, eller genvägens. */
+  skylt?: 'genvag' | 'sigge' | 'hopp'
+}
 /** Lös sak som flyger iväg när man kör på den. */
-export interface Losdel { id: number; x: number; z: number; rikt: number; slag: 'kon' | 'kartong' | 'boll' | 'sopkarl' | 'snogubbe'; bara?: Lage }
-export interface Ramp { x: number; z: number; rikt: number; bredd: number; langd: number; hojd: number }
-export interface Turboplatta { x: number; z: number; rikt: number; bredd: number; langd: number }
-export interface Paketplats { id: number; x: number; z: number }
+export interface Losdel { id: number; x: number; z: number; rikt: number; slag: 'kon' | 'kartong' | 'boll' | 'sopkarl' | 'snogubbe'; bara?: Lage; /** Höjden där den står, när platsen har två våningar. */ y?: number }
+/** `slag`: `plywood` är den lilla på två bockar, `stor` den långa med räcken som man tar sats på. Saknas det är den liten. */
+export interface Ramp {
+  x: number; z: number; rikt: number; bredd: number; langd: number; hojd: number; slag?: 'plywood' | 'stor'
+  /** Kanten kastar upp karten så många gånger mer än lutningen ger. Saknas det: bara lutningen. */
+  skjuts?: number
+}
+/** `s` och `sida` = platsen längs banan, när den är känd. Behövs där banan korsar sig själv: läget ensamt räcker inte för att veta vilken väg det är. */
+export interface Turboplatta { x: number; z: number; rikt: number; bredd: number; langd: number; s?: number; sida?: number }
+export interface Paketplats { id: number; x: number; z: number; s?: number; sida?: number }
 /** Ett ställe med god sikt där Sigge gärna sätter sig mitt på vägen. */
 export interface Siggeplats {
   s: number
@@ -60,10 +138,29 @@ export interface Narmast {
 }
 
 export interface Bana {
+  id: BanId
+  regler: Banregler
+  /** Tunnlar och broar. Tom på gatan. */
+  dack: readonly Dack[]
+  /** Delningar av vägen, i ordning. */
+  delningar: readonly Delning[]
+  /** Stora hopp över en väg, i ordning. Tom på gatan: hennes ramper är bara ramper. */
+  hopp: readonly Hopp[]
+  /** Datorförarnas genväg, om banan har någon. */
+  genvag: Genvag | null
+  /**
+   * Går banan över, under eller tätt förbi sig själv? Då säger läget i plan inte var på banan man är: allt som vet sin sträcka skickar med den, och det
+   * som rör sig på en våning märks inte på den andra. Falskt på gatan, som räknas precis som förut.
+   */
+  korsar: boolean
+  /** Där Sigge sitter när en fri körning börjar, meter från mållinjen. null = han finns inte på banan. */
+  siggefri: number | null
   langd: number
   punkter: readonly Banpunkt[]
+  /** Så långt från mittlinjen ligger asfaltens kant som mest, meter. Ur den räknas vem som är kvar på vägen. */
+  bredast: number
   /** Startrutor, den första längst fram. */
-  start: readonly { x: number; z: number; rikt: number }[]
+  start: readonly { x: number; z: number; rikt: number; s?: number }[]
   vaggar: readonly Vagg[]
   stolpar: readonly Stolpe[]
   losa: readonly Losdel[]
@@ -76,12 +173,21 @@ export interface Bana {
   sigge: readonly Siggeplats[]
   /** Startbågens ben, vänster och höger. Ska också finnas bland `stolpar` (r 0,2). Saknas de letar bild/bansaker.ts själv upp en plats. */
   bage?: readonly [P2, P2]
-  narmast(x: number, z: number, gissning?: number, ut?: Narmast): Narmast
+  /**
+   * Närmaste stället på banan. Skicka alltid med `gissning` när platsen är känd: på en bana som korsar sig själv är det den som håller isär vägarna.
+   * `y` hjälper till när ingen gissning finns.
+   */
+  narmast(x: number, z: number, gissning?: number, ut?: Narmast, y?: number): Narmast
   /** Punkt på banan: sträcka och förskjutning åt höger. Skicka med `ut` för att slippa ett nytt objekt per anrop. */
   punkt(s: number, sida?: number, ut?: { x: number; z: number; rikt: number }): { x: number; z: number; rikt: number }
-  underlag(x: number, z: number): Underlag
-  /** Markens höjd, utan ramper. */
-  hojd(x: number, z: number): number
+  /** `y` = höjden hos den som frågar, se `hojd`. */
+  underlag(x: number, z: number, y?: number): Underlag
+  /** Markens höjd, utan ramper. Utan `y` den översta ytan. Med `y` (höjden hos den som frågar) tunnelns golv för den som är nere i en tunnel. */
+  hojd(x: number, z: number, y?: number): number
+  /** Takets undersida rakt ovanför den som är på höjden `y`. Oändligt under bar himmel. */
+  tak(x: number, z: number, y: number): number
+  /** Banans egen höjd vid sträckan `s`, i mitten: tunnelns golv, rampen, bågen genom luften i ett stort hopp, annars marken. */
+  profil(s: number): number
   /** Väggar och stolpar nära en punkt, ur ett rutnät. Får återanvända samma lista mellan anrop. */
   nara(x: number, z: number, r: number): { vaggar: readonly Vagg[]; stolpar: readonly Stolpe[] }
 }
@@ -169,6 +275,9 @@ export interface Foremal {
   rikt: number
   agare: number
   liv: number
+  /** Platsen längs banan, på en bana som korsar sig själv. */
+  s?: number
+  sida?: number
 }
 export interface LosdelLage { id: number; x: number; y: number; z: number; rx: number; ry: number; rz: number; hel: boolean }
 
@@ -176,6 +285,8 @@ export interface LosdelLage { id: number; x: number; y: number; z: number; rx: n
 export interface SiggeLage {
   x: number
   z: number
+  /** Marken under honom, på en bana som korsar sig själv. Saknas den är det marken i (x, z). */
+  y?: number
   vx: number
   vz: number
   /** Som en karts: 0 = mot -z. */
@@ -218,6 +329,8 @@ export type Svarighet = 'lugn' | 'lagom' | 'vild'
 export type Fas = 'inflygning' | 'nedrakning' | 'kor' | 'mal' | 'slut'
 
 export interface Loppval {
+  /** Saknas den är det gatan. */
+  bana?: BanId
   lage: Spellage
   forare: ForarId
   svarighet: Svarighet
@@ -233,7 +346,7 @@ export interface Loppval {
 }
 
 /** Ett inspelat varv, 20 lägen per sekund. */
-export interface Spoke { tid: number; forare: ForarId; arstid: Lage; data: number[] /* x, y, z, rikt per läge */ }
+export interface Spoke { /** Saknas den är det gatan. */ bana?: BanId; tid: number; forare: ForarId; arstid: Lage; data: number[] /* x, y, z, rikt per läge */ }
 
 export interface Lopp {
   readonly val: Loppval

@@ -16,6 +16,9 @@ const GASANU = 1.15 // sekunder före start: nu ger gasen rivstart
 const LETAT = 45 //    sekunder utan att hitta något innan kartan börjar hjälpa till
 const SAKER: SakId[] = ['bulle', 'boll', 'pol', 'klippare', 'bullar', 'vast', 'fika']
 
+/** Sträckan kvar i hela tiotal meter: "1,8 km", och under en kilometer "640 m". */
+const strackatext = (tio: number) => (tio >= 100 ? `${(tio / 100).toFixed(1).replace('.', ',')} km` : `${tio * 10} m`)
+
 /** 83.4 → "1:23,4". Skrivs om tio gånger i sekunden. */
 class Klocka {
   #nu = -1
@@ -51,11 +54,12 @@ export class Matverk {
   #ratt = { x: NaN, y: NaN, vilaX: 0, vilaY: 0, vrid: 0 }
   #skamt = new Set<string>()
   // Det som visas nu
-  #v = { plats: 0, varv: -1, basta: -2, fart: -1, andel: -1, turbo: false, sak: '' as string, antal: -1, hittade: -1, doft: -1, felhall: false, sigge: false, snabb: -1, start: -1, nere: false, dar: '' }
+  #v = { plats: 0, varv: -1, basta: -2, fart: -1, andel: -1, turbo: false, sak: '' as string, antal: -1, hittade: -1, doft: -1, felhall: false, sigge: false, snabb: -1, start: -1, nere: false, dar: '', kvar: -1 }
   #letat = 0
   #ringad = -1
   #hall = ''
   #forstaVarvet = false
+  #halvvags = false
 
   constructor(private rot: HTMLElement) {
     for (const el of rot.querySelectorAll<HTMLElement>('[data-m]')) this.#d[el.dataset.m!] = el
@@ -81,12 +85,15 @@ export class Matverk {
       v.plats = jag.plats
     }
     if (lage !== 'fri') {
-      const varv = Math.max(1, Math.min(lopp.val.varv, jag.varv + 1))
-      if (varv !== v.varv) d.varv.textContent = `${(v.varv = varv)} av ${lopp.val.varv}`
+      if (d.varv) {
+        const varv = Math.max(1, Math.min(lopp.val.varv, jag.varv + 1))
+        if (varv !== v.varv) d.varv.textContent = `${(v.varv = varv)} av ${lopp.val.varv}`
+      }
+      if (d.kvar) this.#kvar(lopp)
       const b = jag.bastaVarv ?? -1
-      if (b !== v.basta) d.basta.textContent = (v.basta = b) < 0 ? '–' : tidtext(b)
+      if (d.basta && b !== v.basta) d.basta.textContent = (v.basta = b) < 0 ? '–' : tidtext(b)
       this.#klocka?.visa(lage === 'tid' ? jag.varvtid : jag.mal ?? lopp.tid)
-    } else this.#leta(lopp, dt)
+    } else if (d.antal) this.#leta(lopp, dt)
 
     const fart = Math.min(TAL.length - 1, Math.round(Math.abs(jag.fart) * FARTSKALA))
     if (fart !== v.fart) d.fart.textContent = TAL[(v.fart = fart)]
@@ -109,7 +116,9 @@ export class Matverk {
     this.#karta?.stall(lopp)
     this.#skamt.clear()
     this.#v.plats = 0
-    this.#v.hittade = this.#v.varv = this.#v.doft = -1
+    this.#v.hittade = this.#v.varv = this.#v.doft = this.#v.kvar = this.#v.basta = -1
+    if (this.#d.basta) this.#d.basta.textContent = '–'
+    this.#halvvags = false
     this.#letat = 0
     this.#ringad = -1
     this.#forstaVarvet = lopp.val.lage === 'tid' && !lopp.val.spoke && !lopp.val.rekord
@@ -118,6 +127,17 @@ export class Matverk {
     this.#d.rop.removeAttribute('data-pa')
     this.rot.removeAttribute('data-mal')
     for (const r of this.#rader) { r.kvar = 0; r.el.removeAttribute('data-pa') }
+  }
+
+  /** Ett enda varv: sträckan kvar till mål, och ett besked på halva vägen. */
+  #kvar(lopp: Lopp) {
+    const jag = this.#jag, L = lopp.bana.langd, v = this.#v
+    const tio = Math.round(Math.max(0, Math.min(L, lopp.val.varv * L - jag.strack)) / 10)
+    if (tio !== v.kvar) this.#d.kvar.textContent = strackatext((v.kvar = tio))
+    if (this.#halvvags || lopp.fas !== 'kor' || jag.strack < (lopp.val.varv * L) / 2) return
+    this.#halvvags = true
+    this.#sag('Halvvägs')
+    this.#rop('remsa', 'Halvvägs', '', 2)
   }
 
   #ror(el: HTMLElement, k: Keyframe[], ms: number) { el.animate(this.#lugn.matches ? TONA : k, { duration: ms, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' }) }

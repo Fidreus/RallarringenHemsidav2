@@ -14,7 +14,7 @@ const minst = (a: number, b: number) => { const h = Math.max(0.22 - Math.abs(a -
 const kulle = (v: number) => Math.exp(-v * v)
 
 /** Kungsgårdsvägens mitt (data/karta.json) och vallens fot mot trädgårdarna, som x längs z. Körbanan är åtta meter bred. */
-const vagmitt = (z: number) => -134.23 + z * (0.249 - z * (0.00069 + z * 3e-6)), fot = (z: number) => -98.95 - 0.048 * z
+export const vagmitt = (z: number) => -134.23 + z * (0.249 - z * (0.00069 + z * 3e-6)), fot = (z: number) => -98.95 - 0.048 * z
 /** Krönet ligger knappt fem meter över gatan, drygt fem över gräsmattorna, och blir lägre bakom nr 70. */
 const KRON = 4.95, krona = (z: number) => KRON - 0.8 * mjuk(44, 72, z)
 const RUTA = { x0: -184, x1: -92, z0: -62, z1: 104 }

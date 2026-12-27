@@ -3,6 +3,7 @@
  * Börjar sidan i jul byggs ingenting förrän världen förbereder sommaren i bakgrunden (Del.forbered), en stund efter den första bilden och alltid innan årstiden byts.
  */
 import { Group, type Object3D } from 'three/webgpu'
+import { andrum } from '../../andrum'
 import { uSno } from '../../miljo'
 import type { Sammanhang } from '../../typer'
 import type { Figur } from '../typer'
@@ -28,7 +29,7 @@ function sedan<A extends unknown[]>(ctx: Sammanhang, bygg: () => Delen<A>) {
     uppdatera(...a: A) { if (!d && (uSno.value as number) <= 0.5) klar(); if (d) { d.grupp.visible = true; d.uppdatera(...a) } },
     kasta() { borta = true; d?.kasta(); grupp.removeFromParent() },
     /** En i taget, med ett andetag emellan. */
-    async forbered() { for (const f of vantar.get(ctx)?.splice(0) ?? []) { await new Promise((r) => setTimeout(r)); f() } }
+    async forbered() { for (const f of vantar.get(ctx)?.splice(0) ?? []) { await andrum(); f() } }
   }
 }
 const jul = (ctx: Sammanhang) => ctx.lage === 'jul'

@@ -2,8 +2,9 @@
  * Sätter ihop hela världen: renderare, scen, ljus, delar och bildkedja. Känner inte till gränssnittet.
  * Det som händer i världen (titta runt, senare bilspel) är en `Upplevelse` som styr kameran.
  */
-import { Mesh, PerspectiveCamera, Scene, WebGPURenderer, type Light, type Material, type Object3D } from 'three/webgpu'
+import { Mesh, PerspectiveCamera, Quaternion, Scene, Vector3, WebGPURenderer, type Light, type Material, type Object3D } from 'three/webgpu'
 import { DynamicLighting } from 'three/addons/lighting/DynamicLighting.js'
+import { andrum, byggIBakgrunden } from './andrum'
 import { skapaBilar } from './bilar'
 import { GATUDELAR } from './gata'
 import { skapaSkymd, type Skymd } from './gata/skymd'
@@ -56,6 +57,8 @@ export interface VarldVal {
   uteblev?(lage: Lage, vinter: boolean): void
   /** Anropas när ombyggnaden till en ny nivå börjar (klar = false) och när den är färdig. */
   kvalitetAndrad?(k: Kvalitet, klar: boolean): void
+  /** Får gatorna runt om hämtas av sig själva, en stund efter att allt annat är klart? Annars kommer de när någon ber om dem (`hamtaDel`). */
+  runtom?(): boolean
 }
 
 const DELAR: { id: string; vad: string; skapa(ctx: Sammanhang): Del | Promise<Del> }[] = [
@@ -73,6 +76,8 @@ const DELAR: { id: string; vad: string; skapa(ctx: Sammanhang): Del | Promise<De
 ]
 /** Bara på nyår, och hämtas först då. */
 const NYAR = { id: 'nyar', vad: 'Ställer fram raketerna', skapa: async (ctx: Sammanhang) => (await import('./nyar')).skapaNyar(ctx) }
+/** Gatorna, husen och träden runt om. Behövs inte för första bilden, så den hämtas när någon frågar efter den. */
+const TRAKTEN = { id: 'trakten', vad: 'Bygger gatorna runt om', skapa: async (ctx: Sammanhang) => (await import('./trakten')).skapaTrakten(ctx) }
 
 /** Högsta täthet per nivå, och så många bildpunkter som mest: annars blir en stor skärm mycket tyngre än en liten. */
 const TATHET: Record<Kvalitet, number> = { lag: 1, mellan: 1.5, hog: 2 }
@@ -83,9 +88,13 @@ const SEG = 26 //        ms per bild: över detta sänks något
 const VALDIGT_SEG = 90
 const LUGN = 16 //       så många mätningar i rad (en och en halv sekund styck) ska flyta innan tätheten provas uppåt igen
 const VILA = 13 //       sekunder efter start innan resten av materialen byggs: då har den första åkningen landat
+/**
+ * Så lugn ska kameran vara, i meter och radianer i sekunden: när något byggs i bakgrunden, när trakten tonas in sedd högt uppifrån, och nere på gatan.
+ * Över hela gatan glider den i 5 m/s och svänger 0,08 rad/s som mest, på väg till ett hus i 30 och 0,5.
+ */
+const KAMERARO = { bygga: [7, 0.12], glid: [7, 0.03], still: [0.7, 0.015] } as const
+const HOGT = 20, NARA_NOG = 110 // meter över marken, och så nära att inget byts när trakten kommer
 
-/** Släpper fram webbläsaren. Klockan behövs när fliken ligger i bakgrunden, då kommer inga bildrutor. */
-const andrum = () => new Promise<void>((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r) }) })
 const vanta = (s: number) => new Promise<void>((r) => setTimeout(r, s * 1000))
 const mjuk = (t: number) => t * t * (3 - 2 * t)
 
@@ -141,6 +150,11 @@ export class Varld {
   #bygge = 0
   #resten: Promise<void> | null = null // det gömda lägets material
   #nyarets: Promise<void> | null = null // raketerna, stjärnorna och de som bara är ute på nyår är på väg
+  #medTrakten = false // någon har bett om den: byggs världen om ska den med
+  #trakten: Promise<void> | null = null // på väg
+  #bradska = false // någon väntar på den. Annars byggs den i små bitar medan kameran är lugn
+  #oga = { p: new Vector3(), q: new Quaternion(), bygga: 0, glid: 0, still: 0 } // var kameran var, och hur många sekunder den varit så lugn
+  #kolangd = 0
   #kalla: Object3D[] = [] // det av nyårets som ingen byggt shaders för än
   #sista: Promise<void> | null = null // det senaste lägesbytet som någon bett om
   #angra = () => {} // väcker bytet som väntar på nyårets filer
@@ -199,7 +213,7 @@ export class Varld {
   // Bygga och riva --------------------------------------------------------------------------------
 
   async #bygg() {
-    const { forlopp } = this.#val, ctx: Sammanhang = { lage: this.lage, kvalitet: this.kvalitet, nyar: this.nyar, vinter: this.vinter }, nr = ++this.#bygge, DELARNA = this.nyar ? [...DELAR, NYAR] : DELAR
+    const { forlopp } = this.#val, ctx: Sammanhang = { lage: this.lage, kvalitet: this.kvalitet, nyar: this.nyar, vinter: this.vinter }, nr = ++this.#bygge, DELARNA = [...DELAR, ...(this.#medTrakten ? [TRAKTEN] : []), ...(this.nyar ? [NYAR] : [])]
     const galler = () => !this.#kastad && nr === this.#bygge
     // Andelar av väntan: delarna 35 %, filerna 35 %, shaders 30 %.
     const del = { bygg: 0, filer: 0, shaders: 0 }
@@ -213,14 +227,15 @@ export class Varld {
     this.scen.add(ljus.grupp)
     this.#delar = [{ id: 'ljus', del: ljus }]
     const pagar: Promise<void>[] = []
-    let klara = 0
+    let klara = 0, gatan = Promise.resolve()
     for (const d of DELARNA) {
       vad = d.vad
       visa()
       await andrum()
       if (!galler()) return
       const t = performance.now()
-      pagar.push((async () => d.skapa(ctx))().then((nytt) => {
+      const forst = d === TRAKTEN ? gatan : null // fortsätter gatans mark, så den måste vara klar
+      pagar.push((async () => { await forst; return d.skapa(ctx) })().then((nytt) => {
         if (!galler() || this.#delar.some((e) => e.id === d.id)) return nytt.kasta()
         this.tider[d.id] = Math.round(performance.now() - t)
         nytt.grupp.name ||= d.id
@@ -229,9 +244,11 @@ export class Varld {
         if (!!ctx.vinter !== this.vinter) nytt.sattVinter?.(this.vinter)
         this.scen.add(nytt.grupp)
         this.#delar.push({ id: d.id, del: nytt })
+        nytt.fram?.()
         if (d.id === 'hus') ljus.skuggaLampor(nytt.grupp)
         ljus.ritaOmSkuggor()
       }).catch((e) => this.#notera(d.id, e)).then(() => { del.bygg = ++klara / DELARNA.length; visa() }))
+      if (d.id === 'gatumark') gatan = pagar[pagar.length - 1]
     }
     // En del vars filer aldrig kommer fram får inte stoppa de andra. Den ställs på plats om den dyker upp senare.
     await talamod(Promise.all(pagar))
@@ -360,11 +377,108 @@ export class Varld {
     return this.#kompilera(bara)
   }
 
+  /**
+   * Hämtar en del som inte behövs för första bilden och ställer den i scenen. Klar när den syns. Går det inte kastas felet, och nästa försök
+   * börjar om. Får anropas inne i `overtona`: den väntar inte på sin tur bland lägesbytena.
+   */
+  hamtaDel(id: 'trakten'): Promise<void> {
+    this.#medTrakten = this.#bradska = true
+    byggIBakgrunden(null)
+    if (this.#delar.some((d) => d.id === id && d.del.grupp.visible)) return Promise.resolve()
+    return this.#byggTrakten()
+  }
+
+  #byggTrakten() {
+    return (this.#trakten ??= this.#byggRuntom().finally(() => { this.#trakten = null; byggIBakgrunden(null) }))
+  }
+
+  /**
+   * Hämtar trakten utan att någon bett om den. Varje bild får en liten bit av arbetet, och bara medan kameran är lugn: ingen ska märka något förrän
+   * gatorna runt om tonas in. Byggs världen om under tiden börjar det om en stund efter det (`start`).
+   */
+  async #hamtaRuntom() {
+    const nr = this.#bygge, galler = () => nr === this.#bygge && !this.#kastad && !this.#borta && !this.#bradska
+    const mellan = async () => { await andrum(); while (galler() && !this.#lugnt()) await vanta(0.25) }
+    // Den som redan har det tungt ska inte få mer att rita
+    while (galler() && !(this.#lugnt() && this.#andel === 1 && this.#snitt < SEG)) await vanta(1)
+    if (!galler() || this.#trakten) return
+    const matning = this.#matning
+    this.#matning = null
+    byggIBakgrunden(mellan)
+    await this.#byggTrakten().catch((e) => this.#notera(TRAKTEN.id, e))
+    if (matning && nr === this.#bygge) this.#mat(12)
+  }
+
+  /** Inget lopp, ingen nedräkning och ingen åkning på gång. */
+  #lugnt(nog: keyof typeof KAMERARO = 'bygga') { return this.#gar && !document.hidden && !this.lasNiva && !(this.nyar && tabla.raknar) && !this.#kolangd && this.#oga[nog] > 1 }
+
+  #foljKameran(dt: number) {
+    const o = this.#oga, k = this.kamera, fart = o.p.distanceTo(k.position) / dt, vrid = (2 * Math.acos(Math.min(1, Math.abs(o.q.dot(k.quaternion))))) / dt
+    for (const n of ['bygga', 'glid', 'still'] as const) o[n] = fart < KAMERARO[n][0] && vrid < KAMERARO[n][1] ? o[n] + dt : 0
+    o.p.copy(k.position); o.q.copy(k.quaternion)
+  }
+
+  /** En mask som bara släpper fram marken mer än `d` meter bort, och det ovanför. Sedd högt uppifrån. */
+  #bortom(d: number) {
+    const k = this.kamera, h = k.position.y
+    if (h < HOGT) return ''
+    const ner = Math.atan(h / d) - Math.asin(Math.max(-1, Math.min(1, -k.getWorldDirection(new Vector3()).y))), y = 50 + (50 * Math.tan(ner)) / Math.tan((k.fov * Math.PI) / 360)
+    return `linear-gradient(#000 ${(y - 8).toFixed(1)}%, transparent ${y.toFixed(1)}%)`
+  }
+
+  /** Bygger shaders och skickar näten till grafikkortet, ett i taget. Under tiden ligger allt långt under marken. */
+  async #smygIn(del: Del, galler: () => boolean) {
+    const { grupp } = del, nat: Mesh[] = [], perMaterial = new Map<Material, Object3D[]>()
+    grupp.traverse((o) => { const m = (o as Mesh).material as Material | undefined; if (m) { nat.push(o as Mesh); perMaterial.set(m, [...(perMaterial.get(m) ?? []), o]) } })
+    for (const lika of perMaterial.values()) { await this.#kompilera(new Set(lika)); await this.#andas(); if (!galler()) return }
+    const syns = nat.map((o) => o.visible), y = grupp.position.y, lagg = (h: number) => { grupp.position.y = h; grupp.updateMatrixWorld(true) }
+    for (const o of nat) o.visible = false
+    lagg(-5000)
+    grupp.visible = true
+    try {
+      for (const [i, o] of nat.entries()) { if (!syns[i] || o.layers.mask === 1 << SKUGGLAGER) continue; o.visible = true; await this.#andas(); o.visible = false; if (!galler()) return }
+    } finally {
+      grupp.visible = false
+      lagg(y)
+      nat.forEach((o, i) => { o.visible = syns[i] })
+    }
+  }
+  /** En bild emellan, och längre om kameran far i väg. */
+  async #andas() { await andrum(); while (!this.#bradska && !this.#kastad && this.#gar && !this.#lugnt()) await vanta(0.25) }
+
+  async #byggRuntom() {
+    const finns = () => this.#delar.some((d) => d.id === TRAKTEN.id)
+    while (!this.#kastad && !this.#borta && !finns()) {
+      // Byggs världen om just nu tar bygget med den, och annars måste gatans mark bli klar först
+      if (!this.#kedja) { await vanta(0.25); continue }
+      const nr = this.#bygge, fran = { lage: this.lage, kvalitet: this.kvalitet, nyar: this.nyar, vinter: this.vinter }, t = performance.now()
+      const del = await TRAKTEN.skapa(fran)
+      await alltLaddat()
+      if (this.#kastad || nr !== this.#bygge || finns()) { del.kasta(); if (!this.#bradska) return; continue }
+      if (fran.lage !== this.lage) del.sattLage?.(this.lage)
+      if (fran.nyar !== this.nyar) del.sattNyar?.(this.nyar)
+      if (fran.vinter !== this.vinter) del.sattVinter?.(this.vinter)
+      del.grupp.name ||= TRAKTEN.id
+      del.grupp.visible = false
+      this.scen.add(del.grupp)
+      this.#delar.push({ id: TRAKTEN.id, del })
+      const galler = () => !this.#kastad && !this.#borta && nr === this.#bygge, visa = () => { del.grupp.visible = true; del.fram?.(); this.#ljus?.ritaOmSkuggor() }
+      if (!this.#bradska) await this.#smygIn(del, () => galler() && !this.#bradska).catch((e) => this.#notera('shaders', e))
+      if (this.#bradska) await this.varm([del.grupp]).catch((e) => this.#notera('shaders', e))
+      this.tider[TRAKTEN.id] = Math.round(performance.now() - t)
+      // Högt över gatan glider kameran alltid lite, och då tonas bara det avlägsna. Nere på gatan får det vänta tills den står still
+      while (galler() && !this.#bradska && !this.#lugnt(this.kamera.position.y < HOGT ? 'still' : 'glid')) await vanta(0.25)
+      if (!galler()) { if (this.#bradska) continue; return }
+      if (this.#bradska) visa(); else await this.#iTur(() => this.#tona(() => { if (galler()) visa() }, 0.8, this.#bortom(NARA_NOG)))
+    }
+  }
+
   async #iBakgrunden() {
     const nr = this.#bygge, kedja = this.#kedja, matning = this.#matning
     if (!kedja) return
     this.#matning = null // det här hackar lite, och ska inte räknas
-    for (const { id, del } of [...this.#delar]) { try { await del.forbered?.() } catch (e) { this.#notera(id, e) } }
+    for (const { id, del } of [...this.#delar]) if (del.forbered) { try { await andrum(); await del.forbered() } catch (e) { this.#notera(id, e) } }
+    await andrum()
     if (nr !== this.#bygge) return
     const grupper = this.#foremal(true)
     this.#skymd?.visa()
@@ -401,7 +515,16 @@ export class Varld {
     this.#snitt = 0
     this.#mat(12)
     if (!document.hidden) this.#r.setAnimationLoop(this.#bild)
-    if (!this.#resten) this.#sen = window.setTimeout(() => void this.#varmResten(), VILA * 1000)
+    this.#sen = window.setTimeout(this.#sedan, VILA * 1000)
+  }
+
+  /** Det som kan vänta. Aldrig medan någon kör: det hackar, och i ett lopp märks det. */
+  #sedan = async () => {
+    clearTimeout(this.#sen)
+    if (this.lasNiva) { this.#sen = window.setTimeout(this.#sedan, 2000); return }
+    const nr = this.#bygge
+    await this.#varmResten()
+    if (nr === this.#bygge && this.#gar && this.kvalitet !== 'lag' && !this.#delar.some((d) => d.id === TRAKTEN.id) && this.#val.runtom?.()) await this.#hamtaRuntom()
   }
 
   stopp() {
@@ -450,6 +573,7 @@ export class Varld {
       sattMiljo({ natt: m.fran[0] + (m.till[0] - m.fran[0]) * a, midnatt: m.fran[2] + (m.till[2] - m.fran[2]) * a, sno: m.fran[1] + (m.till[1] - m.fran[1]) * b })
       if (b === 1) this.#miljo = null
     }
+    if (dt > 0) this.#foljKameran(dt)
     this.#skymd?.uppdatera(this.kamera)
     this.#kedja?.rendera()
   }
@@ -463,14 +587,14 @@ export class Varld {
     return { trianglar: i.render.triangles, anrop: i.render.drawCalls, geometrier: i.memory.geometries, texturer: i.memory.textures, program: i.memory.programs, bildminne: Math.round(i.memory.texturesSize / 1e6), kvalitet: this.kvalitet, tathet: this.#tathet, fel: this.fel.map((f) => f.del), tider: this.tider }
   }
 
-  /** Följer varje ritanrop: vilken del det hör till, hur många trianglar, och om det är till en skuggkarta. För fotoverktyget. */
-  foljRitning(cb: (del: string, trianglar: number, skugga: boolean) => void) {
+  /** Följer varje ritanrop: vilken del det hör till, hur många trianglar, om det är till en skuggkarta, och vad som ritas. För fotoverktyget. */
+  foljRitning(cb: (del: string, trianglar: number, skugga: boolean, o: Object3D) => void) {
     const i = this.#r.info as unknown as { update(o: Object3D, antal: number, exemplar: number): void }, vanlig = i.update.bind(i)
     i.update = (o, antal, exemplar) => {
       vanlig(o, antal, exemplar)
       let topp = o
       while (topp.parent && topp.parent !== this.scen) topp = topp.parent
-      cb(this.#delar.find((d) => d.del.grupp === topp)?.id ?? 'pass', (antal / 3) * exemplar, /^Shadow/.test(this.#r.getRenderTarget()?.depthTexture?.name ?? ''))
+      cb(this.#delar.find((d) => d.del.grupp === topp)?.id ?? 'pass', (antal / 3) * exemplar, /^Shadow/.test(this.#r.getRenderTarget()?.depthTexture?.name ?? ''), o)
     }
   }
 
@@ -602,7 +726,8 @@ export class Varld {
   }
 
   #iTur(gor: () => Promise<void>) {
-    const p = this.#ko.then(() => (this.#kastad ? undefined : gor()))
+    this.#kolangd++
+    const p = this.#ko.then(() => (this.#kastad ? undefined : gor())).finally(() => { this.#kolangd-- })
     this.#ko = p.catch((e) => console.error(e))
     return p
   }
@@ -610,14 +735,15 @@ export class Varld {
   /** Lägger den nuvarande bilden som ett lock, gör ändringen under det och tonar bort locket. */
   overtona(andring: () => void | Promise<void>, sekunder: number) { return this.#iTur(() => this.#tona(andring, sekunder)) }
 
-  async #tona(andring: () => void | Promise<void>, sekunder: number) {
+  /** `mask` = vilken del av locket som syns (CSS). */
+  async #tona(andring: () => void | Promise<void>, sekunder: number, mask = '') {
     const s = this.#slojan, d = this.duk
     s.width = d.width
     s.height = d.height
     try {
       this.#kedja?.rendera() // måste ske i samma svep som kopieringen, annars är duken redan tömd
       s.getContext('2d')!.drawImage(d, 0, 0)
-      Object.assign(s.style, { transition: 'none', opacity: '1', visibility: 'visible' })
+      Object.assign(s.style, { transition: 'none', opacity: '1', visibility: 'visible', maskImage: mask, webkitMaskImage: mask })
       await andring()
       if (this.#kastad) return
       await andrum()

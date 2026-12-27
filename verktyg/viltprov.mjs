@@ -13,7 +13,7 @@ const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..'), arg = proces
 const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: `${rot}/node_modules/.vite-viltprov` })
 globalThis.self ??= globalThis; globalThis.window ??= globalThis
 const las = (f) => server.ssrLoadModule(`/src/varld/${f}`)
-const { Viltregi, iOmradet } = await las('liv/vilt/regi.ts'), { HARAR, RADJUR } = await las('liv/vilt/matt.ts'), { Regi } = await las('liv/regi.ts'), { skapaFalt, varvet, SLINGA, Kurva, vinkel } = await las('liv/vagar.ts'), { vaggarOchStolpar } = await las('gata/vaggar.ts'), { hojd } = await las('gata/hojd.ts'), { slump } = await las('slump.ts'), { gronska } = await las('gata/mark/former.ts')
+const { Viltregi, iOmradet } = await las('liv/vilt/regi.ts'), { HARAR, RADJUR } = await las('liv/vilt/matt.ts'), { Regi } = await las('liv/regi.ts'), { skapaFalt, sattKorridor, varvet, SLINGA, Kurva, vinkel } = await las('liv/vagar.ts'), { tillBanlinje } = await las('banlinjer.ts'), { vaggarOchStolpar } = await las('gata/vaggar.ts'), { hojd } = await las('gata/hojd.ts'), { slump } = await las('slump.ts'), { gronska } = await las('gata/mark/former.ts')
 gronska(0, 0) // kartan över gräset byggs annars i första steget. I världen finns den redan
 const fel = new Map(), felet = (slag, text) => { const f = fel.get(slag) ?? fel.set(slag, { n: 0, ex: [] }).get(slag); f.n++; if (f.ex.length < 4) f.ex.push(text) }
 const pc = (v) => `${Math.round(v * 100)} %`, klocka = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
@@ -265,20 +265,20 @@ function radslan(lage) {
 }
 
 // --- 4. Loppet: undan från gatan, borta när ingen ser det, och tillbaka efteråt ------------------------------------------------------------------------
-function loppet(lage, fro) {
-  const falt = skapaFalt(lage), V = new Viltregi(falt, lage, 'hog', fro), M = new Matare(`lopp ${lage} frö ${fro}`, V, lage, falt), k = { x: 0, y: 0, z: 0, foljd: false }, djur = [...V.harar, ...V.radjur], hog = fro % 3 === 2 // var tredje gång står kameran i luften
+function loppet(lage, fro, korridor = null) {
+  const falt = skapaFalt(lage), V = new Viltregi(falt, lage, 'hog', fro), M = new Matare(`${korridor ? 'långt lopp' : 'lopp'} ${lage} frö ${fro}`, V, lage, falt), k = { x: 0, y: 0, z: 0, foljd: false }, djur = [...V.harar, ...V.radjur], hog = fro % 3 === 2 // var tredje gång står kameran i luften
   M.tyst = true
   let s = fro * 37, borta = 0, undan = 0, ute = 0, t = 0
   const stega = (sek, varje) => { for (const T = t + sek; t < T; t += 1 / 30) { s = (s + 9 / 30) % SLING.langd; SLING.punkt(s, P); k.x = P.x; k.z = P.z; k.y = hojd(P.x, P.z) + (hog ? 25 : 1.9); M.stega(1 / 30, { alla: [], bilar: [], buller: null, kamera: k }); varje?.() } }
   stega(20 + fro * 11)
   // Varannan gång börjar loppet när någon är ute på gatan
   if (fro % 2) for (let i = 0; i < 9000 && !djur.some((v) => falt.gata(v.x, v.z) < -0.5); i++) stega(1 / 30)
-  V.lopp(true)
+  sattKorridor(korridor); V.lopp(true)
   const t0 = t
   stega(90, () => { let nara = false; for (const v of djur) if (v.syns && falt.gata(v.x, v.z) < 1.5) nara = true; if (nara) { undan = t - t0; if (process.env.VILT_LOGG) for (const v of djur) if (v.syns && falt.gata(v.x, v.z) < 1.5) console.log(`      ${(t - t0).toFixed(1)} ${v.slag}${v.nr} ${v.x.toFixed(1)},${v.z.toFixed(1)} gata ${falt.gata(v.x, v.z).toFixed(1)} fart ${v.ror.fart.toFixed(1)} ${v.fri ? 'fri' : v.vag ? 'väg' : '-'}`); if (t - t0 > 6) ute++ } if (!borta && djur.every((v) => !v.syns)) borta = t - t0 })
   if (ute) felet('för nära gatan i loppet', `${M.namn} efter ${undan.toFixed(1)} s`)
   if (!hog && !borta) felet('är kvar i loppet', `${M.namn} ${djur.filter((v) => v.syns).map((v) => `${v.slag}${v.nr} vid ${v.x.toFixed(0)},${v.z.toFixed(0)}`).join(', ')}`)
-  V.lopp(false)
+  V.lopp(false); sattKorridor(null)
   let kom = null
   const t1 = t
   stega(60, () => { if (kom === null && djur.every((v) => v.syns)) kom = t - t1 })
@@ -294,6 +294,8 @@ else {
   for (const [lage, fro] of [['dag', 0], ['dag', 1], ['dag', 2], ['jul', 3]]) trafiken(lage, 600, fro)
   for (const lage of ['dag', 'jul']) radslan(lage)
   for (const lage of ['dag', 'jul']) console.log(`loppet ${lage}: från gatan på ${[0, 1, 2, 3, 4, 5].map((f) => loppet(lage, f)).join('; ')}`)
+  // Och på Stora varvet: då ska de undan från banan utanför gatan också
+  for (const lage of ['dag', 'jul']) console.log(`långa loppet ${lage}: från gatan och banan på ${[0, 1, 2, 3, 4, 5].map((f) => loppet(lage, f, (x, z) => { const q = tillBanlinje(x, z); return Math.min(12, q.d - q.halv) })).join('; ')}`)
 }
 
 if (fel.size) { console.log('\nFEL'); for (const [s, f] of fel) { console.log(`  ${s}: ${f.n} gånger`); for (const e of f.ex) console.log(`     ${e}`) } } else console.log('\nInga fel.')

@@ -1,23 +1,24 @@
 /** Orden i spelet och hur tal skrivs. */
 import type { Lage } from '../../../varld/typer'
 import type { Enhet } from '../lager'
+import { BANOR } from '../banor/lista'
 import type { Listslag } from '../topplista'
-import { FORARE, type Foremal, type ForarId, type SakId, type Spellage, type Svarighet } from '../typer'
+import { FORARE, type BanId, type Foremal, type ForarId, type SakId, type Spellage, type Svarighet } from '../typer'
 
-export const LAGE: Record<Spellage, { namn: string; om: string }> = {
-  lopp: { namn: 'Lopp', om: 'Tre varv mot fem andra, med paket att plocka på vägen.' },
-  tid: { namn: 'Tidskörning', om: 'Ensam på banan mot klockan och ditt eget bästa varv.' },
-  fri: { namn: 'Fri körning', om: 'Kör var du vill på gatan och leta efter tio gömda' }
+export const LAGE: Record<Spellage, string> = { lopp: 'Lopp', tid: 'Tidskörning', fri: 'Fri körning' }
+/** Raden under läget. Loppets och fria körningens ord hör till banan (banor/lista.ts). På nyår står Nattlopp här: på telefon har affischens hörn lämnat plats åt topplistan. */
+export function lagetext(bana: BanId, lage: Spellage, arstid: Lage, nyar: boolean) {
+  const o = BANOR[bana].ord
+  return lage === 'lopp' ? (nyar ? o.nattlopp : o.lopp) : lage === 'fri' ? o.fri(arstid) : 'Ensam på banan mot klockan och ditt eget bästa varv.'
 }
-/** På nyår står det här under Lopp: på telefon har affischens hörn, där det annars står Nattlopp, lämnat plats åt topplistan. */
-export const NATTLOPP = 'Nattlopp i tre varv mot fem andra, med paket att plocka på vägen.'
 export const SVAR: Record<Svarighet, string> = { lugn: 'Lugn', lagom: 'Lagom', vild: 'Vild' }
 /** Står under valet, så att den som aldrig kört vet var man börjar. */
 export const SVAROM: Record<Svarighet, string> = {
   lugn: 'För dig som kör första gången.',
   lagom: 'Jämna lopp där paketen avgör.',
-  vild: 'De andra sladdar, kastar och tar genvägen.'
+  vild: BANOR.gatan.ord.vild // banans egen gäller, se svaromtext
 }
+export const svaromtext = (bana: BanId, s: Svarighet) => (s === 'vild' ? BANOR[bana].ord.vild : SVAROM[s])
 export const HJALPOM = 'Hjälpratten gasar och svänger med dig.'
 
 export const SAK: Record<SakId, Record<Lage, string>> = {
@@ -45,7 +46,9 @@ export const LISTA: Record<Listslag, { namn: string; satt: string; det: string; 
 }
 export const listflik = (l: Listslag, arstid: Lage) => (l === 'varv' ? 'Varv' : l === 'lopp' ? 'Lopp' : arstid === 'jul' ? 'Pepparkakor' : 'Bullar')
 /** Listan där tiderna från ett visst läge hör hemma. */
-export const LAGLISTA: Record<Spellage, Listslag> = { lopp: 'lopp', tid: 'varv', fri: 'bullar' }
+const LAGLISTA: Record<Spellage, Listslag> = { lopp: 'lopp', tid: 'varv', fri: 'bullar' }
+/** Banor utan gömda bullar har ingen lista för fri körning. Då visas varvets. */
+export const listslag = (bana: BanId, lage: Spellage): Listslag => (BANOR[bana].listor.includes(LAGLISTA[lage]) ? LAGLISTA[lage] : 'varv')
 /** Den som inte skrev något. */
 export const HEMLIG = 'Hemlig förare'
 

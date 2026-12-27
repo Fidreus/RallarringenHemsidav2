@@ -1,5 +1,6 @@
-/** Läser och skriver sidans adress: /40 (rallarringen.se/40, för alla hus på gatan), ?lage=sommar&vy=langs&kvalitet=hog, ?hus=40, ?folj=sigge och ?spel=gokart. Går bara #-delen fram (inbäddad sida) duger #sommar, #vinter, #jul, #gokart, #sigge och #nr40, hopsatta med bindestreck. När besökaren väljer något försvinner #-delen, för då står allt före den. */
+/** Läser och skriver sidans adress: /40 (rallarringen.se/40, för alla hus på gatan), ?lage=sommar&vy=langs&kvalitet=hog, ?hus=40, ?folj=sigge och ?spel=gokart (med &bana=stora för en viss bana). Går bara #-delen fram (inbäddad sida) duger #sommar, #vinter, #jul, #gokart, #sigge och #nr40, hopsatta med bindestreck. När besökaren väljer något försvinner #-delen, för då står allt före den. */
 import gatukarta from '../../data/gatukarta.json'
+import { BANID } from '../spel/gokart/banor/lista'
 import type { Kvalitet, Lage } from '../varld/typer'
 import type { Foljbar } from '../varld/liv/typer'
 import { arNyar, klocka } from '../varld/nyar/klocka'
@@ -83,6 +84,8 @@ export const adress = {
   husstart,
   /** Öppnar gokartspelet när världen är klar. */
   spel: q.get('spel') === 'gokart' || hash.spel,
+  /** Banan som är vald när spelet öppnas från länken. null = den som valdes sist. */
+  bana: BANID.find((b) => b === q.get('bana')) ?? null,
   vy: hittaVy(vy, lage).id,
   /** Någon på gatan som kameran följer (varld/liv). */
   folj: hittaFolj(q.get('folj')) ?? hash.folj,
@@ -113,6 +116,7 @@ export function skrivAdress(v: Arstid & { vy: VyId | null; hus: number | null; f
   satt('lage', iAdressen(visningen(v)), adress.lageValt ? '' : iAdressen(sasong))
   satt('vy', v.vy, standardvy(v.lage))
   satt('spel', v.spel ? 'gokart' : null, '')
+  n.delete('bana') // den har valt banan, och sedan gäller det man väljer i menyn
   satt('folj', v.folj, '')
   satt('hus', v.hus && !kvar ? String(v.hus) : null, '')
   satt('kvalitet', v.kvalitet, 'auto')

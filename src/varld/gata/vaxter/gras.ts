@@ -9,6 +9,7 @@ import { Genomlyst, uVinter, vind, type N } from '../../vaxter/kort'
 import { TOMTER, hojd } from '../data'
 import { gronska } from '../mark'
 import { NARA66, tillRam } from '../mark/former'
+import { iMynning, skarningsruta } from '../skarning'
 import { ovardat } from '../vall'
 
 const mix = mix0 as (...a: N[]) => N
@@ -73,24 +74,25 @@ export function skapaGras(kvalitet: Kvalitet) {
     return { l, g, P, F, m, rutor: new Map<number, Ruta | null>() }
   })
   const fyll = (l: Lager, i: number, j: number, nr: number): Ruta | null => {
+    // I slänterna ner till en gångtunnel är marken för brant för att räknas ur rutans hörn, som på vallen, och i själva mynningen växer inget
     const x0 = i * RUTA, z0 = j * RUTA, [X, Z] = tillRam(x0 + 1, z0 + 1)
     // Innanför den färdiga marken runt nr 66 växer det gamla gräset
     const inne = X > NARA66.x0 - 1.5 && X < NARA66.x1 + 1.5 && Z > NARA66.z0 - 1.5 && Z < NARA66.z1 + 1.5; let summa = 0
     for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) summa += gronska(x0 + (a * RUTA) / 4, z0 + (b * RUTA) / 4)
     if (summa < 0.01) return null
-    const helt = summa > 24.99, r = slump((i + 700) * 4001 + (j + 700) * 7 + nr), m = Math.round(l.tathet * RUTA * RUTA), P: number[] = [], F: number[] = []
+    const slant = skarningsruta(x0 + 1, z0 + 1, 'hog') < 99, helt = summa > 24.99, r = slump((i + 700) * 4001 + (j + 700) * 7 + nr), m = Math.round(l.tathet * RUTA * RUTA), P: number[] = [], F: number[] = []
     const h00 = hojd(x0, z0), h10 = hojd(x0 + RUTA, z0), h01 = hojd(x0, z0 + RUTA), h11 = hojd(x0 + RUTA, z0 + RUTA), tomt = TOMTRUTOR.some((t) => x0 + 1 > t[0] && x0 + 1 < t[1] && z0 + 1 > t[2] && z0 + 1 < t[3])
     for (let q = 0; q < m; q++) {
       const u = r(), w = r(), x = x0 + u * RUTA, z = z0 + w * RUTA, s = r(), v = r(), [Xr, Zr] = tillRam(x, z)
       if (inne && Xr > NARA66.x0 && Xr < NARA66.x1 && Zr > NARA66.z0 && Zr < NARA66.z1) continue
       const g = helt ? 1 : gronska(x, z)
-      if (g < 0.12 + s * 0.75) continue
+      if (g < 0.12 + s * 0.75 || slant && iMynning(x, z)) continue
       // Bruset räknas i husramen, som markens matta, så att torra fläckar hamnar på samma ställen
       const stort = brusCpu(1, Xr, Zr, 23), l0 = brusCpu(0, Xr, Zr, 3.7), s0 = brusCpu(0, Xr, Zr, 23), t0 = Math.min(1, Math.max(0, (stort * 0.55 + l0 * 0.5 - 0.45) / 0.4)), torrt = t0 * t0 * (3 - 2 * t0) * (tomt ? 0.3 : 0.5), vilt = ovardat(x, z), ljus = (s0 * 0.5 + 0.75) * (0.74 - vilt * 0.24 + r() * (0.46 + vilt * 0.6))
       const h = (tomt ? 0.036 + 0.014 * r() + 0.012 * l0 : 0.045 + 0.035 * brusCpu(2, Xr, Zr, 9) + 0.025 * r() * r() + 0.012 * l0) + (vilt && vilt * (0.05 + 0.2 * r() * (0.5 + l0)))
       for (let c = 0; c < 3; c++) { const a = [0.062, 0.115, 0.022][c], b = [0.105, 0.16, 0.036][c], e = a + (b - a) * l0; F.push(Math.min(255, Math.round((e + ([0.28, 0.25, 0.105][c] - e) * Math.max(torrt, vilt * 0.8)) * ljus * [0.8 - 0.2 * vilt, 0.95 - 0.23 * vilt, 0.5][c] * 510))) }
       // På vallen är marken för krokig för att räknas ur rutans hörn
-      F.push(Math.round(Math.min(1, (h * (1 + (1 - g) * 1.1 * v)) / HOGST) * 255)); P.push(x, vilt > 0 ? hojd(x, z) - 0.02 : (h00 * (1 - u) + h10 * u) * (1 - w) + (h01 * (1 - u) + h11 * u) * w - 0.004, z, 0)
+      F.push(Math.round(Math.min(1, (h * (1 + (1 - g) * 1.1 * v)) / HOGST) * 255)); P.push(x, vilt > 0 || slant ? hojd(x, z) - 0.02 : (h00 * (1 - u) + h10 * u) * (1 - w) + (h01 * (1 - u) + h11 * u) * w - 0.004, z, 0)
     }
     const n = P.length / 4
     // Rang 0..1 i slumpordning: de första tuvorna finns kvar längst bort

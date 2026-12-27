@@ -16,6 +16,7 @@ import { slump } from '../../../varld/slump'
 import type { Kvalitet, Lage } from '../../../varld/typer'
 import { STEG, type Bana, type Bilddel, type Handelse, type Kart, type Lopp } from '../typer'
 import { FASTEN } from './kart'
+import { markVid } from './niva'
 import { snodjup } from './snodjup'
 
 const T = TSL as any // eslint-disable-line -- samma som i mark/brus.ts: läsbara uttryck, kontrolleras när shadern byggs
@@ -400,7 +401,7 @@ export function skapaEffekter(val: EffektVal): Effekter {
   // Färdiga smällar --------------------------------------------------------------------------------------
   const marken = (): Farg => (jul ? SNO : ROK)
   /** Markens höjd under karten, uppe på snön. */
-  const golv = (k: Kart, bana: Bana) => (k.luft ? Math.min(k.y, bana.hojd(k.x, k.z)) : k.y) + snodjup(k.x, k.z) + (jul ? 0.02 : 0)
+  const golv = (k: Kart, bana: Bana) => (k.luft ? Math.min(k.y, bana.hojd(k.x, k.z, k.y)) : k.y) + snodjup(k.x, k.z, k.y) + (jul ? 0.02 : 0)
   /** n tussar i en krans utåt. */
   function krans(n: number, x: number, y: number, z: number, fart: number, upp: number, r1: number, liv: number, tat: number, f: Farg) {
     const v0 = rnd() * TAU
@@ -466,14 +467,14 @@ export function skapaEffekter(val: EffektVal): Effekter {
     elden++
     d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = langd; d[o + 4] = dx; d[o + 5] = dy; d[o + 6] = dz; d[o + 7] = bredd; d[o + 8] = r; d[o + 9] = gr; d[o + 10] = b; d[o + 11] = form; d[o + 12] = fro
   }
-  /** Sken på marken. Det följer lutningen, annars skär snövallen och gatans bombering av det i en rak kant. */
-  function skenPaMark(bana: Bana, x: number, z: number, bredd: number, r: number, gr: number, b: number) {
-    const h = (a: number, c: number) => bana.hojd(x + a, z + c) + snodjup(x + a, z + c), e = bredd * 0.6, x0 = h(-e, 0), x1 = h(e, 0), z0 = h(0, -e), z1 = h(0, e)
+  /** Sken på marken. Det följer lutningen, annars skär snövallen och gatans bombering av det i en rak kant. `y` = kartens höjd. */
+  function skenPaMark(bana: Bana, x: number, y: number, z: number, bredd: number, r: number, gr: number, b: number) {
+    const h = (a: number, c: number) => bana.hojd(x + a, z + c, y) + snodjup(x + a, z + c, y), e = bredd * 0.6, x0 = h(-e, 0), x1 = h(e, 0), z0 = h(0, -e), z1 = h(0, e)
     sattEld(x, Math.max(h(0, 0), (x0 + x1) / 2, (z0 + z1) / 2) + (jul ? 0.05 : 0.02), z, 0, (x1 - x0) / (2 * e), 0, (z1 - z0) / (2 * e), bredd, r, gr, b, 2, 0)
   }
 
   function kor(k: Kart, i: number, bana: Bana, dt: number, alfa: number, egen: boolean) {
-    const bak = (1 - alfa) * STEG, x = k.x - k.vx * bak, z = k.z - k.vz * bak, y = k.y - k.vy * bak + snodjup(x, z)
+    const bak = (1 - alfa) * STEG, x = k.x - k.vx * bak, z = k.z - k.vz * bak, y = k.y - k.vy * bak + snodjup(x, z, k.y)
     const fx = -Math.sin(k.rikt), fz = -Math.cos(k.rikt), hx = -fz, hz = fx // framåt och höger
     const avst = Math.hypot(x - kamera.position.x, z - kamera.position.z)
     const fart = Math.hypot(k.vx, k.vz), glid = k.vx * hx + k.vz * hz, bakhx = x - fx * FASTEN.bakhjul.z, bakhz = z - fz * FASTEN.bakhjul.z
@@ -517,7 +518,7 @@ export function skapaEffekter(val: EffektVal): Effekter {
       if (niva) {
         const puls = 0.75 + 0.25 * Math.sin(tid * 34 + i), s = (niva === 2 ? 0.5 : 0.55) * puls
         for (let sida = -1; sida < 2; sida += 2) sattEld(bakhx + hx * sida * (FASTEN.bakhjul.x + 0.04), mark + 0.1, bakhz + hz * sida * (FASTEN.bakhjul.x + 0.04), 0, 0, 1, 0, niva === 2 ? 0.42 : 0.34, f[0] * s, f[1] * s, f[2] * s, 1, 0)
-        skenPaMark(bana, bakhx, bakhz, 1.25, f[0] * 0.09 * puls, f[1] * 0.09 * puls, f[2] * 0.09 * puls)
+        skenPaMark(bana, bakhx, k.y, bakhz, 1.25, f[0] * 0.09 * puls, f[1] * 0.09 * puls, f[2] * 0.09 * puls)
       }
     }
 
@@ -531,7 +532,7 @@ export function skapaEffekter(val: EffektVal): Effekter {
       }
       sattEld(x - fx * 1.3, y + 0.42, z - fz * 1.3, 0, 0, 1, 0, 0.75, 0.6 * s, 0.24 * s, 0.05 * s, 1, 0)
       const sken = s * klamp(1 - over * 0.8) // bleknar när karten lyfter
-      if (sken > 0) skenPaMark(bana, x - fx * 1.4, z - fz * 1.4, 1.7 + over, 0.55 * sken, 0.2 * sken, 0.035 * sken)
+      if (sken > 0) skenPaMark(bana, x - fx * 1.4, k.y, z - fz * 1.4, 1.7 + over, 0.55 * sken, 0.2 * sken, 0.035 * sken)
       kvarOvrigt[i] = Math.min(3, kvarOvrigt[i] + 22 * tat * dt)
       while (kvarOvrigt[i] >= 1) { kvarOvrigt[i]--; const sida = rnd() < 0.5 ? -1 : 1; nyGnista(x + hx * sida * FASTEN.avgas.x - fx * 1.3, y + FASTEN.avgas.y, z + hz * sida * FASTEN.avgas.x - fz * 1.3, k.vx * 0.55 + ro(), 0.5 + rnd() * 1.4, k.vz * 0.55 + ro(), 0.25 + rnd() * 0.3, 0.009, 0.03, ORANGE, 0.5 + rnd() * 0.5, mark, 2, 2) }
     } else if (k.fika > 0) {
@@ -566,7 +567,7 @@ export function skapaEffekter(val: EffektVal): Effekter {
     if (h.typ === 'rakna') return
     const k = hitta(lopp, h.kart), i = lopp.karts.indexOf(k!) % PLATSER
     if (!k) return
-    const { x, z } = k, y = k.y + snodjup(x, z), fx = -Math.sin(k.rikt), fz = -Math.cos(k.rikt), egen = k.id === spelare, mark = golv(k, lopp.bana)
+    const { x, z } = k, y = k.y + snodjup(x, z, k.y), fx = -Math.sin(k.rikt), fz = -Math.cos(k.rikt), egen = k.id === spelare, mark = golv(k, lopp.bana)
     switch (h.typ) {
       case 'rivstart':
         if (h.lyckad) { krans(7, x - fx * 0.7, y, z - fz * 0.7, 1.8, 0.7, 0.8, 0.9, 0.5, marken()); gnistsmall(14, x - fx, y + 0.3, z - fz, -fx * 3, -fz * 3, 1.5, 1.6, ORANGE, 0.8, mark) } else hjulspinn[i] = 0.9
@@ -657,7 +658,7 @@ export function skapaEffekter(val: EffektVal): Effekter {
   function skjut(lopp: Lopp, sida: number, id: number) {
     const { punkter, langd } = lopp.bana, k = id < 0 ? null : hitta(lopp, id), s = k ? k.s + 5 + Math.hypot(k.vx, k.vz) * 0.8 : 0
     const p = punkter[Math.floor(s / (langd / punkter.length)) % punkter.length], ut = sida * klamp(sida < 0 ? p.vanster : p.hoger, 1.8, 3.6), x = p.x - p.tz * ut, z = p.z + p.tx * ut
-    const mark = lopp.bana.hojd(x, z) + snodjup(x, z) + (jul ? 0.02 : 0)
+    const y = markVid(lopp.bana, x, z, s), mark = y + snodjup(x, z, y) + (jul ? 0.02 : 0)
     konfetti(k ? 58 : 20, x, mark + 0.5, z, p.tz * sida * 7.5 + p.tx * 2, 19, p.tz * 2 - p.tx * sida * 7.5, 3.6, mark)
     krans(3, x, mark, z, 0.8, 1.4, 0.6, 0.8, 0.5, ANGA)
   }

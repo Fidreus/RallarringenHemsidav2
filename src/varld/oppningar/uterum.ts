@@ -104,6 +104,7 @@ export function byggUterum(d: Delar, val: UterumsVal, f: Farger, grad: 0 | 1 | 2
   vagg(x0, O0, GOLV, innertak(x0), innertak(O0)); vagg(O0, O1, OT, innertak(O0), innertak(O1)); vagg(O1, B / 2, GOLV, innertak(O1), y1); vagg(B / 2, x1, GOLV, y1, innertak(x1))
   inne.med({ farg: rgb(0.05, 0.047, 0.042), grov: 0.6, extra: 0.02 * (val.ljus ?? 0) }).ruta([O1, GOLV, Zb + 0.12], [O0, GOLV, Zb + 0.12], [O0, OT, Zb + 0.12], [O1, OT, Zb + 0.12])
   inne.med({ farg: VIT, grov: 0.5 }).lada(O0 - 0.09, GOLV, Zb - 0.02, O0, OT + 0.09, Zb + 0.12, { utan: 'z+' }).lada(O1, GOLV, Zb - 0.02, O1 + 0.09, OT + 0.09, Zb + 0.12, { utan: 'z+' }).lada(O0, OT, Zb - 0.02, O1, OT + 0.09, Zb + 0.12, { utan: 'z+' })
+  const omoblerat = inne.antal
   if (grad > 0) mobler(inne, s64)
 
   // --- Ljuset i rummet: himlen genom glasen, och på kvällen en svag lampa över bordet ---
@@ -124,6 +125,8 @@ export function byggUterum(d: Delar, val: UterumsVal, f: Farger, grad: 0 | 1 | 2
     ut[3] = Math.min(0.95, dag * 1.2)
   })
   inne.block = []
+  /** Rummets väggar, golv och tak, utan möblerna. */
+  return [start, omoblerat] as [number, number]
 }
 
 /** Bord med ljus duk, stolar med vita överdrag, en gul pall och krukor på golvet. */

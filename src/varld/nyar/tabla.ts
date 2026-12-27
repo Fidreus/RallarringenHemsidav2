@@ -60,6 +60,8 @@ export class Tabla {
   tak = FLEST
   /** Den som bett om mindre rörelse får färre, och gokarten kan be om lugn runt starten. 1 = som vanligt. */
   mangd = 1
+  /** Där folk kör gokart får ingen raket skjutas upp: ger närmaste plats som går bra. Sätts av spelet på banor utanför gatan. null = överallt går bra. */
+  flytta: ((x: number, z: number) => { x: number; z: number }) | null = null
   skede: Skede = 'vanlig'
   /** Sekunder till tolvslaget, minus efter. null när det är mer än en timme bort. */
   kvar: number | null = null
@@ -87,11 +89,18 @@ export class Tabla {
   /** Skjuter upp något nu, eller om `om` sekunder. Ger skottets nummer, eller 0 om luften är full eller den väntar. */
   skjut(b: Bestallning, om = 0): number {
     if (om > 0) { this.#ko.push({ nar: this.tid + om, s: b }); return 0 }
-    const fran = b.fran ?? 'himlen'
+    const fran = b.fran ?? 'himlen', mark = b.slag === 'fontan' || b.slag === 'smallare' || b.slag === 'snopuff'
+    if (this.flytta && !mark) {
+      const { x, z } = this.flytta(b.x, b.z)
+      if (x !== b.x || z !== b.z) {
+        if (fran === 'folket' || fran === 'nisse') return 0 // någon som står där hen står
+        b = { ...b, x, z, y: undefined }
+      }
+    }
     let plats: Igang | null = null, antal = 0
     for (const q of this.igang) if (!q.nr) plats ??= q; else antal++
     if (!plats || (antal >= this.tak && fran !== 'nisse' && fran !== 'malet')) return 0
-    const r = slump((b.fro ?? this.#nr * 7919 + 17) >>> 0), [storlek, langd] = VANLIGT[b.slag], y = b.y ?? hojd(b.x, b.z), mark = b.slag === 'fontan' || b.slag === 'smallare' || b.slag === 'snopuff', h = mark ? 0 : 42 + r() * 34
+    const r = slump((b.fro ?? this.#nr * 7919 + 17) >>> 0), [storlek, langd] = VANLIGT[b.slag], y = b.y ?? hojd(b.x, b.z), h = mark ? 0 : 42 + r() * 34
     Object.assign(plats, {
       slag: b.slag, fran, x: b.x, y, z: b.z, mx: b.mx ?? b.x + (mark ? 0 : (r() - 0.5) * 9), my: b.my ?? y + h, mz: b.mz ?? b.z + (mark ? 0 : (r() - 0.5) * 9), vag: b.vag ?? null,
       farg: b.farg ?? FARGER[Math.floor(r() * FARGER.length)], stig: b.stig ?? 1, farg2: b.farg2 ?? FARGER[Math.floor(r() * FARGER.length)], storlek: b.storlek ?? storlek * (0.85 + r() * 0.35), langd: b.langd ?? langd * (0.9 + r() * 0.25),

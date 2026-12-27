@@ -1,7 +1,10 @@
 /**
  * Där gokartspelet kör får snön inte ligga i vallar: karten och halmbalarna skulle försvinna i dem. Husramen för nr 66, meter.
- * Linjerna är avlästa ur spel/gokart/bana.ts (mittlinjen, och raderna med slaget 'halm'), som är för tung att räkna fram bara för snöns skull. verktyg/spelprov.mjs jämför dem med banan.
+ * Snön är inbakad i marknäten, så det gäller alla banor på en gång. De längre banornas linjer står i ../banlinjer.ts. Den korta runt Rallarringen har en egen här:
+ * Linjerna är avlästa ur spel/gokart/banor/gatan.ts (mittlinjen, och raderna med slaget 'halm'), som är för tung att räkna fram bara för snöns skull. verktyg/spelprov.mjs jämför dem med banan.
  */
+import { tillBanlinje } from '../banlinjer'
+import { urRam } from '../gata/mark/former'
 import { klamp, mjuk, type Pt } from './former'
 
 export const KORLINJE: Pt[] = [[16.5, 9.7], [92.7, 9.5], [96.7, 9.9], [98.5, 10.8], [99.8, 12.3], [101.3, 16], [101.8, 24], [101.8, 76.2], [101, 80.1], [100.1, 81.9], [98.8, 83.4], [97.2, 84.7], [95.4, 85.5], [93.5, 85.8], [91.5, 85.5], [89.7, 84.7], [15.3, 33.5], [-3.3, 21.6], [-5.9, 18.6], [-6.6, 16.7], [-6.7, 14.7], [-6.2, 12.8], [-5, 11.2], [-3.4, 10], [-1.5, 9.3], [2.5, 9], [16.5, 9.7]]
@@ -37,8 +40,14 @@ const till = (l: Pt[], x: number, z: number) => {
 }
 /** Snöns tjocklek på punkten, där `t` är täcket utan vall och `vall` det som plogats och skottats upp. */
 export function plogfri(x: number, z: number, t: number, vall: number) {
-  const r = rutor.get(nyckel(Math.floor(x / RUTA), Math.floor(z / RUTA)))
-  if (!r) return t + vall
-  const dk = till(r[0], x, z), h = t + vall * mjuk(KANT, KANT + 1.1, dk) * mjuk(0.6, 1.5, till(r[1], x, z))
-  return dk < KANT + 0.7 ? Math.min(h, 0.045 + 0.3 * mjuk(KANT, KANT + 0.7, dk)) : h
+  const r = rutor.get(nyckel(Math.floor(x / RUTA), Math.floor(z / RUTA))), { d, halv } = tillBanlinje(...urRam(x, z)), kant = halv + 0.8
+  let v = vall, hogst = 9
+  if (r) {
+    const dk = till(r[0], x, z)
+    v *= mjuk(KANT, KANT + 1.1, dk) * mjuk(0.6, 1.5, till(r[1], x, z))
+    if (dk < KANT + 0.7) hogst = 0.045 + 0.3 * mjuk(KANT, KANT + 0.7, dk)
+  }
+  if (d < kant + 1.1) v *= mjuk(kant, kant + 1.1, d)
+  if (d < kant + 0.7) hogst = Math.min(hogst, 0.045 + 0.3 * mjuk(kant, kant + 0.7, d))
+  return Math.min(t + v, hogst)
 }

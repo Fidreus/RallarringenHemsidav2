@@ -33,13 +33,21 @@ const till = (l: Kant[], x: number, z: number, bara?: boolean) => {
   }
   return Math.sqrt(d)
 }
+/** Ligger punkten på gatan? `d` = meter till närmaste kant. Är det längre dit än till mitten av punktens meterruta ligger de på samma sida, och då räcker ett svar per ruta. */
+const paGatan = (x: number, z: number) => inuti(x, z, UTE) && !inuti(x, z, ON), sidor = new Map<number, boolean>()
+const sidan = (x: number, z: number, d: number) => {
+  if (d < 0.708) return paGatan(x, z)
+  const i = Math.floor(x), j = Math.floor(z), n = (i + 5000) * 10000 + j + 5000
+  let v = sidor.get(n)
+  if (v === undefined) sidor.set(n, (v = paGatan(i + 0.5, j + 0.5)))
+  return v
+}
 /** Avstånd till Rallarringens kant i husramen, negativt på asfalten. Rätt ut till 6 m, sedan 99 på tomterna och -6 på gatan. */
 export function sdGata(x: number, z: number): number {
   const n = nyckel(Math.floor(x / RUTA), Math.floor(z / RUTA)), l = rutor.get(n)
   if (typeof l === 'number') return l
-  const pa = inuti(x, z, UTE) && !inuti(x, z, ON)
-  if (!l) { const v = pa ? -LANGST : 99; rutor.set(n, v); return v }
-  const d = till(l, x, z)
+  if (!l) { const v = paGatan(x, z) ? -LANGST : 99; rutor.set(n, v); return v }
+  const d = till(l, x, z), pa = sidan(x, z, d)
   return d > LANGST ? (pa ? -LANGST : 99) : pa ? -d : d
 }
 /** Samma avstånd i världens koordinater. */

@@ -2,7 +2,7 @@
  * Det som ligger platt på marken: brunnslock, sprickor, lappar och tätade skarvar, och på vintern fotspår och däckspår. Bilderna räknas fram i en atlas med lutning,
  * och läggs på marknätets egna trianglar, så att de följer marken exakt och aldrig sticker upp.
  */
-import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardNodeMaterial, RGBAFormat, UnsignedByteType } from 'three/webgpu'
+import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardNodeMaterial, RGBAFormat, UnsignedByteType, type Texture } from 'three/webgpu'
 import { uSno } from '../../miljo'
 import { T, brus, brusCpu, type Nod } from '../../mark/brus'
 import { slump } from '../../slump'
@@ -11,7 +11,7 @@ import { GEMENSAMT, HUSA, iVarlden, type P2 } from '../data'
 import { F, GATLINJER, avstRekt, dorrgangar, klamp, mjuk, tillRam, type Karta } from './former'
 import { medLyktsken } from './lyktsken'
 import type { Kartnoder } from './material'
-import type { Marknat } from './nat'
+import { varldsklot, type Markbit } from './nat'
 import { snolager } from './sno'
 
 type Prov = [r: number, g: number, b: number, a: number, h: number]
@@ -106,15 +106,15 @@ async function atlas(kval: Kvalitet, paus: () => Promise<void> | void) {
 }
 
 /** Ett märke på marken: plats i husramen, riktning, halva längden och bredden, vilken bild, styrka och om det bara finns i snö. */
-interface Marke { x: number; z: number; v: number; l: number; b: number; bild: number; styrka: number; sno?: boolean }
+export interface Marke { x: number; z: number; v: number; l: number; b: number; bild: number; styrka: number; sno?: boolean }
 
 /** Brunnar och lock i gatan och på gångvägarna, lästa ur flygfotot (världen). */
 const LOCK: P2[] = [[-80.4, 83.7], [-79.2, 84.8], [-84, 84.7], [-73.6, 85.5], [-63.1, 83], [-62.9, 84.4], [-75.2, 100.9], [-76.8, 100.5], [27.4, -69.3], [28.8, -70.1], [23, -59.5], [36.1, -71.8], [56.1, -80.2], [89, -118.4], [90.9, -118.9], [-72.2, -89.6], [0, -30.8]]
 const SMALOCK: P2[] = [[-60, 76.9], [-47.5, -63.1], [-39.9, -75.3], [-33.4, 38], [-42.1, -41.2], [-41.5, -41.7], [-49.1, 72.8], [-49.7, 72.9], [-62.2, 65.3], [-61.6, 65.2]]
 
 /** Målade linjer (världen): gångvägens mittlinje och den större vägen i norr med streck i mitten och längs kanterna, spårade i flygfotot. [linje, i sidled, hel, styrka] */
-const GANGLINJE: P2[] = [[144.3, -147.5], [140.4, -140.5], [135.1, -129.8], [129.8, -120.6], [123.3, -110.5], [115.5, -96.9], [109.2, -87], [104.9, -80.3], [102.7, -76.9], [100.2, -74.3], [93.9, -70], [89.7, -67.1], [86.6, -65.2], [84.2, -63], [74.1, -45.7], [66.7, -33], [57, -16.5], [52.9, -9.7], [43.4, 7.9], [37.8, 17.6]]
-const NORRA: P2[] = [[-145.99, -133.96], [-133.36, -138.13], [-120.18, -138.27], [-105.56, -137.27], [-97.5, -137.94], [-76.33, -135.82], [-49.53, -134.66], [-29.12, -136.19], [-9.11, -139.38], [16.41, -145.69], [69.88, -158.94], [93.31, -163.83], [118.11, -168.06], [138.99, -169.46]]
+export const GANGLINJE: P2[] = [[144.3, -147.5], [140.4, -140.5], [135.1, -129.8], [129.8, -120.6], [123.3, -110.5], [115.5, -96.9], [109.2, -87], [104.9, -80.3], [102.7, -76.9], [100.2, -74.3], [93.9, -70], [89.7, -67.1], [86.6, -65.2], [84.2, -63], [74.1, -45.7], [66.7, -33], [57, -16.5], [52.9, -9.7], [43.4, 7.9], [37.8, 17.6]]
+export const NORRA: P2[] = [[-145.99, -133.96], [-133.36, -138.13], [-120.18, -138.27], [-105.56, -137.27], [-97.5, -137.94], [-76.33, -135.82], [-49.53, -134.66], [-29.12, -136.19], [-9.11, -139.38], [16.41, -145.69], [69.88, -158.94], [93.31, -163.83], [118.11, -168.06], [138.99, -169.46]]
 
 function marken(k: Karta): Marke[] {
   const ut: Marke[] = [], r = slump(6603), asf = (x: number, z: number) => k.prov(F.asfalt, x, z)
@@ -182,37 +182,61 @@ function marken(k: Karta): Marke[] {
   return ut
 }
 
-export async function skapaSlitage(k: Karta, nat: Marknat, noder: Kartnoder, kval: Kvalitet, paus: () => Promise<void> | void) {
-  const [tF, tL] = await atlas(kval, paus), lista = marken(k), CELL = 4, kn = (i: number, j: number) => (i + 500) * 1000 + j + 500
+/** Lägger märkena på marknätets trianglar, ett nät i taget. */
+function paslag(k: Karta, lista: Marke[]) {
+  const CELL = 4, kn = (i: number, j: number) => (i + 500) * 1000 + j + 500
   // Vilka märken som ligger i varje ruta
   const rutor = new Map<number, number[]>()
   lista.forEach((m, n) => { const R = Math.hypot(m.l, m.b); for (let i = Math.floor((m.x - R) / CELL); i <= Math.floor((m.x + R) / CELL); i++) for (let j = Math.floor((m.z - R) / CELL); j <= Math.floor((m.z + R) / CELL); j++) { const q = kn(i, j), l = rutor.get(q); if (l) l.push(n); else rutor.set(q, [n]) } })
-  const pos: number[] = [], nor: number[] = [], sno: number[] = [], dk: number[] = [], dr: number[] = []
   const tagna = new Set<number>()
-  for (const [slag, lager] of [nat.gata, nat.sten, nat.gront].entries()) for (const g of lager) {
-    await paus()
-    const ix = g.index!.array, P = g.attributes.position.array, N = g.attributes.normal.array, S = g.attributes.sno.array
-    for (let t = 0; t < ix.length; t += 3) {
-      const v = [ix[t] * 3, ix[t + 1] * 3, ix[t + 2] * 3], x0 = Math.min(P[v[0]], P[v[1]], P[v[2]]), x1 = Math.max(P[v[0]], P[v[1]], P[v[2]]), z0 = Math.min(P[v[0] + 2], P[v[1] + 2], P[v[2] + 2]), z1 = Math.max(P[v[0] + 2], P[v[1] + 2], P[v[2] + 2])
-      tagna.clear()
-      for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) for (const n of rutor.get(kn(i, j)) ?? []) {
-        if (tagna.has(n)) continue
-        tagna.add(n)
-        const m = lista[n]
-        if (m.bild !== 11 && m.bild !== 12 && x1 - x0 > 9) continue
-        const c = Math.cos(m.v), s = Math.sin(m.v), uv = v.map((q) => { const dx = P[q] - m.x, dz = P[q + 2] - m.z; return [(dx * c + dz * s) / m.l, (dz * c - dx * s) / m.b] })
-        if (uv.every((q) => q[0] > 1) || uv.every((q) => q[0] < -1) || uv.every((q) => q[1] > 1) || uv.every((q) => q[1] < -1)) continue
-        // Sprickor och lock hör till gatan. Samma triangel kan finnas i flera lager: ta den bara en gång
-        if (!m.sno && m.bild !== 2 && slag !== 0) continue
-        if ((m.sno || m.bild === 2) && slag !== hem(k, m)) continue
-        v.forEach((q, i) => { pos.push(P[q], P[q + 1], P[q + 2]); nor.push(N[q], N[q + 1], N[q + 2]); const w = (q / 3) * 4; sno.push(S[w], S[w + 1], S[w + 2], 0); dk.push(uv[i][0], uv[i][1], m.bild, m.sno ? -m.styrka : m.styrka); dr.push(c, s) })
+  let pos: number[] = [], nor: number[] = [], sno: number[] = [], dk: number[] = [], dr: number[] = []
+  return {
+    /** slag = 0 gata, 1 sten, 2 grönt. */
+    lagg(slag: number, g: BufferGeometry) {
+      const ix = g.index!.array, P = g.attributes.position.array, N = g.attributes.normal.array, S = g.attributes.sno.array
+      for (let t = 0; t < ix.length; t += 3) {
+        const v = [ix[t] * 3, ix[t + 1] * 3, ix[t + 2] * 3], x0 = Math.min(P[v[0]], P[v[1]], P[v[2]]), x1 = Math.max(P[v[0]], P[v[1]], P[v[2]]), z0 = Math.min(P[v[0] + 2], P[v[1] + 2], P[v[2] + 2]), z1 = Math.max(P[v[0] + 2], P[v[1] + 2], P[v[2] + 2])
+        tagna.clear()
+        for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) for (const n of rutor.get(kn(i, j)) ?? []) {
+          if (tagna.has(n)) continue
+          tagna.add(n)
+          const m = lista[n]
+          if (m.bild < 11 && x1 - x0 > 9 || m.bild === 13 && x1 - x0 > 9) continue
+          const c = Math.cos(m.v), s = Math.sin(m.v), uv = v.map((q) => { const dx = P[q] - m.x, dz = P[q + 2] - m.z; return [(dx * c + dz * s) / m.l, (dz * c - dx * s) / m.b] })
+          if (uv.every((q) => q[0] > 1) || uv.every((q) => q[0] < -1) || uv.every((q) => q[1] > 1) || uv.every((q) => q[1] < -1)) continue
+          // Sprickor och lock hör till gatan. Samma triangel kan finnas i flera lager: ta den bara en gång
+          if (!m.sno && m.bild !== 2 && slag !== 0) continue
+          if ((m.sno || m.bild === 2) && slag !== hem(k, m)) continue
+          v.forEach((q, i) => { pos.push(P[q], P[q + 1], P[q + 2]); nor.push(N[q], N[q + 1], N[q + 2]); const w = (q / 3) * 4; sno.push(S[w], S[w + 1], S[w + 2], 0); dk.push(uv[i][0], uv[i][1], m.bild, m.sno ? -m.styrka : m.styrka); dr.push(c, s) })
+        }
       }
+    },
+    /** Det som lagts sedan sist, eller inget. */
+    ta() {
+      if (!pos.length) return
+      const geo = new BufferGeometry()
+      for (const [namn, a, n] of [['position', pos, 3], ['normal', nor, 3], ['sno', sno, 4], ['dk', dk, 4], ['dr', dr, 2]] as const) geo.setAttribute(namn, new BufferAttribute(new Float32Array(a), n))
+      geo.setIndex(new BufferAttribute(Uint32Array.from({ length: pos.length / 3 }, (_, i) => i), 1))
+      geo.boundingSphere = varldsklot(pos, geo.index!.array)
+      pos = []; nor = []; sno = []; dk = []; dr = []
+      return geo
     }
   }
-  const geo = new BufferGeometry()
-  for (const [namn, a, n] of [['position', pos, 3], ['normal', nor, 3], ['sno', sno, 4], ['dk', dk, 4], ['dr', dr, 2]] as const) geo.setAttribute(namn, new BufferAttribute(new Float32Array(a), n))
-  geo.computeBoundingSphere()
+}
 
+export interface Slitage { /** Ett nät per bit i `bitar`, där det finns märken. */ geo: { g: BufferGeometry; ute: boolean }[]; mat: MeshStandardNodeMaterial; bilder: Texture[]; antal: number }
+export async function skapaSlitage(k: Karta, bitar: Markbit[], noder: Kartnoder, kval: Kvalitet, paus: () => Promise<void> | void): Promise<Slitage> {
+  const bilder = await atlas(kval, paus), lista = marken(k), p0 = paslag(k, lista), geo: Slitage['geo'] = []
+  for (const b of bitar) {
+    await paus()
+    for (const [slag, g] of [b.gata, b.sten, b.gront].entries()) if (g) p0.lagg(slag, g)
+    const g = p0.ta()
+    if (g) geo.push({ g, ute: b.ute })
+  }
+  return { geo, mat: slitagematerial(noder, bilder), bilder, antal: lista.length }
+}
+/** Attributen på hörnen: `dk` = läget i bilden, vilken bild och styrkan (negativ: bara i snö), `dr` = riktningen, `sno` som i marknätet. */
+export function slitagematerial(noder: Kartnoder, [tF, tL]: Texture[]): MeshStandardNodeMaterial {
   const m = new MeshStandardNodeMaterial({ metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), p: Nod = T.positionGeometry.xz, d: Nod = T.attribute('dk', 'vec4'), rik: Nod = T.attribute('dr', 'vec2'), ga: Nod = T.attribute('sno', 'vec4')
   const bild = d.z.add(0.5).floor(), uv = d.xy.div(1.04).clamp(-0.995, 0.995).mul(0.5).add(0.5).add(T.vec2(bild.mod(RUTOR), bild.div(RUTOR).floor())).div(RUTOR), gx = T.dFdx(d.xy).div(2.08 * RUTOR), gy = T.dFdy(d.xy).div(2.08 * RUTOR)
   const f = T.texture(tF, uv).grad(gx, gy).toVar(), l = T.texture(tL, uv).grad(gx, gy).xy.sub(0.5).mul(2.4).toVar(), inne = T.step(T.max(d.x.abs(), d.y.abs()), 1), vinter = T.step(d.w, 0), b = brus(p, 0.62)
@@ -225,10 +249,7 @@ export async function skapaSlitage(k: Karta, nat: Marknat, noder: Kartnoder, kva
   m.positionNode = T.positionGeometry.add(T.vec3(0, ga.x.mul(uSno), 0))
   const lv = T.vec2(l.x.mul(rik.x).sub(l.y.mul(rik.y)), l.x.mul(rik.y).add(l.y.mul(rik.x))), lutn = T.normalGeometry.xz.div(T.normalGeometry.y).add(ga.yz.mul(uSno)).add(lv)
   m.normalNode = T.transformNormalToView(T.normalize(T.vec3(lutn.x, 1, lutn.y)))
-  const o = new Mesh(geo, medLyktsken(m))
-  o.receiveShadow = true
-  o.renderOrder = 1
-  return { o, texturer: [tF, tL], antal: lista.length }
+  return medLyktsken(m)
 }
 /** Vilket lager ett märke ligger på: gatan, det stenlagda eller det gröna. */
 const hem = (k: Karta, m: Marke) => { const a = k.prov(F.asfalt, m.x, m.z), s = Math.max(k.prov(F.marksten, m.x, m.z), k.prov(F.sten, m.x, m.z), k.prov(F.tra, m.x, m.z)); return a > 0 ? 0 : s > 0 ? 1 : 2 }

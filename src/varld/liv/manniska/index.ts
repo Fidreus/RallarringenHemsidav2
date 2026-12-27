@@ -13,6 +13,7 @@
  * Ligger gruppen i ett objekt med userData.vev eller userData.ratt (radianer) följer fötterna veven och händerna styret.
  */
 import { Group, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type MeshBasicNodeMaterial, type MeshStandardNodeMaterial } from 'three/webgpu'
+import { andrum } from '../../andrum'
 import { SOL } from '../../ljus'
 import { uNatt, uSno } from '../../miljo'
 import { solriktning } from '../../plats'
@@ -221,7 +222,7 @@ export function skapaManniska(ctx: Sammanhang, roll: Roll): Figur {
     borjaOm: roll === 'njutare' ? () => { ror.borjaOm(); svav.tom() } : undefined,
     async forbered() {
       if (!harSommar(roll)) return
-      for (const k of [kval, 'fjarran'] as const) { await new Promise((r) => setTimeout(r)); if (!borta) hamta(k, !sommar) }
+      for (const k of [kval, 'fjarran'] as const) { await andrum(); if (!borta) hamta(k, !sommar) }
     },
     kasta() {
       borta = true

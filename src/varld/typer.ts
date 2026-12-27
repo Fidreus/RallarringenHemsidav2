@@ -16,6 +16,8 @@ export interface Sammanhang {
 /** En del av världen. Allt i `grupp` är i meter, y upp. */
 export interface Del {
   grupp: Object3D
+  /** Bara för det som hämtas efter första bilden: delen står i scenen med färdiga shaders, och nu ska den synas. */
+  fram?(): void
   sattLage?(lage: Lage): void
   /** Bygger det som syns först i det andra läget, lite i taget medan bilden går, så att den inte stannar mitt i bytet. */
   forbered?(): Promise<void>

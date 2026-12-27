@@ -13,12 +13,24 @@ import { fileURLToPath } from 'node:url'
 import { brotliCompressSync, gzipSync } from 'node:zlib'
 import { granser, privat, skapaPlatser, skapaSparr, tolka, varifran } from '../server/besokare.mjs'
 import { skapaLager } from '../server/lager.mjs'
-import { idDuger, LISTOR, MINST } from '../server/regler.mjs'
+import { BANOR, idDuger, LISTOR } from '../server/regler.mjs'
 
 if (process.platform === 'win32') { console.log('Servern provas som i Linux: kör det här i WSL. Inget är provat.'); process.exit(2) }
 const rot = resolve(fileURLToPath(new URL('..', import.meta.url))), mapp = mkdtempSync(join(tmpdir(), 'serverprov-')), dist = join(mapp, 'dist'), t0 = Date.now()
 let fel = 0
 const ok = (villkor, text) => { if (!villkor) fel++; console.log(`  ${villkor ? 'ok  ' : 'FEL '} ${text}`) }
+const MINST = BANOR.gatan
+/** Gatans sex, som de har hetat sedan topplistan kom. */
+const GATANS = ['dag-varv', 'dag-lopp', 'dag-bullar', 'jul-varv', 'jul-lopp', 'jul-bullar']
+/** Servern som låg ute innan banorna blev flera. Historiken skrivs aldrig om, så den går alltid att hämta. */
+const FORE = 'c4dfebe'
+function gammalServer() {
+  const till = join(mapp, 'gammal-server'), git = (...a) => spawnSync('git', ['-C', rot, ...a], { encoding: 'utf8' })
+  const filer = git('ls-tree', '--name-only', FORE, 'server/')
+  if (filer.status !== 0) return null
+  if (!existsSync(till)) { mkdirSync(till); for (const f of filer.stdout.split('\n').filter(Boolean)) writeFileSync(join(till, f.slice('server/'.length)), git('show', `${FORE}:${f}`).stdout) }
+  return join(till, 'server.mjs')
+}
 const vanta = async (f, ms = 5000) => { for (const slut = Date.now() + ms; Date.now() < slut;) { if (await f()) return true; await new Promise((r) => setTimeout(r, 20)) } return false }
 
 // --- En låtsassida -------------------------------------------------------------------------------------------
@@ -34,11 +46,11 @@ symlinkSync(join(mapp, 'utanfor'), join(dist, 'ut')); symlinkSync(join(mapp, 'he
 let nr = 0
 const igang = new Set(), SERVER = join(rot, 'server/server.mjs')
 /** Startar en server. `data` är datamappens namn, så att två servrar efter varandra kan dela den. `skal` = en rad som körs i skalet först. */
-async function starta({ data = `data${++nr}`, skal, ...env } = {}) {
+async function starta({ data = `data${++nr}`, skal, kod = SERVER, ...env } = {}) {
   const s = { data: join(mapp, data), text: '', SKOTSEL: join(mapp, `s${++nr}.sock`) }
   // Taken för alla tillsammans är höga här, så att proven kan skicka mycket. Provet forOfta provar dem
   s.env = { ...process.env, DATA: s.data, DIST: dist, PORT: '0', LITA_PA_PROXY: '', SKOTSEL: s.SKOTSEL, PER_MINUT: '100000', PER_DYGN: '100000', ...env }
-  s.p = spawn(...(skal ? ['sh', ['-c', `${skal}; exec "$0" "$@"`, process.execPath, SERVER]] : [process.execPath, [SERVER]]), { env: s.env })
+  s.p = spawn(...(skal ? ['sh', ['-c', `${skal}; exec "$0" "$@"`, process.execPath, kod]] : [process.execPath, [kod]]), { env: s.env })
   igang.add(s.p)
   s.slut = new Promise((r) => s.p.on('exit', (kod, signal) => { igang.delete(s.p); r(kod ?? signal) }))
   for (const ut of [s.p.stdout, s.p.stderr]) ut.on('data', (d) => { s.text += d })
@@ -391,6 +403,51 @@ const PROV = {
     ok(spawnSync(process.execPath, [join(rot, 'server/koll.mjs'), `http://127.0.0.1:${s.port}`], { env: { ...process.env, DIST: dist } }).status === 1, 'och FEL när servern är nere')
   },
 
+  async banorna() {
+    ok(LISTOR.join() === [...GATANS, 'dag-varv-stora', 'dag-lopp-stora', 'jul-varv-stora', 'jul-lopp-stora'].join(), 'gatans sex listor först och som förut, sedan Stora varvets fyra')
+    const s = await starta({ LITA_PA_PROXY: 'cloudflare' }), kod = async (lista, tid) => (await skicka(s, rad(tid), franNy(), lista)).kod
+    ok((await kod('jul-varv-stora', BANOR.stora.varv)) === 200 && (await kod('dag-lopp-stora', BANOR.stora.lopp)) === 200, 'en tid på Stora varvet kommer in')
+    ok((await kod('jul-varv-stora', BANOR.stora.varv - 0.1)) === 422 && (await kod('jul-lopp-stora', 60)) === 422 && (await kod('jul-varv', 60)) === 200, 'varje bana har sin egen gräns')
+    for (const lista of ['jul-bullar-stora', 'jul-varv-gatan', 'jul-varv-annan', 'jul-stora-varv']) ok((await be(s, `/api/topplista?lista=${lista}`)).kod === 400, `400: ${lista} finns inte`)
+    ok(/jul-varv-stora: 1 rader/.test(topp(s).stdout) && /jul-varv-stora: 1 rader/.test(topp(s, 'jul-varv-stora').stdout), 'topp.mjs visar de nya listorna')
+    const id = listfil(s, 'jul-varv-stora')[0].id
+    ok(topp(s, 'bort', id).status === 0 && !listfil(s, 'jul-varv-stora').length, 'och tar bort ur dem')
+    await s.stoppa()
+    // Dagskopian tar med alla listor. Första dagen finns inget att kopiera, så en server till får göra den
+    const t = await starta({ data: s.data.slice(mapp.length + 1) })
+    await skicka(t, rad(200), {}, 'dag-varv-stora')
+    const d = readdirSync(join(t.data, 'kopior'))
+    ok(d.length === 1 && ['dag-lopp-stora.json', 'jul-varv.json'].every((f) => existsSync(join(t.data, 'kopior', d[0], f))), 'dagskopian har också de nya listorna')
+    await t.stoppa()
+  },
+
+  /** Uppdatera, backa och uppdatera igen, mot en och samma mapp. Inget får försvinna. */
+  async versionerna() {
+    const kod = gammalServer()
+    if (!kod) return console.log('  --   den gamla servern går inte att hämta ur git här, så bytena fram och tillbaka provas inte')
+    const data = 'versioner', vag = (f) => join(mapp, data, f), bytes = (listor) => listor.map((l) => (existsSync(vag(`${l}.json`)) ? readFileSync(vag(`${l}.json`)).toString('base64') : '-')).join()
+    const alla = async (s, listor) => JSON.stringify(await Promise.all(listor.map((l) => hamta(s, l))))
+    let s = await starta({ data, kod, LITA_PA_PROXY: 'cloudflare' })
+    for (const [i, lista] of GATANS.entries()) await skicka(s, rad(50 + i, { id: `gammal${i}` }), franNy(), lista)
+    const svaren = await alla(s, GATANS)
+    await s.stoppa()
+    const fore = bytes(GATANS)
+    ok(GATANS.every((l) => listfil(s, l).length === 1), 'den gamla servern har skrivit sina sex filer')
+    s = await starta({ data, LITA_PA_PROXY: 'cloudflare' })
+    ok((await alla(s, GATANS)) === svaren && bytes(GATANS) === fore, 'ny server: samma rader, och filerna är bit för bit lika')
+    ok((await skicka(s, rad(200, { id: 'stor' }), franNy(), 'jul-varv-stora')).kod === 200 && bytes(GATANS) === fore, 'en rad på Stora varvet rör inte gatans filer')
+    await s.stoppa()
+    const stora = bytes(['jul-varv-stora'])
+    s = await starta({ data, kod, LITA_PA_PROXY: 'cloudflare' })
+    ok((await alla(s, GATANS)) === svaren && (await skicka(s, rad(40, { id: 'backad' }), franNy())).json.plats === 1, 'backad server: gatans listor fungerar')
+    ok((await be(s, '/api/topplista?lista=jul-varv-stora')).kod === 400 && (await skicka(s, rad(201), franNy(), 'jul-varv-stora')).kod === 400, 'och säger 400 om Stora varvet')
+    await s.stoppa()
+    ok(bytes(['jul-varv-stora']) === stora, 'utan att röra den filen')
+    s = await starta({ data, LITA_PA_PROXY: 'cloudflare' })
+    ok((await hamta(s, 'jul-varv-stora'))[0].id === 'stor' && (await hamta(s)).map((r) => r.id).join() === 'backad,gammal3', 'uppdaterad igen: både Stora varvets rad och gatans finns')
+    await s.stoppa()
+  },
+
   /** docs/DRIFT.md följs av någon som kör kommandona precis som de står. Det som går att kontrollera utan Docker kollas här. */
   async korboken() {
     const las = (f) => readFileSync(join(rot, f), 'utf8'), text = las('docs/DRIFT.md'), compose = las('docker-compose.yml')
@@ -433,7 +490,7 @@ const PROV = {
       const namn = (t, lista) => visad(t.lager.getState(), lista).rader.map((r) => r.namn), ko = () => a.lager.getState().ko.length
       kor(a, 27.512, 88.25, 'Åsa'); await vanta(() => !ko())
       kor(b, 26.4, null, '', { lage: 'tid' }); await vanta(() => !b.lager.getState().ko.length)
-      await a.hamta('jul')
+      await a.hamta('gatan', 'jul')
       ok(namn(a, 'jul-varv').join() === ',Åsa' && namn(a, 'jul-lopp').join() === 'Åsa' && visad(a.lager.getState(), 'jul-varv').gata, 'två enheter ser varandras tider')
       ok((await servern(adress).skicka('jul-varv', rad(27))).plats === 2, 'platsen kommer med i svaret')
       ok(await servern(adress).skicka('jul-varv', rad(5)).then(() => false, (e) => e.constructor.name === 'Nekad'), 'en omöjlig tid nekas, så att spelet slänger den')
@@ -441,12 +498,38 @@ const PROV = {
       kor(a, 24.9, null, 'Åsa'); kor(a, null, 70.5, 'Åsa', { lage: 'fri', arstid: 'dag' }); await vanta(() => a.lager.getState().tyst)
       ok(ko() === 2 && namn(a, 'jul-varv')[0] === 'Åsa', 'servern nere: tiderna syns ändå och väntar i kön')
       s = await starta({ data: 'klient', PORT: String(port) })
-      await a.hamta('jul'); await vanta(() => !ko()); await b.hamta('jul'); await b.hamta('dag')
+      await a.hamta('gatan', 'jul'); await vanta(() => !ko()); await b.hamta('gatan', 'jul'); await b.hamta('gatan', 'dag')
       ok(ko() === 0 && !a.lager.getState().tyst && namn(b, 'jul-varv')[0] === 'Åsa' && namn(b, 'dag-bullar').join() === 'Åsa', 'servern uppe igen: kön skickas och den andra enheten ser tiderna')
       // Spara och öppna listan direkt: servern svarar på frågan ur minnet medan raden skrivs på disken
       let borta = 0
-      for (let i = 1; i < 4; i++) { kor(a, 24.9 - i, 80 - i, `Nr ${i}`); await a.hamta('jul'); await vanta(() => !ko()); await new Promise((r) => setTimeout(r, 50)); if (['varv', 'lopp'].some((l) => namn(a, `jul-${l}`)[0] !== `Nr ${i}`)) borta++ }
+      for (let i = 1; i < 4; i++) { kor(a, 24.9 - i, 80 - i, `Nr ${i}`); await a.hamta('gatan', 'jul'); await vanta(() => !ko()); await new Promise((r) => setTimeout(r, 50)); if (['varv', 'lopp'].some((l) => namn(a, `jul-${l}`)[0] !== `Nr ${i}`)) borta++ }
       ok(!borta, 'listan öppnas medan raden skickas: tiden står kvar överst')
+      await s.stoppa()
+
+      // --- Stora varvet. Sidan är ny, servern först backad och sedan uppdaterad ---
+      // Serverns gräns måste ligga under spelets. Banan är inte byggd än (skapaBana kastar), och så länge går det inte att prova
+      for (const arstid of ['dag', 'jul']) {
+        let bana = null
+        try { bana = skapaBana(arstid, 'lopp', false, 'stora') } catch { console.log(`  --   VÄNTAR: Stora varvet är inte byggt, så serverns gräns (${BANOR.stora.lopp} s) går inte att prova mot spelet, ${arstid}`) }
+        if (!bana) continue
+        const m = minstaTider(bana, 1)
+        ok(m.varv > BANOR.stora.varv && m.lopp > BANOR.stora.lopp, `Stora varvet: serverns gräns ligger under spelets, ${arstid}: ${m.varv.toFixed(2)} och ${m.lopp.toFixed(2)} s`)
+        if (m.lopp - BANOR.stora.lopp > 1) console.log('  --   men långt under: sätt gränserna i server/regler.mjs strax under spelets')
+      }
+      const gammal = gammalServer()
+      if (!gammal) return console.log('  --   utan git provas inte spelet mot en backad server')
+      const stora = { ...lopp(), bana: { id: 'stora' }, minst: { varv: 128, lopp: 128 } }, lagring = minne(), t = skapaTopplista({ lagring: () => lagring, server: servern(adress) }), nu = () => t.lager.getState()
+      s = await starta({ data: 'backad', kod: gammal, PORT: String(port) })
+      t.anmal(stora, { manniska: true, forare: 'rav', bastaVarv: 200, mal: 200 }); t.skriv('Stor'); t.spara()
+      await vanta(() => !nu().vantar.includes('jul-lopp-stora'), 300)
+      await t.hamta('stora', 'jul')
+      ok(nu().ko.length === 1 && !nu().tyst && visad(nu(), 'jul-lopp-stora').rader[0].namn === 'Stor' && !visad(nu(), 'jul-lopp-stora').gata, 'backad server: raden på Stora varvet väntar, och enhetens lista syns')
+      kor(t, 26, 82, 'Kort'); await vanta(() => nu().ko.length === 1)
+      ok(nu().ko.map((k) => k.lista).join() === 'jul-lopp-stora' && listfil(s, 'jul-lopp')[0].namn === 'Kort', 'och gatans rader går iväg som vanligt, fast de står efter i kön')
+      await s.stoppa()
+      s = await starta({ data: 'backad', PORT: String(port) })
+      await t.hamta('gatan', 'jul'); await vanta(() => !nu().ko.length)
+      ok(!nu().ko.length && listfil(s, 'jul-lopp-stora')[0].namn === 'Stor' && !existsSync(join(s.data, 'jul-varv-stora.json')), 'uppdaterad igen: raden kommer fram, bara på loppets lista')
       await s.stoppa()
     } finally { await vite.close() }
   }

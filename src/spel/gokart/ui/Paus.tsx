@@ -24,7 +24,7 @@ function Lista({ hjalp }: { hjalp(): void }) {
       <div className="rr-lista">
         <button type="button" className="rr-stor" data-forst onClick={spel.fortsatt}>Fortsätt</button>
         <button type="button" onClick={spel.korIgen}>{lage === 'fri' ? 'Börja om' : 'Börja om från start'}</button>
-        <button type="button" onClick={spel.tillMenyn}>Byt förare eller läge</button>
+        <button type="button" onClick={spel.tillMenyn}>Byt bana eller förare</button>
         <button type="button" onClick={hjalp}>Så kör du</button>
         <button type="button" onClick={spel.avsluta}>Tillbaka till gatan</button>
         <Ljudknapp />

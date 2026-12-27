@@ -48,7 +48,7 @@ Skriver ägaren "snabb version" räcker det att bygga, prova det som ändringen 
 | hur något ser ut | `node verktyg/granser.mjs hog mellan lag`, och budgetlarmen i `serie.mjs` |
 | knappar och rutor | `node verktyg/ytprov.mjs` |
 | nyår | `node verktyg/tablaprov.mjs`, `node verktyg/ljudprov.mjs` |
-| gokarten | `node verktyg/spelprov.mjs`, `node verktyg/spelfoto.mjs --prov` |
+| gokarten | `node verktyg/spelprov.mjs`, `node verktyg/spelfoto.mjs --prov`, och samma sak med `"kvalitet=lag" bana=stora` efter |
 | topplistan och servern | `node verktyg/toppprov.mjs`, `node verktyg/serverprov.mjs` |
 
 Känt sedan förut: `livprov dag` med ojämn bildtakt (0) kan säga "bilen vrider sig" om lådcykeln, och någon enstaka gång "bilen hoppar" om en besökare långt bort på Kungsgårdsvägen. Korta körningar kan säga att något händer "för sällan". `provkor` slutar med 1 även när bara varningar om byggtider skrivits ut: läs raden "N av N steg fungerade".

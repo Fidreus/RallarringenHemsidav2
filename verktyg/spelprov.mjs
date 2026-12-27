@@ -721,7 +721,7 @@ const husen = () => {
 /** Inne i en månghörning och minst `marg` meter från kanten. */
 const inne = (x, z, p, marg) => { let i = false; for (let a = 0, b = p.length - 1; a < p.length; b = a++) { if (marg && avstand(x, z, { a: p[a], b: p[b] }) < marg) return false; if (p[a][1] > z !== p[b][1] > z && x < ((p[b][0] - p[a][0]) * (z - p[a][1])) / (p[b][1] - p[a][1]) + p[a][0]) i = !i } return i }
 /** Ett oändligt asfaltsfält utan väggar. */
-const tomBana = () => { const p = { x: 0, z: 0, s: 0, tx: 0, tz: -1, vanster: 99, hoger: 99, krok: 0, spar: 0, fart: 15 }; return { langd: 1, punkter: [p], start: [], vaggar: [], stolpar: [], losa: [], ramper: [], turbo: [], paket: [], gomda: [], narmast: (x, z, g, ut = {}) => Object.assign(ut, { s: 0, sida: 0, i: 0 }), punkt: () => ({ x: 0, z: 0, rikt: 0 }), underlag: () => 'asfalt', hojd: () => 0, nara: () => ({ vaggar: [], stolpar: [] }) } }
+const tomBana = () => { const p = { x: 0, z: 0, s: 0, tx: 0, tz: -1, vanster: 99, hoger: 99, krok: 0, spar: 0, fart: 15 }; return { id: 'gatan', regler: {}, korsar: false, bredast: 3.25, dack: [], hopp: [], delningar: [], genvag: null, siggefri: null, sigge: [], tak: () => Infinity, profil: () => 0, langd: 1, punkter: [p], start: [], vaggar: [], stolpar: [], losa: [], ramper: [], turbo: [], paket: [], gomda: [], narmast: (x, z, g, ut = {}) => Object.assign(ut, { s: 0, sida: 0, i: 0 }), punkt: () => ({ x: 0, z: 0, rikt: 0 }), underlag: () => 'asfalt', hojd: () => 0, nara: () => ({ vaggar: [], stolpar: [] }) } }
 const avstand = (x, z, w) => { const ex = w.b[0] - w.a[0], ez = w.b[1] - w.a[1], t = Math.max(0, Math.min(1, ((x - w.a[0]) * ex + (z - w.a[1]) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(x - w.a[0] - ex * t, z - w.a[1] - ez * t) }
 
 /** Från Sigge till närmaste punkt på kartens rektangel, meter. */
@@ -1094,6 +1094,85 @@ Object.assign(PROV, {
       ok(c.state === 'closed' && !c.ute.size, `när spelet stängs är ${c.ute.size} noder kvar`)
     } finally { [globalThis.window, globalThis.document] = forut }
   }
+})
+
+// --- De långa banorna ------------------------------------------------------------------------------------------------------------
+// Samma prov för alla banor utom gatan (se banprov.mjs): först provbanan, som inte finns i spelet, sedan alla i banor/lista.ts som är byggda.
+//   node verktyg/spelprov.mjs lang            alla prov på alla långa banor
+//   BANA=stora node verktyg/spelprov.mjs lang  bara en av dem. BANA=prov är provbanan
+const { banprov } = await import('./banprov.mjs'), { ritning: PROVRITNING, PLATSER: PROVPLATSER } = await import('./provbana.mjs'), { byggBana } = await las('banor/bygge'), { BANID } = await las('banor/lista')
+const lang = banprov({ ok, fysik: Fy, lopp: await las('lopp'), saker: Sa, typer: await las('typer'), slump }), provbanor = new Map()
+const provbanan = (arstid = 'dag', lage = 'lopp') => { const n = `${arstid} ${lage}`; if (!provbanor.has(n)) provbanor.set(n, byggBana(PROVRITNING, arstid, lage, false)); return provbanor.get(n) }
+const LANGA = [['prov', provbanan], ...BANID.filter((id) => id !== 'gatan' && Ba.arByggd(id)).map((id) => [id, (arstid = 'dag', lage = 'lopp') => Ba.skapaBana(arstid, lage, false, id)])].filter(([id]) => !process.env.BANA || process.env.BANA === id)
+/** Samma slinga med två meter mellan punkterna. */
+const jamn = (l) => { const ut = []; let kvar = 0; l.forEach((a, i) => { const c = l[(i + 1) % l.length], d = Math.hypot(c[0] - a[0], c[1] - a[1]); for (; kvar < d; kvar += 2) ut.push(a.map((v, j) => v + ((c[j] - v) * kvar) / d)); kvar -= d }); return ut.slice(0, kvar < 1 ? undefined : -1) }
+const paAlla = (f) => () => { for (const [id, bygg] of LANGA) { console.log(`  ${id}`); f(bygg, id) } }
+Object.assign(PROV, {
+  langform: paAlla((b) => { for (const [arstid, lage] of [['dag', 'lopp'], ['jul', 'lopp'], ['dag', 'fri']]) { lang.form(b(arstid, lage)); lang.tat(b(arstid, lage)) } }),
+  /** En bana med bara en linje: inga paket, ramper, genvägar, delningar, bullar eller Sigge. */
+  langenkel() {
+    const slinga = (skala = 1) => Array.from({ length: 180 }, (_, i) => { const v = (i / 180) * 2 * Math.PI, d = (55 + 12 * Math.sin(3 * v)) * skala; return [d * Math.sin(v), -d * Math.cos(v), 3] })
+    const enkel = byggBana({ id: 'stora', utanVarlden: true, mark: () => 0, linje: slinga() }, 'dag', 'lopp', false)
+    ok(!enkel.korsar && enkel.vaggar.every((w) => w.slag === 'grans'), `${r1(enkel.langd)} m, ${enkel.vaggar.length} bitar band`)
+    const nekas = (ritning, vad) => { let sagt = ''; try { byggBana({ id: 'stora', utanVarlden: true, mark: () => 0, linje: slinga(), ...ritning }, 'dag', 'lopp', false) } catch (e) { sagt = e.message } ok(sagt.startsWith('Banan stora: '), `${vad} går inte att bygga: "${sagt}"`) }
+    nekas({ linje: slinga(0.12) }, 'en för tvär kurva')
+    nekas({ hopp: [{ kant: 100 }] }, 'ett hopp över ingenting')
+    nekas({ linje: jamn(slinga(10)), hopp: [{ kant: 100, landning: 118 }] }, 'ett för långt hopp')
+    nekas({ paket: [{ s: 50, sidor: [4.2] }] }, 'ett paket i bandet')
+    nekas({ omgivning: { murar: [[[-70, -44], [70, -44]]] } }, 'en mur tvärs över vägen')
+    nekas({ linje: slinga().filter((_, i) => i % 4 === 0) }, 'en för gles linje')
+    nekas({ linje: slinga().map(([x, z]) => [x, z]) }, 'en linje utan bredd')
+    nekas({ delningar: [{ fran: 60, till: 50, sida: 1 }] }, 'en delning som slutar före den börjar')
+    nekas({ linje: slinga().map(([x, z]) => [x, z, 1.8]), delningar: [{ fran: 50, till: 60, sida: 1 }] }, 'en delning på en smal stig')
+    nekas({ halm: [[[-6, -1.35], [-3, -1.35]]] }, 'halm på startrutorna')
+    nekas({ genvag: { s: 100, ramp: 0, bage: 8, efter: [], senast: 0 } }, 'en genväg över en ramp som inte finns')
+    const om = byggBana({ id: 'stora', utanVarlden: true, mark: () => 0, linje: slinga(), paket: [{ s: -30, sidor: [0] }], sigge: [{ s: 200, hem: [-4, 4], varning: 80, fran: 0, skylt: [170, 3.8] }, { s: 90, hem: [-4, 4], varning: 80, fran: 0, skylt: [60, 3.8] }] }, 'dag', 'lopp', false)
+    ok(Math.abs(om.paket[0].s - (om.langd - 30)) < 1e-6 && om.sigge[0].s === 90, 'sträckor före mållinjen räknas om, och Siggeplatserna ställs i ordning')
+    lang.tat(enkel)
+    lang.helaLopp(enkel, { fron: [1, 2], varv: 2 })
+    lang.spelaren(enkel)
+  },
+  /** En åtta: banan korsar sig själv i samma plan. Där är det öppet, alla är i vägen för varandra, och den som svänger fel kommer tillbaka. */
+  langplan() {
+    // Två cirklar som möts i mållinjens motsats: en lemniskata, 3,2 m till kanten
+    const N = 230, atta = Array.from({ length: N }, (_, i) => { const v = (i / N) * 2 * Math.PI + 0.6; return [70 * Math.sin(v), 38 * Math.sin(2 * v), 3.2] }), b = byggBana({ id: 'stora', utanVarlden: true, mark: () => 0, linje: jamn(atta), paket: [{ s: 60, sidor: [-1, 1] }] }, 'dag', 'lopp', false)
+    const [K] = lang.plankorsningar(b), f = Fy.skapaFysik(b, { arstid: 'dag' }), h = []
+    ok(!!K && b.korsar, `${r1(b.langd)} m, korsar sig vid ${Math.round(K.a)} och ${Math.round(K.b)}`)
+    lang.tat(b)
+    const karts = [lang.stall(b, f, K.a - 10, 0, { id: 0, fart: 9 }), lang.stall(b, f, K.b - 10, 0, { id: 1, fart: 9, vem: 'alg' })], kor = karts.map(() => lang.folj(b, { fart: 9 }))
+    for (let i = 0; i < 2 / STEG; i++) f.steg(karts, { 0: kor[0](karts[0]), 1: kor[1](karts[1]) }, h)
+    ok(h.some((e) => e.typ === 'krock' && e.mot === 'kart'), 'två som möts i korsningen krockar')
+    // Hoppar in på den andra vägen och kör vidare där
+    for (const lage of ['tid', 'fri']) {
+      const s0 = K.a - 4, l = skapaLopp({ lage, forare: 'rav', svarighet: 'lagom', varv: 1, arstid: 'dag', hjalpratt: false, fro: 3, spoke: null }, { ...b, start: b.start.map(() => ({ ...b.punkt(s0), s: s0 })) }), k = l.karts[0]
+      l.hoppaOver()
+      let egen = K.b + 6, lyft = null, borta = 0
+      for (let i = 0; i < 14 / STEG && lyft === null; i++) {
+        egen = b.narmast(k.x, k.z, Math.floor((egen / b.langd) * b.punkter.length) % b.punkter.length).s
+        const p = b.punkt(egen + 6), fel = Fy.vinkel(Math.atan2(k.x - p.x, k.z - p.z) - k.rikt)
+        l.steg({ 0: { styr: Math.max(-1, Math.min(1, -3 * fel)), gas: k.fart < 8 ? 1 : 0, broms: 0, sladd: false, sak: false, bakat: false, tillbaka: false } })
+        if (Math.abs(k.s - egen) < 1 && Math.abs(k.s - K.a) > 20) borta += STEG
+        if (l.handelser().some((e) => e.typ === 'tillbaka')) lyft = k.s
+      }
+      ok(borta > 1 && (lage === 'fri' ? lyft === null : lyft !== null && Math.abs(lyft - K.a) < 12), lage === 'fri' ? 'i fri körning får man svänga in på den andra vägen' : `den som svänger fel lyfts tillbaka till korsningen (${lyft === null ? 'aldrig' : Math.round(lyft)})`)
+    }
+    lang.helaLopp(b, { fron: [1, 2], varv: 2 })
+  },
+  langvaningar: paAlla((b) => { lang.vaningar(b('dag'), 'dag'); lang.vaningar(b('jul'), 'jul') }),
+  langskilda() {
+    paAlla((b) => lang.skilda(b()))()
+    // Bollen nere i tunneln märker inte Sigge på vägen ovanpå, och en ramp får inte stå där: den har bara en våning
+    const nere = PROVPLATSER.genom, uppe = PROVPLATSER.ovanpa, b = byggBana({ ...PROVRITNING, losa: [{ slag: 'boll', s: nere, sida: 0 }], paket: [], turbo: [] }, 'dag', 'lopp', false), p = b.punkt(nere)
+    const rullar = (katt) => { const f = Fy.skapaFysik(b, { arstid: 'dag' }), k = lang.stall(b, f, nere - 8, 0, { fart: 9 }), kor = lang.folj(b); f.fredad = katt; for (let i = 0; i < 1.6 / STEG; i++) f.steg([k], { 0: kor(k) }, []); const l = f.losa.find((o) => o.slag === 'boll'); return `${r2(l.x)}, ${r2(l.z)}` }
+    const katt = (s) => ({ x: p.x, z: p.z + 2, y: b.hojd(p.x, p.z, b.profil(s)), s, sida: 0, vx: 0, vz: 0, ute: true, besok: 1, mal: 0 })
+    ok(rullar(null) === rullar(katt(uppe)) && rullar(null) !== rullar(katt(nere)), 'bollen i tunneln märker inte Sigge på vägen ovanpå, men när han sitter i vägen')
+    let sagt = ''
+    try { byggBana({ ...PROVRITNING, ramper: [{ s: uppe, sida: 0 }] }, 'dag', 'lopp', false) } catch (e) { sagt = e.message }
+    ok(sagt.includes('tunnel'), `en ramp ovanpå tunneln går inte att bygga: "${sagt}"`)
+  },
+  langhopp: paAlla((b) => lang.hoppen(b())),
+  langspelare: paAlla((b) => lang.spelaren(b())),
+  langlopp: paAlla((b, id) => lang.helaLopp(b(), { fron: id === 'prov' ? [1, 2, 3, 4] : [1, 2], varv: id === 'prov' ? 2 : undefined }))
 })
 
 const valda = Object.entries(PROV).filter(([namn]) => !arg.length || arg.some((a) => namn.includes(a)))

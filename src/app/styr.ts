@@ -1,9 +1,9 @@
 /** Kopplar ihop världen och gränssnittet. Laddas först när sidans ram redan syns. */
 import type { Varld } from '../varld/varld'
-import { spel, useSpel } from '../spel/gokart/lager'
+import { andraVal, spel, useSpel } from '../spel/gokart/lager'
 import type { Kvalitet } from '../varld/typer'
 import { mitti, adress, lasHash, nySasong, urVisning, visaNyarsvalet, visningen, skrivAdress, type FoljId, type Kvalitetsval, type Visning } from './adress'
-import { gissaNiva } from './gissa'
+import { gissaNiva, orkarRuntom } from './gissa'
 import { las, satt } from './lager'
 import type { Knapp, Titta } from './titta/titta'
 import { hittaVy, vyerFor, type VyId } from './titta/vyer'
@@ -124,6 +124,7 @@ export async function starta(el: HTMLElement) {
         satt({ lage, vinter, nyar: false, byter: false, nyarsfel: !imenyn, besked: '' })
         if (imenyn) spel.sagFel('Nyår gick inte att hämta. Kontrollera att du har internet och försök igen.')
       },
+      runtom: () => orkarRuntom({ minne: (navigator as { deviceMemory?: number }).deviceMemory, pekskarm: matchMedia('(pointer: coarse)').matches }),
       forlorad: () => {
         if (nr !== omgang) return
         // Orkade inte grafiken är det bättre att börja lägre nästa gång.
@@ -154,7 +155,10 @@ export async function starta(el: HTMLElement) {
     klocka = window.setInterval(kollaLivet, 700)
     kollaLivet()
     if (adress.folj && nr === 1) folj(adress.folj)
-    if (adress.spel && nr === 1) oppnaSpel()
+    if (adress.spel && nr === 1) {
+      if (adress.bana) andraVal({ bana: adress.bana })
+      oppnaSpel()
+    }
   } catch (e) {
     console.error(e)
     if (nr === omgang && las().fas !== 'forlorad') satt({ fas: 'fel' })

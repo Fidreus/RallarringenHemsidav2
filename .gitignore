@@ -5,3 +5,5 @@ dist/
 *.blend1
 __pycache__/
 .env
+# Ägarens foton och filmer: bara förebilder, får aldrig hamna i git
+/[Bb]ilder/

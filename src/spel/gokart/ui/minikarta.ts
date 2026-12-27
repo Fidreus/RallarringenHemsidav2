@@ -1,6 +1,12 @@
-/** Banan i miniatyr, ritad ur `Bana`. Vägen ritas en gång, vagnarna varje bild. I fri körning visas hela gatan med sidogator. */
+/**
+ * Banan i miniatyr, ritad ur `Bana`. Vägen ritas en gång, vagnarna varje bild. I fri körning visas hela gatan med sidogator.
+ * En lång bana ryms inte i rutan, för då flyter vägarna ihop: där visas ett utsnitt som följer den egna karten, med norr uppåt.
+ */
 import { KATT } from '../bild/katt'
-import { FORARE, type Kart, type Lopp } from '../typer'
+import { FORARE, type Bana, type Kart, type Lopp } from '../typer'
+
+/** Längre banor än så här visas som utsnitt, meter. */
+const LANG = 800
 
 export class Minikarta {
   #c: CanvasRenderingContext2D
@@ -13,6 +19,8 @@ export class Minikarta {
   #sokt = -1
   #klocka = 0
   #katt = new Path2D(KATT)
+  /** Var den färdiga vägen ligger i förhållande till koordinaterna, när bara ett utsnitt syns. null = hela banan i rutan. */
+  #utsnitt: { dx: number; dz: number } | null = null
 
   constructor(private duk: HTMLCanvasElement) { this.#c = duk.getContext('2d')! }
 
@@ -28,24 +36,28 @@ export class Minikarta {
     const med = (x: number, z: number) => { x0 = Math.min(x0, x - kant); x1 = Math.max(x1, x + kant); z0 = Math.min(z0, z - kant); z1 = Math.max(z1, z + kant) }
     for (const q of lopp.bana.punkter) med(q.x, q.z)
     if (fri) for (const g of lopp.bana.gomda) med(g[0], g[1])
-    const lucka = (fri ? 5 : 11) * p
-    this.#skala = Math.min((v.width - 2 * lucka) / (x1 - x0), (v.height - 2 * lucka) / (z1 - z0))
-    this.#dx = v.width - lucka - x1 * this.#skala // mot högerkanten
+    const lucka = (fri ? 5 : 11) * p, lang = lopp.bana.langd > LANG
+    this.duk.toggleAttribute('data-utsnitt', lang)
+    if (lang) {
+      // Punkter per meter efter rutans bredd: 1,2 på en stor skärm och 0,86 i en telefon. Hela banan ritas en gång, och rutan flyttas över den
+      this.#skala = Math.min(1.2, Math.max(0.86, 0.86 + ((b - 84) / 106) * 0.34)) * p
+      this.#dx = lucka - x0 * this.#skala
+      v.width = Math.ceil((x1 - x0) * this.#skala + 2 * lucka)
+      v.height = Math.ceil((z1 - z0) * this.#skala + 2 * lucka)
+    } else {
+      this.#skala = Math.min((v.width - 2 * lucka) / (x1 - x0), (v.height - 2 * lucka) / (z1 - z0))
+      this.#dx = v.width - lucka - x1 * this.#skala // mot högerkanten
+    }
     this.#dz = lucka - z0 * this.#skala
+    this.#utsnitt = lang ? { dx: this.#dx, dz: this.#dz } : null
     const c = v.getContext('2d')!
-    if (fri) return this.#gatan(lopp, c)
+    if (fri && !lang) return this.#gatan(lopp, c)
     c.lineJoin = c.lineCap = 'round'
     const vag = new Path2D()
     for (const q of lopp.bana.punkter) vag.lineTo(this.#x(q.x), this.#z(q.z))
     vag.closePath()
-    for (const [farg, bred] of [[this.#farg.kant, 15], [this.#farg.tusch, 9.5], [this.#farg.kant, 1.2]] as const) {
-      c.strokeStyle = farg
-      c.lineWidth = bred * p
-      if (bred < 2) { c.globalAlpha = 0.75; c.setLineDash([4 * p, 5 * p]); c.lineCap = 'butt' }
-      c.stroke(vag)
-    }
-    c.globalAlpha = 1
-    c.setLineDash([])
+    this.#vagen(c, vag)
+    if (lang) this.#over(c, lopp.bana)
     // Mållinjen tvärs över vägen
     const m = lopp.bana.punkter[0], x = this.#x(m.x), z = this.#z(m.z)
     for (const [farg, lang, bred] of [[this.#farg.tusch, 10, 6], [this.#farg.kant, 8.5, 3]] as const) {
@@ -55,6 +67,39 @@ export class Minikarta {
       c.moveTo(x - m.tz * lang * p, z + m.tx * lang * p)
       c.lineTo(x + m.tz * lang * p, z - m.tx * lang * p)
       c.stroke()
+    }
+  }
+
+  /** Kant, väg och mittstreck. `fran` = var i strecken stycket börjar, `rund` = runda ändar. */
+  #vagen(c: CanvasRenderingContext2D, vag: Path2D, fran = 0, rund = true) {
+    const p = this.#p
+    for (const [farg, bred] of [[this.#farg.kant, 15], [this.#farg.tusch, 9.5], [this.#farg.kant, 1.2]] as const) {
+      c.strokeStyle = farg
+      c.lineWidth = bred * p
+      c.lineCap = rund && bred > 2 ? 'round' : 'butt'
+      if (bred < 2) { c.globalAlpha = 0.75; c.setLineDash([4 * p, 5 * p]); c.lineDashOffset = fran }
+      c.stroke(vag)
+    }
+    c.globalAlpha = 1
+    c.setLineDash([])
+    c.lineDashOffset = 0
+  }
+
+  /** Där banan korsar sig själv ritas den övre vägen en gång till, över den undre. */
+  #over(c: CanvasRenderingContext2D, bana: Bana) {
+    const P = bana.punkter, n = P.length, hojd = (i: number) => P[i].y ?? bana.hojd(P[i].x, P[i].z)
+    /** Vilken sida om sträckan a-b punkten ligger på. */
+    const sida = (a: number, b: number, q: number) => (P[b].x - P[a].x) * (P[q].z - P[a].z) - (P[b].z - P[a].z) * (P[q].x - P[a].x)
+    for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+      const a = P[i], b = P[j]
+      if (Math.abs(a.x - b.x) > 12 || Math.abs(a.z - b.z) > 12) continue
+      const i2 = (i + 1) % n, j2 = (j + 1) % n
+      if (j2 === i || sida(i, i2, j) > 0 === sida(i, i2, j2) > 0 || sida(j, j2, i) > 0 === sida(j, j2, i2) > 0) continue
+      const uppe = hojd(i) > hojd(j) ? i : j, vag = new Path2D()
+      // Så långt åt varje håll att den undre vägens kant är passerad också när de korsas snett
+      const steg = Math.max(1, Math.round((16 * this.#p) / this.#skala / (bana.langd / n)))
+      for (let k = -steg; k <= steg + 1; k++) { const q = P[(uppe + k + n) % n]; vag.lineTo(this.#x(q.x), this.#z(q.z)) }
+      this.#vagen(c, vag, P[(uppe - steg + n) % n].s * this.#skala, false)
     }
   }
 
@@ -91,7 +136,13 @@ export class Minikarta {
     const c = this.#c
     if (!this.#vag.width || !this.#farg.kant) return
     c.clearRect(0, 0, this.duk.width, this.duk.height)
-    c.drawImage(this.#vag, 0, 0)
+    const u = this.#utsnitt
+    if (u) {
+      // Jag mitt i rutan
+      this.#dx = this.duk.width / 2 - jag.x * this.#skala
+      this.#dz = this.duk.height / 2 - jag.z * this.#skala
+      c.drawImage(this.#vag, this.#dx - u.dx, this.#dz - u.dz)
+    } else c.drawImage(this.#vag, 0, 0)
     if (lopp.val.lage === 'fri') {
       const g = lopp.bana.gomda
       for (let i = 0; i < g.length; i++) if (lopp.hittade[i]) this.#prick(g[i][0], g[i][1], 2.6, '#e8a33d', 1)

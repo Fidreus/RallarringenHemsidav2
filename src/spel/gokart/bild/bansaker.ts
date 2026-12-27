@@ -1,8 +1,8 @@
 /**
- * Allt som hör till banan: startbåge, mållinje, halmbalar, pilskyltar, vimplar, ramper, turboplattor, paket, gömda bullar
- * och det som kastas eller läggs ut. Läser läget ur Bana och Lopp. Se docs/SPEL.md.
+ * Allt som hör till banan: startbåge, mållinje, halmbalar, pilskyltar, vimplar, ramper, körplattor, turboplattor, paket, gömda bullar
+ * och det som kastas eller läggs ut. Läser läget ur Bana och Lopp. En lång bana ritas i bitar, se bitar.ts. Se docs/SPEL.md.
  */
-import { BufferGeometry, Euler, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Vector3, Vector4, type Material } from 'three/webgpu'
+import { BufferGeometry, Euler, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Vector3, Vector4, type Material, type Object3D } from 'three/webgpu'
 import { T, brus, type Nod } from '../../../varld/mark/brus'
 import { skapaGlod } from '../../../varld/jul/lampor'
 import { uNatt, uSno, uVind, uTid } from '../../../varld/miljo'
@@ -11,9 +11,12 @@ import { GEMENSAMT, TOMTER } from '../../../varld/gata/data'
 import karta from '../../../../data/karta.json'
 import type { Lage, Sammanhang } from '../../../varld/typer'
 import { inne } from '../bana'
-import type { Bana, Bilddel, Foremal, Handelse, Lopp, Ramp } from '../typer'
+import type { Bana, Bilddel, Foremal, Handelse, Lopp, P2, Ramp, Stolpe, Vagg } from '../typer'
+import { delaBanan, type Bitar } from './bitar'
 import { skapaGast } from './gast'
 import { STOLPHOJD, bygga, granris, lampor, type Bagmatt } from './bage'
+import { ytslag } from '../../../varld/gata/mark/former'
+import { fot, langs, markNara, markVid } from './niva'
 import { Form, SLAG, SOPAD, flytt, markskugga, v3, type Ruta, type Yta } from './sakform'
 import { BAL, guldbulle, halmbal, klippare, paketDag, paketJul, pepparkaka, snoboll, vattenballong, type Niva } from './sakmodeller'
 import { FARG, RUTA, foljRorelse, halmmaterial, halmtextur, sakmaterial, lanaBildkarta, speglad, tvasidig } from './sakyta'
@@ -24,27 +27,37 @@ export const NIVA: Record<Sammanhang['kvalitet'], Niva> = { lag: 0, mellan: 1, h
 /** Hur högt över marken det målade ligger. I snön lyfts det till snöytan. */
 const LYFT = 0.012, SNOLYFT = 0.045
 export const LAGST = -500 // hit flyttas det som inte ska synas
+/** Landningsmattornas längd, meter. */
+const MATTA = 12
 
 // --- Det som målas på marken ---------------------------------------------------------------------
 
-/** Platta målade ytor, sammanslagna: uv = meter från mitten, `mal` = sort, halv bredd, halv längd. */
-function malning(bana: Bana) {
-  const P: number[] = [], U: number[] = [], M: number[] = [], I: number[] = []
-  const platta = (x: number, z: number, rikt: number, sort: number, hb: number, hl: number, hojd = (px: number, pz: number) => bana.hojd(px, pz)) => {
+/** Platta målade ytor, sammanslagna per bit av banan: uv = meter från mitten, `mal` = sort, halv bredd, halv längd. */
+function malning(bana: Bana, bitar: Bitar) {
+  const alla = Array.from({ length: bitar.antal }, () => ({ P: [] as number[], U: [] as number[], M: [] as number[], I: [] as number[] }))
+  const platta = (x: number, z: number, rikt: number, sort: number, hb: number, hl: number, vid?: number) => {
+    const { P, U, M, I } = alla[bitar.vid(x, z, vid)], hojd = vid === undefined ? (px: number, pz: number) => bana.hojd(px, pz) : (px: number, pz: number) => markVid(bana, px, pz, vid)
     const nx = max(1, Math.round(hb * 1.2)), nz = max(1, Math.round(hl * 1.2)), bas = P.length / 3, c = cos(rikt), s = sin(rikt)
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = (i / nx) * 2 * hb - hb, v = hl - (j / nz) * 2 * hl, px = x + u * c + v * -s, pz = z - u * s - v * c; P.push(px, hojd(px, pz), pz); U.push(u, v); M.push(sort, hb, hl) }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = bas + j * (nx + 1) + i, b = a + nx + 1; I.push(a, b, b + 1, a, b + 1, a + 1) }
   }
   const m0 = bana.punkt(0), b0 = bana.punkter[0], mitt = (b0.hoger - b0.vanster) / 2, q = bana.punkt(0, mitt)
-  platta(q.x, q.z, m0.rikt, 0, (b0.vanster + b0.hoger) / 2 - 0.05, 0.75)
-  for (const t of bana.turbo) platta(t.x, t.z, t.rikt, 1, t.bredd / 2, t.langd / 2)
-  for (const s of bana.start) platta(s.x, s.z, s.rikt, 2, 0.85, 1.3)
+  platta(q.x, q.z, m0.rikt, 0, (b0.vanster + b0.hoger) / 2 - 0.05, 0.75, 0)
+  for (const t of bana.turbo) platta(t.x, t.z, t.rikt, 1, t.bredd / 2, t.langd / 2, t.s)
+  for (const s of bana.start) platta(s.x, s.z, s.rikt, 2, 0.85, 1.3, 0)
+  // Mattorna man landar på: från den kortaste landningen till den längsta
+  for (const h of bana.hopp) { const s = h.landning + 1 + MATTA / 2, p = bana.punkt(s); platta(p.x, p.z, p.rikt, 3, min(h.bredd, 2.4), MATTA / 2, s) }
+  return alla.map(malnat)
+}
+function malnat({ P, U, M, I }: { P: number[]; U: number[]; M: number[]; I: number[] }) {
+  if (!P.length) return null
   const g = new BufferGeometry()
   g.setAttribute('position', new Float32BufferAttribute(P, 3))
   g.setAttribute('normal', new Float32BufferAttribute(P.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3))
   g.setAttribute('uv', new Float32BufferAttribute(U, 2))
   g.setAttribute('mal', new Float32BufferAttribute(M, 3))
   g.setIndex(I)
+  g.computeBoundingSphere()
   return g
 }
 
@@ -74,10 +87,14 @@ function malmaterial() {
   const turbo = { f: T.mix(T.vec3(0.03, 0.032, 0.04), gul, pa), a: inom(sd).mul(T.mix(T.float(0.82), nott.mul(0.2).add(0.8), pa)), g: gul.mul(T.mix(spets, 0.75, langt).mul(puls.mul(1.9).add(uNatt.oneMinus().mul(0.3).add(0.14))).add(ram.mul(0.3))).mul(uNatt.mul(1.1).add(1)) }
   // Startrutan: en vit vinkel framtill
   const streck = T.max(inom(T.max(T.abs(p.x).sub(d.y), T.abs(p.y.sub(d.z.sub(0.06))).sub(0.06))), inom(T.max(T.abs(T.abs(p.x).sub(d.y.sub(0.05))).sub(0.05), T.abs(p.y.sub(d.z.sub(0.35))).sub(0.35))))
-  const s1 = T.step(0.5, d.x), s2 = T.step(1.5, d.x), val = (a: Nod, b_: Nod, c: Nod) => T.mix(T.mix(a, b_, s1), c, s2)
+  // Landningsmattan: blå gymnastikmattor på en och en halv meter, med skarvar, och en randig kant där de börjar
+  const rad = p.y.add(d.z).div(1.5), kol = p.x.add(d.y).div(d.y.mul(2).div(3)), skarv = T.max(T.smoothstep(0.47, 0.49, T.abs(T.fract(rad).sub(0.5))), T.smoothstep(0.475, 0.49, T.abs(T.fract(kol).sub(0.5))))
+  const rand = T.step(0.5, T.fract(p.x.sub(p.y).mul(1.1))), fram = T.step(p.y.add(d.z), 0.55), ton = T.hash(T.floor(rad).mul(7).add(T.floor(kol))).mul(0.25).add(0.85)
+  const matta = { f: T.mix(T.vec3(0.03, 0.12, 0.3).mul(ton).mul(skarv.mul(0.55).oneMinus()), T.mix(T.vec3(0.8, 0.78, 0.72), T.vec3(0.55, 0.04, 0.02), rand), fram), a: inom(lada(d.y, d.z, 0.05)).mul(nott.mul(0.12).add(0.88)) }
+  const s1 = T.step(0.5, d.x), s2 = T.step(1.5, d.x), s3 = T.step(2.5, d.x), val = (a: Nod, b_: Nod, c: Nod, e: Nod) => T.mix(T.mix(T.mix(a, b_, s1), c, s2), e, s3)
   // Vitt syns inte på snö: startrutan sprejas röd, som i en skidbacke
-  m.colorNode = val(mal.f, turbo.f, T.mix(T.vec3(0.8, 0.79, 0.74), T.vec3(0.62, 0.05, 0.035), uSno)).mul(b.y.mul(0.16).add(0.9))
-  m.opacityNode = val(mal.a, turbo.a, streck.mul(nott.mul(0.6).add(0.3)))
+  m.colorNode = val(mal.f, turbo.f, T.mix(T.vec3(0.8, 0.79, 0.74), T.vec3(0.62, 0.05, 0.035), uSno), matta.f).mul(b.y.mul(0.16).add(0.9))
+  m.opacityNode = val(mal.a, turbo.a, streck.mul(nott.mul(0.6).add(0.3)), matta.a)
   m.emissiveNode = turbo.g.mul(s1.mul(s2.oneMinus()))
   m.roughnessNode = T.float(0.62)
   return m
@@ -85,11 +102,10 @@ function malmaterial() {
 
 /** Markens lutning senast mätt av `lutning`: höjdskillnad per meter åt x och z. */
 export const LUT = { x: 0, z: 0 }
-export function lutning(bana: Bana, x: number, z: number, e = 0.7) {
-  LUT.x = (bana.hojd(x + e, z) - bana.hojd(x - e, z)) / (2 * e); LUT.z = (bana.hojd(x, z + e) - bana.hojd(x, z - e)) / (2 * e)
+export function lutning(bana: Bana, x: number, z: number, e = 0.7, y?: number) {
+  LUT.x = (bana.hojd(x + e, z, y) - bana.hojd(x - e, z, y)) / (2 * e); LUT.z = (bana.hojd(x, z + e, y) - bana.hojd(x, z - e, y)) / (2 * e)
   return LUT
 }
-
 
 /** Mjuk skugga och ljusring under saker. Per instans: x = ring, y = skugga (0 till 1), z = guld. */
 export class Flackar {
@@ -147,12 +163,60 @@ function ramp(f: Form, r: Ramp, bana: Bana, n: Niva) {
   f.bas = new Matrix4()
 }
 
+/**
+ * Den stora rampen: ett däck av plank på bockar, med räcken, randig kant och pilar som syns på långt håll. Baksidan är öppen, för där kör man under.
+ * Räckets stolpar står utanför däcket, så att hela bredden går att köra på.
+ */
+function storRamp(f: Form, r: Ramp, bana: Bana, n: Niva) {
+  const plank: Yta = { farg: FARG.plywood, grov: 0.75, slag: SLAG.tra, metall: SOPAD }, virke: Yta = { farg: 0xb98b58, grov: 0.85, slag: SLAG.tra }, bar: Yta = { farg: 0x8f673c, grov: 0.85, slag: SLAG.tra }
+  const hl = r.langd / 2, hb = r.bredd / 2, L = hypot(r.langd, r.hojd), v = Math.atan2(r.hojd, r.langd), t = 0.045, topp = (z: number) => (r.hojd * (hl - z)) / r.langd // däckets höjd, z = bakåt längs rampen
+  const { x: gx, z: gz } = lutning(bana, r.x, r.z, 1.6), vanlig = f.enkel
+  f.enkel = n < 2
+  f.bas = skevad(gx, gz).multiply(flytt(0, 0, 0, 0, r.rikt)).premultiply(new Matrix4().makeTranslation(r.x, bana.hojd(r.x, r.z), r.z))
+  /** På däcket: x tvärs, u uppför från mitten, h ovanför. */
+  const dack = (x: number, u: number, h = 0) => v3(x, r.hojd / 2 + u * sin(v) + h * cos(v), -u * cos(v) + h * sin(v)), upp = v3(0, cos(v), sin(v))
+  const skivor = n ? Math.round(L / 0.3) : 3, b = L / skivor
+  for (let k = 0; k < skivor; k++) { const p = dack(0, -L / 2 + (k + 0.5) * b, -t / 2); f.lada(r.bredd, t, b - (n ? 0.012 : 0), flytt(p.x, p.y, p.z, v), { ...plank, farg: [0xd0a468, 0xc79a5e, 0xd6ad74][k % 3] }, 0.005) }
+  // Det målade är egna ytor strax ovanför planken, så att det är skarpt på långt håll
+  const mala = (farg: number, h: number, ...p: [number, number][]) => { const y: Yta = { farg, grov: 0.6, metall: SOPAD, glod: 0.16 }, i = p.map(([x, u]) => f.horn(dack(x, u, h), upp, -100 + x, -100 + u, y)); for (let k = 1; k + 1 < i.length; k++) f.tri(i[0], i[k], i[k + 1]) }
+  const pilb = hb * 0.74, arm = 0.62, hojd = 0.75
+  for (let q = 0; q < 3; q++) for (const s of [-1, 1]) {
+    const u = -L * 0.33 + q * L * 0.25, farg = q === 1 ? FARG.gradd : FARG.rod, h: [number, number][] = [[0, u + hojd], [0, u + hojd + arm], [s * pilb, u + arm], [s * pilb, u]]
+    mala(farg, 0.012, ...(s > 0 ? [h[0], h[3], h[2], h[1]] : h) as [number, number][])
+  }
+  const rutor = 12, rb = r.bredd / rutor
+  for (let q = 0; q < rutor; q++) { const x = -hb + q * rb; mala(q % 2 ? FARG.gradd : FARG.rod, 0.012, [x, L / 2 - 0.42], [x + rb, L / 2 - 0.42], [x + rb, L / 2], [x, L / 2]) }
+  // Kanten sedd framifrån, för dem som kör på vägen under
+  for (let q = 0; q < rutor; q++) f.lada(rb, 0.24, 0.03, flytt(-hb + (q + 0.5) * rb, r.hojd - 0.13, -hl - 0.02), { farg: q % 2 ? FARG.gradd : FARG.rod, grov: 0.6, glod: 0.16 }, 0.004)
+  // Bockar under, och räckets stolpar som går ända ner i marken
+  const par = max(3, Math.round(r.langd / 1.45)), hogt = 0.82
+  for (let k = 0; k <= par; k++) {
+    const z = hl - 0.25 - ((r.langd - 0.32) * k) / par, y = topp(z), sist = k === par
+    for (const s of [-1, 1]) {
+      const x = s * (hb + 0.055), lang = y + hogt + (sist ? 0.3 : 0)
+      f.lada(0.085, lang + 0.1, 0.085, flytt(x, lang / 2 - 0.05, z), virke, 0.008, markskugga(0, 0.4, 0.4))
+      if (sist) f.lada(0.1, 0.16, 0.1, flytt(x, lang + 0.06, z), { farg: FARG.orange, grov: 0.5, glod: 0.4 }, 0.01)
+    }
+    if (y < 0.3) continue
+    f.lada(r.bredd + 0.05, 0.12, 0.07, flytt(0, y - t - 0.07, z), bar, 0.006)
+    if (y > 0.7) { const d = hypot(r.bredd, y - 0.35); f.lada(d, 0.09, 0.035, flytt(0, y / 2 - 0.05, z - 0.05, 0, 0, Math.atan2(y - 0.35, r.bredd) * (k % 2 ? 1 : -1)), bar, 0.005) }
+  }
+  for (const s of [-1, 1]) {
+    // Överliggare och en planka mitt på, längs däcket
+    for (const [h, b2] of [[hogt - 0.06, 0.12], [hogt * 0.45, 0.1]]) { const p = dack(s * (hb + 0.005), 0.06, h); f.lada(0.035, b2, L - 0.12, flytt(p.x, p.y, p.z, v), virke, 0.006) }
+    const p = dack(s * (hb + 0.02), 0, -0.1); f.lada(0.05, 0.17, L, flytt(p.x, p.y, p.z, v), bar, 0.006)
+  }
+  f.enkel = vanlig
+  f.bas = new Matrix4()
+}
+
+const tillVagg = (x: number, z: number, a: P2, b: P2) => { const ex = b[0] - a[0], ez = b[1] - a[1], t = min(1, max(0, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); return hypot(x - a[0] - ex * t, z - a[1] - ez * t) }
 /** Avstånd från en punkt till närmaste fasta sak. Halm och snitselband räknas inte. */
 function fritt(bana: Bana, x: number, z: number) {
   let d = 9
   const { vaggar, stolpar } = bana.nara(x, z, 1.5)
   for (const s of stolpar) d = min(d, hypot(s.x - x, s.z - z) - s.r)
-  for (const { a, b, slag, tjock } of vaggar) if (slag !== 'halm' && slag !== 'grans') { const ex = b[0] - a[0], ez = b[1] - a[1], t = min(1, max(0, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); d = min(d, hypot(x - a[0] - ex * t, z - a[1] - ez * t) - (tjock ?? 0.15)) }
+  for (const { a, b, slag, tjock } of vaggar) if (slag !== 'halm' && slag !== 'grans') d = min(d, tillVagg(x, z, a, b) - (tjock ?? 0.15))
   return d
 }
 
@@ -163,7 +227,7 @@ function fritt(bana: Bana, x: number, z: number) {
 export function bagplats(bana: Bana): { matt: Bagmatt; ram: Matrix4; ben: { x: number; z: number; r: number }[] } {
   let bast = 1e9, s = 0
   const matt: Bagmatt = { vanster: 4, hoger: 4 }, p0 = bana.punkter[0]
-  if (bana.bage) { const [v, h] = bana.bage.map(([x, z]) => bana.narmast(x, z)); s = v.s > bana.langd / 2 ? v.s - bana.langd : v.s; matt.vanster = -v.sida; matt.hoger = h.sida }
+  if (bana.bage) { const [v, h] = bana.bage.map(([x, z]) => (bana.korsar ? bana.narmast(x, z, 0) : bana.narmast(x, z))); s = v.s > bana.langd / 2 ? v.s - bana.langd : v.s; matt.vanster = -v.sida; matt.hoger = h.sida }
   else for (const ds of [0, -0.4, 0.4, -0.8, 0.8, -1.2, 1.2]) {
     const m = [p0.vanster, p0.hoger].map((kant, q) => { for (let o = kant + 0.35; o < kant + 1.8; o += 0.1) { const p = bana.punkt(ds, q ? o : -o); if (fritt(bana, p.x, p.z) > 0.4) return o } return 99 }), pris = abs(ds) + m[0] + m[1]
     if (pris < bast - 0.05) { bast = pris; s = ds; matt.vanster = min(m[0], p0.vanster + 0.4); matt.hoger = min(m[1], p0.hoger + 0.4) }
@@ -188,46 +252,101 @@ function kurvor(bana: Bana) {
   return ut
 }
 
-/** En skylt på två stolpar. `rikt` = dit den vänder sig. */
-function skylt(f: Form, bana: Bana, x: number, z: number, rikt: number, ruta: Ruta) {
+/** En skylt på två stolpar, med foten på höjden y. `rikt` = dit den vänder sig. */
+function skylt(f: Form, x: number, y: number, z: number, rikt: number, ruta: Ruta) {
   const stolpe: Yta = { farg: 0x8d6a44, grov: 0.85, slag: SLAG.tra }
-  f.bas = flytt(x, bana.hojd(x, z), z, -0.05, rikt)
+  f.bas = flytt(x, y, z, -0.05, rikt)
   for (const q of [-0.36, 0.36]) f.lada(0.055, 1.7, 0.055, flytt(q, 0.83, -0.05), stolpe, 0.006, markskugga(0, 0.4, 0.4))
   f.lada(1.27, 0.91, 0.024, flytt(0, 1.33, 0), { farg: 0xb08a58, grov: 0.8, slag: SLAG.tra }, 0.006)
   f.bild(1.255, 0.895, ruta, flytt(0, 1.33, 0.0165), { farg: 0xffffff, grov: 0.45, glod: 0.3 })
 }
 
-/** Pilskyltar längs ytterkanten, bakom halmen där den finns. */
-function pilskyltar(f: Form, bana: Bana, n: Niva) {
-  const halm = bana.vaggar.filter((v) => v.slag === 'halm'), pkt = bana.punkter
+/** Pilskyltar längs ytterkanten, bakom halmen där den finns. Aldrig i en tunnel, i ett hopp eller på en annan del av banan. */
+function pilskyltar(former: readonly Form[], bitar: Bitar, bana: Bana, n: Niva) {
+  const allHalm = bana.vaggar.filter((v) => v.slag === 'halm'), pkt = bana.punkter, L = bana.langd
+  const upptaget = (s: number, x: number, z: number) => {
+    if (bana.dack.length && bana.tak(x, z, bana.profil(s)) !== Infinity) return true
+    if (bana.hopp.some((h) => langs(bana, h.fot, s) > -2 && langs(bana, s, h.landning) > -MATTA)) return true
+    if (!bana.korsar) return false
+    const q = bana.narmast(x, z), p = pkt[q.i]
+    return abs(langs(bana, s, q.s)) > 30 && q.sida > -p.vanster - 1 && q.sida < p.hoger + 1
+  }
+  let halm = allHalm
   const tillHalm = (x: number, z: number) => { let m = 9; for (const { a, b } of halm) { const ex = b[0] - a[0], ez = b[1] - a[1], t = min(1, max(0, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); m = min(m, hypot(x - a[0] - ex * t, z - a[1] - ez * t)) } return m }
   for (const k of kurvor(bana)) {
-    const l = k.till - k.fran, antal = max(2, min(5, Math.round(l / 5) + 1))
+    const l = k.till - k.fran, antal = max(2, min(max(5, Math.round(l / 9) + 1), Math.round(l / 5) + 1)), mitt = bana.punkt(k.fran + l / 2)
+    if (bitar.antal > 1) halm = allHalm.filter(({ a }) => hypot(a[0] - mitt.x, a[1] - mitt.z) < l / 2 + 20)
     for (let q = 0; q < antal; q++) {
-      const s = k.fran + l * (0.12 + (0.76 * q) / (antal - 1)), p0 = pkt[bana.narmast(bana.punkt(s).x, bana.punkt(s).z).i], kant = k.sida > 0 ? p0.hoger : p0.vanster
+      const s = k.fran + l * (0.12 + (0.76 * q) / (antal - 1)), p0 = pkt[bana.korsar ? Math.round((((s % L) / L) * pkt.length)) % pkt.length : bana.narmast(bana.punkt(s).x, bana.punkt(s).z).i], kant = k.sida > 0 ? p0.hoger : p0.vanster
       let av = kant + 1.5
       for (let o = kant - 0.4; o < kant + 5; o += 0.2) { const p = bana.punkt(s, k.sida * o); if (tillHalm(p.x, p.z) < 0.16) { av = o + BAL.d / 2 + 0.4; break } }
       for (const extra of [0, 0.7, 1.4, -0.5]) {
         const p = bana.punkt(s, k.sida * (av + extra))
-        if (fritt(bana, p.x, p.z) < 0.6) continue
+        if (fritt(bana, p.x, p.z) < 0.6 || upptaget(s, p.x, p.z)) continue
         // Vänd mot den som kommer
-        const fr = bana.punkt(s - 13), rikt = Math.atan2(fr.x - p.x, fr.z - p.z)
+        const fr = bana.punkt(s - 13), rikt = Math.atan2(fr.x - p.x, fr.z - p.z), f = former[bitar.vid(p.x, p.z, s)]
         f.enkel = true
-        skylt(f, bana, p.x, p.z, rikt, k.sida < 0 ? RUTA.pil : speglad(RUTA.pil))
+        skylt(f, p.x, markVid(bana, p.x, p.z, s), p.z, rikt, k.sida < 0 ? RUTA.pil : speglad(RUTA.pil))
         f.enkel = !n
+        f.bas = new Matrix4()
         break
       }
     }
   }
-  f.bas = new Matrix4()
+}
+
+/** Vad en skylt visar. Den bär det själv, annars avgör platsen: Sigges, en före ett stort hopp, eller den vid genvägen. */
+function skyltslag(bana: Bana, s: Stolpe): NonNullable<Stolpe['skylt']> {
+  if (s.skylt) return s.skylt
+  if (bana.sigge.some((p) => p.skylt.x === s.x && p.skylt.z === s.z)) return 'sigge'
+  if (!bana.hopp.length) return 'genvag'
+  const nara = bana.narmast(s.x, s.z).s
+  return bana.hopp.some((h) => langs(bana, nara, h.fot) > 0 && langs(bana, nara, h.fot) < 90) ? 'hopp' : 'genvag'
+}
+
+/**
+ * Körplattor där banan går över gräs: grå plattor som tunga bilar kör på, två i bredd och tätt i rad. Banan kallar det sten, världen har gräs där.
+ */
+function korplattor(former: readonly Form[], bitar: Bitar, bana: Bana, n: Niva) {
+  const r = slump(4711), B = 2.45, STEG = 1.22, P = { x: 0, z: 0, rikt: 0 }, vanlig = former[0].enkel
+  for (let s = 0; s < bana.langd; s += STEG) {
+    bana.punkt(s, 0, P)
+    if (bana.underlag(P.x, P.z, bana.profil(s)) !== 'sten' || ytslag(P.x, P.z) !== 'gras') continue
+    const f = former[bitar.vid(P.x, P.z, s)]
+    f.enkel = n < 2
+    for (const sida of [-1, 1]) {
+      const { x, z, rikt } = bana.punkt(s + (r() - 0.5) * 0.03, (sida * (B + 0.03)) / 2 + (r() - 0.5) * 0.05), y = markVid(bana, x, z, s), { x: gx, z: gz } = lutning(bana, x, z, 0.8, bana.dack.length ? y : undefined), g = 0x72 + Math.floor(r() * 0x16)
+      // De ligger i snön, inte på den: banan är plogad ner till dem
+      f.bas = skevad(gx, gz).multiply(flytt(0, 0, 0, 0, rikt + (r() - 0.5) * 0.012)).premultiply(new Matrix4().makeTranslation(x, y + snodjup(x, z, y) * 0.8 + 0.022, z))
+      // Tunga hjul håller dem nästan rena: bara ett tunt lager snö i jul (`metall` under noll är hur rent det är)
+      f.lada(B, 0.045, STEG - 0.025, new Matrix4(), { farg: (g << 16) | ((g + 1) << 8) | (g + 2), grov: 0.8, metall: -0.5 - 0.3 * r() }, 0.01)
+      // Greppet: låga ribbor tvärs över
+      if (n) for (const q of n > 1 ? [-0.4, 0, 0.4] : [-0.3, 0.3]) f.lada(B - 0.3, 0.012, 0.05, flytt(0, 0.026, q), { farg: 0x5c5e60, grov: 0.85, metall: -0.7 }, 0.003)
+    }
+    f.enkel = vanlig
+    f.bas = new Matrix4()
+  }
+}
+
+/** Balar tätt intill den stora rampens sidor, där banan inte redan har halm. De står innanför det som karten ändå slår i. */
+function vidRampen(bana: Bana): Pick<Vagg, 'a' | 'b' | 'y0'>[] {
+  const ut: Pick<Vagg, 'a' | 'b' | 'y0'>[] = []
+  for (const r of bana.ramper) if (r.slag === 'stor') for (const s of [-1, 1]) {
+    const o = s * (r.bredd / 2 + 0.12 + BAL.d / 2), pa = (u: number): P2 => [r.x + Math.cos(r.rikt) * o - sin(r.rikt) * u, r.z - sin(r.rikt) * o - Math.cos(r.rikt) * u], antal = Math.floor((r.langd - 0.6) / 2)
+    for (let k = 0; k < antal; k++) {
+      const a = pa(-r.langd / 2 + 0.3 + k * 2), b = pa(-r.langd / 2 + 2.3 + k * 2), x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2
+      if (!bana.nara(x, z, 2).vaggar.some((v) => v.slag === 'halm' && tillVagg(x, z, v.a, v.b) < 1)) ut.push({ a, b })
+    }
+  }
+  return ut
 }
 
 /** Balarna längs varje halmvägg: en hel rad och en glesare ovanpå, mitt på väggens linje. */
 function balrader(bana: Bana) {
   // I jul står balarna på snön och har tryckt ihop den lite
-  const r = slump(1907), ut: Matrix4[] = [], L = BAL.l + 0.02, yta = (x: number, z: number) => bana.hojd(x, z) + snodjup(x, z) * 0.8
-  for (const v of bana.vaggar) {
-    if (v.slag !== 'halm') continue
+  const r = slump(1907), ut: Matrix4[] = [], L = BAL.l + 0.02
+  for (const v of [...bana.vaggar.filter((q) => q.slag === 'halm'), ...vidRampen(bana)]) {
+    const yta = (x: number, z: number) => { const y = fot(bana, x, z, v.y0); return y + snodjup(x, z, y) * 0.8 }
     const dx = v.b[0] - v.a[0], dz = v.b[1] - v.a[1], l = hypot(dx, dz), n = max(1, Math.round(l / L)), nx = -dz / l, nz = dx / l, ry = Math.atan2(-dz, dx)
     for (let rad = 0; rad < 2; rad++) for (let k = 0; k < n - rad; k++) {
       if (rad && r() < 0.16) continue
@@ -238,11 +357,12 @@ function balrader(bana: Bana) {
   return ut
 }
 
-/** Snitselband runt banan: pinnar i `f`, och var bandet ska hänga. */
-function snitsel(f: Form, bana: Bana, n: Niva) {
-  const ut: { a: Vector3; b: Vector3; hang: number }[] = [], r = slump(515), pinne: Yta = { farg: 0xb08c60, grov: 0.85, slag: SLAG.tra }, topp: Yta = { farg: FARG.orange, grov: 0.6, glod: 0.3 }, MAXL = n ? 3.8 : 7.5, H = 0.86, klara = new Set<string>()
-  const satt = (x: number, z: number) => {
-    const y = bana.hojd(x, z), namn = `${x.toFixed(1)},${z.toFixed(1)}`, lx = (r() - 0.5) * 0.09, lz = (r() - 0.5) * 0.09
+interface Hangande { a: Vector3; b: Vector3; hang: number }
+/** Snitselband runt banan: pinnar i `former`, och var bandet ska hänga. */
+function snitsel(former: readonly Form[], bitar: Bitar, bana: Bana, n: Niva) {
+  const ut: Hangande[] = [], r = slump(515), pinne: Yta = { farg: 0xb08c60, grov: 0.85, slag: SLAG.tra }, topp: Yta = { farg: FARG.orange, grov: 0.6, glod: 0.3 }, MAXL = n ? 3.8 : 7.5, H = 0.86, klara = new Set<string>()
+  const satt = (x: number, z: number, y0?: number) => {
+    const y = fot(bana, x, z, y0), f = former[bitar.vid(x, z)], namn = `${x.toFixed(1)},${z.toFixed(1)}`, lx = (r() - 0.5) * 0.09, lz = (r() - 0.5) * 0.09
     if (!klara.has(namn)) { klara.add(namn); const m = v3(x + lx * 0.55, y + 0.8, z + lz * 0.55); if (!n) { f.ror([v3(x - lx, y - 0.02, z - lz), v3(x + lx, y + 1, z + lz)], 0.024, 3, pinne); return v3(x, y + H, z) } f.ror([v3(x - lx, y - 0.02, z - lz), m], 0.021, 3, pinne); f.ror([m, v3(x + lx, y + 1, z + lz)], 0.0215, 3, topp, { lock: n > 1 }) }
     return v3(x, y + H, z)
   }
@@ -250,14 +370,14 @@ function snitsel(f: Form, bana: Bana, n: Niva) {
     if (v.slag !== 'grans') continue
     const dx = v.b[0] - v.a[0], dz = v.b[1] - v.a[1], l = hypot(dx, dz), d = max(1, Math.ceil(l / MAXL))
     if (l < 0.3) continue
-    let forra = satt(v.a[0], v.a[1])
-    for (let k = 1; k <= d; k++) { const q = satt(v.a[0] + (dx * k) / d, v.a[1] + (dz * k) / d); ut.push({ a: forra, b: q, hang: 0.03 + r() * 0.05 }); forra = q }
+    let forra = satt(v.a[0], v.a[1], v.y0)
+    for (let k = 1; k <= d; k++) { const q = satt(v.a[0] + (dx * k) / d, v.a[1] + (dz * k) / d, v.y0); ut.push({ a: forra, b: q, hang: 0.03 + r() * 0.05 }); forra = q }
   }
   return ut
 }
 
 /** Vimpelband och snitselband: hängande snören och band, sammanslagna. Vinden sköts i materialet. */
-function vimpelband(rep: { a: Vector3; b: Vector3; hang: number }[], snitslar: { a: Vector3; b: Vector3; hang: number }[], n: Niva) {
+function vimpelband(rep: readonly Hangande[], snitslar: readonly Hangande[], n: Niva) {
   const P: number[] = [], N: number[] = [], C: number[] = [], J: number[] = [], V: number[] = [], I: number[] = [], r = slump(303)
   const DAG = [0xc8321f, 0xf6ecd2, 0x2a6ea6, 0xefb02e, 0x3a8a52], JUL = [0xb5201d, 0xf6ecd2, 0xb5201d, 0xe2ab3a, 0x24603a]
   const lin = (h: number) => [16, 8, 0].map((s) => { const v = ((h >> s) & 255) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 })
@@ -311,9 +431,12 @@ function vimpelmaterial(uJul: Nod) {
 const KRONOR = [...TOMTER.flatMap((t) => t.trad), ...GEMENSAMT.trad].map((t) => ({ x: t.x, z: t.z, r: t.kronradie * 0.85, fot: t.hojd * (t.slag === 'tuja' ? 0 : 0.3), topp: t.hojd }))
 const HUS = karta.byggnader.map((h) => h.kontur as [number, number][])
 
-/** Band mellan lyktstolpar som står efter varandra, och från bågen till närmaste stolpe eller träd. Inget band går genom ett hus eller en krona. */
-function repdragning(bana: Bana, bage: Vector3[]) {
-  const ut: { a: Vector3; b: Vector3; hang: number }[] = [], H = 4.6
+/**
+ * Band mellan lyktstolpar som står efter varandra, och från bågen till närmaste stolpe eller träd. Inget band går genom ett hus eller en krona.
+ * På en lång bana hänger de bara där festen är: runt mållinjen.
+ */
+function repdragning(bana: Bana, bage: Vector3[], lang: boolean) {
+  const ut: Hangande[] = [], H = 4.6, FEST = 150
   const granar = bana.stolpar.filter((s) => s.slag === 'trad' && s.r > 0.6).map((s) => ({ x: s.x, z: s.z, r: s.r, fot: 0, topp: 9 }))
   const fritt = (a: Vector3, b: Vector3, hang: number, n = Math.ceil(a.distanceTo(b) / 0.4)) => {
     for (let k = 0; k <= n; k++) {
@@ -324,8 +447,8 @@ function repdragning(bana: Bana, bage: Vector3[]) {
     return true
   }
   const lagg = (a: Vector3, b: Vector3) => { const l = a.distanceTo(b), hang = min(1.1, 0.12 + l * 0.028), ja = l > 4 && l < 46 && fritt(a, b, hang); if (ja) ut.push({ a, b, hang }); return ja }
-  const lyktor = bana.stolpar.filter((s) => s.slag === 'lykta').map((s) => ({ p: v3(s.x, bana.hojd(s.x, s.z) + H, s.z), s: bana.narmast(s.x, s.z).s })).sort((a, b) => a.s - b.s)
-  if (lyktor.length > 1) lyktor.forEach((q, k) => { if (k < lyktor.length - 1 || lyktor.length > 2) lagg(q.p, lyktor[(k + 1) % lyktor.length].p) })
+  const lyktor = bana.stolpar.filter((s) => s.slag === 'lykta').map((s) => ({ p: v3(s.x, bana.hojd(s.x, s.z) + H, s.z), s: bana.narmast(s.x, s.z).s })).filter((q) => !lang || abs(langs(bana, 0, q.s)) < FEST).sort((a, b) => a.s - b.s)
+  if (lyktor.length > 1) lyktor.forEach((q, k) => { if (k < lyktor.length - 1 || (lyktor.length > 2 && !lang)) lagg(q.p, lyktor[(k + 1) % lyktor.length].p) })
   const fasten = bana.stolpar.filter((s) => s.slag === 'lykta' || (s.slag === 'trad' && s.r > 0.08)).map((s) => v3(s.x, bana.hojd(s.x, s.z) + (s.slag === 'lykta' ? H : 3.6), s.z))
   bage.forEach((b, k) => {
     const an = bage[1 - k]
@@ -373,16 +496,22 @@ const _m = new Matrix4(), _q = new Quaternion(), _e = new Euler(0, 0, 0, 'YXZ'),
 /** Studsig inzoomning 0 till 1. */
 const studs = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2 * (t - 1) ** 3 + 1.0 * (t - 1) ** 2)
 
+/** Så långt från kameran ritas en bit av en lång bana, meter från dess kant. Bandet är tunt och försvinner i bilden långt innan. */
+const SYNS = { bage: 160, ris: 80, fast: 130, halm: 130, malning: 90, band: 75, paket: 140, gast: 100 }
+/** På nyårsnatten syns halm, skyltar, ramper och paket inte lika långt: där når lyktorna 55 meter, och ljusslingorna på halmen ritas för sig (natt.ts). */
+const NATTSYN = 0.5
+
 export interface Bansaker extends Bilddel {
   grupp: Group
   /** Byter paket, rosetter och färger. Snö och mörker följer miljo.ts av sig själva. */
   sattLage(lage: Lage): void
 }
 
-export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
+/** `kamera` = det man ser ifrån. Utan den ritas hela banan, hur lång den än är. */
+export function skapaBansaker(bana: Bana, ctx: Sammanhang, kamera: Object3D | null = null): Bansaker {
   const n = NIVA[ctx.kvalitet], grupp = new Group(), stad: { dispose(): void }[] = [], uJul = T.uniform(0), uLampor = T.uniform(new Vector4(0, 0, 0, 0)), uBlink = T.uniform(0)
   grupp.name = 'bansaker'
-  const karta = lanaBildkarta(ctx.kvalitet), halm = halmtextur(ctx.kvalitet)
+  const syn = ctx.nyar ? NATTSYN : 1, karta = lanaBildkarta(ctx.kvalitet), halm = halmtextur(ctx.kvalitet)
   const mFast = sakmaterial(karta.tex, { sno: 1, lampor: uLampor, blink: uBlink }), mSak = foljRorelse(sakmaterial(karta.tex), ctx.kvalitet), mHalm = halmmaterial(halm), mMal = malmaterial(), mVimpel = vimpelmaterial(uJul), mPol = polmaterial(uJul)
   mFast.shadowSide = 2
   stad.push(halm, mFast, mSak, mHalm, mMal, mVimpel, mPol)
@@ -390,25 +519,25 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
   /** Rörliga saker: skuggar bara när skuggkartan ritas om varje bild. */
   const rorlig = (namn: string, g: BufferGeometry, m: Material, antal: number) => { const o = lagg(namn, new InstancedMesh(g, m, max(1, antal)), n > 0); o.frustumCulled = false; for (let k = 0; k < o.count; k++) o.setMatrixAt(k, EJ); stad.push(o); return o }
 
-  const { matt, ram: bagram } = bagplats(bana), fast = new Form(!n)
+  const { matt, ram: bagram } = bagplats(bana), bitar = delaBanan(bana), flera = bitar.antal > 1, fast = Array.from({ length: bitar.antal }, () => new Form(!n))
   const bf = new Form(!n)
   bygga(bf, matt, n)
   const gBage = bf.klar().applyMatrix4(bagram)
-  pilskyltar(fast, bana, n)
-  for (const r of bana.ramper) ramp(fast, r, bana, n)
+  pilskyltar(fast, bitar, bana, n)
+  for (const r of bana.ramper) (r.slag === 'stor' ? storRamp : ramp)(fast[bitar.vid(r.x, r.z)], r, bana, n)
+  korplattor(fast, bitar, bana, n)
   // Skylten vid den stora rampen vänder sig mot den som kommer på vägen, i tid för att hinna svänga
   // Sigges skyltar har två lampor som blinkar när han är ute
   for (const s of bana.stolpar) if (s.slag === 'skylt') {
-    const v = bana.punkt(bana.narmast(s.x, s.z).s - 17), katt = bana.sigge.some((p) => p.skylt.x === s.x && p.skylt.z === s.z)
-    skylt(fast, bana, s.x, s.z, Math.atan2(v.x - s.x, v.z - s.z), katt ? RUTA.sigge : RUTA.genvag)
-    if (katt) for (const q of [-0.45, 0.45]) fast.klot(0.075, n ? 1 : 0, flytt(q, 1.87, 0.02), { farg: 0x6b3a08, grov: 0.2, glod: 13 })
+    const v = bana.punkt(bana.narmast(s.x, s.z).s - 17), slag = skyltslag(bana, s), f = fast[bitar.vid(s.x, s.z)]
+    skylt(f, s.x, fot(bana, s.x, s.z, s.y0), s.z, Math.atan2(v.x - s.x, v.z - s.z), RUTA[slag])
+    if (slag === 'sigge') for (const q of [-0.45, 0.45]) f.klot(0.075, n ? 1 : 0, flytt(q, 1.87, 0.02), { farg: 0x6b3a08, grov: 0.2, glod: 13 })
+    f.bas = new Matrix4()
   }
-  fast.bas = new Matrix4()
-  const band = snitsel(fast, bana, n)
-  const gFast = fast.antal ? fast.klar() : null
+  const band = snitsel(fast, bitar, bana, n)
   stad.push(gBage)
-  lagg('båge', new Mesh(gBage, mFast), true)
-  if (gFast) { stad.push(gFast); lagg('fast', new Mesh(gFast, mFast), true) }
+  bitar.nara(lagg('båge', new Mesh(gBage, mFast), true), SYNS.bage)
+  bitar.rad(fast.map((f) => (f.antal ? f.klar() : null)), (g) => lagg('fast', new Mesh(g, mFast), true), SYNS.fast * syn)
 
   // Granriset och lamporna
   const rf = new Form(!n)
@@ -424,20 +553,26 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
   const glod = skapaGlod(pl.map((l) => ({ p: l.p, d: v3(0, -1, 0), r: l.r, l: 0, styrka: l.rad || !n ? 1 : 0.7, sockel: 'ingen' as const, glod: l.rad ? 0.26 : n ? 0.16 : 0.22 })), slump(9))
   grupp.add(glod)
   stad.push(gLampa, mLampa, ljus, glod.geometry, glod.material as Material)
+  bitar.nara(ris, SYNS.ris)
+  for (const o of [ljus, glod]) bitar.nara(o, SYNS.bage)
 
   // Halm, målning och vimplar
-  const balar = balrader(bana)
+  const balar = balrader(bana), gBal = halmbal(n, [0, 7, 9][n])
+  stad.push(gBal)
   if (balar.length) {
-    const g = halmbal(n, [0, 7, 9][n]), o = lagg('halm', new InstancedMesh(g, mHalm, balar.length), true)
+    const o = lagg('halm', new InstancedMesh(gBal, mHalm, balar.length), true)
     balar.forEach((m, k) => o.setMatrixAt(k, m))
     o.computeBoundingSphere()
-    stad.push(g, o)
+    stad.push(o)
+    bitar.strom(o, balar.map((m) => bitar.vid(m.elements[12], m.elements[14])), (i, ut) => ut.setFromMatrixPosition(balar[i]), SYNS.halm * syn)
   }
-  const gMal = malning(bana), mal = lagg('målning', new Mesh(gMal, mMal), false)
-  mal.renderOrder = 1
-  stad.push(gMal)
-  const topp = [-matt.vanster, matt.hoger].map((x) => v3(x, STOLPHOJD + 0.06, 0).applyMatrix4(bagram)), rep = repdragning(bana, topp)
-  if (rep.length || band.length) { const g = vimpelband(rep, band, n), o = lagg('band', new Mesh(g, mVimpel), n > 0); stad.push(g); o.frustumCulled = false }
+  bitar.rad(malning(bana, bitar), (g) => { const mal = lagg('målning', new Mesh(g, mMal), false); mal.renderOrder = 1; return mal }, SYNS.malning)
+  const topp = [-matt.vanster, matt.hoger].map((x) => v3(x, STOLPHOJD + 0.06, 0).applyMatrix4(bagram)), rep = repdragning(bana, topp, flera)
+  if (!flera) { const g = vimpelband(rep, band, n), o = lagg('band', new Mesh(g, mVimpel), n > 0); stad.push(g); o.frustumCulled = false }
+  else {
+    const iBit = (l: Hangande[]) => { const ut = fast.map((): Hangande[] => []); for (const h of l) ut[bitar.vid(h.a.x, h.a.z)].push(h); return ut }, reps = iBit(rep), banden = iBit(band)
+    bitar.rad(fast.map((_, k) => (reps[k].length + banden[k].length ? vimpelband(reps[k], banden[k], n) : null)), (g) => lagg('band', new Mesh(g, mVimpel), n > 0), SYNS.band)
+  }
 
   // Paket och bullar. Dagens och julens form byts på samma föremål.
   const antalP = bana.paket.length, antalB = bana.gomda.length, gPaket = { dag: paketDag(n), jul: paketJul(n) }, gBulle = { dag: guldbulle(n), jul: pepparkaka(n) }, gBoll = { dag: vattenballong(n), jul: snoboll(n) }, gKlipp = { dag: klippare(n, false), jul: klippare(n, true) }
@@ -447,18 +582,19 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
   polar.castShadow = false
   polar.renderOrder = 3
   stad.push(gPol)
-  const gast = skapaGast(bana, ctx.lage === 'jul', n, (namn, g) => { stad.push(g); return rorlig(namn, g, mSak, 1) })
+  const gastnat: InstancedMesh[] = [], gast = skapaGast(bana, ctx.lage === 'jul', n, (namn, g) => { stad.push(g); const o = rorlig(namn, g, mSak, 1); gastnat.push(o); return o })
   // Märket ovanför Sigge: skylten i litet format, svävande, så att han syns även bakom en kart
   const mf = new Form(!n)
   mf.lada(0.74, 0.53, 0.03, new Matrix4(), { farg: 0x2a201a, grov: 0.6 }, 0.006)
   for (const v of [0, PI]) mf.bild(0.71, 0.507, RUTA.sigge, new Matrix4().makeRotationY(v).multiply(flytt(0, 0, 0.018)), { farg: 0xffffff, grov: 0.45, glod: 0.75 })
   const gMarke = mf.klar(), marke = rorlig('siggemärke', gMarke, mSak, 1)
   stad.push(gMarke)
+  bullar.visible = marke.visible = false
   const flackar = new Flackar(antalP + antalB + MAXFOREMAL + 2), sist = flackar.mesh.count - 2 // sedan gästens, och ringen runt Sigge
   grupp.add(flackar.mesh)
   grupp.updateMatrixWorld(true)
 
-  const py = bana.paket.map((p) => bana.hojd(p.x, p.z)), by = bana.gomda.map(([x, z]) => bana.hojd(x, z)), nr = new Map(bana.paket.map((p, k) => [p.id, k])), lut = Float32Array.from([...bana.paket.map((p) => [p.x, p.z]), ...bana.gomda].flatMap(([x, z]) => { const l = lutning(bana, x, z); return [l.x, l.z] }))
+  const py = bana.paket.map((p) => (p.s === undefined ? markNara(bana, p.x, p.z) : markVid(bana, p.x, p.z, p.s))), by = bana.gomda.map(([x, z]) => bana.hojd(x, z)), nr = new Map(bana.paket.map((p, k) => [p.id, k])), lut = Float32Array.from([...bana.paket.map((p) => [p.x, p.z]), ...bana.gomda].flatMap(([x, z], k) => { const l = lutning(bana, x, z, 0.7, py[k]); return [l.x, l.z] }))
   /** Hur framme varje sak är, 0 till 1, och ringens svallning efter att den plockats. */
   const framP = new Float32Array(antalP).fill(1), svallP = new Float32Array(antalP), framB = new Float32Array(antalB), svallB = new Float32Array(antalB)
   const polAlder = new Map<number, number>()
@@ -474,23 +610,24 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
   }
 
   const satt = (o: InstancedMesh, k: number, x: number, y: number, z: number, rx: number, ry: number, rz: number, s: number) => o.setMatrixAt(k, _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.setScalar(s)))
-  const svava = (o: InstancedMesh, k: number, x: number, y: number, z: number, fram: Float32Array, svall: Float32Array, finns: boolean, dt: number, flack: number, guld: number, hojd: number, vrid: number) => {
+  /** `m` = vilken instans i `o` den får. Oftast samma som `k`, men på en lång bana ritas bara de närmaste. */
+  const svava = (o: InstancedMesh, m: number, k: number, x: number, y: number, z: number, fram: Float32Array, svall: Float32Array, finns: boolean, dt: number, flack: number, guld: number, hojd: number, vrid: number) => {
     // På väg tillbaka: ringen svallar en gång till, som ett litet pling
     if (finns && fram[k] === 0) svall[k] = 0.7
     const f = (fram[k] = min(1, max(0, fram[k] + (finns ? dt / 0.55 : -dt / 0.12))))
     svall[k] = max(0, svall[k] - dt / 0.4)
     const s = finns ? studs(f) : f * 1.25, gung = sin(klocka * 2.1 + k * 1.3)
-    if (s > 0.002) satt(o, k, x, y + hojd + gung * 0.055, z, 0.1 * sin(klocka * 1.3 + k), klocka * vrid + k * 0.8, 0.12 + 0.05 * gung, s)
-    else o.setMatrixAt(k, EJ)
+    if (s > 0.002) satt(o, m, x, y + hojd + gung * 0.055, z, 0.1 * sin(klocka * 1.3 + k), klocka * vrid + k * 0.8, 0.12 + 0.05 * gung, s)
+    else o.setMatrixAt(m, EJ)
     const v = svall[k]
-    flackar.satt(flack, x, y + snodjup(x, z), z, (finns ? 0.55 * s : 0) + (v > 0 ? 0.6 + (1 - v) * 0.9 : 0), max(v * 1.4, finns ? s * (0.75 + 0.2 * gung) : 0), finns ? s * 0.9 : 0, guld, lut[flack * 2], lut[flack * 2 + 1])
+    flackar.satt(flack, x, y + snodjup(x, z, y), z, (finns ? 0.55 * s : 0) + (v > 0 ? 0.6 + (1 - v) * 0.9 : 0), max(v * 1.4, finns ? s * (0.75 + 0.2 * gung) : 0), finns ? s * 0.9 : 0, guld, lut[flack * 2], lut[flack * 2 + 1])
   }
 
   const sattLage = (lage: Lage) => {
     const jul = lage === 'jul'
     uJul.value = jul ? 1 : 0
     paket.geometry = gPaket[lage]; bullar.geometry = gBulle[lage]; bollar.geometry = gBoll[lage]; klipp.geometry = gKlipp[lage]
-    ris.visible = glod.visible = jul
+    for (const o of [ris, glod]) bitar.gom(o, !jul)
   }
   sattLage(ctx.lage)
 
@@ -510,12 +647,19 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
 
     // När spelaren är i mål går kameran runt karten: då är paketen bara i vägen
     const framme = lopp.karts[0]?.mal === null
-    for (let k = 0; k < antalP; k++) { const p = bana.paket[k]; svava(paket, k, p.x, py[k], p.z, framP, svallP, framme && lopp.paket[k] === 0, dt, k, 0, 0.82, 1.15) }
+    if (kamera) bitar.visa(kamera)
+    let ritade = 0
+    for (let k = 0; k < antalP; k++) {
+      const p = bana.paket[k], finns = framme && lopp.paket[k] === 0
+      if (flera && kamera && hypot(p.x - kamera.position.x, p.z - kamera.position.z) > SYNS.paket * syn) { framP[k] = finns ? 1 : 0; svallP[k] = 0; flackar.satt(k, 0, LAGST, 0, 0, 0, 0); continue }
+      svava(paket, ritade++, k, p.x, py[k], p.z, framP, svallP, finns, dt, k, 0, 0.82, 1.15)
+    }
+    paket.count = ritade
     paket.instanceMatrix.needsUpdate = true
     if (antalB) {
       const fri = lopp.val.lage === 'fri'
       bullar.visible = fri
-      if (fri) { for (let k = 0; k < antalB; k++) { const [x, z] = bana.gomda[k]; svava(bullar, k, x, by[k], z, framB, svallB, !lopp.hittade[k], dt, antalP + k, 1, 0.85, 1.7) } bullar.instanceMatrix.needsUpdate = true }
+      if (fri) { for (let k = 0; k < antalB; k++) { const [x, z] = bana.gomda[k]; svava(bullar, k, k, x, by[k], z, framB, svallB, !lopp.hittade[k], dt, antalP + k, 1, 0.85, 1.7) } bullar.instanceMatrix.needsUpdate = true }
     }
 
     // Det som kastats, lagts ut eller kör själv
@@ -527,20 +671,20 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
         // Ballongen dallrar och drar ut sig i fartens riktning
         const dal = sin(klocka * 22 + f.id) * 0.07, jul = uJul.value as number, d = 1 + 0.1 * (1 - jul) + dal * (1 - jul)
         bollar.setMatrixAt(nb, _m.compose(_p.set(x, a[7], z), _q.setFromEuler(_e.set(jul ? klocka * 14 : 0, f.rikt, 0)), _s.set(2 - d, 2 - d, d)))
-        if (i < sist) flackar.satt(i++, x, bana.hojd(x, z) + snodjup(x, z), z, 0.42, 0, 1, 0, lutning(bana, x, z).x, LUT.z)
+        if (i < sist) flackar.satt(i++, x, bana.hojd(x, z, a[7]) + snodjup(x, z, a[7]), z, 0.42, 0, 1, 0, lutning(bana, x, z, 0.7, a[7]).x, LUT.z)
         nb++
       } else if (f.slag === 'pol' && np < MAXFOREMAL) {
         const a = (polAlder.get(f.id) ?? 0) + dt
         polAlder.set(f.id, a)
-        satt(polar, np, f.x, bana.hojd(f.x, f.z) + snodjup(f.x, f.z), f.z, 0, f.rikt + f.id, 0, POLR * studs(min(1, a / 0.35)) * min(1, max(0.01, f.liv / 0.7)))
-        lutning(bana, f.x, f.z)
+        satt(polar, np, f.x, bana.hojd(f.x, f.z, f.y) + snodjup(f.x, f.z, f.y), f.z, 0, f.rikt + f.id, 0, POLR * studs(min(1, a / 0.35)) * min(1, max(0.01, f.liv / 0.7)))
+        lutning(bana, f.x, f.z, 0.7, f.y)
         const e = polar.instanceMatrix.array, o = np++ * 16
         e[o + 1] = LUT.x * e[o] + LUT.z * e[o + 2]; e[o + 9] = LUT.x * e[o + 8] + LUT.z * e[o + 10]
       } else if (f.slag === 'klippare' && nk < MAXFOREMAL) {
         const w = klocka * 31 + f.id * 3, a = folj(f, steg, bak), x = a[6], z = a[8]
-        lutning(bana, x, z)
+        lutning(bana, x, z, 0.7, f.y)
         satt(klipp, nk++, x, a[7] + 0.008 * sin(w * 1.3), z, 0.012 * sin(w) - LUT.x * sin(f.rikt) - LUT.z * cos(f.rikt), f.rikt + 0.05 * sin(klocka * 7), 0.014 * sin(w * 0.8) + LUT.x * cos(f.rikt) - LUT.z * sin(f.rikt), 1)
-        if (i < sist) flackar.satt(i++, x, bana.hojd(x, z) + snodjup(x, z), z, 0.72, 0, 1, 0, LUT.x, LUT.z)
+        if (i < sist) flackar.satt(i++, x, bana.hojd(x, z, f.y) + snodjup(x, z, f.y), z, 0.72, 0, 1, 0, LUT.x, LUT.z)
       }
     }
     // Glöm pölar som torkat, men inte de som ligger kvar (de skulle växa fram igen)
@@ -550,26 +694,29 @@ export function skapaBansaker(bana: Bana, ctx: Sammanhang): Bansaker {
     for (; i < sist; i++) flackar.satt(i, 0, LAGST, 0, 0, 0, 0)
     gast.uppdatera(lopp, dt)
     const { x: gx, z: gz, r } = gast.flack
-    lutning(bana, gx, gz)
-    flackar.satt(sist, gx, bana.hojd(gx, gz) + snodjup(gx, gz), gz, r, 0, r ? 1 : 0, 0, LUT.x, LUT.z)
+    if (flera && kamera && hypot(gx - kamera.position.x, gz - kamera.position.z) > SYNS.gast) for (const o of gastnat) o.visible = false
+    const gy = r ? markNara(bana, gx, gz) : 0
+    if (r) lutning(bana, gx, gz, 0.7, gy)
+    flackar.satt(sist, gx, r ? gy + snodjup(gx, gz, gy) : LAGST, gz, r, 0, r ? 1 : 0, 0, LUT.x, LUT.z)
     // Ringen runt Sigge växer fram när han går ut, så att en vit katt syns på snön i god tid
     const S = lopp.sigge, puls = 0.5 + 0.5 * sin(klocka * 5.5)
     ute += ((S?.ute ? 1 : 0) - ute) * (1 - Math.exp(-5 * dt))
     uBlink.value = ute * (puls > 0.5 ? 1 : 0.05) * (0.7 + 0.5 * (uNatt.value as number))
     if (S && ute > 0.02) {
-      const x = S.x - S.vx * bak, z = S.z - S.vz * bak, langs = bana.punkt(S.s, 0, SIGGEP).rikt
-      lutning(bana, x, z)
-      flackar.satt(sist + 1, x, bana.hojd(x, z) + snodjup(x, z), z, ute * (0.92 + 0.06 * puls), ute * (0.75 + 0.35 * puls), 0, 1, LUT.x, LUT.z)
+      const x = S.x - S.vx * bak, z = S.z - S.vz * bak, tvars = bana.punkt(S.s, 0, SIGGEP).rikt, y = markVid(bana, x, z, S.s)
+      lutning(bana, x, z, 0.7, y)
+      flackar.satt(sist + 1, x, y + snodjup(x, z, y), z, ute * (0.92 + 0.06 * puls), ute * (0.75 + 0.35 * puls), 0, 1, LUT.x, LUT.z)
       const m = min(1, ute * 1.05), gung = sin(klocka * 2.6)
-      satt(marke, 0, x, bana.hojd(x, z) + 1.32 + 0.05 * gung, z, 0, langs + 0.12 * sin(klocka * 1.7), 0.04 * gung, m)
-    } else { flackar.satt(sist + 1, 0, LAGST, 0, 0, 0, 0); marke.setMatrixAt(0, EJ) }
+      satt(marke, 0, x, y + 1.32 + 0.05 * gung, z, 0, tvars + 0.12 * sin(klocka * 1.7), 0.04 * gung, m)
+    } else flackar.satt(sist + 1, 0, LAGST, 0, 0, 0, 0)
+    marke.visible = ute > 0.02 && S !== null
     marke.instanceMatrix.needsUpdate = true
     bollar.instanceMatrix.needsUpdate = polar.instanceMatrix.needsUpdate = klipp.instanceMatrix.needsUpdate = true
   }
 
   return {
     grupp, sattLage, uppdatera,
-    kasta() { grupp.removeFromParent(); karta.kasta(); flackar.kasta(); for (const s of stad) s.dispose() }
+    kasta() { grupp.removeFromParent(); karta.kasta(); flackar.kasta(); bitar.kasta(); for (const s of stad) s.dispose() }
   }
 }
 const SIGGEP = { x: 0, z: 0, rikt: 0 }

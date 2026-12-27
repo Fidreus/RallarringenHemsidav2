@@ -10,6 +10,7 @@ import { snokapor } from './kapor'
 import { lov, prylar } from './prylar'
 import { asfalt, egnaTexturer, gras, grus } from './ytor'
 import { lyft } from '../gata/lyft'
+import { utomSyn } from '../gata/samnat'
 import { niva } from './hojd'
 
 export { gronska } from './gronska'
@@ -30,12 +31,12 @@ export async function skapaMark(ctx: Sammanhang): Promise<Del> {
   const saker = prylar(k), kapor = snokapor(k), block = stenar(k); await paus()
   grupp.add(murar(k), block.o, smasten.o, blad, ...saker.delar, kapor)
   lyft(grupp, niva)
-  // Snön ritas alltid en gång (så att materialet är klart) men tom när det är barmark
+  // När det är barmark ligger snön utom synhåll, med en triangel kvar så att materialet går att bygga i förväg
   const fullKapa = kapor.geometry.index!.count, antalBlad = blad.count, oga = new Vector3()
   const folj: Del['uppdatera'] = (_dt, _tid, kamera) => {
     const pa = uSno.value > 0.001, full = uSno.value > 0.97
-    for (const t of tacke) t.geometry.setDrawRange(0, pa ? Infinity : 3)
-    kapor.geometry.setDrawRange(0, pa ? fullKapa : 3)
+    for (const t of tacke) { t.geometry.setDrawRange(0, pa ? Infinity : 3); utomSyn(t, !pa) }
+    kapor.geometry.setDrawRange(0, pa ? fullKapa : 3); utomSyn(kapor, !pa)
     saker.ljus.intensity = 75 * uNatt.value
     block.folj()
     // Det som ligger under full snö hoppas över: löv, stenar på oskottade ytor och allt grus utom det vid husväggen. På håll räcker en del av stenarna.

@@ -14,10 +14,10 @@ import { FORARE } from '../typer'
 import './spel.css'
 
 function Laddar() {
-  const { andel, vad } = useSpel((s) => s.laddar), forare = useSpel((s) => s.val.forare)
+  const { andel, vad } = useSpel((s) => s.laddar), forare = useSpel((s) => s.val.forare), bana = useSpel((s) => s.val.bana)
   return (
     <section className="rr-ark rr-laddar" style={{ background: FORARE[forare].farg }}>
-      <Slinga andel={andel} />
+      <Slinga bana={bana} andel={andel} />
       <p role="progressbar" aria-label="Laddar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(andel * 100)}>{vad || 'Ställer fram konerna'}</p>
     </section>
   )

@@ -12,7 +12,8 @@ import { slump } from '../../varld/slump'
 import type { Lage } from '../../varld/typer'
 import { FORBI, GREPP, greppPa, maxGir, ratt, vinkel } from './fysik'
 import { POLR } from './saker'
-import { FORARE, STEG, TOPPFART, type Bana, type Banpunkt, type Foremal, type ForarId, type Kart, type P2, type SiggeLage, type Styrning, type Svarighet } from './typer'
+import { bit, hoppVid, skilda } from './vaning'
+import { FORARE, STEG, TOPPFART, type Bana, type Banpunkt, type Foremal, type ForarId, type Kart, type P2, type Paketplats, type SiggeLage, type Styrning, type Svarighet, type Turboplatta } from './typer'
 
 /** Det förarna ser. Loppet fyller i det. */
 export interface Synfalt {
@@ -88,13 +89,12 @@ const LYNNE: Record<ForarId, Lynne> = {
   gravling: { linje: 0.15, vandrar: 0.2, sladd: 0.85, vajer: 0.15, kastar: 1, genvag: 0.6, fart: 0.991 } // rak i ryggen, knuffas
 }
 
-/** Genvägen över den stora rampen: rakt fram på östra skänkeln, en båge upp på rampens linje, hoppet och ut på västra skänkeln. En punkt per meter. */
-const GENVAG_S = 252, BAGE = 5.5, EFTER: readonly P2[] = [[-39, 13.2], [-42.6, 9], [-43.8, 3], [-44.6, -4], [-45.5, -14]]
-interface Genvag { p: P2[]; bage: number; ramp: number; s: number; sida: number }
-function genvagen(bana: Bana): Genvag | null {
-  const r = bana.ramper[0]
-  if (!r) return null
-  const ax = -Math.sin(r.rikt), az = -Math.cos(r.rikt), q = bana.punkt(GENVAG_S), dx = -Math.sin(q.rikt), dz = -Math.cos(q.rikt), v = Math.acos(dx * ax + dz * az), T = BAGE * Math.tan(v / 2)
+/** Banans genväg: rakt fram på vägen, en båge upp på rampens linje, hoppet och tillbaka ut på vägen. En punkt per meter. */
+interface Genvagslinje { p: P2[]; bage: number; ramp: number; s: number; sida: number }
+function genvagen(bana: Bana): Genvagslinje | null {
+  if (!bana.genvag) return null
+  const { bage: BAGE, efter } = bana.genvag, r = bana.ramper[bana.genvag.ramp]
+  const ax = -Math.sin(r.rikt), az = -Math.cos(r.rikt), q = bana.punkt(bana.genvag.s), dx = -Math.sin(q.rikt), dz = -Math.cos(q.rikt), v = Math.acos(dx * ax + dz * az), T = BAGE * Math.tan(v / 2)
   // Tangenterna möts på rampens linje. Bågen är klar en meter före rampen
   const ix = r.x - ax * (r.langd / 2 + 1 + T), iz = r.z - az * (r.langd / 2 + 1 + T), p: P2[] = []
   for (let d = 12; d > 0; d--) p.push([ix - dx * (T + d), iz - dz * (T + d)])
@@ -103,12 +103,13 @@ function genvagen(bana: Bana): Genvag | null {
   const cx = ix - dx * T - dz * BAGE, cz = iz - dz * T + dx * BAGE
   for (let i = 0; i <= n; i++) { const a = (v * i) / n, c = Math.cos(a), s = Math.sin(a); p.push([cx + (dz * c + dx * s) * BAGE, cz + (-dx * c + dz * s) * BAGE]) }
   const ramp = p.length
-  for (const [x, z] of EFTER) { const [a, b] = p[p.length - 1], l = Math.hypot(x - a, z - b); for (let d = 1; d <= l; d++) p.push([a + ((x - a) * d) / l, b + ((z - b) * d) / l]) }
-  const { s, sida } = bana.narmast(p[0][0], p[0][1])
+  for (const [x, z] of efter) { const [a, b] = p[p.length - 1], l = Math.hypot(x - a, z - b); for (let d = 1; d <= l; d++) p.push([a + ((x - a) * d) / l, b + ((z - b) * d) / l]) }
+  const { s, sida } = bana.narmast(p[0][0], p[0][1], bana.korsar ? bit(bana, bana.genvag.s) : undefined)
   return { p, bage, ramp, s, sida }
 }
 
 const MARGINAL = 0.85 // från kartens mitt till asfaltens kant eller balarna
+const SNAVT = 0.6 //     samma på en smal väg: hela karten är kvar på asfalten, men precis
 const TRANGT = 2.5 // smalare än så går inte två i bredd
 const TANKTAKT = 8 // steg mellan besluten
 const LUGNFART = 8.5 // efter målgången
@@ -163,6 +164,8 @@ interface Sinne {
   sidtid: number
   /** Vilken sida om Sigge den tänker köra, 0 = han är inte i vägen. */
   katt: -1 | 0 | 1
+  /** På väg mot eller över ett stort hopp. */
+  hoppar: boolean
   ut: Styrning
 }
 
@@ -174,12 +177,16 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
   const sladdar = val.arstid === 'jul' ? Math.max(niva.sladd * 1.5, 0.2) : niva.sladd
   const varv = (d: number) => { d %= L; return d > L / 2 ? d - L : d < -L / 2 ? d + L : d }
   const vid = (s: number): Banpunkt => bana.punkter[Math.floor((((s % L) + L) % L) / ds) % n]
-  const paket = bana.paket.map((p) => bana.narmast(p.x, p.z))
-  const genvag = genvagen(bana), kurvfart = Math.sqrt(GREPP * greppPa(val.arstid) * BAGE) * 0.8
-  const plattor = bana.turbo.map((p) => { const q = bana.narmast(p.x, p.z); return { s: q.s, sida: q.sida, fil: q.sida > vid(q.s).hoger } })
+  /** Var något står på banan. Vet det inte själv sin sträcka får man leta. */
+  const plats = (p: Paketplats | Turboplatta) => p.s === undefined ? bana.narmast(p.x, p.z) : { s: p.s, sida: p.sida ?? 0 }
+  const paket = bana.paket.map(plats)
+  const genvag = genvagen(bana), kurvfart = Math.sqrt(GREPP * greppPa(val.arstid) * (bana.genvag?.bage ?? 0)) * 0.8
+  const plattor = bana.turbo.map((p) => { const q = plats(p); return { s: q.s, sida: q.sida, fil: q.sida > vid(q.s).hoger } })
   /** En bulle, eller den sista av tre. */
   const bulle = (k: Kart) => k.sak === 'bulle' || (k.sak === 'bullar' && k.antal === 1)
   let flugit = 0
+  /** Längre ut än så är man inte på vägen, och längre ut än `borta` är man inte i vägen för någon. */
+  const vagen = Math.max(4.9, bana.bredast + 1.1), borta = Math.max(7, bana.bredast + 3)
   /** Så långt fram siktar man. */
   const sikt = (fart: number) => 2.4 + 0.36 * fart
 
@@ -192,7 +199,7 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
     rnd()
     return {
       rnd, form: (rnd() + rnd() - 1) * niva.form, snodd: niva.mitt + ((2 * (ordning.indexOf(k.id) + rnd())) / ordning.length - 1) * niva.bredd, seg: rnd() * 0.2 - 0.03, tank: k.id, avv: k.sida - vid(k.s).spar, avvMal: 0, undan: 0, fas: rnd() * 6.28, takt: 0.5 + rnd() * 0.5, sladd: 0, kurva: false, tak: 99, kurvtak: 99, hinder: 99,
-      still: 0, vilse: 0, back: 0, ggr: 0, rattat: 0, vanta: 0, haft: false, sedan: 0, genvag: -1, villGenvag: false, genvagstid: 0, jakt: 0, platta: -1, fil: false, sida: 0, sidtid: 0, katt: 0,
+      still: 0, vilse: 0, back: 0, ggr: 0, rattat: 0, vanta: 0, haft: false, sedan: 0, genvag: -1, villGenvag: false, genvagstid: 0, jakt: 0, platta: -1, fil: false, sida: 0, sidtid: 0, katt: 0, hoppar: false,
       ut: { styr: 0, gas: 0, broms: 0, sladd: false, sak: false, bakat: false, tillbaka: false }
     }
   })())
@@ -201,9 +208,7 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
   const hansyn = (o: Kart, vajer: number) => o.manniska ? Math.max(0.8, vajer) + 0.25 : vajer
 
   const kant = { lo: 0, hi: 0 }
-  /** Balar mitt i gatan: från och till. Där går det att köra på båda sidor. */
-  const mitt = bana.vaggar.filter((w) => w.slag === 'halm').map((w) => [bana.narmast(...w.a), bana.narmast(...w.b)]).filter((q) => q.every((e) => Math.abs(e.sida) < 0.7)).flat().map((e) => e.s)
-  const mitt0 = Math.min(...mitt), mitt1 = Math.max(...mitt), BAL = 0.42
+  const BAL = 0.42 // halva balraden mitt i vägen vid en delning. Där går det att köra på båda sidor
 
   /** Var Sigge är, om han är ute på vägen framför den förare som tänker just nu. */
   const hinder = { pa: false, s: 0, sida: 0, at: 0 }
@@ -230,8 +235,10 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
     kant.lo = -9; kant.hi = 9
     for (let d = -2; d < 13; d += ds) {
       const q = vid(s + d), hinner = Math.max(0, d - 4) * 0.28, delad = (((s + d) % L) + L) % L
-      kant.lo = Math.max(kant.lo, MARGINAL - q.vanster - hinner); kant.hi = Math.min(kant.hi, q.hoger - MARGINAL + hinner)
-      if (delad > mitt0 - 1 && delad < mitt1 + 0.5) { if (sida < 0) kant.hi = Math.min(kant.hi, hinner - BAL - MARGINAL); else kant.lo = Math.max(kant.lo, BAL + MARGINAL - hinner) }
+      // På en cykelväg går det bara förbi någon om båda vågar sig närmare kanten. Gatan är aldrig så smal, hon räknas som alltid
+      const marginal = bana.korsar ? klamp((q.vanster + q.hoger) / 2 - 0.8, SNAVT, MARGINAL) : MARGINAL
+      kant.lo = Math.max(kant.lo, marginal - q.vanster - hinner); kant.hi = Math.min(kant.hi, q.hoger - marginal + hinner)
+      for (const m of bana.delningar) if (delad > m.s0 - 1 && delad < m.s1 + 0.5) { if (sida < 0) kant.hi = Math.min(kant.hi, hinner - BAL - MARGINAL); else kant.lo = Math.max(kant.lo, BAL + MARGINAL - hinner) }
     }
     if (hinder.pa) { const hinner = Math.max(0, varv(hinder.s - s) - 3) * MJUKT; if (hinder.at > 0) kant.lo = Math.max(kant.lo, hinder.sida + FORBI - hinner); else kant.hi = Math.min(kant.hi, hinder.sida - FORBI + hinner) }
     if (kant.lo > kant.hi) kant.lo = kant.hi = (kant.lo + kant.hi) / 2
@@ -262,7 +269,7 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
     // Alla kommer inte iväg lika bra. Det drar ut fältet innan första kurvan
     topp *= 1 - m.seg * klamp(1 - v.tid / 22, 0, 1)
     if (v.manniska && k.mal === null) {
-      const fore = k.strack - v.manniska.strack - m.snodd * klamp(k.strack / (0.6 * L), 0, 1)
+      const fore = k.strack - v.manniska.strack - m.snodd * klamp(k.strack / bana.regler.snoddin, 0, 1)
       // Den som är utom synhåll får vänta in, eller skynda på, lite till
       let dra = niva.snodd * (klamp(fore / 30, -1, 1) + klamp((fore - 30) / 45, 0, 1) - klamp((-fore - 40) / 60, 0, 0.7))
       const lucka = k.strack - v.manniska.strack, { forst, forst2, naraSist, sist } = rang(v)
@@ -325,7 +332,7 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
       vill = avv + m.sida * bredd
     }
     for (const o of v.karts) {
-      if (o === k || Math.abs(o.sida) > 7) continue
+      if (o === k || Math.abs(o.sida) > borta) continue
       const d = varv(o.s - k.s), fortare = k.fart - o.fart, avv = o.sida - vid(o.s).spar
       // Kön på andra sidan Sigge är inte min
       if (m.katt && d > 0 && (sinnen[o.id]?.katt ?? 0) === -m.katt && (o.sida - k.sida) * m.katt < -1.1) continue
@@ -341,8 +348,8 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
       if (Math.abs(jag - avv) < 1.15) tak = Math.min(tak, Math.max(4, o.fart + (d - 1.6 - 0.9 * vajer) * 1.6))
     }
     for (const f of v.foremal) {
-      if (f.slag !== 'pol' || (f.id * 7919 + k.id * 3571) % 100 < niva.slarv * 100 || Math.hypot(f.x - k.x, f.z - k.z) > 22) continue
-      const q = bana.narmast(f.x, f.z), d = varv(q.s - k.s)
+      if (f.slag !== 'pol' || (f.id * 7919 + k.id * 3571) % 100 < niva.slarv * 100 || Math.hypot(f.x - k.x, f.z - k.z) > 22 || skilda(bana, f.s, k.s, 30)) continue
+      const q = f.s === undefined ? bana.narmast(f.x, f.z) : { s: f.s, sida: f.sida ?? 0 }, d = varv(q.s - k.s)
       if (d > 0.5 && d < 7 + fart * 0.8) undvik(q.sida - vid(q.s).spar, POLR + 0.75, true)
     }
     // Bredvid varandra: glid isär, och den som är lite bakom släpper av. Då blir det en knuff och inte en hel raksträcka hjul mot hjul.
@@ -350,7 +357,7 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
     let golv = -99, over = 99
     m.undan = 0
     for (const o of v.karts) {
-      if (o === k || Math.abs(o.sida) > 7) continue
+      if (o === k || Math.abs(o.sida) > borta) continue
       const d = varv(o.s - k.s)
       if (d <= -1.9 || d > 1.7) continue
       const avv = o.sida - vid(o.s).spar, isar = jag - avv, vajer = hansyn(o, lynne.vajer), plats = 1.5 + 0.7 * vajer
@@ -364,12 +371,16 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
     m.hinder = tak
 
     m.tak = k.mal !== null ? LUGNFART : Math.min(topp, tak, kurvtak)
+    // Mot ett stort hopp kör alla för fullt, vilken svårighet det än är. Sista biten lyfter ingen gasen för den som är framför heller
+    const hopp = bana.hopp.length ? hoppVid(bana, k.s) : null
+    if (hopp) { if (varv(hopp.fot - k.s) < 14) m.hinder = 99; m.tak = m.hinder; m.kurvtak = 99 }
+    m.hoppar = hopp !== null
   }
 
   /** Är det läge? Ger true när knappen ska tryckas. */
   function anvand(k: Kart, m: Sinne, v: Synfalt): boolean {
     if (!k.sak || k.lottar > 0) { m.haft = false; return false }
-    if (!m.haft) { m.haft = true; m.sedan = v.tid; m.vanta = v.tid + niva.tanka * (0.4 + m.rnd() * 1.2); m.villGenvag = m.rnd() < niva.genvag * LYNNE[k.forare].genvag || (flugit < niva.flyg && k.strack > 0.7 * L) }
+    if (!m.haft) { m.haft = true; m.sedan = v.tid; m.vanta = v.tid + niva.tanka * (0.4 + m.rnd() * 1.2); m.villGenvag = m.rnd() < niva.genvag * LYNNE[k.forare].genvag || (flugit < niva.flyg && k.strack > (bana.genvag?.senast ?? Infinity)) }
     if (k.snurr > 0 || k.luft || v.tid < m.vanta) return false
     const lange = v.tid - m.sedan, bullar = k.sak === 'bulle' || k.sak === 'bullar'
     if (bullar) {
@@ -395,12 +406,12 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
       return lange > 14 && k.plats > 1
     }
     if (k.sak === 'vast') {
-      for (const f of v.foremal) if (f.agare !== k.id && f.slag !== 'pol') { const dx = f.x - k.x, dz = f.z - k.z, d = Math.hypot(dx, dz); if (d < (f.slag === 'klippare' ? 14 : 9) && (dx * fx + dz * fz) / d < 0.3) return m.rnd() < 0.35 }
+      for (const f of v.foremal) if (f.agare !== k.id && f.slag !== 'pol' && !skilda(bana, f.s, k.s, 30)) { const dx = f.x - k.x, dz = f.z - k.z, d = Math.hypot(dx, dz); if (d < (f.slag === 'klippare' ? 14 : 9) && (dx * fx + dz * fz) / d < 0.3) return m.rnd() < 0.35 }
       return lange > 9
     }
     const lust = LYNNE[k.forare].kastar
     for (const o of v.karts) {
-      if (o === k || !far(o)) continue
+      if (o === k || !far(o) || skilda(bana, o.s, k.s, 30)) continue
       const dx = o.x - k.x, dz = o.z - k.z, d = Math.hypot(dx, dz), fram = (dx * fx + dz * fz) / d
       if (k.sak === 'boll') {
         if (fram > 0.985 && d > 3.5 && d < 17) return m.rnd() < 0.2 * lust
@@ -412,7 +423,7 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
   }
 
   /** Genvägen. Ger false när den är klar eller övergiven. */
-  function korGenvag(k: Kart, m: Sinne, g: Genvag): boolean {
+  function korGenvag(k: Kart, m: Sinne, g: Genvagslinje): boolean {
     const u = m.ut, { p } = g
     m.genvagstid += STEG
     while (m.genvag < p.length - 1 && Math.hypot(p[m.genvag + 1][0] - k.x, p[m.genvag + 1][1] - k.z) <= Math.hypot(p[m.genvag][0] - k.x, p[m.genvag][1] - k.z)) m.genvag++
@@ -423,7 +434,7 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
     // Lugnt genom bågen, och bullen tänds när nosen pekar uppför rampen
     const kvar = Math.max(0, g.bage - i), lagom = Math.hypot(kurvfart, 4 * Math.sqrt(kvar))
     if (i < g.ramp - 1 && k.fart > lagom) { u.gas = 0; if (k.fart > lagom + 0.5) u.broms = klamp((k.fart - lagom) / 2, 0.3, 1) }
-    if (i >= g.ramp - 3 && i < g.ramp + 5 && k.sak && !k.luft && k.turbo <= 0 && Math.abs(vinkel(k.rikt - bana.ramper[0].rikt)) < 0.3) u.sak = true
+    if (i >= g.ramp - 3 && i < g.ramp + 5 && k.sak && !k.luft && k.turbo <= 0 && Math.abs(vinkel(k.rikt - bana.ramper[bana.genvag!.ramp].rikt)) < 0.3) u.sak = true
     return true
   }
 
@@ -441,7 +452,7 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
       m.still = Math.abs(k.fart) < 0.7 && v.tid > 1.5 ? m.still + STEG : 0
       if (m.still > 0.6 && m.back <= 0) { m.back = 0.8 + 0.4 * m.ggr++; m.still = 0; m.rattat = m.ggr % 3 ? -tecken(m.rattat || 1) : tecken(m.rattat || 1); m.genvag = -1 }
       if (m.ggr && k.fart > 7) m.ggr = 0
-      m.vilse = Math.abs(k.sida) > 4.9 && m.genvag < 0 ? m.vilse + STEG : 0
+      m.vilse = Math.abs(k.sida) > vagen && m.genvag < 0 ? m.vilse + STEG : 0
       if (m.ggr > 3 || m.vilse > 1.8) { u.tillbaka = true; m.ggr = m.vilse = 0; return u }
       if (m.back > 0) { m.back -= STEG; m.sladd = 0; u.gas = 0; u.broms = 1; u.styr = m.rattat; return u }
 
@@ -475,8 +486,8 @@ export function skapaForare(bana: Bana, val: Forarval): Forare {
       let krok = 0, kvar = 0
       for (let e = 0; e < 14; e += 2) { krok += vid(k.s + k.fart * 0.25 + e).krok / 7; kvar += vid(k.s + e * 0.6).krok / 7 }
       const kurva = Math.abs(krok) > 0.05
-      if (kurva && !m.kurva && k.fart > 7.5 && k.mal === null && !k.luft && Math.abs(fel) < 0.5) { m.kurva = true; if (m.rnd() < Math.max(sladdar, m.jakt * 0.8) * LYNNE[k.forare].sladd) m.sladd = -tecken(krok) } else if (!kurva && Math.abs(kvar) < 0.045) m.kurva = false
-      if (m.sladd && ((Math.abs(kvar) < 0.045 && k.sladdtid > 0.3) || k.fart < 5)) m.sladd = 0
+      if (kurva && !m.kurva && k.fart > 7.5 && k.mal === null && !k.luft && !m.hoppar && Math.abs(fel) < 0.5) { m.kurva = true; if (m.rnd() < Math.max(sladdar, m.jakt * 0.8) * LYNNE[k.forare].sladd) m.sladd = -tecken(krok) } else if (!kurva && Math.abs(kvar) < 0.045) m.kurva = false
+      if (m.sladd && ((Math.abs(kvar) < 0.045 && k.sladdtid > 0.3) || k.fart < 5 || m.hoppar)) m.sladd = 0
       if (m.sladd) { u.sladd = true; u.broms = 0; u.gas = 1; if (!k.sladd) u.styr = m.sladd }
       return u
     }

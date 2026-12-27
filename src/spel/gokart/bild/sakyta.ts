@@ -15,7 +15,7 @@ const css = (f: number) => `#${f.toString(16).padStart(6, '0')}`
 const KB = 2048, KH = 1024
 const PLATS = {
   skylt: [0, 0, 2048, 288], pil: [8, 304, 336, 240], polka: [360, 304, 240, 240], etikett: [616, 304, 336, 224], ramp: [968, 304, 480, 480],
-  genvag: [616, 560, 336, 240], kartongA: [1464, 304, 288, 224], kartongB: [1768, 304, 272, 224], julpapper: [8, 560, 256, 256], klister: [1464, 544, 224, 160], schack: [280, 560, 320, 80], sigge: [1704, 544, 336, 240]
+  genvag: [616, 560, 336, 240], kartongA: [1464, 304, 288, 224], kartongB: [1768, 304, 272, 224], julpapper: [8, 560, 256, 256], klister: [1464, 544, 224, 160], schack: [280, 560, 320, 80], sigge: [1704, 544, 336, 240], hopp: [8, 832, 264, 188]
 } as const
 export type Bildnamn = keyof typeof PLATS
 /** Rutan i uv. Två bildpunkter in, så att grannen inte läcker på håll. */
@@ -77,6 +77,18 @@ function rita(k: CanvasRenderingContext2D) {
     k.strokeStyle = css(FARG.mork); k.lineWidth = 10; k.strokeRect(14, 14, b - 28, h - 28)
     k.save(); k.translate(b / 2 - 60, 24); k.scale(1.14, 1.14); k.fillStyle = css(FARG.mork); k.fill(new Path2D(KATT)); k.restore()
     text('Sigge!', b / 2, h - 65, 68, b - 60, css(FARG.mork))
+  })
+  // Före ett stort hopp: rampen, vägen under och bågen över
+  i('hopp', (b, h) => {
+    fyll(css(FARG.gul), 0, 0, b, h)
+    trayta(b, h, 0, 0.05)
+    k.strokeStyle = css(FARG.mork); k.lineWidth = 8; k.strokeRect(11, 11, b - 22, h - 22)
+    const mark = 116
+    poly(css(FARG.mork), [[30, mark], [98, mark - 40], [98, mark]])
+    fyll(css(FARG.mork), 30, mark, 76, 7); fyll(css(FARG.mork), 176, mark, 58, 7)
+    k.strokeStyle = css(FARG.rod); k.lineWidth = 11; k.beginPath(); k.moveTo(108, 66); k.quadraticCurveTo(156, 26, 196, 78); k.stroke()
+    poly(css(FARG.rod), [[178, 80], [212, 62], [206, 106]])
+    text('HOPP', b / 2, h - 37, 46, b - 60, css(FARG.mork), 4)
   })
   i('polka', (b, h) => { fyll(css(FARG.gradd), 0, 0, b, h); for (const y of [-h, 0, h]) poly('#b3261b', [[0, y + h * 0.5], [b, y - h * 0.5], [b, y], [0, y + h]]) })
   i('etikett', (b, h) => {
@@ -195,7 +207,7 @@ export function sakmaterial(karta: Texture, o: { sno?: number; /** x, y, z = lam
   }
   if (o.blink) glod = glod.add(T.vec3(3.2, 1.25, 0.12).mul(T.normalViewGeometry.z.max(0).pow(3).mul(0.8).add(0.35)).mul(T.step(y.z.sub(13).abs(), 0.1)).mul(o.blink))
   m.emissiveNode = glod
-  if (o.sno) sno(m, T.step(-0.5, y.y).mul(o.sno))
+  if (o.sno) sno(m, y.y.add(1).clamp().mul(o.sno))
   return m
 }
 

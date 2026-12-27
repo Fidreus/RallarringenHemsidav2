@@ -66,6 +66,12 @@ export interface Falt {
   grov: Float32Array; vagen: Float32Array
 }
 
+/** Meter till kanten av en gokartbana som går utanför gatan, negativt på banan. */
+export type Korridor = (x: number, z: number) => number
+let korridor: Korridor | null = null
+/** Under ett lopp räknas banan som gata av alla fält: då håller sig allt levande undan från den på samma sätt som från gatan. null = bara gatan gäller. */
+export function sattKorridor(k: Korridor | null) { korridor = k }
+
 /** Bygger fältet. Tar några tiotal millisekunder. `extra` = fler platser dit ingen får gå. */
 export function skapaFalt(lage: Lage, extra: readonly Stolpe[] = []): Falt {
   const { vaggar, stolpar, husytor } = vaggarOchStolpar(lage), d = new Float32Array(NX * NZ).fill(LANGST)
@@ -98,7 +104,7 @@ export function skapaFalt(lage: Lage, extra: readonly Stolpe[] = []): Falt {
     const a = u - i, b = v - j, k = j * nx + i
     return (f[k] * (1 - a) + f[k + 1] * a) * (1 - b) + (f[k + nx] * (1 - a) + f[k + nx + 1] * a) * b
   }
-  const fritt = las(d, FIN, NX, NZ, 0), gata = las(vagen, GROV, GX, GZ, 12)
+  const fritt = las(d, FIN, NX, NZ, 0), gatan = las(vagen, GROV, GX, GZ, 12), gata = (x: number, z: number) => (korridor ? Math.min(gatan(x, z), korridor(x, z)) : gatan(x, z))
   for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) grov[j * GX + i] = fritt(X0 + i * GROV, Z0 + j * GROV)
 
   const putta: Falt['putta'] = (x, z, r, ut) => {
@@ -135,26 +141,34 @@ export function skapaFalt(lage: Lage, extra: readonly Stolpe[] = []): Falt {
     for (let q = 0; q <= langst; q += 0.3) for (let n = q ? Math.ceil(q * 14) : 1, i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, px = x + Math.sin(a) * q, pz = z + Math.cos(a) * q; if (fritt(px, pz) >= r && gata(px, pz) >= g) return { x: px, z: pz } }
     return null
   }
+  /** Det grova nätet med banan inräknad, till sökaren och sidorna. Räknas om bara när banan byts. */
+  let medbana = vagen, medfor: Korridor | null = null
+  const vagnat = () => {
+    const f = korridor
+    if (medfor !== f) { medfor = f; medbana = f ? vagen.map((v, k) => Math.min(v, f(X0 + (k % GX) * GROV, Z0 + Math.floor(k / GX) * GROV))) : vagen }
+    return medbana
+  }
   // Sidorna räknas först när någon frågar: bara loppet behöver dem
-  let sidor: Uint8Array | null = null
+  let sidor: Uint8Array | null = null, sidfor = vagen
   const sida: Falt['sida'] = (x, z) => {
-    if (!sidor) {
-      sidor = new Uint8Array(GX * GZ)
+    const natet = vagnat()
+    if (!sidor || sidfor !== natet) {
+      sidor = new Uint8Array(GX * GZ); sidfor = natet
       const ko = new Int32Array(GX * GZ)
       let nr = 0
       for (let s = 0; s < GX * GZ; s++) {
-        if (sidor[s] || vagen[s] < 1.5 || grov[s] < 0.42) continue
+        if (sidor[s] || natet[s] < 1.5 || grov[s] < 0.42) continue
         let a = 0, b = 0
         nr = Math.min(255, nr + 1)
         ko[b++] = s; sidor[s] = nr
-        while (a < b) { const k = ko[a++], i = k % GX; for (const n of [i ? k - 1 : -1, i < GX - 1 ? k + 1 : -1, k - GX, k + GX]) if (n >= 0 && n < GX * GZ && !sidor[n] && vagen[n] >= 1.5 && grov[n] >= 0.42) { sidor[n] = nr; ko[b++] = n } }
+        while (a < b) { const k = ko[a++], i = k % GX; for (const n of [i ? k - 1 : -1, i < GX - 1 ? k + 1 : -1, k - GX, k + GX]) if (n >= 0 && n < GX * GZ && !sidor[n] && natet[n] >= 1.5 && grov[n] >= 0.42) { sidor[n] = nr; ko[b++] = n } }
       }
     }
     const i = Math.round((x - X0) / GROV), j = Math.round((z - Z0) / GROV)
     for (let r = 0; r < 3; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const v = sidor[(j + b) * GX + i + a]; if (v) return v }
     return 0
   }
-  return { stolpar, vaggar, bilar, fritt, putta, gata, rakt, plats, sida, grov, vagen }
+  return { stolpar, vaggar, bilar, fritt, putta, gata, rakt, plats, sida, grov, get vagen() { return vagnat() } }
 }
 
 // --- Sökaren ---------------------------------------------------------------------------------------------------------------------------
