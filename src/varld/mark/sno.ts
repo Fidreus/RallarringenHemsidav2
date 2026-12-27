@@ -1,6 +1,7 @@
 // Snön runt nr 66: en tjocklekskarta räknas ut en gång och används både av snötäcket (geometri) och av marken under.
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, RGFormat } from 'three/webgpu'
 import { BAK, MATT } from '../hus/matt'
+import { SLINGAN, TVARS } from '../gata/mark/former'
 import { nattdamp, SNOFARG, uSno } from '../miljo'
 import { slump } from '../slump'
 import { BILAR, HACK, HUS68, KLOTBUSKE, STENBUMLINGAR } from '../tomt'
@@ -45,7 +46,9 @@ const SPAR: [number, number, number][] = [[-1.95, 0.6, 0.17], [-0.62, 0.95, 0.24
 export const SLITET = 0.0024
 /** `a` = läge längs gatan. Spåren är olika breda och vandrar lite i sidled. */
 const spar = (l: number, a: number) => { let s = 0; for (const [c, v, b] of SPAR) { const d = (l - c - 0.16 * (brusCpu(1, a, c * 7, 13) - 0.5)) / (b * (0.62 + 0.8 * brusCpu(0, a, c * 5 + 2, 12))); s = Math.max(s, v * Math.exp(-d * d * d * d * 0.7)) } return s }
-const DX = 107.2 / 131.0, DZ = 76.2 / 131.0
+/** Meter i sidled från gatans mitt på sträckan mellan två av slingans punkter, åt samma håll som i gata/mark. */
+const sidled = (n: number) => { const [ax, az] = SLINGAN[n], [bx, bz] = SLINGAN[n + 1], l = Math.hypot(bx - ax, bz - az), s = bx < ax ? -1 : 1, nx = (-(bz - az) / l) * s, nz = ((bx - ax) / l) * s; return (x: number, z: number) => (x - ax) * nx + (z - az) * nz }
+const framfor = sidled(7), motInfarten = sidled(8)
 
 /** Snötjocklek i meter och smutsighet 0..1 när uSno = 1. V, S, E = förberäknade avstånd (väg, skottat, tak). */
 let smutsig = 0 // andra returvärdet från tjocklek, för att slippa skapa ett fält per punkt
@@ -63,9 +66,9 @@ function tjocklek(x: number, z: number, V: number, S: number, E: number, H: numb
   const kv = 1 - mjuk(-0.35, 0.02, V + 0.12 * (b2 - 0.5))
   if (kv > 0) {
     const sicksack = 0.5 * (brusCpu(0, x + z * 0.6, 3.3, 34) - 0.5)
-    const huvud = x > -9 ? spar(z - 10.25 + sicksack, x) : 0
-    const snett = Math.abs((x + 15) * DZ - (z - 10.25) * DX)
-    const gren = z > 11 - 0 && snett < 3.4 ? spar((z - 10.25) * DX - (x + 15) * DZ + sicksack, x + z) : x < -9 ? spar((z - 10.25) * 0.83 - (x + 15) * 0.56 + sicksack, x + z) : 0
+    const huvud = x > -17 ? spar(framfor(x, z) + sicksack, x) * mjuk(-17, -10, x) : 0 // tonas ut där gatan delar sig
+    const snett = x * TVARS.x + z * TVARS.z + TVARS.c
+    const gren = z > 11 && Math.abs(snett) < 3.4 ? spar(snett + sicksack, x + z) : x < -9 ? spar(motInfarten(x, z) + sicksack, x + z) : 0
     const kor = Math.max(huvud * mjuk(14, 13, z), gren), brott = brusCpu(1, x + 40, z + 40, 31) * 0.6 + brusCpu(2, x, z, 19) * 0.4
     const rand = kor * mjuk(0.52, 0.86, brott + (kor - 0.75) * 0.2) * 0.85
     // Packad snö med lös modd uppkastad bredvid spåren. I spåren är den brun och tunnsliten hela vägen, och bara här och där är asfalten bar

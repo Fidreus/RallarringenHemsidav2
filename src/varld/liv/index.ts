@@ -268,7 +268,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
       if (gar(v)) return h === 'smyg' ? 'Katten på 12 smyger längs huset' : h === 'spring' ? 'Katten på 12 jagar något' : 'Katten på 12 går en sväng på tomten'
       return h === 'ligg' ? 'Katten på 12 ligger och vilar' : h === 'tvatta' ? 'Katten på 12 tvättar sig' : 'Katten på 12 håller koll på tomten'
     },
-    intresse() { const v = regi.katt12; return v.inne ? iFonster(v) - 0.02 : v.gor === 'hälsar' ? 0.75 : v.gor.endsWith('klipparen') ? 0.5 : v.snurr || v.ror.hallning === 'spring' ? 0.7 : v.ror.hallning === 'smyg' ? 0.45 : v.ror.hallning === 'ligg' ? 0.15 : 0.25 }
+    intresse() { const v = regi.katt12; return v.inne ? iFonster(v) - 0.02 : v.gor === 'hälsar' ? 0.75 : v.gor.endsWith('klipparen') ? 0.5 : v.snurr || v.ror.hallning === 'spring' ? 0.7 : v.ror.hallning === 'smyg' ? 0.5 : v.ror.hallning === 'ligg' ? 0.17 : 0.28 }
   })
   const bustext = (v: Varelse | null) => {
     const b = bus(v), r = b && (b.sort === 'rad' ? 'smällarna' : b.sort === 'snopuff' ? 'smällaren' : 'raketen')

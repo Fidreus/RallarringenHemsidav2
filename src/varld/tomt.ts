@@ -4,7 +4,7 @@
  */
 export type Rekt = { x0: number; x1: number; z0: number; z1: number }
 
-export const GATA = { z0: 7.0, z1: 13.5, mitt: 10.2 } //     asfalt, ingen kantsten. På andra sidan börjar gräset i den gröna triangeln.
+export const GATA = { z0: 7.0, z1: 12.4, mitt: 9.7 } //     asfalt, ingen kantsten. På andra sidan börjar den armerade remsan runt den gröna triangeln (gatukant.ts).
 export const UPPFART: Rekt = { x0: -6.2, x1: -0.1, z0: 0, z1: 7.0 } //     marksten i grå blandning (tre storlekar, halvförband)
 /** Uppfartens kant mot planteringen vid nr 68, från huset till gatan. Uppfarten vidgas utåt, och slipersen följer kanten. */
 export const UPPFART_KANT = [[-6.2, -0.62], [-6.3, -0.2], [-7.0, 2.45], [-7.6, 4.8], [-7.6, 7.0]] as const

@@ -2,15 +2,15 @@
  * Var allt står: lyktor, staket, murar, stenar, brevlådor, skåp, skyltar, krukor och möbler, i världens koordinater. Ren räkning utan three,
  * så att även spelets regler kan läsa den (se hinder.ts). Det mesta kommer ur data/gata.json, resten är avläst i flygfotot och filmen och står här.
  */
-import karta from '../../../../data/karta.json'
-import { DAMM, GEMENSAMT, HUSA, TOMTER, iVarlden, type Hex, type P2 } from '../data'
+import { franGatan } from '../../gatukant'
+import { DAMM, GEMENSAMT, HUSA, KARTVAGAR, TOMTER, iVarlden, type Hex, type P2 } from '../data'
 
 /** Gatlyktan vid nr 66 byggs i mark/prylar.ts. */
 const LYKTA66: P2 = [-47.5, 12.1]
 const nara = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
 // --- Vägarna, för att veta åt vilket håll gatan ligger ---
-const VAG = (karta.vagar as { slag: string; linje: number[][] }[]).filter((v) => ['residential', 'service', 'cycleway', 'path', 'footway'].includes(v.slag)).flatMap((v) => v.linje.slice(1).map((b, i) => ({ a: v.linje[i], b, gata: v.slag === 'residential' })))
+const VAG = KARTVAGAR.filter((v) => ['residential', 'service', 'cycleway', 'path', 'footway'].includes(v.slag)).flatMap((v) => v.linje.slice(1).map((b, i) => ({ a: v.linje[i], b, gata: v.slag === 'residential' })))
 /** Riktningen mot närmaste väg och avståndet till dess mitt. */
 export function motGatan(x: number, z: number, baraGata = false): { d: number; n: P2 } {
   let d = 1e9, n: P2 = [0, 1]
@@ -25,9 +25,9 @@ export function motGatan(x: number, z: number, baraGata = false): { d: number; n
 // --- Lyktstolpar ---
 export interface Lykta { x: number; z: number; /** Åt gatan. */ n: P2; h: number; slag: 'gata' | 'gard' }
 /** Låga gårdslyktor på nr 2 till 6 och vid gångvägen öster om nr 26 (docs/HUSEN.md). */
-const LAGA: P2[] = [[-84.1, 127.1], [-72, 136.1], [-61.6, 115.8], [79.6, -68.7]]
-/** Avläsningen är säker på 0,7 m. Så här långt från gatan ska stolpen flyttas för att stå i dess kant och inte ute i körbanan (eller, minus, ut ur häcken). */
-const INAT: Record<string, number> = { '6.4': 0.5, '-23.2': 0.55, '64.7': 0.55, '53.4': 0.35, '31': 0.25, '83.5': 0.25, '-55.7': 0.3, '-22.3': 0.3, '-39.8': 0.15, '0.2': -0.75, '-50.8': 0.45 }
+const LAGA: P2[] = [[-84.1, 127.1], [-72, 136.1], [-61.6, 115.8], [79.67, -66.95]]
+/** Avläsningen är säker på 0,7 m. Så här långt från gångvägen ska stolpen flyttas för att stå i dess kant och inte ute i den. Vid Rallarringen ställs de i kanten av verktyg/gata_kant.py. */
+const INAT: Record<string, number> = { '-22.3': 0.3, '-39.8': 0.15 }
 export const LYKTOR: Lykta[] = GEMENSAMT.lyktstolpar.filter((p) => nara(p, LYKTA66) > 2.5).map((p) => {
   const lag = LAGA.some((q) => nara(p, q) < 0.5), { d, n } = motGatan(p[0], p[1]), g = motGatan(p[0], p[1], true)
   const m = g.d < d + 3 ? g.n : n, u = INAT[p[0]] ?? 0
@@ -59,7 +59,7 @@ export interface Murbit { nr: number; linje: P2[]; hojd: number; bredd: number; 
 const MURFARG: Record<number, { farg: Hex; tackt?: Hex }> = { 5: { farg: '#A9A59B' }, 7: { farg: '#9C978C' }, 46: { farg: '#A39E94' }, 52: { farg: '#A6A196' }, 54: { farg: '#77746E' }, 56: { farg: '#8B867F' }, 58: { farg: '#8E8A80' }, 60: { farg: '#928D84' }, 62: { farg: '#A0967F' }, 70: { farg: '#6E6D6B' }, 8: { farg: '#A7A297' }, 12: { farg: '#A8A49A' } }
 const KANT = (h: number) => h <= 0.13
 export const MURAR: Murbit[] = [
-  // Kantstenen utanför nr 10 och 14 ligger i gatans mark (KANTSTEN i mark/former.ts), och norra muren vid nr 5 är hopsatt av två avläsningar nedan
+  // De decimeterhöga raderna av sten vid nr 10 och 14 syns inte i flygfotona, där går tomten rakt mot asfalten. Norra muren vid nr 5 är hopsatt av två avläsningar nedan
   ...TOMTER.flatMap((t) => t.murar.filter((_, i) => !(t.nr === 10 || t.nr === 14 || (t.nr === 5 && i === 3))).flatMap((m): Murbit[] => {
     const natur = m.slag === 'natursten' || t.nr === 54 || t.nr === 52, b = m.bredd ?? (KANT(m.hojd) ? 0.12 : 0.24), bas = { nr: t.nr, hojd: m.hojd, bredd: b, stil: KANT(m.hojd) && b < 0.3 ? 'kant' : natur ? 'natur' : 'block', ...(MURFARG[t.nr] ?? { farg: '#A09B91' }) } as const
     if (t.nr === 5 && m.hojd === 0.5) return [{ ...bas, linje: m.linje, farg: '#77746F', tackt: '#B5B1A8' }]
@@ -96,19 +96,19 @@ const UTSEENDE: Record<number, Pick<Brevlada, 'stil' | 'farg'> & Partial<Brevlad
   62: { stil: 'stolpe', farg: '#D6D8D6' }, 68: { stil: 'stolpe', farg: '#DDDEDB' }, 70: { stil: 'pelare', farg: '#222325', h: 0.95 }
 }
 /** Husen vars brevlåda inte syns i underlaget: en vanlig låda där uppfarten möter gatan. Nr 30 är en ljus prick i flygfotot. Lägena är valda, utseendet är gissat. */
-const RATTADE: Record<number, P2> = { 8: [-54.85, 75.8], 10: [-44.2, 57.6], 18: [-5.75, -8.87], 48: [-33.3, -77.75], 68: [-50.75, 51.3] }
+const RATTADE: Record<number, P2> = { 8: [-53.95, 75.6], 10: [-44.2, 57.6], 18: [-4.45, -9.1], 48: [-33.3, -77.75], 68: [-50.75, 51.3] }
 const GISSADE: [number, number, number, Hex, ('stolpe' | 'pelare')?][] = [
-  [1, -0.6, -32.15, '#ECECE8'], [3, 9.35, -52.3, '#26282A'], [5, -44.6, -46.85, '#D8D9D6'], [14, -27.2, 27.85, '#26282A'], [16, -13.95, 5.05, '#5A5E61'], [20, 7.75, -31.1, '#E4E5E1'], [22, 13.5, -39.25, '#26282A'], [28, 60, -89.9, '#ECECE8'], [30, 58.5, -98.95, '#ECECE8'],
+  [1, -0.6, -32.15, '#ECECE8'], [3, 9.35, -52.3, '#26282A'], [5, -44.6, -46.85, '#D8D9D6'], [14, -27.2, 27.85, '#26282A'], [16, -12.8, 5.2, '#5A5E61'], [20, 7.75, -31.1, '#E4E5E1'], [22, 13.5, -39.25, '#26282A'], [28, 60, -89.9, '#ECECE8'], [30, 59.52, -97.85, '#ECECE8'],
   [32, 92.2, -118.1, '#7B2620'], [34, 96.25, -126.95, '#ECECE8'], [36, 62.95, -121.05, '#26282A'], [38, 52.4, -120.7, '#D8D9D6'], [40, 51.75, -111.55, '#26282A'], [42, 53.35, -91.5, '#ECECE8'], [44, 17.3, -81.65, '#5A5E61'], [46, -3.95, -79.75, '#ECECE8'], [52, -80.95, -100.15, '#26282A'], [54, -78.5, -86.4, '#D8D9D6']
 ]
 export const BREVLADOR: Brevlada[] = [
-  ...TOMTER.filter((t) => t.brevlada).map((t): Brevlada => { const [x, z] = RATTADE[t.nr] ?? t.brevlada!; return { nr: t.nr, x, z, n: motGatan(x, z, true).n, ...(UTSEENDE[t.nr] ?? { stil: 'stolpe', farg: '#D9DAD6' }) } }),
-  ...GISSADE.map(([nr, x, z, farg, stil]): Brevlada => ({ nr, x, z, farg, stil: stil ?? 'stolpe', n: motGatan(x, z, true).n }))
+  ...TOMTER.filter((t) => t.brevlada).map((t): Brevlada => { const [x, z] = franGatan(RATTADE[t.nr] ?? t.brevlada!, 0.3); return { nr: t.nr, x, z, n: motGatan(x, z, true).n, ...(UTSEENDE[t.nr] ?? { stil: 'stolpe', farg: '#D9DAD6' }) } }),
+  ...GISSADE.map(([nr, u, v, farg, stil]): Brevlada => { const [x, z] = franGatan([u, v], 0.3); return { nr, x, z, farg, stil: stil ?? 'stolpe', n: motGatan(x, z, true).n } })
 ]
 
-// --- Elskåp: ljusgrå, bredsidan mot gatan ---
+// --- Elskåp: ljusgrå, bredsidan mot gatan. Det vid nr 50 står i häcken, med framsidan strax utanför bladen ---
 export interface Skap { x: number; z: number; n: P2; b: number; d: number; h: number }
-export const SKAP: Skap[] = ([[-35.57, 41.96, 0.42, 0.36, 1.12], [-36.15, 42.95, 1.3, 0.32, 1.02], [-50.8, -20.3, 0.8, 0.3, 1.05], [-50.9, -74.85, 0.55, 0.26, 1.05]] as const).map(([x, z, b, d, h]) => ({ x, z, b, d, h, n: motGatan(x, z, true).n }))
+export const SKAP: Skap[] = ([[-35.57, 41.96, 0.42, 0.36, 1.12], [-36.15, 42.95, 1.3, 0.32, 1.02], [-50.8, -20.3, 0.8, 0.3, 1.05], [-50.9, -74.85, 0.55, 0.26, 1.05]] as const).map(([u, v, b, d, h]) => { const [x, z] = franGatan([u, v], d / 2 + (v < -70 ? -0.07 : 0.05)); return { x, z, b, d, h, n: motGatan(x, z, true).n } })
 
 // --- Skyltar ---
 /** Gatunamnsskylten vid infarten. Ingen syns i underlaget (och på triangelns spets står det säkert ingen), så läget är valt. n = skyltens framsida. */

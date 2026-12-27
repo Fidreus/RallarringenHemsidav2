@@ -11,7 +11,7 @@ const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: `${rot}/node_modules/.vite-klippprov` })
 globalThis.self ??= globalThis; globalThis.window ??= globalThis
 const las = (f) => server.ssrLoadModule(`/src/varld/${f}`)
-const { Rutnat, RUTA, RAMEN, VAXTTID, vaxt, innanfor, tillMattan, paMattan } = await las('liv/klippning/grasrutor.ts'), { Klipp, TAL } = await las('liv/klippning/grasklipp.ts'), { Runda } = await las('liv/klippning/grasrunda.ts'), { Bana, nyttProv } = await las('liv/klippning/bana.ts'), { nyKlippning, KLIPPARE, SKAP } = await las('liv/klippning/matt.ts'), { ur12, UTE12 } = await las('liv/vagar.ts'), { hojd } = await las('gata/hojd.ts')
+const { Rutnat, RUTA, RAMEN, VAXTTID, vaxt, innanfor, tillMattan, paMattan } = await las('liv/klippning/grasrutor.ts'), { Klipp, TAL } = await las('liv/klippning/grasklipp.ts'), { Runda } = await las('liv/klippning/grasrunda.ts'), { Bana, nyttProv } = await las('liv/klippning/bana.ts'), { nyKlippning, KLIPPARE, MATTA, SKAP } = await las('liv/klippning/matt.ts'), { ur12, UTE12 } = await las('liv/vagar.ts'), { hojd } = await las('gata/hojd.ts')
 let fel = 0
 const prov = (namn, ok, vad = '') => { if (!ok) fel++; console.log(`${ok ? 'ok ' : 'FEL'} ${namn}${vad !== '' ? `: ${vad}` : ''}`) }, pc = (v) => `${Math.round(v * 100)} %`
 /** Alla rutor på mattan som inte ligger under elskåpen, med mitten i ramen. */
@@ -20,8 +20,8 @@ for (let X = RAMEN.x0 + RUTA / 2; X < RAMEN.x1; X += RUTA) for (let Z = RAMEN.z0
 const andel = (r, ok) => RUTOR.filter(([X, Z]) => ok(r.kort(X, Z), X, Z)).length / RUTOR.length
 
 // --- Den påhittade: rader längs huset med 32 cm emellan. Vänder med nosen uppe ---
-const FART = 0.62, ISAR = 0.32, X0 = 1.3, X1 = 9.45, VAND = 1.6, rader = []
-for (let Z = 0.8, i = 0; Z < 6.1; Z += ISAR, i++) rader.push({ Z, fram: i % 2 === 0 ? 1 : -1 })
+const FART = 0.62, ISAR = 0.32, X0 = 1.3, X1 = 9.45, VAND = 1.6, DJUP = Math.max(...MATTA.map((p) => p[1])) - 0.1, rader = []
+for (let Z = 0.8, i = 0; Z < DJUP; Z += ISAR, i++) rader.push({ Z, fram: i % 2 === 0 ? 1 : -1 })
 const RAD = (X1 - X0) / FART, RUNDA = rader.length * (RAD + VAND)
 function han(t, k) {
   const i = Math.min(rader.length - 1, Math.floor(t / (RAD + VAND))), s = t - i * (RAD + VAND), q = rader[i], klar = t >= RUNDA, vand = s > RAD, u = Math.min(1, s / RAD), v = vand ? (s - RAD) / VAND : 0, nasta = rader[i + 1]

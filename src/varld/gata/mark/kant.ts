@@ -1,4 +1,4 @@
-/** Kantsten i betong mot gatan: en meter långa stenar, några centimeter höga vid gräset och nedsänkta vid uppfarterna. Riktig geometri längs asfaltens avlästa kant, även mitt emot nr 66: där är kanten densamma i mark/. */
+/** Kantsten i betong: en meter långa stenar, några centimeter höga vid gräset och nedsänkta vid uppfarterna. Riktig geometri längs asfaltens avlästa kant. Den finns bara vid avsmalningen och infarten till nr 2 till 6 (KANTSTEN i former.ts): längs resten av gatan går tomterna rakt mot asfalten. */
 import { BufferAttribute, BufferGeometry, Mesh, MeshStandardNodeMaterial } from 'three/webgpu'
 import { medSno, uSno } from '../../miljo'
 import { T, brus, lut, markTextur, type Nod } from '../../mark/brus'

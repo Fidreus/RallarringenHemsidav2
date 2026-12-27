@@ -11,7 +11,7 @@ Ett gokartspel mitt i 3D-världen, för barn och vuxna på gatan. Man ska först
 
 ## Banan
 
-Slingan i kartan (`data/karta.json`): från nr 66 norrut längs västra skänkeln, höger vid nr 56–58, österut på norra gatan, höger vid nr 22–24 och tillbaka sydväst förbi 20, 18, 16 och 14 till hårnålen vid nr 12 och 66. Ungefär 310 m. Mål och start ligger på raksträckan utanför nr 64 och 66. Tre varv.
+Slingan mitt i gatan (kanterna i `src/varld/gatukant.ts`): från nr 66 norrut längs västra skänkeln, höger vid nr 56–58, österut på norra gatan, höger vid nr 22–24 och tillbaka sydväst förbi 20, 18, 16 och 14 till hårnålen vid nr 12 och 66. Ungefär 313 m. Mål och start ligger på raksträckan utanför nr 64 och 66. Tre varv.
 
 - Asfalt är snabbast. Gräs, grus och rabatter bromsar men stoppar inte. Triangeln i mitten går att gena över: ojämn, bromsar, men med en hopprampa av plywood som gör genvägen lönsam bara om man träffar rampen med turbo.
 - Hus, häckar, murar, stolpar, träd, bänkar, postlådor och parkerade bilar är fasta. De läses ur samma data som världen byggs av (`HINDER` i `gata/prylar/hinder.ts`, tomterna och `GEMENSAMT` i `gata/data.ts`, `PLATSER` för julpyntet, väggarna på typ B och C i `gata/husB/form.ts`, övriga hus ur `data/karta.json`), så att det man ser och det man kör på är samma sak. Bara de yttersta kvistarna på en buske får man skrapa i, och växter under en halvmeter går att köra över. Man studsar mjukt och glider längs hindren, man fastnar aldrig. Den som ändå hamnar fel, står fast eller kör bakvänt länge lyfts tillbaka till banan.
@@ -24,7 +24,7 @@ Slingan i kartan (`data/karta.json`): från nr 66 norrut längs västra skänkel
 
 Katten Sigge går över hela gatan och sätter sig gärna mitt på vägen även när någon kommer. Det gör han i loppet också, dag och jul: två eller tre gånger på tre varv, aldrig vid starten och aldrig på väg in i första kurvan. Då går han ut från kanten, sitter kvar ungefär nio sekunder, tvättar sig och går vidare till andra sidan.
 
-- **Platserna** står i `SIGGE` i `bana.ts`: på västra raksträckan (s 39, från varv två) och på östra (s 236,5). Båda har fri sikt minst 25 m och plats för en kart på var sida. Han går ut när den främsta är drygt hundra respektive sjuttio meter bort.
+- **Platserna** står i `SIGGE` i `bana.ts`: på västra raksträckan (s 50, från varv två) och på östra (s 239,7). Båda har fri sikt minst 25 m och plats för en kart på var sida. Han går ut när den främsta är drygt hundra respektive sjuttio meter bort.
 - **I god tid**: en gul skylt med kattsiluett och "Sigge!" 27–28 m före, med två lampor som blinkar när han är ute, samma märke på skärmen när han är framför dig, en prick på kartan, och en ring på marken och ett svävande märke där han sitter.
 - **Ingen kan röra honom.** Kör man rakt på bromsar karten av sig själv och sladdar runt, med nosen rätt efteråt. Det kostar ungefär en sekund. Sigge tittar på dig och tvättar tassen. Regeln ligger sist i varje steg (`stegFredad` i `fysik.ts`), så den gäller även den som blivit knuffad, snurrar eller har turbo.
 - **Tätt förbi i fart** utan att störa: "Sigge spinner" och en liten turbo. En gång per besök.
@@ -76,7 +76,7 @@ Utan server gäller listan "på den här enheten" och sparas i webbläsaren. Med
 
 Servern kan inte lita på det som skickas. Den måste själv kontrollera listans namn, alla fält ovan, att tiden är rimlig, och att det inte kommer fler än ungefär tio rader i minuten från samma håll. Den som bygger den behöver också kunna ta bort en rad, för namnen syns för hela gatan, och ska inte spara något mer om den som körde än raden själv.
 
-- Tiden: spelet tar in varv från 13,8 s, lopp från 41,4 s och bullar från 21,7 s, och ingenting över en timme. Siffrorna skrivs ut av `node verktyg/toppprov.mjs` och ändras om banan gör det. Serverns egna gränser (`MINST` i `server/regler.mjs`) ligger strax under, så att en tid som spelet har visat aldrig nekas. `serverprov.mjs` säger till om de inte passar längre.
+- Tiden: spelet tar in varv från 14,0 s, lopp från 41,9 s och bullar från 21,7 s, och ingenting över en timme. Siffrorna skrivs ut av `node verktyg/toppprov.mjs` och ändras om banan gör det. Serverns egna gränser (`MINST` i `server/regler.mjs`) ligger strax under, så att en tid som spelet har visat aldrig nekas. `serverprov.mjs` säger till om de inte passar längre.
 - Ligger `nar` i framtiden går klockan fel i telefonen. Då sätter servern sin egen tid och tar in raden.
 - En rad som är borttagen kommer inte in igen. Den som skickar den får ett vanligt svar.
 

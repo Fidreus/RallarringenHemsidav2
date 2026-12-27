@@ -4,8 +4,8 @@ import { slump } from '../slump'
 import type { Kvalitet } from '../typer'
 import { T, brus, lut, markTextur, type Nod } from './brus'
 import { FLACK, flacktextur } from './flackar'
-import { TVARS } from '../gata/mark/former'
-import { REMSA, sdTriangel } from '../triangel'
+import { SLINGAN, TVARS } from '../gata/mark/former'
+import { REMSA, sdOn } from '../gatukant'
 import { NARA, andraSidan, klamp, sdGras, sdGrus, sdHus, sdJord, sdSten, sdVag } from './former'
 import { markhojd } from './hojd'
 import { snoPaMark, type Snokarta } from './sno'
@@ -133,7 +133,7 @@ export function asfalt(sno: Snokarta, kval: Kvalitet) {
   let f: Nod = T.mix(T.vec3(...ASFALT), T.vec3(...ASFALTMORK), nyare.mul(0.16).add(lagat.mul(0.85)).min(1))
   f = f.mul(stort.x.mul(0.2).add(0.9)).mul(stort.y.mul(0.12).add(0.94)).mul(litet.x.mul(0.12).add(0.94))
   // Slitna hjulstråk är ljusare och blankare
-  const strak = T.sin(p.y.sub(7.4).mul(2.05)).mul(0.5).add(0.5).mul(inne)
+  const strak = T.sin(p.y.sub(SLINGAN[7][1] - 2.85).mul(2.05)).mul(0.5).add(0.5).mul(inne)
   f = f.mul(strak.mul(0.09).add(0.95))
   f = f.mul(korn.mul(2.3).add(1).max(0.15)).add(T.smoothstep(0.62, 0.9, a.f.x).mul(0.09))
   f = f.mul(T.smoothstep(0.35, 0.62, a.h.add(litet.z.mul(0.12))).mul(0.35).add(0.68))
@@ -189,7 +189,7 @@ export function armering(p: Nod, grov: Nod, fin: Nod, stort: Nod) {
   return { f: T.mix(sten, jord, T.max(fog.mul(0.9), over.mul(0.85))), fog: fog.mul(over.oneMinus()) }
 }
 export function gras(sno: Snokarta, kval: Kvalitet) {
-  const med = (x: number, z: number) => sdGras(x, z) < 0.35 && sdHus(x, z) > -0.3, att = { namn: 'kant', n: 2, f: (x: number, z: number) => [klamp(sdGras(x, z), -2, 1), klamp(sdTriangel(x, z) + REMSA, -1, 1)] }
+  const med = (x: number, z: number) => sdGras(x, z) < 0.35 && sdHus(x, z) > -0.3, att = { namn: 'kant', n: 2, f: (x: number, z: number) => [klamp(sdGras(x, z), -2, 1), klamp(sdOn(x, z) + REMSA, -1, 1)] }
   const narmast = (x: number, z: number) => x > 5 && x < 15 && z > -4 && z < 8
   const g1 = rutmark(NARA.x0, NARA.x1, NARA.z0, NARA.z1, 0.5, (x, z) => med(x, z) && !narmast(x, z), markhojd, att), g2 = rutmark(5, 15, -4, 8, kval === 'lag' ? 0.5 : 0.25, med, markhojd, att)
   const m = new MeshStandardNodeMaterial({ metalness: 0 }), p = P(), tx = markTextur('gras') as never as { f: Nod; n: Nod }, y = grasfarg(p, tx), b = brus(p, 0.8), kr = T.attribute('kant', 'vec2'), kant = kr.x

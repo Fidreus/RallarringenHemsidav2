@@ -1,6 +1,6 @@
 /**
  * Därifrån kameran ser barnet på 12 bäst: ute från gatan och snett framifrån, så att ansiktet, styret och ränderna syns. Då står varken huset, planket eller häcken i vägen.
- * De två elskåpen vid kantstenen är en dryg meter höga: är de emellan tittar kameran lite brantare, över dem. Och kör en bil förbi på gatan lyfter den sig i tid, så att taket varken är där kameran är eller i vägen. Ren räkning utan three, som resten av regin.
+ * De två elskåpen vid gatan är en dryg meter höga: är de emellan tittar kameran lite brantare, över dem. Och kör en bil förbi på gatan lyfter den sig i tid, så att taket varken är där kameran är eller i vägen. Ren räkning utan three, som resten av regin.
  */
 import type { Blickfang } from '../typer'
 import type { Bil } from '../trafik'
@@ -25,6 +25,9 @@ function fram(x: number, s: number, b: number, z: number, c: number, d: number) 
   return till > fran ? fran : 9
 }
 
+/** Hur nära en bil är ett ställe `l` meter framför den: 0 när den är FORE sekunder bort och 1 vid halva vägen. Så börjar kameran lyfta sig mjukt också över en hög bil. */
+const narmar = (b: Bil, l: number) => klamp((b.matt.langd / 2 + LUFT + b.v * FORE - l) / (b.v * FORE * 0.5 + 0.1))
+
 /** Så långt framför barnet ligger mitten av bilden medan det håller i styret: då får klipparen plats också i en smal bild. */
 const FRAMFOR = 0.65
 
@@ -45,7 +48,7 @@ export const klippvy = (p: Readonly<{ x: number; z: number; yaw: number }>, bila
       if (!b.syns || !b.matt.hojd) continue
       const q = Math.sin(b.yaw) * (b.backar ? -1 : 1), w = Math.cos(b.yaw) * (b.backar ? -1 : 1), dx = p.x - b.x - (q * b.v * FORE) / 2, dz = p.z - b.z - (w * b.v * FORE) / 2
       const l = fram(dx * w - dz * q, S * w - C * q, b.matt.bredd / 2 + RUNT, dx * q + dz * w, S * q + C * w, b.matt.langd / 2 + LUFT + (b.v * FORE) / 2)
-      if (l > 0 && l < bort) mest = Math.max(mest, Math.min(Math.atan2(b.matt.hojd + OVAN / 2 - MITT, l), Math.acos(l / bort)))
+      if (l > 0 && l < bort) mest = Math.max(mest, narmar(b, (p.x + S * l - b.x) * q + (p.z + C * l - b.z) * w) * Math.min(Math.atan2(b.matt.hojd + OVAN / 2 - MITT, l), Math.acos(l / bort)))
     }
     return mest
   },
@@ -54,7 +57,7 @@ export const klippvy = (p: Readonly<{ x: number; z: number; yaw: number }>, bila
     for (const b of bilar()) {
       if (!b.syns || !b.matt.hojd) continue
       const S = Math.sin(b.yaw), C = Math.cos(b.yaw), dx = x - b.x, dz = z - b.z, l = (dx * S + dz * C) * (b.backar ? -1 : 1), halv = b.matt.langd / 2 + LUFT
-      if (Math.abs(dx * C - dz * S) < b.matt.bredd / 2 + LUFT && l > -halv && l < halv + b.v * FORE) mest = Math.max(mest, b.matt.hojd + OVAN)
+      if (Math.abs(dx * C - dz * S) < b.matt.bredd / 2 + LUFT && l > -halv) mest = Math.max(mest, narmar(b, l) * (b.matt.hojd + OVAN))
     }
     return mest
   }

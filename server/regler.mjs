@@ -7,7 +7,7 @@ export const VISAS = 10
  * Fortare än så går det inte att köra, i sekunder. Siffrorna ligger en bit under spelets egna, som skrivs ut av verktyg/toppprov.mjs: en tid som spelet
  * har visat får aldrig nekas här. verktyg/serverprov.mjs säger till om banan har ändrats så att de inte passar längre.
  */
-export const MINST = { varv: 13.7, lopp: 41.3, bullar: 21.6 }
+export const MINST = { varv: 13.7, lopp: 41.6, bullar: 21.6 }
 export const HOGST = 3600
 const FORARE = ['rav', 'alg', 'igelkott', 'skata', 'ekorre', 'gravling'], SVARIGHET = ['lugn', 'lagom', 'vild', null]
 

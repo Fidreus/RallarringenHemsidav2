@@ -93,6 +93,7 @@ const PROV = {
       const hart = (x, z) => ['asfalt', 'sten'].includes(b.underlag(x, z))
       ok(b.paket.every((s) => fri(s.x, s.z, 0.5) && hart(s.x, s.z)), 'paketen är fria')
       ok(b.turbo.every((s) => fri(s.x, s.z, 0.8) && hart(s.x, s.z)), 'turboplattorna är fria')
+      ok(b.losa.filter((l) => l.slag === 'sopkarl').length === 3, 'alla tre sopkärlen står ute')
       for (const l of b.losa) if (!fri(l.x, l.z, 0.05)) ok(false, `${l.slag} ${r1(l.x)}, ${r1(l.z)} sitter i en vägg`)
       const instangd = b.gomda.filter(([x, z]) => !fri(x, z, 0.62))
       ok(b.gomda.length === 10 && !instangd.length, `tio gömda bullar går att nå ${instangd.map((g) => g.map(r1))}`)
@@ -182,16 +183,16 @@ const PROV = {
     const [a, b1, c1] = [hoppa(8), hoppa(9.5), hoppa(11)], [d, e] = [hoppa(9.5, 0.4), hoppa(9.5, 1.3)]
     ok([a, b1, c1].every(([over, volt]) => over && volt), 'utan turbo slår man i balarna och voltar över')
     ok([d, e].every(([over, volt]) => over && !volt), 'med turbo bär det fritt över')
-    // Hela genvägen mot vanliga vägen: tiden från 235 m till 25 m in på nästa varv
+    // Hela genvägen mot vanliga vägen: tiden från 238 m till 25 m in på nästa varv
     const sladd_ = [[-17.5, 6], [-20.8, 12], [-23.6, 15.6], [-27.6, 16.4], [-32.3, 17], [-34.9, 15.5], [-39, 13.2], [-42.6, 9], [-43.8, 3], [-44.6, -4], [-45.5, -14]]
     // Utan sladd får man bromsa och ta svängen in mot rampen vidare
-    const vid_ = [[-18.4, 9], [-21.4, 14.4], [-24.4, 18.3], [-27.4, 19.6], [-32.3, 17], ...sladd_.slice(5)]
+    const vid_ = [[-17.6, 8.2], [-20.9, 14], [-24.2, 18], [-27.4, 19.3], [-32.3, 17], ...sladd_.slice(5)]
     const strack = (genvag, turbo, sladd, vag = sladd_, nar = 0.5) => {
       const f = skapaFysik(b, { arstid: 'dag' }), k = nyKart(0, 'rav', true, b.punkt(200)), vanlig = foljare(b, { sladd: sladd && !genvag }), h = []
       let i = 1, t0 = 0, brann = false
       for (let n = 0; n < 40 / STEG; n++) {
         let st = vanlig(k)
-        if (genvag && k.s > 248 || (genvag && i > 1)) {
+        if (genvag && k.s > 251 || (genvag && i > 1)) {
           // Nästa punkt när den är nära, eller när karten redan är förbi den
           while (i < vag.length - 1 && (Math.hypot(vag[i][0] - k.x, vag[i][1] - k.z) < 2.6 || (i > 5 && vag[i][1] > k.z))) i++
           const dx = vag[i][0] - k.x, dz = vag[i][1] - k.z, d = Math.hypot(dx, dz), kurs = k.sladd ? Math.atan2(-k.vx, -k.vz) : k.rikt, fel = vinkel(Math.atan2(-dx, -dz) - kurs)
@@ -203,13 +204,13 @@ const PROV = {
           if (i >= vag.length) { st = vanlig(k); i = vag.length; genvag = false }
         }
         f.steg([k], { 0: st }, h)
-        if (!t0 && k.s > 235) t0 = n
+        if (!t0 && k.s > 238) t0 = n
         if (t0 && k.s > 25 && k.s < 60 && k.x < -30) return (n - t0) * STEG
       }
       return Infinity
     }
     const [v, sl, g0, g1, g2] = [strack(false), strack(false, 0, true), strack(true, 0, false, vid_), Math.min(...[0.2, 0.35, 0.5, 0.7].map((nar) => strack(true, 1.3, false, vid_, nar))), strack(true, 0, true)] // bullen provas i fyra lägen, den bästa räknas
-    console.log(`  235 m -> 25 m: vägen ${r2(v)} s, vägen med sladd ${r2(sl)} s, genvägen utan turbo ${r2(g0)} s, med bulle ${r2(g1)} s, med sladdturbo ${r2(g2)} s`)
+    console.log(`  238 m -> 25 m: vägen ${r2(v)} s, vägen med sladd ${r2(sl)} s, genvägen utan turbo ${r2(g0)} s, med bulle ${r2(g1)} s, med sladdturbo ${r2(g2)} s`)
     ok(g1 < v - 0.3 && Math.min(g1, g2) < sl, 'genvägen lönar sig med turbo, även mot den som sladdar vägen runt')
     ok(g0 > v + 0.3, 'och kostar utan')
   }
@@ -314,7 +315,7 @@ Object.assign(PROV, {
   /** Hårnålen med full gas i 13 m/s: med sladd ska man komma runt fortare än utan, och ingen ska behöva bromsa helt. */
   harnal() {
     const b = bana(), runt = (o) => {
-      const f = skapaFysik(b, { arstid: 'dag' }), k = nyKart(0, 'rav', true, b.punkt(262, b.punkter[131].spar)), forare = foljare(b, o), h = []
+      const f = skapaFysik(b, { arstid: 'dag' }), k = nyKart(0, 'rav', true, b.punkt(265, b.punkter[132].spar)), forare = foljare(b, o), h = []
       f.steg([k], {}, []); k.vx = -Math.sin(k.rikt) * 13; k.vz = -Math.cos(k.rikt) * 13
       let t = 0, lagst = 99, small = 0
       for (; t < 10 && !(k.s > 15 && k.s < 100); t += STEG) { f.steg([k], { 0: forare(k) }, h); lagst = Math.min(lagst, Math.hypot(k.vx, k.vz)) }
@@ -577,7 +578,7 @@ Object.assign(PROV, {
     const l = skapaLopp(loppval({ lage: 'tid' }), b); l.hoppaOver()
     const k = l.karts[0]; let flyttad = false, varv = 0
     // Hinner över linjen, men inte det hela varv som krävs efter det
-    for (let i = 0; i < 30 / STEG; i++) { if (!flyttad && k.strack > 60) { flyttad = true; const p = b.punkt(170, 0); k.x = p.x; k.z = p.z; k.rikt = p.rikt; k.vx = k.vz = 0 } l.steg({ 0: f(k) }); for (const h of l.handelser()) if (h.typ === 'varv') varv++ }
+    for (let i = 0; i < 30 / STEG; i++) { if (!flyttad && k.strack > 60) { flyttad = true; const p = b.punkt(173, 0); k.x = p.x; k.z = p.z; k.rikt = p.rikt; k.vx = k.vz = 0 } l.steg({ 0: f(k) }); for (const h of l.handelser()) if (h.typ === 'varv') varv++ }
     ok(varv === 0, `den som tar sig 110 m längre fram utan att köra dit får inget varv (${varv})`)
     // Ett ärligt varv räknas en gång, på rätt sträcka
     const arlig = regellopp({ lage: 'tid', varv: 3 }, (k) => f(k), { klar: (l) => l.fas === 'slut' }), v = arlig.alla.filter((h) => h.typ === 'varv')
@@ -731,7 +732,9 @@ Object.assign(PROV, {
     const b = bana('jul'), RADIE = 0.36 // så långt når svansen när han sitter
     for (const p of b.sigge) {
       const m = b.punkt(p.s, 0), langt = b.punkt(p.s - 25, 0)
-      const skymd = b.vaggar.some((w) => korsar(langt.x, langt.z, m.x, m.z, w)), fri = [-1, 1].every((at) => { for (let ds = -6; ds <= 6; ds++) { const q = b.punkt(p.s + ds, at * 2.3), n = b.nara(q.x, q.z, 1.5); if (n.vaggar.some((w) => avstand(q.x, q.z, w) < 0.75 + (w.tjock ?? Fy.TJOCK[w.slag])) || n.stolpar.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 0.75 + o.r)) return false } return true })
+      const skymd = b.vaggar.some((w) => korsar(langt.x, langt.z, m.x, m.z, w)), fri = [-1, 1].every((at) => { for (let ds = -6; ds <= 6; ds++) { const q = b.punkt(p.s + ds, at * 2.2), n = b.nara(q.x, q.z, 1.5); if (n.vaggar.some((w) => avstand(q.x, q.z, w) < 0.75 + (w.tjock ?? Fy.TJOCK[w.slag])) || n.stolpar.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 0.75 + o.r)) return false } return true })
+      const luft = (q) => { const n = b.nara(q.x, q.z, 2); return Math.min(9, ...n.vaggar.map((w) => avstand(q.x, q.z, w) - (w.tjock ?? Fy.TJOCK[w.slag])), ...n.stolpar.map((o) => Math.hypot(o.x - q.x, o.z - q.z) - o.r)) }, hemma = Math.min(...p.hem.flatMap((h) => [0, 1.5].map((ds) => luft(b.punkt(p.s + ds, h)))))
+      ok(hemma > 0.3, `plats ${p.s}: hemma vid kanten har han ${r2(hemma)} m till närmaste häck eller stolpe`)
       const sk = b.narmast(p.skylt.x, p.skylt.z)
       ok(!skymd && fri, `plats ${p.s}: fri sikt 25 m och fritt på båda sidor`)
       ok(p.s - sk.s > 24 && Math.abs(sk.sida) > 3.4 && !b.vaggar.some((w) => avstand(p.skylt.x, p.skylt.z, w) < 0.1 + (w.tjock ?? 0)), `skylten står ${r1(p.s - sk.s)} m före, ${r1(sk.sida)} m från mitten`)
@@ -792,7 +795,7 @@ Object.assign(PROV, {
         }
         return { nara, fram, framme, h: h.filter((e) => e.typ === 'sigge').map((e) => e.vad), k, sida: (k.x - S.x) * Math.cos(r) - (k.z - S.z) * Math.sin(r), v: Math.hypot(k.vx, k.vz) }
       }
-      const S = katt(b, 236.5, -0.1), kostar = [], varst = { nara: 99 }
+      const S = katt(b, 239.7, -0.1), kostar = [], varst = { nara: 99 }
       let fast = 0, n = 0, inget = 0
       for (const v of [3, 5, 7, 9, 11, 13.5, 16, 17.8]) for (let at = -1.6; at <= 1.6; at += 0.1) for (const snett of [-0.3, -0.12, 0, 0.12, 0.3]) for (const st of [{ gas: 1 }, { gas: 1, sladd: true, styr: 0.6 }]) {
         const o = { v, at: at + snett * 14, snett, bort: 14, sek: 4, st, gor: v > 13.5 ? (f, k, h) => f.turbo(k, 1, h) : undefined }, r = kor1(S, true, o)
@@ -817,7 +820,7 @@ Object.assign(PROV, {
       ok(!f4.h.length, 'inte när han sitter vid vägkanten')
       // Sex kartar på måfå i tre minuter, studsande runt honom
       {
-        const f = skapaFysik(b, { arstid }), r = slump(8), karts = Object.keys(FORARE).map((v, i) => nyKart(i, v, true, b.punkt(210 + i * 3, i % 2 ? 1.5 : -1.5))), st = karts.map(() => styrning()), h = [], S = katt(b, 236.5, 0.1)
+        const f = skapaFysik(b, { arstid }), r = slump(8), karts = Object.keys(FORARE).map((v, i) => nyKart(i, v, true, b.punkt(213 + i * 3, i % 2 ? 1.5 : -1.5))), st = karts.map(() => styrning()), h = [], S = katt(b, 239.7, 0.1)
         let nara = 99, nasta = karts.map(() => 0), trasig = 0
         f.fredad = S
         for (let n = 0; n < 180 / STEG; n++) {
@@ -833,15 +836,15 @@ Object.assign(PROV, {
     }
     // Sakerna studsar runt honom
     for (const sak of ['boll', 'klippare', 'pol']) {
-      const d = duell(30, { s0: 212 }), S = katt(d.b, 226, -0.2)
+      const d = duell(30, { s0: 215.2 }), S = katt(d.b, 229.2, -0.2)
       d.fysik.fredad = S
-      if (sak === 'boll') { const p = d.b.punkt(212, 0); d.fysik.placera(d.karts[1], p.x, p.z, Math.atan2(p.x - S.x, p.z - S.z)); d.karts[1].s = 212 }
-      if (sak === 'pol') { const p = d.b.punkt(224.6, -0.2); d.fysik.placera(d.karts[1], d.b.punkt(228, -0.2).x, d.b.punkt(228, -0.2).z, p.rikt); d.karts[1].s = 228 }
+      if (sak === 'boll') { const p = d.b.punkt(218.2, 0); d.fysik.placera(d.karts[1], p.x, p.z, Math.atan2(p.x - S.x, p.z - S.z)); d.karts[1].s = 218.2 }
+      if (sak === 'pol') { const p = d.b.punkt(227.8, -0.2); d.fysik.placera(d.karts[1], d.b.punkt(231.2, -0.2).x, d.b.punkt(231.2, -0.2).z, p.rikt); d.karts[1].s = 231.2 }
       d.anv(1, sak)
       let nara = 99, efter = 0
       d.steg(sak === 'pol' ? 3 : 4, [0, 1], () => { const f = d.saker.foremal[0]; if (f) { const a = Math.hypot(f.x - S.x, f.z - S.z); nara = sak === 'pol' ? a : Math.min(nara, a); efter = d.b.narmast(f.x, f.z).s } })
       ok(nara > (sak === 'pol' ? 1.6 : 0.8), `${sak} studsar eller glider undan, som närmast ${r2(nara)} m${sak === 'klippare' ? `, och åker vidare till ${r1(efter)} m` : ''}`)
-      if (sak === 'klippare') ok(efter > 235, 'gräsklipparen kommer förbi honom')
+      if (sak === 'klippare') ok(efter > 238.2, 'gräsklipparen kommer förbi honom')
     }
   },
   /** Fri körning: han strosar och sätter sig, och håller sig borta från väggar. Tidskörning: han tittar bara på, tiderna är desamma. */
@@ -884,7 +887,7 @@ Object.assign(PROV, {
 })
 
 // --- Nattloppet på nyår ------------------------------------------------------------------------------------------
-const Ny = await las('nyar'), { vagljus, tillStracka } = await las('vagljus'), { Tabla } = await server.ssrLoadModule('/src/varld/nyar/tabla.ts'), { FEST, AVFYRNING } = await server.ssrLoadModule('/src/varld/nyar/platser.ts')
+const Ny = await las('nyar'), { vagljus, tillStracka, underTak } = await las('vagljus'), { Tabla } = await server.ssrLoadModule('/src/varld/nyar/tabla.ts'), { FEST, AVFYRNING } = await server.ssrLoadModule('/src/varld/nyar/platser.ts')
 /** En tablå som bara antecknar. */
 const anteckna = (o = {}) => ({ mangd: 1, skede: 'vanlig', saluter: [], skott: [], avbojda: [], salut(x, z, kraft) { this.saluter.push({ x, z, kraft }) }, skjut(b, om = 0) { this.skott.push({ ...b, om }); return this.skott.length }, avboj(f) { this.avbojda.push(f) }, ...o })
 /** Ett helt lopp med nattloppets fyrverkerier. Händelserna går att läsa en gång per steg, så loppet körs här i stället för i ettLopp. */
@@ -1000,7 +1003,8 @@ Object.assign(PROV, {
       ok(v.marschaller.length > 15 && !v.marschaller.some((m) => lage === 'lopp' && iBanan(m, 0.3)), `${lage}: ${v.marschaller.length} marschaller${lage === 'lopp' ? ', ingen där man kan köra' : ''}`)
       ok(v.marschaller.every((m) => b.vaggar.every((w) => !/halm|hack|staket/.test(w.slag) || tillStracka(m.x, m.z, w.a, w.b) > 1.2)), 'ingen eld nära halm, häck eller trä')
       ok(v.kappar.length > 50 && v.kappar.every((k) => { const p = b.narmast(k.x, k.z), q = b.punkter[Math.floor((p.s / b.langd) * b.punkter.length) % b.punkter.length]; return Math.abs(p.sida) > (p.sida < 0 ? q.vanster : q.hoger) - 0.5 }), `${v.kappar.length} snökäppar, alla utanför asfalten`)
-      const fotter = [-1, 1].map((q) => Ny.fot(b, q))
+      const fotter = [-1, 1].map((q) => Ny.fot(b, q)), iHus = (q) => { const m = b.punkt(b.narmast(q.x, q.z).s, 0); return underTak(q.x, q.z, 0.4) || b.vaggar.some((w) => w.slag === 'hus' && korsar(m.x, m.z, q.x, q.z, w)) }
+      ok(![...fotter, ...v.marschaller].some(iHus), `${lage}: ingen eld står inne i ett hus`)
       ok(fotter.every((p) => (lage === 'fri' || !iBanan(p, 0.8)) && Math.hypot(p.x - FEST.x, p.z - FEST.z) > FEST.r + 6), `${lage}: fontänerna står utanför banan (${fotter.map((p) => `${r1(p.x)}, ${r1(p.z)}`).join(' och ')})`)
       const t = anteckna(), n = Ny.skapaNattlopp(t, () => null)
       n.handelser({ bana: b, tid: 0, val: loppval({ arstid: 'jul' }), karts: [{ id: 0, varv: 0, s: 1, plats: 1, mal: null, bastaVarv: null }] }, [{ typ: 'rakna', n: 0 }, { typ: 'mal', kart: 0, plats: 1, tid: 80 }])

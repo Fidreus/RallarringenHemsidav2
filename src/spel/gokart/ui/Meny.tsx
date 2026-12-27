@@ -1,6 +1,6 @@
 /** Startmenyn: en affisch för loppet, med valen tryckta på. */
-import { useEffect, useState, type ReactNode } from 'react'
-import { andraVal, LAGEN, spel, useSpel, SVARIGHETER, type Arsrekord, type Val } from '../lager'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { andraVal, LAGEN, lasSpoke, spel, useSpel, SVARIGHETER, type Arsrekord, type Val } from '../lager'
 import { topplista } from '../topplista'
 import { FORARE, type ForarId, type Spellage } from '../typer'
 import { Falt, Ordmarke } from './Affisch'
@@ -49,7 +49,7 @@ function Hjalpark({ stang }: { stang(): void }) {
 }
 
 function Valark({ val, arstid, nyar, fel, r, hjalp, topp, franTopp }: { val: Val; arstid: 'dag' | 'jul'; nyar: boolean; fel: string | null; r: Arsrekord; hjalp(): void; topp(): void; franTopp: boolean }) {
-  const vantar = useSpel((s) => s.vantar), ref = useMenystyrning<HTMLFormElement>(spel.avsluta), f = FORARE[val.forare], mitt = egetBasta(val.forare, val, r), mest = egetBasta(val.forare, { ...val, lage: 'lopp' }, r) ?? egetBasta(val.forare, { ...val, lage: 'tid' }, r), ratt = val.hjalpratt && ` ${HJALPOM}`, omLaget = (l: Spellage) => (nyar && l === 'lopp' ? NATTLOPP : LAGE[l].om + (l === 'fri' ? ` ${GOMDA[arstid]}.` : '')), tavla = <Tavla slag={LAGLISTA[val.lage]} arstid={arstid} />
+  const vantar = useSpel((s) => s.vantar), spoke = useMemo(() => lasSpoke(arstid), [arstid]), ref = useMenystyrning<HTMLFormElement>(spel.avsluta), f = FORARE[val.forare], mitt = egetBasta(val.forare, val, r), mest = egetBasta(val.forare, { ...val, lage: 'lopp' }, r) ?? egetBasta(val.forare, { ...val, lage: 'tid' }, r), ratt = val.hjalpratt && ` ${HJALPOM}`, omLaget = (l: Spellage) => (nyar && l === 'lopp' ? NATTLOPP : LAGE[l].om + (l === 'fri' ? ` ${GOMDA[arstid]}.` : '')), tavla = <Tavla slag={LAGLISTA[val.lage]} arstid={arstid} />
   // En gång i minuten så länge menyn är uppe: då dyker grannens nya tid upp av sig själv
   useEffect(() => {
     void topplista.hamta(arstid)
@@ -91,7 +91,7 @@ function Valark({ val, arstid, nyar, fel, r, hjalp, topp, franTopp }: { val: Val
         <div>
           <div className="rr-sista">
             {val.lage === 'lopp' && <Segment namn="svar" etikett="Svårighet" val={SVARVAL} nu={val.svarighet} valj={(svarighet) => andraVal({ svarighet })} />}
-            {val.lage === 'tid' && <p className="rr-rad rr-iladan">{r.varv ? <>En spökförare kör ditt bästa varv, <b>{tidtext(r.varv.tid)}</b> med {FORARE[r.varv.forare].namn}.</> : <>Ditt bästa varv sparas och kör sedan bredvid dig som spökförare.</>}</p>}
+            {val.lage === 'tid' && <p className="rr-rad rr-iladan">{spoke ? <>En spökförare kör ditt varv på <b>{tidtext(spoke.tid)}</b> med {FORARE[spoke.forare].namn}.</> : <>Ditt bästa varv sparas och kör sedan bredvid dig som spökförare.</>}</p>}
             {val.lage === 'fri' && <p className="rr-bullrad" role="img" aria-label={`Du har hittat ${r.bullar} av 10 ${GOMDA[arstid]} som mest`}>{Array.from({ length: 10 }, (_, i) => <span key={i} data-ja={i < r.bullar || undefined}><Gomd arstid={arstid} /></span>)}</p>}
             <div className="rr-kopplingar">
               <Omkopplare pa={val.hjalpratt} byt={(hjalpratt) => andraVal({ hjalpratt })}>Hjälpratt</Omkopplare>

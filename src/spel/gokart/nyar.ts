@@ -32,7 +32,7 @@ const LEDARE = 0.12
  */
 const FRAM = 118, SIDAN = 13, STARTFRAM = 112
 /** Fontänerna står så långt efter mållinjen och tänds när den som leder, eller man själv, har så långt kvar till den. De brinner i knappt tio sekunder. */
-const PORT = 23, NARA = 46, FONTAN = 9
+const PORT = 30, NARA = 46, FONTAN = 9
 
 export function malkraft(val: Pick<Loppval, 'lage' | 'rekord'>, plats: number, tid: number, bastaVarv: number | null, forut: number | null): number {
   // Första gången finns inget att slå. Då är det placeringen som gäller, precis som för stämpeln i resultatet
@@ -43,13 +43,17 @@ export function malkraft(val: Pick<Loppval, 'lage' | 'rekord'>, plats: number, t
 /** En port av gnistor strax efter mållinjen: utanför banden på båda sidor, där ingen kör, och långt från både halmen och grannarna. */
 export function fot(b: Bana, sida: number) {
   const p = b.punkter[Math.round((PORT / b.langd) * b.punkter.length)], kant = sida < 0 ? p.vanster : p.hoger
-  let over = false
+  let over = false, mest = 0, bast = b.punkt(PORT, sida * (kant + 3))
   for (let ut = kant; ut < 10; ut += 0.1) {
     const q = b.punkt(PORT, sida * ut), n = b.nara(q.x, q.z, 1.5), d = Math.min(9, ...n.vaggar.map((v) => tillStracka(q.x, q.z, v.a, v.b)))
+    // Aldrig in i ett hus: är det trångt mellan bandet och väggen blir det där det är friast
+    if (n.vaggar.some((v) => v.slag === 'hus' && tillStracka(q.x, q.z, v.a, v.b) < 0.15)) break
     over ||= d < 0.15
-    if (over && d > 0.6 && n.stolpar.every((o) => Math.hypot(o.x - q.x, o.z - q.z) > o.r + 0.6)) return q
+    const fritt = over ? Math.min(d, ...n.stolpar.map((o) => Math.hypot(o.x - q.x, o.z - q.z) - o.r)) : 0
+    if (fritt > mest) { mest = fritt; bast = q }
+    if (mest > 0.6) break
   }
-  return b.punkt(PORT, sida * (kant + 3))
+  return bast
 }
 
 /** `forut` = den bästa sluttiden före det här loppet, null om det inte finns någon. */

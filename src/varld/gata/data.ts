@@ -1,5 +1,6 @@
 /** Hela gatans mått: husen, tomterna och det gemensamma. Skapat ur fotona av verktyg/gata_data.py. Världskoordinater i meter om inget annat sägs. */
 import ra from '../../../data/gata.json'
+import karta from '../../../data/karta.json'
 import type { Plats } from '../grannar/plan'
 import { hojd } from './hojd'
 
@@ -67,13 +68,20 @@ export interface Tomt {
   stenar: [number, number, number][]
   brevlada?: P2
 }
-export interface Gemensamt { lyktstolpar: P2[]; trad: Trad[]; hackar: Hack[]; ytor: Ytbit[]; lagningar: P2[][] }
+export interface Gemensamt {
+  lyktstolpar: P2[]; trad: Trad[]; hackar: Hack[]; ytor: Ytbit[]; lagningar: P2[][]
+  /** Rallarringens räta kant mot tomterna (data/matning/gatukant.json, läses genom ../gatukant.ts). sidor = öns tre sidor, mitt = rättade punkter på mittlinjen: vägens id, punktens nummer. */
+  gatan: { ute: P2[]; o: P2[]; sidor: [P2, P2][]; armering: number; mitt: Record<string, Record<string, P2>> }
+}
 
 const tomt = (t: Partial<Tomt>): Tomt => ({ nr: 0, ytor: [], hackar: [], staket: [], murar: [], trad: [], buskar: [], bodar: [], stenar: [], ...t })
 export const HUSA = ra.husA as unknown as HusA[]
 export const HUSB = ra.husB as unknown as HusB[]
 export const TOMTER = (ra.tomter as unknown as Partial<Tomt>[]).map(tomt)
 export const GEMENSAMT = ra.gemensamt as unknown as Gemensamt
+export interface Kartvag { id: number; slag: string; namn?: string; tunnel?: boolean; yta?: string; linje: number[][] }
+/** Kartans vägar, med Rallarringens mittlinje lagd mitt emellan de räta kanterna. */
+export const KARTVAGAR: Kartvag[] = (karta.vagar as Kartvag[]).map((v) => { const m = GEMENSAMT.gatan.mitt[v.id]; return m ? { ...v, linje: v.linje.map((p, i) => m[i] ?? p) } : v })
 /** Dammen bakom nr 64, i samma läge i två drönarfoton. */
 export const DAMM: P2[] = [[-85.4, 8.25], [-85.6, 7.15], [-86.0, 6.12], [-86.6, 5.18], [-87.4, 4.35], [-88.4, 3.65], [-89.5, 3.17], [-90.7, 2.92], [-91.9, 2.95], [-93.1, 3.25], [-94.03, 3.9], [-94.67, 4.9], [-95.03, 6.1], [-95.07, 7.5], [-94.72, 8.8], [-93.97, 10.0], [-93.0, 10.77], [-91.8, 11.13], [-90.55, 11.23], [-89.25, 11.07], [-88.07, 10.85], [-87.03, 10.55], [-86.2, 10.0], [-85.6, 9.2]]
 

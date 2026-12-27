@@ -66,15 +66,12 @@ const kant = (n: number[], langs: 0 | 1) => {
   return (u: number) => { let s = 0; for (let k = -3.5; k < 4; k++) s += f(u + k * 0.5); return s / 8 }
 }
 const UPPE = kant([3, 4, 5], 0), HACK = kant([5, 6, 7], 1)
-/** Kantstenen till höger om elskåpen bågar in mot huset: en mjuk båge som rör den där den är som närmast och ingenstans går utanför. */
-const NERE = (() => { const g = MATTA.filter(([x, z]) => x > LADA.x1 && z > 5), [x0, z0] = g.reduce((a, b) => (b[1] < a[1] ? b : a)), k = Math.min(...g.filter(([x]) => x !== x0).map(([x, z]) => (z - z0) / (x - x0) ** 2)); return (X: number) => z0 + k * (X - x0) ** 2 })()
-/** Så många rader längs huset, räknade från väggen. De fjorton första går förbi ovanför elskåpen, de två sista börjar till höger om dem. */
-const RADER = 16, OVAN = 14
-const rad = (k: number): Linje => ({ langs: 'X', f: (X) => {
-  const a = UPPE(X) + KANT, b = NERE(X) - KANT, alla = a + ((b - a) * (k - 1)) / (RADER - 1), skap = a + ((LADA.z0 - KANT - LUTAR - a) * (k - 1)) / (OVAN - 1)
-  return k > OVAN ? alla : alla + (skap - alla) * (1 - mjuk((X - LADA.x1 - BAKOM) / 2))
-} })
-/** Spåren mellan rabatten och elskåpen (tre ryms), och de längs häcken. Räknade från kanten. */
+/** Kanten mot gatan är rak. */
+const NERE = Math.max(...MATTA.map((p) => p[1]))
+/** Så många rader längs huset, räknade från väggen, förbi ovanför elskåpen. Den sista går längs gatan, från häcken fram till dem. */
+const RADER = 12
+const rad = (k: number): Linje => ({ langs: 'X', f: (X) => { const a = UPPE(X) + KANT; return k === RADER ? NERE - KANT : a + ((LADA.z0 - KANT - LUTAR - a) * (k - 1)) / (RADER - 2) } })
+/** Spåren vid gången, bredvid elskåpen (tre ryms), och de längs häcken. Räknade från kanten. */
 const vid = (i: number): Linje => ({ langs: 'Z', f: () => { const a = MATTA[0][0] + KANT; return a + ((LADA.x0 - KANT - a) * (i - 1)) / 2 } }), hack = (i: number): Linje => ({ langs: 'Z', f: (Z) => HACK(Z) - KANT - (i - 1) * 0.345 })
 
 /** Mjukt från 0 till 1 utan ryck i vare sig läge, fart eller sväng, och dess lutning. */
@@ -180,21 +177,20 @@ export class Bana {
     const b = new Ritare()
     Object.assign(b.p, { X: 8.1, Z: rad(2).f(8.1), v: -HO })
     // Längs huset
-    b.rad(rad(2), -1).intill(rad(1), -1).rad(rad(1), -1, null, { bak: true }).rad(rad(3), -1, 7.03, { over: 1.25 }).rad(rad(3), -1, null, { bak: true }).rad(rad(3), -1).rad(rad(3), -1, 4.3, { bak: true }).rad(rad(6), -1, null, { over: 2 })
-    // Mellan rabatten och elskåpen, och tvärs över mattan
-    b.vand(vid(2), 1, 1, 3.277, 0.04).rad(vid(2), 1).intill(vid(1), 1).rad(vid(1), 1, null, { bak: true }).rad(vid(3), 1, null, { over: 1.4 }).rad(vid(4), 1, 3, { bak: true, over: 1.5, lyft: 0.05 })
-    b.vand(rad(8), 1, 1, 2.645).rad(rad(8), 1)
+    b.rad(rad(2), -1).intill(rad(1), -1).rad(rad(1), -1, null, { bak: true }).rad(rad(3), -1, 7.035, { over: 1.155 }).rad(rad(3), -1, null, { bak: true }).rad(rad(3), -1)
+    b.rad(rad(4), -1, null, { bak: true, over: 1.284, lyft: 0.171 }).rad(rad(5), -1, null, { over: 0.638 })
+    // Vid gången, och tvärs över mattan till häcken
+    b.vand(vid(2), 1, 1, 3.684, 0.31).rad(vid(2), 1).intill(vid(1), 1, 0.761).rad(vid(3), 1, 3.585, { bak: true, over: 0.665 }).rad(vid(3), 1).vand(rad(9), 1, 1, 2.425, 1).rad(rad(9), 1)
     // Upp och ner längs häcken
-    b.vand(hack(2), -1, 1, 2.327, 0.04).rad(hack(2), -1).intill(hack(1), -1).rad(hack(1), -1, null, { bak: true }).rad(hack(3), -1, null, { over: 1.6 })
-    b.vand(hack(4), 1, -1, 2.019, 0.04).rad(hack(1), 1, null, { over: 2.8 })
-    for (const k of [2.15, 3.25, 4.1]) b.intill(hack(k), 1, 1.65)
+    b.vand(hack(2), -1, 1, 2.678).rad(hack(2), -1).intill(hack(1), -1).rad(hack(1), -1, null, { bak: true }).rad(hack(3), -1, null, { over: 1.028 })
+    b.vand(hack(4), 1, -1, 1.995, 0.128).rad(hack(1), 1, null, { over: 2 })
+    for (const k of [2.15, 3.199, 4.13, 5.263]) b.intill(hack(k), 1, 1.311)
     // Längs gatan fram till elskåpen
-    b.vand(rad(15), -1, -1, 7.914, 0.08).rad(rad(15), -1, 8.2, { bak: true }).rad(rad(15), -1).intill(rad(16), -1).rad(rad(16), -1, null, { bak: true })
-    // Raderna, från elskåpen upp mot huset
-    b.rad(rad(14), -1, null, { over: 1.15 }).rad(rad(13), -1, null, { bak: true, over: 1.4, lyft: 0.05 }).rad(rad(12), -1, null, { over: 0.8 })
-    b.vand(rad(11), 1, 1, 2.492, 0.04).rad(rad(11), 1).vand(rad(10), -1, -1, 8.286, 0.04).rad(rad(10), -1).vand(rad(9), 1, 1, 2.497).rad(rad(9), 1).vand(rad(7), -1, -1, 8.239, 0.04).rad(rad(7), -1)
-    b.intill(rad(8), -1, 2, 1.4).intill(rad(6), -1, 1.4).vand(rad(6), 1, 1, 2.409, 1.32).rad(rad(6), 1).vand(rad(5), -1, -1, 8.199, 0.04).rad(rad(5), -1)
-    b.intill(rad(4), -1, 1.4).vand(rad(4), 1, 1, 3.66, 1.36).rad(rad(4), 1).vand(rad(2), -1, 1, 8.1).klar()
+    b.vand(rad(11), -1, -1, 7.096).rad(rad(11), -1, 6.333).rad(rad(RADER), -1, null, { bak: true, over: 1.543 }).rad(rad(RADER), -1).rad(rad(RADER), -1, null, { bak: true })
+    // Raderna, från gatan upp mot huset
+    b.rad(rad(11), -1, null, { over: 1.16 }).rad(rad(10), -1, null, { bak: true, over: 1.164, lyft: 0.02 }).rad(rad(8), -1, null, { over: 0.943 })
+    b.vand(rad(7), 1, 1, 2.425, 0.252).rad(rad(7), 1).vand(rad(6), -1, -1, 8.242).rad(rad(6), -1)
+    b.intill(rad(5), -1, 1.516).intill(rad(4), -1, 1.032).vand(rad(4), 1, 1, 3.67, 1.491).rad(rad(4), 1).vand(rad(2), -1, 1, 8.1).klar()
     this.#p = Float32Array.from(b.prov); this.bitar = b.bitar; this.tid = b.tid - 1 / TAKT
   }
   /** Där klipparen är efter t sekunder. */

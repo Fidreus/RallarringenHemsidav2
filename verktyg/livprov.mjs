@@ -13,7 +13,7 @@ import { createServer } from 'vite'
 const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..'), vad = process.argv[2] ?? 'jul', nyar = vad === 'nyar', vinter = vad === 'vinter', lage = nyar || vinter ? 'jul' : vad, sek = Number(process.argv[3] ?? 3600), kval = process.argv[4] ?? 'mellan', TAKT = Number(process.argv[5] ?? 30), FRO = Number(process.argv[6] ?? 0)
 // Egen cache: annars rensas den för en utvecklingsserver som är igång
 const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: `${rot}/node_modules/.vite-livprov` })
-const { Regi } = await server.ssrLoadModule('/src/varld/liv/regi.ts'), { vaggarOchStolpar } = await server.ssrLoadModule('/src/varld/gata/vaggar.ts'), { vinkel } = await server.ssrLoadModule('/src/varld/liv/vagar.ts')
+const { Regi } = await server.ssrLoadModule('/src/varld/liv/regi.ts'), { motKanten } = await server.ssrLoadModule('/src/varld/gatukant.ts'), { vaggarOchStolpar } = await server.ssrLoadModule('/src/varld/gata/vaggar.ts'), { vinkel } = await server.ssrLoadModule('/src/varld/liv/vagar.ts')
 const { vaggar, stolpar, husytor } = vaggarOchStolpar(lage), fel = new Map(), jul = lage === 'jul'
 const felet = (slag, text) => { const f = fel.get(slag) ?? fel.set(slag, { n: 0, ex: [] }).get(slag); f.n++; if (f.ex.length < 4) f.ex.push(text) }
 // Fordonens riktiga mått, som i världen
@@ -157,6 +157,7 @@ function provaNyar() {
 
 // --- Lövblåsen på 7, när det inte är snö: taket han går på, röret han sveper med, luften ur det och hur mycket av tomten den når, med husets egna mått ---------
 const FO = await server.ssrLoadModule('/src/varld/gata/husA/form.ts'), VA = await server.ssrLoadModule('/src/varld/liv/vagar.ts'), { STRALE } = await server.ssrLoadModule('/src/varld/liv/blas.ts'), sju = formerna().find((f) => f.nr === 7), ram7 = VA.husram(7), [O7, OX, OZ] = [ram7(0, 0), ram7(1, 0), ram7(0, 1)]
+for (const h of ['medurs', 'moturs']) { const k = VA.slingan(h); for (let i = 0; i < k.n; i++) if (motKanten(k.x[i], k.z[i]) > -0.6) { felet('cykelns väg går utanför gatan', `${h} ${k.x[i].toFixed(1)},${k.z[i].toFixed(1)}`); break } }
 const i7 = (x, z) => [(x - O7[0]) * (OX[0] - O7[0]) + (z - O7[1]) * (OX[1] - O7[1]), (x - O7[0]) * (OZ[0] - O7[0]) + (z - O7[1]) * (OZ[1] - O7[1])]
 /** Takets översida i världen, och hur långt innanför kanten punkten är: huvudtaket och frontespisens. Utanför är minus. */
 const tak7 = (X, Z) => { const { F, h } = sju, inom = (x0, x1, z0, z1) => Math.min(X - x0, x1 - X, Z - z0, z1 - Z), a = inom(-FO.Q, FO.B + FO.Q, -FO.DJ - FO.UT, FO.UT), b = inom(F.x0, F.x1, F.z0, F.z1), ya = FO.takhojd(Z), yb = FO.H + FO.TAN * Math.min(X - F.x0, F.x1 - X); return { kant: Math.max(a, b, Z < FO.UT && Z > F.z0 ? Math.min(X - F.x0, FO.B + FO.Q - X, 9) : -9), y: h.niva + Math.max(a > 0 || b <= 0 ? ya : -9, b > 0 ? yb : -9) } }
@@ -208,9 +209,9 @@ function provaLov() {
 // --- Gräsklippningen på 12, bara på sommaren: klipparen, styret och barnet mot mattans kant, elskåpen och väggarna, händerna, katterna och hur mycket som blir klippt ------------
 const KM = await server.ssrLoadModule('/src/varld/liv/klippning/matt.ts'), K = KM.KLIPPARE, KRUTA = 0.05, [K0, KX, KZ] = [VA.ur12(0, 0), VA.ur12(1, 0), VA.ur12(0, 1)], i12 = (x, z) => [(x - K0[0]) * (KX[0] - K0[0]) + (z - K0[1]) * (KX[1] - K0[1]), (x - K0[0]) * (KZ[0] - K0[0]) + (z - K0[1]) * (KZ[1] - K0[1])]
 const kla = { f: null, kant: 9, barn: 9, styre: 9, grepp: [9, 0], katt: 9, vantat: 0, gas: 0, tid: 0, varv: [], nu: null, sett: new Set(), gata: 9, sten: 9, fot: 9 }, KN = Math.ceil(10 / KRUTA)
-/** Marken som den ritas: mattan i matt.ts måste stämma med den, annars klipper han plattor, grus eller gatan. Meter från kantstenens insida, och om det är gräs. */
+/** Marken som den ritas: mattan i matt.ts måste stämma med den, annars klipper han plattor, grus eller gatan. Meter in från gatans kant, och om det är gräs. */
 const { sdPoly } = await server.ssrLoadModule('/src/varld/triangel.ts'), MF = await server.ssrLoadModule('/src/varld/gata/mark/former.ts'), ritad = jul ? null : await MF.skapaKarta(kval, MF.NARA66, async () => {})
-const tillStenen = (x, z) => -ritad.prov(MF.F.asfalt, ...MF.tillRam(x, z)) - 0.11, paGras = (x, z) => MF.gronska(x, z) > 0.4
+const tillStenen = (x, z) => -ritad.prov(MF.F.asfalt, ...MF.tillRam(x, z)), paGras = (x, z) => MF.gronska(x, z) > 0.4
 /** Meter innanför mattans kant och utanför elskåpen, i ramen för nr 12. */
 const paMattan = (X, Z) => {
   let d = -sdPoly(X, Z, KM.MATTA)
@@ -265,9 +266,9 @@ function provaKlipp(lopp = false) {
   if (!v.syns || !k.syns || !Number.isFinite(k.x + k.y + k.z + k.yaw + k.nick + k.rull + k.tipp + k.fart + k.gar + k.haller)) felet('klipparen är trasig', var_())
   // Nosen, hjulen och uppsamlaren är på mattan. Styret är en meter upp och lutar med marken: det får luta ut lite över kanten men inte nå något
   for (const x of [K.bredd / 2, -K.bredd / 2]) for (const z of [K.nos, K.bakhjul, -0.65]) { const d = i(x, 0.02, z); kla.kant = Math.min(kla.kant, d); if (d < -0.01) felet('klipparen utanför mattan', `${d.toFixed(3)} m, ${var_()}`) }
-  for (const x of [-0.22, 0, 0.22]) { i(x, K.styre.y, K.styre.z); const d = fritt(p.x, p.z), e = R.falt.gata(p.x, p.z); kla.styre = Math.min(kla.styre, d); kla.gata = Math.min(kla.gata, e); if (d < 0.03 || e < 0.2) felet('styret i något', `${d.toFixed(2)} m, ${e.toFixed(2)} m från gatan, ${var_()}`) }
-  for (const x of [K.spar, -K.spar]) for (const z of [K.framhjul, K.bakhjul]) { i(x, 0, z); kla.sten = Math.min(kla.sten, tillStenen(p.x, p.z)); if (!paGras(p.x, p.z)) felet('hjulen utanför gräset', `${tillStenen(p.x, p.z).toFixed(2)} m från kantstenen, ${var_()}`) }
-  kla.fot = Math.min(kla.fot, tillStenen(v.x, v.z)); if (!paGras(v.x, v.z)) felet('barnet utanför gräset', `${tillStenen(v.x, v.z).toFixed(2)} m från kantstenen, ${var_()}`)
+  for (const x of [-0.22, 0, 0.22]) { i(x, K.styre.y, K.styre.z); const d = fritt(p.x, p.z), e = R.falt.gata(p.x, p.z); kla.styre = Math.min(kla.styre, d); kla.gata = Math.min(kla.gata, e); if (d < 0.03 || e < 0.15) felet('styret i något', `${d.toFixed(2)} m, ${e.toFixed(2)} m från gatan, ${var_()}`) }
+  for (const x of [K.spar, -K.spar]) for (const z of [K.framhjul, K.bakhjul]) { i(x, 0, z); kla.sten = Math.min(kla.sten, tillStenen(p.x, p.z)); if (!paGras(p.x, p.z)) felet('hjulen utanför gräset', `${tillStenen(p.x, p.z).toFixed(2)} m från asfalten, ${var_()}`) }
+  kla.fot = Math.min(kla.fot, tillStenen(v.x, v.z)); if (!paGras(v.x, v.z)) felet('barnet utanför gräset', `${tillStenen(v.x, v.z).toFixed(2)} m från asfalten, ${var_()}`)
   const mitt = [p.x, p.z]; KM.paKlipparen(k, 0, K.styre.y, K.styre.z, p); mitt[0] = p.x; mitt[1] = p.z
   const in_ = paMattan(X, Z), dv = fritt(v.x, v.z), g = R.falt.gata(v.x, v.z)
   kla.barn = Math.min(kla.barn, in_); kla.gata = Math.min(kla.gata, g)
@@ -337,10 +338,12 @@ for (; R.tid < sek; steg++) {
   }
   if (nyar) provaNyar()
   provaLov(); provaKlipp(); provaKaffe()
+  if (R.katt12.syns && R.katt12.gor === 'uppfarten' && R.katt12.ror.hallning === 'sitt' && motKanten(R.katt12.x, R.katt12.z) < 0.2) felet('katten på 12 sitter ute på gatan', vid(R.katt12))
   let rullar = 0
   for (const b of R.bilar) {
     if (!b.syns) { forra.delete(b); stilla.delete(b); if (b === R.lastare) lagt.length = 0; continue }
     if (b.igang) rullar++
+    else if (R.besok.includes(b) && b.syns) for (const e of lador(b)) for (const u of [-1, 1]) for (const h of [-1, 1]) { const ute = -motKanten(e.x + e.s * u * e.l + e.c * h * e.b, e.z + e.c * u * e.l - e.s * h * e.b); if (ute > 0.02) felet('besöket står ute på gatan', `${ute.toFixed(2)} m ${vid(b)}`) }
     const f = forra.get(b)
     if (f) { const s = Math.hypot(b.x - f.x, b.z - f.z); if (s > (Math.max(b.v, f.v) + 0.8) * DT * 1.35 + 0.02) felet('bilen hoppar', `${b.namn} ${s.toFixed(2)} m ${vid(b)}`); const w = Math.abs(vinkel(b.yaw - f.yaw)); if (w > Math.max(0.05, (TAKT ? 1 : 0.75) * DT)) felet('bilen vrider sig', `${b.namn} ${w.toFixed(2)} rad ${vid(b)}`) }
     const F = f ?? forra.set(b, {}).get(b); F.x = b.x; F.z = b.z; F.yaw = b.yaw; F.v = b.v
@@ -362,7 +365,7 @@ for (; R.tid < sek; steg++) {
     if (R.skottare.gor === 'uppfarten') forsta.skottare ??= R.tid
     if (tabla.igang.some((q) => q.nr && q.fran === 'nisse')) forsta.nissar ??= R.tid
   } else if (R.tid < 60) {
-    if (steg < 3) { forsta.sigge = Math.hypot(R.sigge.x + 24.9, R.sigge.z - 17.2) < 0.5 && R.falt.gata(R.sigge.x, R.sigge.z) < -2.4; forsta.vegas = R.vegas.syns && Math.hypot(R.vegas.x + 47, R.vegas.z - 32) < 1.5 }
+    if (steg < 3) { forsta.sigge = Math.hypot(R.sigge.x + 24.9, R.sigge.z - 17.2) < 0.5 && R.falt.gata(R.sigge.x, R.sigge.z) < -2; forsta.vegas = R.vegas.syns && Math.hypot(R.vegas.x + 47, R.vegas.z - 32) < 1.5 }
     if (R.tid < 40 && R.lastare.syns && R.lastare.x > -112) forsta.lastare ??= R.tid
     if (R.skottare.gor === 'uppfarten') forsta.skottare ??= R.tid
     if (R.nissar.filter((n) => n.ror.fart > 1.5).length > 1) forsta.nissar ??= R.tid
@@ -439,7 +442,7 @@ console.log(`Minsta avstånd: ${Object.entries(minst).map(([k, v]) => `${k} ${v.
 if (jul && !vinter) console.log(`I fönstren: ${hangt.alla} hopp (${(hangt.alla / Math.max(1, sek / 60)).toFixed(1)} i minuten, ${hangt.missar} missade första gången, ${hangt.avbrutna} avbrutna) i ${hangt.fonster.size} olika fönster på ${hangt.hus.size} hus, blecket ${hangt.lagst.toFixed(2)} till ${hangt.hogst.toFixed(2)} m upp`)
 else console.log(`Lövblåsen på 7: luften når ${andel(ytan.mark).toFixed(0)} procent av ${(ytan.mark.size * RUTA * RUTA).toFixed(0)} m² mark och ${andel(ytan.tak).toFixed(0)} procent av taket. Närmast takets kant ${lov.kant.toFixed(2)} m, skorstenen ${lov.skorsten.toFixed(2)} m, takfönstret ${lov.fonster.toFixed(2)} m. Röret högst ${lov.svep.toFixed(1)} rad/s och minst ${(lov.under * 100).toFixed(0)} cm över ytan, ${lov.vagg.toFixed(2)} m från närmaste vägg eller häck (${lov.var})`)
 if (!jul) console.log(`Kaffet framför 66: ute ${((kaffe.ute / kaffe.tid) * 100).toFixed(0)} procent av tiden, sitter ${((kaffe.satt / kaffe.tid) * 100).toFixed(0)} och som längst ${(kaffe.langst / 60).toFixed(1)} minuter. Fötterna glider högst ${(kaffe.fel * 1000).toFixed(1)} mm. ${kaffe.rytm}`)
-if (!jul) console.log(`Gräset på 12: ${kla.varv.length} hela rundor, klippt ${Math.min(...kla.varv.map((q) => q.andel)).toFixed(1)} till ${Math.max(...kla.varv.map((q) => q.andel)).toFixed(1)} procent av ${(nas.reduce((a, b) => a + b, 0) * KRUTA * KRUTA).toFixed(1)} m² på ${(kla.varv.reduce((a, q) => a + q.tid, 0) / Math.max(1, kla.varv.length)).toFixed(0)} s med motorn på (den går ${((100 * kla.gas) / kla.tid).toFixed(0)} procent av tiden). Klipparen minst ${(kla.kant * 100).toFixed(1)} cm innanför kanten, styret ${kla.styre.toFixed(2)} m från närmaste vägg, barnets mitt ${kla.barn.toFixed(2)} m innanför kanten och ${kla.gata.toFixed(2)} m från gatan. Hjulen minst ${kla.sten.toFixed(2)} m och fötterna ${kla.fot.toFixed(2)} m från kantstenen som den ritas. Till styret ${kla.grepp.map((q) => q.toFixed(3)).join(' till ')} m. Närmaste katt ${kla.katt.toFixed(2)} m, ${kla.kattvid ?? ''}, väntat ${kla.vantat.toFixed(0)} s på dem`)
+if (!jul) console.log(`Gräset på 12: ${kla.varv.length} hela rundor, klippt ${Math.min(...kla.varv.map((q) => q.andel)).toFixed(1)} till ${Math.max(...kla.varv.map((q) => q.andel)).toFixed(1)} procent av ${(nas.reduce((a, b) => a + b, 0) * KRUTA * KRUTA).toFixed(1)} m² på ${(kla.varv.reduce((a, q) => a + q.tid, 0) / Math.max(1, kla.varv.length)).toFixed(0)} s med motorn på (den går ${((100 * kla.gas) / kla.tid).toFixed(0)} procent av tiden). Klipparen minst ${(kla.kant * 100).toFixed(1)} cm innanför kanten, styret ${kla.styre.toFixed(2)} m från närmaste vägg, barnets mitt ${kla.barn.toFixed(2)} m innanför kanten och ${kla.gata.toFixed(2)} m från gatan. Hjulen minst ${kla.sten.toFixed(2)} m och fötterna ${kla.fot.toFixed(2)} m från asfalten som den ritas. Till styret ${kla.grepp.map((q) => q.toFixed(3)).join(' till ')} m. Närmaste katt ${kla.katt.toFixed(2)} m, ${kla.kattvid ?? ''}, väntat ${kla.vantat.toFixed(0)} s på dem`)
 console.log(`Hjullastaren: ledvinkeln högst ${(tungt.ledvinkel * 57.3).toFixed(1)} grader, hjulen spårar på ${(tungt.spar * 100).toFixed(1)} cm när (${tungt.sparvid ?? ''}), närmast en vägg ${tungt.vagg.toFixed(2)} m ${tungt.var}`)
 if (nyar) {
   const g = bus.smallar.slice(1).map((t, i) => t - bus.smallar[i]).sort((a, b) => a - b), slag = {}

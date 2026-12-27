@@ -1,4 +1,4 @@
-/** Var det långa gräset växer: på mattan i matt.ts, men aldrig ut över plattorna, kantstenen eller gatan som marken ritar dem. Utan three. Marken måste vara byggd först. */
+/** Var det långa gräset växer: på mattan i matt.ts, men aldrig ut över plattorna eller gatan som marken ritar dem. Utan three. Marken måste vara byggd först. */
 import { gronska } from '../../gata/mark/former'
 import { ur12 } from '../vagar'
 import { RAMEN, RUTA, innanfor } from './grasrutor'

@@ -9,11 +9,11 @@ export const LANGD = 1.08
 
 /**
  * Gräsmattan i ramen för nr 12 (ur12 i ../vagar): X längs huset åt höger, Z ut mot gatan. Från gången till dörren, runt gruset vid trappan, längs huset, planket och häcken mot nr 10,
- * och tillbaka längs kantstenen, som bågar in mot huset. Ett par centimeter innanför gräsets kant som marken ritar den. livprov.mjs mäter att det stämmer.
+ * och rakt tillbaka längs gatan. Gräset går ända fram till asfalten (Z 4,9), men mattan slutar 25 cm innan, så att barnet aldrig går ute i kanten. livprov.mjs mäter att det stämmer.
  */
-export const MATTA: readonly P2[] = [[0.85, 2.03], [1.4, 1.66], [2.1, 1.44], [2.13, 0.6], [4.8, 0.42], [9.8, 0.36], [9.95, 3.6], [9.7, 6.06], [8.7, 5.86], [7.2, 5.69], [5.9, 5.83], [5.15, 5.96], [4.1, 6.26], [0.85, 6.2]]
-/** De två elskåpen står i mattan, vid kantstenen: mitten, halva längden längs X och halva djupet. */
-export const SKAP: readonly (readonly [X: number, Z: number, b: number, d: number])[] = [[2.26, 5.7, 0.24, 0.24], [3.2, 5.7, 0.68, 0.24]]
+export const MATTA: readonly P2[] = [[0.85, 2.03], [1.4, 1.66], [2.1, 1.44], [2.13, 0.6], [4.8, 0.42], [9.8, 0.36], [9.95, 3.6], [9.84, 4.66], [0.85, 4.66]]
+/** De två elskåpen står i mattans kant, mot gatan: mitten, halva längden längs X och halva djupet. */
+export const SKAP: readonly (readonly [X: number, Z: number, b: number, d: number])[] = [[2.26, 4.69, 0.24, 0.2], [3.41, 4.69, 0.68, 0.2]]
 
 /**
  * Klipparens mått i dess egen ram: origo på marken mitt under kniven, +z åt nosen, +x åt vänster. Ungefär som en liten batteriklippare.

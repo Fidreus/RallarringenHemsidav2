@@ -205,7 +205,8 @@ export function skapaLopp(val: Loppval, bana: Bana = skapaBana(val.arstid, val.l
       m.varvstart = nar
       k.varv++
       const rekord = val.lage === 'tid' && t < Math.min(val.spoke?.tid ?? Infinity, val.rekord ?? Infinity, k.bastaVarv ?? Infinity)
-      if (val.lage === 'tid') { if (rekord) sparaSpoke(t); inspelat.length = 0; inspelat.hel = true; band = 0 }
+      // Finns det ett rekord men inget spöke (banan har flyttats sedan dess) blir dagens bästa varv spöket
+      if (val.lage === 'tid') { if (rekord || t < Math.min(val.spoke?.tid ?? Infinity, basta?.tid ?? Infinity)) sparaSpoke(t); inspelat.length = 0; inspelat.hel = true; band = 0 }
       k.bastaVarv = Math.min(k.bastaVarv ?? Infinity, t)
       ut.push({ typ: 'varv', kart: k.id, varv: k.varv, tid: t, rekord })
       if (k.varv >= val.varv) { k.mal = nar; k.varvtid = t; k.sak = null; k.antal = k.lottar = 0; sistaIn = tid(); return }

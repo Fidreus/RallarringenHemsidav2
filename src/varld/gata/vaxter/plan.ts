@@ -2,6 +2,7 @@
 import { slump } from '../../slump'
 import type { Kvalitet } from '../../typer'
 import type { V3 } from '../../vaxter/kort'
+import { motKanten } from '../../gatukant'
 import { EGNA, GEMENSAMT, hojd, TOMTER, type Hack, type P2 } from '../data'
 import { lutning } from '../hojd'
 import { lagePaVallen, ovardat } from '../vall'
@@ -125,7 +126,7 @@ export function planera(kval: Kvalitet = 'mellan'): Plan {
       const art = (['buske', 'sma', 'silver', 'rod', 'stra', 'hack'] as Art[]).sort(() => r() - 0.5).slice(0, 3)
       for (let k = 0; k < n; k++) {
         const x = x0 + (x1 - x0) * r(), z = z0 + (z1 - z0) * r(), R = 0.13 + 0.2 * r() * r()
-        if (!inuti(y.poly, x, z) || sedda.some((p) => inuti(p, x, z)) || lagda.some((p) => Math.hypot(p[0] - x, p[1] - z) < 0.42) || t.buskar.some((b) => Math.hypot(b.x - x, b.z - z) < b.radie * 0.9 + R)) continue
+        if (!inuti(y.poly, x, z) || motKanten(x, z) < R + 0.05 || sedda.some((p) => inuti(p, x, z)) || lagda.some((p) => Math.hypot(p[0] - x, p[1] - z) < 0.42) || t.buskar.some((b) => Math.hypot(b.x - x, b.z - z) < b.radie * 0.9 + R)) continue
         lagda.push([x, z]); const a = art[Math.floor(r() * 3)]; ort(x, z, R, R * (0.9 + r() * 0.8), a, a === 'rod' ? [0.75, 0.72, 0.72] : [0.62, 0.76, 0.7])
       }
       sedda.push(y.poly)

@@ -44,7 +44,7 @@ export const PLATSER: readonly (readonly [nr: number, slag: Slag, x: number, z: 
   [26, 'snogubbe', 66.3, -65.3, 1, -178, 0.142],
   [28, 'ljustrad', 63, -79.5, 1.6, -88, 0.117],
   [30, 'gran', 61.3, -110.4, 2.3, -88, 0.129],
-  [30, 'snolykta', 60.7, -102.9, 1, -88, 0.000],
+  [30, 'snolykta', 60.7, -102.9, 1, -88, 0.126],
   [32, 'spark', 86.5, -104.4, 1, -160, 0.143],
   [34, 'gran', 96.9, -134.7, 2.5, -39, 0.158],
   [34, 'renbetar', 98.1, -138.4, 1.05, -19, 0.133],
@@ -68,10 +68,10 @@ export const PLATSER: readonly (readonly [nr: number, slag: Slag, x: number, z: 
   [60, 'ren', -54.4, -26.3, 1.05, 109, 0.124],
   [62, 'snolykta', -54.7, -25.8, 1, 94, 0.122],
   [70, 'gran', -70.5, 73.9, 2.2, 5, 0.148],
-  [1, 'marschall', -1.43, -35.38, 1, 0, 0.226],
-  [1, 'marschall', -2.21, -34.07, 1, 0, 0.222],
-  [1, 'marschall', -2.35, -35.79, 1, 0, 0.263],
-  [1, 'marschall', -3.13, -34.48, 1, 0, 0.222],
+  [1, 'marschall', -1.43, -35.38, 1, 0, 0.252],
+  [1, 'marschall', -2.36, -33.81, 1, 0, 0.258],
+  [1, 'marschall', -2.35, -35.79, 1, 0, 0.290],
+  [1, 'marschall', -3.13, -34.48, 1, 0, 0.178],
   [4, 'marschall', -80.82, 138.75, 1, 0, 0.169],
   [4, 'marschall', -79.99, 139.72, 1, 0, 0.207],
   [4, 'marschall', -76.07, 139.59, 1, 0, 0.193],
@@ -85,7 +85,7 @@ export const PLATSER: readonly (readonly [nr: number, slag: Slag, x: number, z: 
   [12, 'marschall', -32.88, 39.54, 1, 0, 0.123],
   [18, 'marschall', -1.1, -8.85, 1, 0, 0.281],
   [18, 'marschall', -0.72, -8.31, 1, 0, 0.274],
-  [18, 'marschall', -2.83, -9.85, 1, 0, 0.277],
+  [18, 'marschall', -2.83, -9.85, 1, 0, 0.264],
   [18, 'marschall', -1.97, -9.35, 1, 0, 0.252],
   [24, 'marschall', 43.39, -63.08, 1, 0, 0.239],
   [26, 'marschall', 64, -65.31, 1, 0, 0.277],
@@ -96,7 +96,7 @@ export const PLATSER: readonly (readonly [nr: number, slag: Slag, x: number, z: 
   [32, 'marschall', 91.06, -114.02, 1, 0, 0.184],
   [40, 'marschall', 50.88, -104.41, 1, 0, 0.226],
   [40, 'marschall', 49.89, -104.15, 1, 0, 0.271],
-  [40, 'marschall', 52.69, -104.36, 1, 0, 0.210],
+  [40, 'marschall', 52.69, -104.36, 1, 0, 0.241],
   [40, 'marschall', 51.68, -104.46, 1, 0, 0.274],
   [46, 'marschall', -3.79, -85.99, 1, 0, 0.275],
   [46, 'marschall', -3.8, -86.59, 1, 0, 0.244],
@@ -107,7 +107,7 @@ export const PLATSER: readonly (readonly [nr: number, slag: Slag, x: number, z: 
   [50, 'marschall', -47.08, -82.34, 1, 0, 0.237],
   [50, 'marschall', -48.75, -82.21, 1, 0, 0.220],
   [70, 'marschall', -63.97, 70.57, 1, 0, 0.217],
-  [70, 'marschall', -63.25, 70.92, 1, 0, 0.161]
+  [70, 'marschall', -63.25, 70.92, 1, 0, 0.133]
 ]
 
 /**

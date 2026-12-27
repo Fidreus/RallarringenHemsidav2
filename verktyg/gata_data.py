@@ -1,6 +1,7 @@
 """Slår ihop avläsningarna i data/matning/ till data/gata.json, som husen, marken, växterna och spelet läser. Kör sedan verktyg/gata_hojd.py.
 Egenheterna per hus skrivs till docs/HUSEN.md (för den som bygger, följer inte med på sidan)."""
-import json, math, os
+import json, math, os, sys
+import gata_kant
 R = os.path.join(os.path.dirname(__file__), '..'); las = lambda n: json.load(open(f'{R}/data/matning/{n}.json'))
 PLATS, NIVA = las('plats'), las('niva')['tomter']
 HUS, TOMT, FAS, GEM = {}, {}, {}, []
@@ -104,5 +105,8 @@ g['hackar'] = [valj(p, 'linje', 'hojd', 'bredd', 'vintergron', 'art') for q in G
 g['ytor'] = [dict(poly=y['poly'], slag={'gräs': 'gras', 'platta': 'sten', 'trä': 'tra'}.get(y['slag'], y['slag'])) for q in GEM for y in q.get('ytor', [])]
 g['lagningar'] = [p for q in GEM for p in q.get('lagningar', [])]
 for q in GEM: md += ['- ' + s for s in q.get('ovrigt', []) if isinstance(s, str)]
+gata_kant.ratta(ut['tomter'], g) # tomterna går rakt mot asfalten
+if '--flyttat' in sys.argv:
+    for q in gata_kant.logg: print(*q)
 json.dump(rund(ut), open(f'{R}/data/gata.json', 'w'), ensure_ascii=False, separators=(',', ':')); open(f'{R}/docs/HUSEN.md', 'w').write('\n'.join(md) + '\n')
 print(len(ut['husA']), 'typ A,', len(ut['husB']), 'övriga,', sum(len(h['oppningar']) for h in ut['husA'] + ut['husB']), 'öppningar,', os.path.getsize(f'{R}/data/gata.json') // 1024, 'kB; lyktstolpar', len(g['lyktstolpar']))

@@ -9,12 +9,14 @@
  * pinnar, så att det inte finns några osynliga väggar), ramper, turboplattor, paket och lösa saker.
  */
 import karta from '../../../data/karta.json'
-import { BILCIRKLAR } from '../../varld/bilar/platser'
-import { EGNA, GEMENSAMT, HUSA, HUSB, TOMTER, iVarlden, type Hack, type Trad } from '../../varld/gata/data'
+import { BILMATT } from '../../varld/bilar/matt'
+import { BILCIRKLAR, GRANNBILAR } from '../../varld/bilar/platser'
+import { EGNA, GEMENSAMT, HUSA, HUSB, KARTVAGAR, TOMTER, iVarlden, type Hack, type Trad } from '../../varld/gata/data'
 import { hojd as markhojd } from '../../varld/gata/hojd'
 import { former, ruta as horn, tillVarlden } from '../../varld/gata/husB/form'
 import { PLATSER, type Slag as Julslag } from '../../varld/gata/jul/platser'
 import { HINDER } from '../../varld/gata/prylar/hinder'
+import { REMSA, sdGata, sdOn } from '../../varld/gatukant'
 import { FEST } from '../../varld/nyar/platser'
 import { BILAR, ELSKAP, GATLYKTA, GRAS, HACK, HUS64, HUS68, KLOTBUSKE, MURAR, PLANTERING_68, RABATT, SOPKARL, STENBUMLINGAR, TRADGARDSLAMPA, TRIANGEL, type Rekt } from '../../varld/tomt'
 import type { Lage } from '../../varld/typer'
@@ -90,16 +92,15 @@ function glesa(l: Pt[], tal: number): Pt[] {
 
 // --- Gatan -----------------------------------------------------------------------------------------------------
 
-const HALV = 3.25 // halva asfaltens bredd, som i mark/former.ts
+const HALV = 3.25 // halva asfaltens bredd, ungefär
 interface Vagbit { a: Pt; b: Pt; grupp: number; slinga: boolean; x0: number; x1: number; z0: number; z1: number }
 const SLINGA = 56087463 // vägen i kartan. De nio första punkterna är slingan, resten är infarten från söder
 const vagbitar: Vagbit[] = []
 {
   let grupp = 0
-  for (const v of karta.vagar as { id: number; namn?: string; linje: number[][] }[]) {
+  for (const v of KARTVAGAR) {
     if (v.namn !== 'Rallarringen') continue
-    // Kartans mittlinje ligger en halv meter fel förbi 62-68
-    const l = v.linje.map((p): Pt => { const [X, Z] = till66(p[0], p[1]); return X > -20 && X < 60 && Z > 9 && Z < 11.2 ? ur66(X, 10.25) : [p[0], p[1]] })
+    const l = v.linje.map((p): Pt => [p[0], p[1]])
     grupp++
     let fx = 0, fz = 0
     for (let i = 1; i < l.length; i++) {
@@ -110,7 +111,7 @@ const vagbitar: Vagbit[] = []
     }
   }
 }
-/** Avstånd till asfaltkanten, negativt på asfalten. Innerhörnen är rundade precis som i världens mark. */
+/** Ungefärligt avstånd till gatans kant, negativt på gatan: en lika bred väg runt mittlinjen, med rundade innerhörn. Den riktiga kanten är sdGata. */
 function sdVag(x: number, z: number, bitar: Vagbit[]) {
   let d = 99, g = 99, nu = -1
   const in_ = () => { const h = Math.max(2.4 - Math.abs(d - g), 0) / 2.4; d = Math.min(d, g) - h * h * 0.6 }
@@ -131,8 +132,8 @@ const MAL66 = 16.5 // mållinjen, X i husramen: precis där nr 66 möter nr 64
 function mittlinje() {
   const hor: Pt[] = []
   for (let a = 31; a <= 184; a += 5) hor.push([HARNAL.x + HARNAL.r * Math.cos((a * Math.PI) / 180), HARNAL.z + HARNAL.r * Math.sin((a * Math.PI) / 180)])
-  hor.push(ur66(14, 10.25), ur66(41.4, 10.25), [-50.6, -69.2], [-45.4, -72.3], [18.4, -76.6], [22.6, -73.6], [26.2, -68.9])
-  hor.push([-41.02 + (43.85 - 14) * 0.5984, 14])
+  hor.push(ur66(14, 9.7), ur66(41.4, 9.7), [-51.2, -69.4], [-45.4, -72.9], [18.4, -77.9], [23.4, -75.4], [26.6, -69.4])
+  hor.push([-22.1, 14])
   const tat: Pt[] = [], steg = 0.5
   hor.forEach((a, i) => { const b = hor[(i + 1) % hor.length], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / steg)); for (let j = 0; j < n; j++) tat.push([a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]) })
   const n = tat.length, K = 18, vikt = Array.from({ length: 2 * K + 1 }, (_, i) => Math.exp(-(((i - K) * steg) ** 2) / (2 * 3.2 ** 2))), sum = vikt.reduce((a, b) => a + b)
@@ -143,10 +144,10 @@ function mittlinje() {
 
 /** Snett framför nr 62, mitt på norra gatan och halvvägs ner för östra skänkeln: aldrig mer än tio sekunder mellan raderna. */
 const PAKETRADER: { s: number; sidor: number[] }[] = [
-  { s: 44, sidor: [-2.1, -0.7, 0.7, 2.1] }, { s: 116, sidor: [-2.5, -1.4] }, { s: 131, sidor: [-2.1, -0.7] }, { s: 230, sidor: [-2.1, -0.7, 0.7, 2.1] }
+  { s: 44, sidor: [-2.1, -0.7, 0.7, 2.1] }, { s: 117, sidor: [-2.5, -1.4] }, { s: 132, sidor: [-2.1, -0.7] }, { s: 233.2, sidor: [-2.1, -0.7, 0.7, 2.1] }
 ]
 /** Alla ligger vid sidan av bästa spåret, så att farten kostar en liten omväg. */
-const PLATTOR: { s: number; sida: number }[] = [{ s: 27, sida: 2 }, { s: 116, sida: 1.9 }, { s: 174, sida: 2 }, { s: 246, sida: 2 }]
+const PLATTOR: { s: number; sida: number }[] = [{ s: 27, sida: 2 }, { s: 117, sida: 1.9 }, { s: 177.2, sida: 2 }, { s: 249.2, sida: 2 }]
 
 const X0 = -135, Z0 = -145, RUTA = 0.5, NX = 510, NZ = 480 // rutnätet över gatan, 255 x 240 m
 const SLAG: Underlag[] = ['gras', 'asfalt', 'sten', 'grus', 'rabatt'], KOD: Record<string, number> = { gräs: 0, gras: 0, asfalt: 1, marksten: 2, sten: 2, platta: 2, trä: 2, tra: 2, grus: 3, rabatt: 4 }
@@ -193,8 +194,10 @@ function bygg(arstid: Lage, lage: Spellage, nyar: boolean): Bana {
   }
   for (const v of vagbitar) lada(v.x0 + 11, v.x1 - 11, v.z0 + 11, v.z1 - 11, (c, x, z) => {
     if (vag[c] < 20) return
-    vag[c] = Math.min(19.9, sdVag(x, z, vagbitar))
+    const P = till66(x, z), d = sdGata(P[0], P[1]), on = sdOn(P[0], P[1])
+    vag[c] = Math.min(19.9, d < 6 ? d : Math.max(6, sdVag(x, z, vagbitar)))
     if (vag[c] < 0) mark[c] = 1
+    else if (on < 0 && on > -REMSA) mark[c] = 2 // den armerade remsan runt ön
   })
   for (const y of [...TOMTER, GEMENSAMT].flatMap((t) => t.ytor)) if (y.slag in KOD) mala(y.poly, KOD[y.slag])
   // Nr 64-68, uppmätta
@@ -217,7 +220,7 @@ function bygg(arstid: Lage, lage: Spellage, nyar: boolean): Bana {
   }
 
   // --- Mittlinjen ------------------------------------------------------------------------------------------------
-  const tat = mittlinje(), N = tat.length, mal = ur66(MAL66, 10.25), upp = new Float64Array(N + 1)
+  const tat = mittlinje(), N = tat.length, mal = ur66(MAL66, 9.7), upp = new Float64Array(N + 1)
   let nolla = 0
   tat.forEach((p, i) => { if (Math.hypot(p[0] - mal[0], p[1] - mal[1]) < Math.hypot(tat[nolla][0] - mal[0], tat[nolla][1] - mal[1])) nolla = i })
   const T = (i: number) => tat[(nolla + i) % N]
@@ -307,6 +310,8 @@ function bygg(arstid: Lage, lage: Spellage, nyar: boolean): Bana {
   // Bilarna på uppfarten, 4,7 x 1,9 m: tre cirklar räcker
   for (const b of Object.values(BILAR)) for (const d of [-1.45, 0, 1.45]) st(b.x, b.z + d, 0.93, 'bil')
   for (const [x, z, r] of BILCIRKLAR) stolpe(x, z, r, 'bil') // grannarnas
+  // Och deras hörn, som cirklarna annars rundar av så mycket att karten hinner in i plåten
+  for (const { modell, x, z, yaw } of GRANNBILAR) for (const a of [-1, 1]) for (const b of [-1, 1]) { const u = a * (BILMATT[modell].langd / 2 - 0.35), v = b * (BILMATT[modell].bredd / 2 - 0.35); stolpe(x + Math.sin(yaw) * u + Math.cos(yaw) * v, z + Math.cos(yaw) * u - Math.sin(yaw) * v, 0.35, 'bil') }
   if (arstid === 'jul') {
     JUL66.forEach(([X, Z, r], i) => st(X, Z, r, i < 2 ? 'trad' : 'annat'))
     for (const [nr, slag, x, z, matt] of PLATSER) if (slag !== 'marschall') stolpe(x, z, slag !== 'gran' ? JULMATT[slag] : nr ? matt * 0.3 : 2.1, slag === 'gran' ? 'trad' : 'annat')
@@ -477,17 +482,17 @@ const RAMP = { x: -32.3, z: 17, tx: -0.87, tz: -0.493, bredd: 2.6, langd: 3, hoj
 /** En låg ramp före nordvästra hörnet, på ytterspåret. Tryck på sladden i luften så blir landningen en liten turbo. */
 const FARTGUPP = { s: 55, sida: 1.7 }
 /** Halmbalar som smalnar av gatan växelvis: sträcka och sida. Lagom tätt för ett S i nästan full fart. */
-const SLALOM: [s: number, sida: -1 | 1][] = [[183, 1], [197.5, -1], [212, 1]]
+const SLALOM: [s: number, sida: -1 | 1][] = [[186.2, 1], [200.7, -1], [215.2, 1]]
 /**
  * Där Sigge sätter sig: på de två raksträckorna där man ser honom på nästan trettio meters håll, och båda sidor är fria. På västra skänkeln
- * först från andra varvet (före första kurvan på första varvet är alla i klunga), och i god tid för den som kommer flygande över triangeln.
+ * mellan paketen och guppet och först från andra varvet (före första kurvan på första varvet är alla i klunga), och i god tid för den som kommer flygande över triangeln.
  */
 const SIGGE: { s: number; hem: [number, number]; varning: number; fran: number; skylt: [s: number, sida: number] }[] = [
-  { s: 39, hem: [-3.7, 3.7], varning: 105, fran: 1, skylt: [12.2, -3.9] },
-  { s: 236.5, hem: [-4.6, 4.8], varning: 74, fran: 0, skylt: [208, 4.05] }
+  { s: 50, hem: [-3.7, 3.7], varning: 105, fran: 1, skylt: [23.4, 3.9] },
+  { s: 239.7, hem: [-4.6, 4.8], varning: 74, fran: 0, skylt: [211.2, 4.05] }
 ]
 /** Delningen på norra gatan: till vänster ligger paketen, till höger turboplattan. */
-const DELNING = { s0: 113, s1: 119 }
+const DELNING = { s0: 114, s1: 120 }
 
 function bygghinder(punkt: Bana['punkt'], oppen: boolean, rad: (l: Pt[], slag: 'halm' | 'grans') => void, ledig: (s: number, sida: number) => number) {
   const pt = (s: number, sida: number): Pt => { const p = punkt(s, sida); return [p.x, p.z] }
@@ -497,8 +502,8 @@ function bygghinder(punkt: Bana['punkt'], oppen: boolean, rad: (l: Pt[], slag: '
     // Ytterkurvorna stänger sidogatorna. Balarna buktar ut lite så att det finns plats att gå brett, och börjar snett utifrån
     // så att den som redan ligger utanför asfalten leds in igen i stället för att hamna bakom dem
     // Den första går vidare fram till staketet, annars fastnar man på uppfarten bakom den
-    rad([pt(64.5, -7), ...bage(68, 92, (t) => -(3.6 + 0.5 * buk(t))), pt(96, -3.7), pt(100.2, -3.95)], 'halm')
-    rad([pt(142.5, -7), ...bage(146, 173, (t) => -(3.6 + 0.9 * buk(t)))], 'halm')
+    rad([pt(64.5, -7), ...bage(68, 93, (t) => -(3.6 + 0.5 * buk(t))), pt(97, -3.7), pt(101.2, -3.95)], 'halm')
+    rad([pt(143.5, -7), ...bage(147, 176.2, (t) => -(3.6 + 0.9 * buk(t)))], 'halm')
     // Hårnålen: en vid båge som slutar längs uppfarten på nr 66, så att den som går för brett glider ut på raksträckan i stället för in i bilarna.
     // Den går i en jämn sväng innanför soptunnorna: en knick där blir en ficka som nybörjaren kör in i varv efter varv
     rad([...Array.from({ length: 9 }, (_, i): Pt => { const a = ((42 + i * 9.6) * Math.PI) / 180; return [HARNAL.x + 12 * Math.cos(a), HARNAL.z + 12 * Math.sin(a)] }), ur66(-8.4, 7.3), ur66(-5, 6.45), ur66(-2, 6.6), ur66(0.3, 6.67)], 'halm')
@@ -507,8 +512,8 @@ function bygghinder(punkt: Bana['punkt'], oppen: boolean, rad: (l: Pt[], slag: '
     rad([ur66(21.5, 21.5), ur66(22.5, 14.2)], 'grans')
   }
   // Innerhörnen, så att ingen genar över rabatten
-  rad([pt(73.5, 5), ...bage(75, 85, (t) => 3.6 - 0.9 * buk(t)), pt(86, 5)], 'halm')
-  rad([pt(152.5, 5), ...bage(154, 165, (t) => 3.6 - 0.8 * buk(t)), pt(166, 5)], 'halm')
+  rad([pt(73.5, 5), ...bage(75, 86, (t) => 3.6 - 0.9 * buk(t)), pt(87, 5)], 'halm')
+  rad([pt(154.1, 5), ...bage(155.9, 168.2, (t) => 3.6 - 0.8 * buk(t)), pt(169.2, 5)], 'halm')
   // Triangelns spets och balarna som hoppet går över
   rad([ur66(22.5, 14.2), ur66(17, 14.3), ur66(11.5, 14.4), ur66(6, 14.5), ur66(2.8, 14.9), ur66(1.6, 16.2), ur66(2.6, 18)], 'halm')
   // Balen kortas om en häck sticker ut på andra sidan, så att gapet aldrig blir för trångt
@@ -522,16 +527,16 @@ function losaSaker(punkt: Bana['punkt'], los: (slag: Losdel['slag'], x: number, 
   for (const [s, sida] of SLALOM) { vid('kon', s - 4.5, sida * 2.7); vid('kon', s - 2.6, sida * 1.3) }
   for (const d of [-4.5, -2.8, -1.3]) vid('kon', DELNING.s0 + d, 0)
   for (const [f, sid] of [[-3.4, 1.9], [-3.4, -1.9], [-1.2, 1.75], [-1.2, -1.75]]) los('kon', RAMP.x + RAMP.tx * f - RAMP.tz * sid, RAMP.z + RAMP.tz * f + RAMP.tx * sid)
-  for (const s of [70, 73.5, 85, 88.5, 150, 153.5, 166, 169.5]) vid('kon', s, 3.0)
-  // Tomma sopkärl vid gatukanten, som på hämtningsdagen
-  for (const [s, sida] of [[33, -3.7], [34.1, -3.75], [101, -3.7], [177.5, -3.6], [226, -3.7], [227.2, -3.65]]) vid('sopkarl', s, sida)
+  for (const s of [70, 73.5, 86, 89.5, 151, 155.3, 169.2, 172.7]) vid('kon', s, 3.0)
+  // Tomma sopkärl vid gatukanten, som på hämtningsdagen. Inget på västra raksträckan: där är det så smalt att det knuffas framför karten
+  for (const [s, sida] of [[104, -3.3], [180.7, -3.1], [229.2, -3.7]]) vid('sopkarl', s, sida)
   // Flyttkartonger
-  for (const [s, sida] of [[56, 3.3], [56.9, 3.9], [57.6, 3.2], [133, 3.5], [134, 3.9], [245, 3.4], [246.1, 3.9], [246.6, 3.1]]) vid('kartong', s, sida)
+  for (const [s, sida] of [[56, 3.3], [56.9, 3.9], [57.6, 3.2], [134, 3.5], [135, 3.9], [248.2, 3.4], [249.3, 3.9], [249.8, 3.1]]) vid('kartong', s, sida)
   // Någon har glömt sina bollar
-  los('boll', -37.3, 3.5); los('boll', -34.8, 13.2); los('boll', -28.6, 12.6); vid('boll', 60, -3.4); vid('boll', 172, 3.6); vid('boll', 239, 5.2)
+  los('boll', -37.3, 3.5); los('boll', -34.8, 13.2); los('boll', -28.6, 12.6); vid('boll', 59, -3.3); vid('boll', 175.2, 3.6); vid('boll', 242.2, 5.2)
   // Snögubbar längs triangeln, en mitt för rampen. De längst in nås bara när hela gatan är öppen
   for (const [x, z] of [[-34.6, 22.8], [-27.6, 5.6], [-24.2, -8.4], [-35.6, -8.5]]) los('snogubbe', x, z, 'jul')
-  for (const [s, sida] of [[22, 5], [34, 5.2], [235, 5], [250, 5.4]]) vid('snogubbe', s, sida, 'jul')
+  for (const [s, sida] of [[22, 5], [34, 5.2], [238.2, 5], [253.2, 5.4]]) vid('snogubbe', s, sida, 'jul')
 }
 
 /**

@@ -39,7 +39,7 @@ export function vagen(R: Readonly<Rum>, a: P2, b: P2): P2[] | null {
 
 /** Ett varv runt mattan en bit in från kanten, innanför elskåpen och klipparen. Börjar närmast (X, Z), och går åt vänster om `at` är 1. */
 export function varvet(R: Readonly<Rum>, X: number, Z: number, at: 1 | -1): P2[] {
-  const N = 40, mx = 5.4, mz = 2.9, r = Array.from({ length: N }, (_, i) => { const a = (i / N) * Math.PI * 2; let l = 0.4; while (l < 6 && inom(mx + Math.sin(a) * (l + 0.1), mz + Math.cos(a) * (l + 0.1)) > 0.55 && ledigt(R, mx + Math.sin(a) * (l + 0.1), mz + Math.cos(a) * (l + 0.1)) > 0.2) l += 0.05; return l })
+  const N = 40, mx = 5.4, mz = 2.4, r = Array.from({ length: N }, (_, i) => { const a = (i / N) * Math.PI * 2; let l = 0.4; while (l < 6 && inom(mx + Math.sin(a) * (l + 0.1), mz + Math.cos(a) * (l + 0.1)) > 0.55 && ledigt(R, mx + Math.sin(a) * (l + 0.1), mz + Math.cos(a) * (l + 0.1)) > 0.2) l += 0.05; return l })
   const jamn = (f: (a: number[]) => number, h: number) => { const q = [...r]; for (let i = 0; i < N; i++) r[i] = f(Array.from({ length: 2 * h + 1 }, (_, j) => q[(i + j - h + N) % N])) }
   jamn((a) => Math.min(...a), 1); jamn((a) => a.reduce((s, v) => s + v, 0) / a.length, 1)
   const p = r.map((l, i): P2 => { const a = (i / N) * Math.PI * 2; return [mx + Math.sin(a) * l, mz + Math.cos(a) * l] })

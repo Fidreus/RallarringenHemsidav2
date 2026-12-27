@@ -2,9 +2,8 @@
  * Var man kan gå och köra: hinderfältet (avstånd till närmaste vägg, häck eller stolpe), sökaren som hittar en väg mellan två punkter,
  * och körvägarna för bilarna. Byggs en gång per årstid. Ren räkning utan three, så att regin går att prova i node.
  */
-import karta from '../../../data/karta.json'
 import type { Lage } from '../typer'
-import { HUSA, HUSB, iVarlden, TOMTER, type P2 } from '../gata/data'
+import { HUSA, HUSB, iVarlden, KARTVAGAR, TOMTER, type P2 } from '../gata/data'
 import { plats64, plats68, type Plats } from '../grannar/plan'
 import { OPPNINGAR, type Oppning } from '../hus/matt'
 import { hojd } from '../gata/hojd'
@@ -13,6 +12,7 @@ import { formerna } from '../gata/husA/form'
 import { oppningsfasten } from '../gata/husB/fasten'
 import { PLATSER as JULPLATSER } from '../gata/jul/platser'
 import { HINDER, tillHinder } from '../gata/prylar/hinder'
+import { motKanten } from '../gatukant'
 import { vaggarOchStolpar, type Pt, type Stolpe, type Vagg } from '../gata/vaggar'
 
 export const klamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
@@ -29,17 +29,14 @@ export const ur66 = (X: number, Z: number): P2 => [X * C + Z * S + RAM.x, -X * S
 const till66 = (x: number, z: number): P2 => { const a = x - RAM.x, b = z - RAM.z; return [a * C - b * S, a * S + b * C] }
 
 // --- Gatans mittlinjer -------------------------------------------------------------------------------------------------------------
-const vag = (id: number): Pt[] => (karta.vagar as { id: number; linje: number[][] }[]).find((v) => v.id === id)!.linje.map((p) => {
-  // Kartans mittlinje ligger en halv meter fel förbi 62 till 68, som i spelets bana
-  const [X, Z] = till66(p[0], p[1])
-  return X > -20 && X < 60 && Z > 9 && Z < 11.2 ? ur66(X, 10.25) : [p[0], p[1]]
-})
+const vag = (id: number): Pt[] => KARTVAGAR.find((v) => v.id === id)!.linje.map((p) => [p[0], p[1]])
 /** De nio första punkterna är slingan moturs från spetsen i söder, resten är infarten. */
 const RINGEN = vag(56087463), INFART = RINGEN.slice(8), KUNGSG = [...vag(237049105).filter((p) => p[1] < 215), ...vag(237051548).slice(1, 4)]
-export const HALVBREDD = 3.25
+const HALVBREDD = 2.7
 /** Slingan medurs från spetsen: upp längs 66 till 56, förbi 50 till 44, och ner längs 22 till 14. */
 export const SLINGA: Pt[] = RINGEN.slice(0, 9).reverse()
-const GATOR: { l: Pt[]; b: number }[] = [{ l: RINGEN, b: HALVBREDD }, { l: vag(56087466), b: HALVBREDD }, { l: vag(56476316), b: HALVBREDD }, { l: vag(82234890), b: HALVBREDD }, { l: KUNGSG, b: 4 }]
+/** Alla delar av gatan. Linjerna med halva bredden används bara långt ifrån: inom MATT meter räknas avståndet från den uppmätta kanten (gatukant.ts). */
+const RALLARRINGEN = [56087463, 56087466, 56476316, 82234890].map(vag), MATT = 6
 
 // --- Hinderfältet --------------------------------------------------------------------------------------------------------------------
 const X0 = -140, Z0 = -150, FIN = 0.25, NX = 1040, NZ = 1140, LANGST = 1.8
@@ -86,11 +83,15 @@ export function skapaFalt(lage: Lage, extra: readonly Stolpe[] = []): Falt {
 
   // Det grova nätet: hur fritt det är, och hur långt det är till gatan
   const grov = new Float32Array(GX * GZ), vagen = new Float32Array(GX * GZ).fill(12)
-  for (const { l, b } of GATOR) for (let n = 1; n < l.length; n++) {
+  const langs = (l: Pt[], b: number) => { for (let n = 1; n < l.length; n++) {
     const [ax, az] = l[n - 1], ex = l[n][0] - ax, ez = l[n][1] - az, l2 = ex * ex + ez * ez, m = 12 + b
     const i0 = Math.max(0, Math.ceil((Math.min(ax, ax + ex) - m - X0) / GROV)), i1 = Math.min(GX - 1, Math.floor((Math.max(ax, ax + ex) + m - X0) / GROV)), j0 = Math.max(0, Math.ceil((Math.min(az, az + ez) - m - Z0) / GROV)), j1 = Math.min(GZ - 1, Math.floor((Math.max(az, az + ez) + m - Z0) / GROV))
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = X0 + i * GROV - ax, z = Z0 + j * GROV - az, u = klamp((x * ex + z * ez) / l2), v = langd(x - ex * u, z - ez * u) - b, k = j * GX + i; if (v < vagen[k]) vagen[k] = v }
-  }
+  } }
+  for (const l of RALLARRINGEN) langs(l, HALVBREDD)
+  // Nära Rallarringen gäller den uppmätta kanten
+  for (let j = 0, k = 0; j < GZ; j++) for (let i = 0; i < GX; i++, k++) if (vagen[k] < MATT + 3) { const v = motKanten(X0 + i * GROV, Z0 + j * GROV); vagen[k] = v < MATT ? v : Math.max(MATT, vagen[k]) }
+  langs(KUNGSG, 4)
   const las = (f: Float32Array, steg: number, nx: number, nz: number, utanfor: number) => (x: number, z: number) => {
     const u = (x - X0) / steg, v = (z - Z0) / steg, i = Math.floor(u), j = Math.floor(v)
     if (!(i >= 0 && j >= 0 && i < nx - 1 && j < nz - 1)) return utanfor
@@ -391,10 +392,22 @@ function runda(l: readonly Pt[], hogst = 12): Pt[] {
   }
   return [...ut, l[n - 1]]
 }
-/** En linje `f` meter till höger om en annan. 1,55 m = mitt i högerfilen. */
-function fil(mitt: readonly Pt[], f = 1.55): Kurva {
-  const k = new Kurva(runda(mitt), 0.8), l: Pt[] = []
-  for (let i = 0; i < k.n; i++) l.push([k.x[i] - Math.cos(k.rikt[i]) * f, k.z[i] + Math.sin(k.rikt[i]) * f])
+/**
+ * Två ställen där man inte håller sig mitt i filen: i hörnet i nordost står häcken på 42 ända ute vid asfalten, så där går man en decimeter längre in,
+ * och mitt för 64 brukar hjullastaren stå, så den som kommer i filen på andra sidan går en dryg decimeter längre ut.
+ */
+const HACKEN: Pt = [26.9, -70.7]
+const sidled = (x: number, z: number, f: number) => {
+  const [X, Z] = till66(x, z), nara = (d: number) => klamp(2 - d / 9)
+  return (Z > 9.7 && Z < 14 ? 0.14 * nara(Math.abs(X - 21)) : 0) - 0.1 * nara(langd(x - HACKEN[0], z - HACKEN[1])) + f
+}
+/** En linje `f` meter till höger om en annan. Det är 2,7 m till kanten: 1,55 m är två decimeter utanför filens mitt, så att två bilar kan mötas. `radie` = största rundningen i hörnen. */
+function fil(mitt: readonly Pt[], f = 1.55, radie = 12): Kurva {
+  const k = new Kurva(runda(mitt, radie), 0.8), l: Pt[] = []
+  for (let i = 0; i < k.n; i++) {
+    const a = -Math.cos(k.rikt[i]), b = Math.sin(k.rikt[i]), g = sidled(k.x[i] + a * f, k.z[i] + b * f, f)
+    l.push([k.x[i] + a * g, k.z[i] + b * g])
+  }
   return new Kurva(l, 1)
 }
 const KORS = KUNGSG.findIndex((p) => langd(p[0] - INFART[INFART.length - 1][0], p[1] - INFART[INFART.length - 1][1]) < 1), UTE_N = KUNGSG.slice(KORS + 1).reverse(), UTE_S = KUNGSG.slice(0, KORS)
@@ -403,10 +416,10 @@ export function varvet(hall: Hall, fran: 'norr' | 'soder', ut: 'norr' | 'soder')
   const s = hall === 'medurs' ? SLINGA : [...SLINGA].reverse()
   return fil([...(fran === 'norr' ? UTE_N : UTE_S), ...[...INFART].reverse(), ...s.slice(1), ...INFART.slice(1), ...[...(ut === 'norr' ? UTE_N : UTE_S)].reverse()].filter((p, i, a) => !i || langd(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 0.5))
 }
-/** Bara slingan, från och till en punkt på den. För lådcykeln, som håller sig till höger. */
-export function slingan(hall: Hall, sida = 2.1): Kurva {
+/** Bara slingan, från och till en punkt på den. För lådcykeln, som håller sig till höger. Den svänger snävt, annars skär den över öns spets i söder. */
+export function slingan(hall: Hall, sida = 1.75): Kurva {
   const s = hall === 'medurs' ? SLINGA : [...SLINGA].reverse()
-  return fil([...s, ...s.slice(1), s[1]], sida)
+  return fil([...s, ...s.slice(1), s[1]], sida, 5)
 }
 
 /** En parkering vid ett hus: bakaxeln ställs i (x, z) med nosen åt `in_`. */
@@ -456,7 +469,7 @@ export function plogvarvet(k: Kurva, f: Falt, halv = 1.78): Kurva {
  * Till kaffet står den längs gatan på husets sida, med stegen mitt för gången: då kommer andra förbi i sin fil. Måtten är husramens, i världen däremellan.
  */
 export function lastarvagar(k: Kurva) {
-  const RADIE = 4.8, INFART = 28.1, DJUP = 6.2, STA: P2 = [21, 8.68], BAKOM = 7, IGEN = 36.5
+  const RADIE = 4.8, INFART = 28.1, DJUP = 6.2, STA: P2 = [21, 8.55], BAKOM = 7, IGEN = 36.5
   const vid = (X: number) => { const [x, z] = ur66(X, 11.6), s = k.narmast(x, z, 200, k.langd - 120).s, p = k.punkt(s, punkt_); return { s, Z: till66(p.x, p.z)[1] } }
   // In: framaxeln stannar på DJUP och bakaxeln följer efter i samma båge
   const a = vid(INFART), sin = a.s - RADIE - 8, in_ = new Kurva([...k.bit(sin, a.s - RADIE - 0.3), ...horn(ur66(INFART, a.Z), [Math.cos(RAM.rotY), -Math.sin(RAM.rotY)], [-Math.sin(RAM.rotY), -Math.cos(RAM.rotY)], RADIE), ur66(INFART, DJUP - 0.8)], 0.8)

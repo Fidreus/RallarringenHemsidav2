@@ -4,6 +4,7 @@
  * Reaktionerna (en bil kommer, Vegas dyker upp, kameran är för nära) byter manus, och sedan börjar den om med sitt eget.
  */
 import { hojd } from '../gata/hojd'
+import { motKanten } from '../gatukant'
 import { slump } from '../slump'
 import { munstycke, type Blas } from './blas'
 import { nyKlippning, type Klippning } from './klippning/matt'
@@ -277,7 +278,7 @@ export class Regi {
     // Att gömma sig bakom: stammar, granar, snögubbar, stora stenar och häckar
     for (const s of falt.stolpar) if (s.slag !== 'bil' && s.slag !== 'lykta' && s.r > 0.17 && s.r < 3) this.#gommor.push({ x: s.x, z: s.z, r: s.r, bx: s.x, bz: s.z })
     for (const w of falt.vaggar) if (w.slag === 'hack') this.#gommor.push({ x: w.a[0], z: w.a[1], bx: w.b[0], bz: w.b[1], r: w.tjock ?? 0.4 })
-    const [vx, vz] = this.#ficka62.v70, [cx, cz] = this.#ficka62.cykel, S = Math.sin(this.#in62), C = Math.cos(this.#in62), [tx, tz] = ur66(22.8, 8.8), mitt = (b: Bil, x: number, z: number): [number, number, number, number] => [x + S * b.bakaxel, z + C * b.bakaxel, b.matt.langd / 2 + 0.6, b.matt.bredd / 2 + 0.6]
+    const [vx, vz] = this.#ficka62.v70, [cx, cz] = this.#ficka62.cykel, S = Math.sin(this.#in62), C = Math.cos(this.#in62), [tx, tz] = ur66(22.8, 8.67), mitt = (b: Bil, x: number, z: number): [number, number, number, number] => [x + S * b.bakaxel, z + C * b.bakaxel, b.matt.langd / 2 + 0.6, b.matt.bredd / 2 + 0.6]
     this.#stallen = [mitt(this.v70, vx, vz), mitt(this.ladcykel, cx, cz), [tx, tz, 2.2, 4.4]] // lastaren står längs gatan
     this.ladcykel.moturs = true
     this.klippregi = lage === 'dag' ? new Klippregi(this, this.klippare, this.klippning, { notera: (vad) => this.#notera(vad), omigen: (v) => (v === this.katt12 ? this.satt(v, this.#katt12(false), 0) : this.#omigen(v)) }) : null
@@ -579,7 +580,7 @@ export class Regi {
   *#katt12(hemma = true): Manus {
     const v = this.katt12, r = v.slump, ute = UTE12
     // Trappan, uppfarten framför bilen, gräset framför den vita muren, gången längs carporten och tomten bakom den
-    const trappa = this.#vid12(0.1, 0.75), uppfart = this.#vid12(-7.4, 5), mur = this.#vid12(7, 1.3), gard = this.#vid12(-8.75, -8), bak = this.#vid12(-7, -15)
+    const trappa = this.#vid12(0.1, 0.75), uppfart = this.#vid12(-7.4, 3.5), mur = this.#vid12(7, 1.3), gard = this.#vid12(-8.75, -8), bak = this.#vid12(-7, -15)
     for (let forst = hemma; ; forst = false) {
       const vad = forst ? 0 : r()
       if (vad < 0.34) {
@@ -1191,7 +1192,7 @@ export class Regi {
 
   // --- Trafiken ----------------------------------------------------------------------------------------------------------------------------
   #in62 = husut(62) + Math.PI
-  #ficka62 = (() => { const f = (X: number, nos: number, m: Matt) => husram(62)!(X, nos + m.langd / 2 + m.hjulbas - m.fram); return { get v70() { return f(-3.6, 0.9, MATT.v70) }, get cykel() { return f(-1.3, 0.7, MATT.ladcykel) } } })()
+  #ficka62 = (() => { const f = (X: number, nos: number, m: Matt) => husram(62)!(X, nos + m.langd / 2 + m.hjulbas - m.fram); return { get v70() { return f(-3.6, 0.9, MATT.v70) }, get cykel() { return f(-1.15, 0.7, MATT.ladcykel) } } })()
   #rorliga() { let n = 0; for (const b of this.bilar) if ((b.syns && b.igang) || this.#bokade.has(b)) n++; return n }
   /** Plats för en till på gatan. */
   #ledigt = () => !this.lopp && !this.#jobbar && this.#rorliga() < (this.nyar ? 1 : 2) && (!this.nyar || this.nyar.lugnt(200))
@@ -1400,11 +1401,11 @@ export class Regi {
       b.syns = true; b.moturs = hall === 'moturs'; this.#bokade.add(b)
       this.#notera('besöksbil')
       if (stannar) {
-        const nyckel = `${b.sort} ${nr}`, f = husram(nr)!, h = PARK[nr], p = f(h, 1.8 + b.matt.langd / 2 + b.bakaxel)
+        const nyckel = `${b.sort} ${nr}`, f = husram(nr)!, h = PARK[nr], p = f(h, 0.9 + b.matt.langd / 2 + b.bakaxel)
         let F = fickor.get(nyckel)
         if (!F) fickor.set(nyckel, (F = this.#stopp(k, { nr, x: p[0], z: p[1], in_: husut(nr) + Math.PI }, 4.7, 6.2)))
-        // En lång bil kommer inte in på en kort uppfart, så den kör förbi
-        if (F.ivag.snavast < b.matt.hjulbas * 1.35) { this.#manus.push({ steg: 0, m: this.#forbi(b, k) }); continue }
+        // En lång bil kommer inte in på en kort uppfart, eller blir stående med bakdelen ute på gatan (den stannar upp till tre decimeter för tidigt), så den kör förbi
+        if (F.ivag.snavast < b.matt.hjulbas * 1.35 || [-1, 1].some((s) => motKanten(...f(h + (s * b.matt.bredd) / 2, 1.2 + b.matt.langd)) < 0)) { this.#manus.push({ steg: 0, m: this.#forbi(b, k) }); continue }
         upptagna.add(nr)
         this.#manus.push({ steg: 0, m: this.#paBesok(b, F, r, () => upptagna.delete(nr)) })
       } else this.#manus.push({ steg: 0, m: this.#forbi(b, k) })
@@ -1578,8 +1579,9 @@ export class Regi {
     }
     if (!s.vikt && this.tid > s.hoger && s.gor !== 'vagen' && s.gor !== 'bil') for (const b of this.bilar) {
       if (!b.igang || b === this.ladcykel || b.v < 3 || b.x < -100) continue
-      const d = s.avst(b), g = this.falt.gata(s.x, s.z)
-      if (d < 26 || d > 62 || g < 0 || g > 7 || this.#vagar(b, s.x, s.z, d + 12) > g + 5) continue
+      // Bara den som kommer på gatan utanför, i endera filen: räknat från mitten, för gatan är olika bred
+      const d = s.avst(b), g = this.falt.gata(s.x, s.z), m = slingnara(s.x, s.z)
+      if (d < 26 || d > 62 || g < 0 || g > 7 || this.#vagar(b, s.x, s.z, d + 12) > langd(m.x - s.x, m.z - s.z) + 1.75) continue
       s.hoger = this.tid + 50
       if (s.slump() < 0.8) this.satt(s, this.#satterSig(b), 0)
       break

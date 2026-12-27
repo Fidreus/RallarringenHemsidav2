@@ -2,7 +2,7 @@
 import { BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SpotLight, Vector3 } from 'three/webgpu'
 import { medSno, uNatt, uSno } from '../miljo'
 import { slump } from '../slump'
-import { BRUNNAR, ELSKAP, GATLYKTA, MURAR, SOPKARL, STEG, STOLAR, TRADGARDSLAMPA, UPPFART_KANT, UTEBORD, VENTIL } from '../tomt'
+import { BRUNNAR, ELSKAP, GATA, GATLYKTA, MURAR, SOPKARL, STEG, STOLAR, TRADGARDSLAMPA, UPPFART_KANT, UTEBORD, VENTIL } from '../tomt'
 import type { Kvalitet } from '../typer'
 import { Bygge, matris, svarv, type V3, type Yta } from './bygge'
 import { T, brus, markTextur, type Nod } from './brus'
@@ -219,7 +219,7 @@ export function lov(kval: Kvalitet) {
     else if (v < 0.42) { x = 4.2 + r() * 1.7; z = 4 + r() * 3.1 }
     else if (v < 0.55) { x = -6 + r() * 6; z = 0.2 + r() * 6.8 }
     else if (v < 0.62) { x = 4.4 + r() * 6; z = 0.1 + r() * 0.35 }
-    else { x = -14 + r() * 38; z = r() < 0.5 ? 7 + 6.4 * r() ** 2.2 : 13.45 - 6.4 * r() ** 2.4 } // blåst ihop mot gatans båda kanter
+    else { x = -14 + r() * 38; z = r() < 0.5 ? 7 + 6.4 * r() ** 2.2 : GATA.z1 - 0.05 - (GATA.z1 - 7) * r() ** 2.4 } // blåst ihop mot gatans båda kanter
     const s = 0.012 + r() * 0.016
     q.setFromAxisAngle(upp, r() * 6.3).multiply(new Quaternion().setFromAxisAngle(new Vector3(r() - 0.5, 0, r() - 0.5).normalize(), (r() - 0.5) * 0.7))
     o.setMatrixAt(i, M.compose(new Vector3(x, 0.012, z), q, new Vector3(s, s, s)))

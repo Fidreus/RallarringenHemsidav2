@@ -303,8 +303,8 @@ export class Fagelsim {
       this.#syns = maste
       if (ok || maste) return ok
     }
-    // Den som är instängd mellan hus och häckar får gå brantare upp, hellre än att stå kvar
-    return this.#nyttMal(f, q, forsta, forsta ? 14 : fran ? 26 : 16, fran) || (fran && (this.#nyttMal(f, q, null, 40, false, false, 2.8) || this.#nyttMal(f, q, null, 30, false, false, 5) || this.#nyttMal(f, q, null, 40, true, true, 5)))
+    // Den som är instängd mellan hus och häckar får gå brantare upp, hellre än att stå kvar när någon kommer eller ett lopp börjar
+    return this.#nyttMal(f, q, forsta, forsta ? 14 : fran ? 26 : 16, fran) || ((fran || this.#lopp) && (this.#nyttMal(f, q, null, 40, false, false, 2.8) || this.#nyttMal(f, q, null, 30, false, false, 5))) || (fran && this.#nyttMal(f, q, null, 40, true, true, 5))
   }
   /** En plats till i närheten av flocken: ner från planket, upp igen, eller några meter bort. */
   #nara(f: Fagel, q: Flock, ut: Mal): boolean {

@@ -1,9 +1,11 @@
 // Markens former i husramen: vägar, stenlagt, planteringar och hus som avståndsfunktioner (meter, negativt = innanför).
 import karta from '../../../data/karta.json'
+import { KARTVAGAR } from '../gata/data'
 import { andraSidan } from '../gata/mark/former'
+import { sdGata } from '../gatukant'
 import { HUS66 } from '../plats'
 import { GATA, GRAS, HACK, HUS64, HUS68, KLOTBUSKE, MURAR, RABATT, TRIANGEL, UPPFART_KANT, type Rekt } from '../tomt'
-import { klamp, sdPoly, sdTriangel, vidTriangeln, type Pt } from '../triangel'
+import { klamp, sdPoly, type Pt } from '../triangel'
 
 export const mjuk = (a: number, b: number, v: number) => { const t = klamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 
@@ -46,15 +48,11 @@ function rutnat<T>(lada: (t: T) => [number, number, number, number]) {
 const VAGRACKV = 6
 const vagnat = rutnat<Bit>(({ a, b, w }) => { const m = w + VAGRACKV; return [Math.min(a[0], b[0]) - m, Math.max(a[0], b[0]) + m, Math.min(a[1], b[1]) - m, Math.max(a[1], b[1]) + m] })
 export const VAGAR: { slag: string; w: number; linje: Pt[] }[] = []
-for (const v of karta.vagar as { slag: string; namn?: string; tunnel?: boolean; linje: number[][] }[]) {
+for (const v of KARTVAGAR) {
   const w = BREDD[v.slag]
   if (!w || v.tunnel) continue
   const gata = v.namn === 'Rallarringen', W = gata ? 3.25 : w
-  const l = v.linje.map(kartaTillHus).map(([x, z]): Pt => {
-    // Kartans mittlinje ligger 0,5 m fel här. Fotot ger gatan Z 7,0..13,5.
-    if (gata && x > -20 && x < 60 && z > 9 && z < 11.2) return [x, 10.25]
-    return [x, z]
-  })
+  const l = v.linje.map(kartaTillHus)
   if (!l.some(([x, z]) => Math.hypot(x - 5, z - 5) < RACKVIDD + 60)) continue
   VAGAR.push({ slag: v.slag, w: W, linje: l })
   grupp++
@@ -70,12 +68,13 @@ for (const v of karta.vagar as { slag: string; namn?: string; tunnel?: boolean; 
     vagnat.lagg(bit)
   }
 }
-/** Avstånd till närmaste asfaltkant (rätt ut till 6 m, sedan 99). */
-export const sdVag = (x: number, z: number) => vidTriangeln(sdLinjer(x, z), sdTriangel(x, z))
+/** Avstånd till närmaste asfaltkant (rätt ut till 6 m, sedan 99). Rallarringen har sin egen räta kant, de andra vägarna sin bredd runt kartans linje. */
+export const sdVag = (x: number, z: number) => Math.min(sdLinjer(x, z), sdGata(x, z))
 function sdLinjer(x: number, z: number): number {
   const l = vagnat.vid(x, z)
   let ut = 99, g = 99, nu = -1
   if (l) for (const b of l) {
+    if (b.gata) continue
     const d = sdSegment(x, z, b.a, b.b) - b.w
     if (b.grupp !== nu) { ut = smin(ut, g, 2.4); g = 99; nu = b.grupp }
     if (d < g) g = d
@@ -203,4 +202,4 @@ export function sdGras(x: number, z: number): number {
   }
   return d
 }
-export { HUS68, TRIANGEL, andraSidan, klamp, sdPoly, sdTriangel, type Pt }
+export { HUS68, TRIANGEL, andraSidan, klamp, sdPoly, type Pt }

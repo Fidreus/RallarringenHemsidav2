@@ -11,10 +11,19 @@ Hela Rallarringen: 39 hus, tomter, häckar, vägen, lyktstolpar, triangeln i mit
 | `src/varld/gata/data.ts` | Alla mått, typade: `HUSA`, `HUSB`, `TOMTER`, `GEMENSAMT`, `iVarlden(plats, X, Z)`, `ruta(x, z)` |
 | `src/varld/gata/hojd.ts` | `hojd(x, z)`: markens höjd i världen. Allt som står på marken ska stå på den |
 | `src/varld/gata/vall.ts` | Vallen mot Kungsgårdsvägen bakom nr 60 till 70 och den lägre på andra sidan vägen, som räknad form ovanpå mätnätet. Ingår i `hojd(x, z)`; `grundhojd(x, z)` är marken utan den, för kameror som flyger högt. `ovardat(x, z)` säger var gräset växer fritt |
+| `src/varld/gatukant.ts` | Gatans kant: `sdGata(X, Z)` är meter till asfaltens kant (negativt på asfalten), `motKanten(x, z)` detsamma i världen, och `franGatan(p, minst)` flyttar ut något som står för nära. Gemensam för marken, spelet och prylarna |
 | `docs/HUSEN.md` | Egenheter per hus i ord. Läs husets rader innan du bygger det |
 | `data/matning/` | Råa avläsningar. Ändras de: kör `python3 verktyg/gata_data.py` och `verktyg/gata_hojd.py` |
 
 Husen ställs på `niva` (golvets marknivå), marken runt om på `hojd`. Skillnaden är liten men sockeln ska gå ner under marken (dra den minst 0,5 m nedåt), så att inget svävar.
+
+## Gatans kant
+
+Tomterna går i en rak linje mot asfalten, utan kantsten. Häckar, plattor och gräs går ända fram. Bara ön i mitten har en remsa armerat gräs längst ut, där det parkeras.
+
+- Kanten står i `data/matning/gatukant.json`: hörn med rundning, och raka linjer emellan. Ska den flyttas ändras den där, och sedan körs `python3 verktyg/gata_data.py`. Då dras tomternas ytor, häckar, staket och murar till kanten (`verktyg/gata_kant.py`), och `--flyttat` skriver ut hur långt varje sak flyttades.
+- Rita aldrig en egen kant. Fråga `gatukant.ts`, annars blir den vågig igen: förr räknades den ur kartans mittlinje, och tomternas ytor slutade olika långt från den.
+- Asfalten är ungefär 5,4 m bred. Flyttas kanten behöver filerna (`liv/vagar.ts`), klipparens väg (`liv/klippning/`), den plogade linjen (`mark/plogfri.ts`), snötjockleken under julsakerna (`gata/jul/platser.ts`) och platserna längs varvet i `spel/gokart/bana.ts` ses över. Flyttas banan byts också siffran i spökets nyckel (`spel/gokart/lager.ts`), så att gamla spöken inte kör genom halmbalarna. Proven säger till om det mesta.
 
 ## Delarna
 

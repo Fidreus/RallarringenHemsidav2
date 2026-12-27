@@ -104,7 +104,8 @@ export interface Spellager {
 
 // --- Minnet i webbläsaren. Sidan kan ligga i en ram utan lagring, då glöms allt när den stängs. ---------
 
-const NYCKEL = 'rallarrallyt', spoknyckel = (l: Lage) => `${NYCKEL}-spoke-${l}`
+/** Tvåan i spökets nyckel byts när banan flyttas: ett spöke är lägen i världen, och ett från en äldre bana kör genom halmbalarna. */
+const NYCKEL = 'rallarrallyt', spoknyckel = (l: Lage) => `${NYCKEL}-spoke2-${l}`
 const lasMinne = (n: string): unknown => { try { return JSON.parse(localStorage.getItem(n) ?? 'null') } catch { return null } }
 const skrivMinne = (n: string, v: unknown) => { try { localStorage.setItem(n, JSON.stringify(v)) } catch { /* fullt eller avstängt */ } }
 
@@ -311,10 +312,9 @@ const sattRekord = (arstid: Lage, r: Partial<Arsrekord>) => { satt((s) => ({ rek
 function sparaVarv(lopp: Lopp, tid: number, forare: ForarId) {
   const { arstid } = lopp.val, { varv: forut, med } = lasSpel().rekord[arstid]
   if (tid < (med[forare]?.varv ?? Infinity)) sattRekord(arstid, { med: { ...med, [forare]: { ...med[forare], varv: tid } } })
-  if (forut && forut.tid <= tid) return
-  sattRekord(arstid, { varv: { tid, forare } })
   const s = lopp.nyttSpoke()
-  if (s) skrivMinne(spoknyckel(arstid), (spoken[arstid] = { ...s, data: s.data.map((v) => Math.round(v * 100) / 100) }))
+  if (s?.tid === tid) skrivMinne(spoknyckel(arstid), (spoken[arstid] = { ...s, data: s.data.map((v) => Math.round(v * 100) / 100) }))
+  if (!forut || tid < forut.tid) sattRekord(arstid, { varv: { tid, forare } })
 }
 
 function sparaBullar(lopp: Lopp) {
