@@ -462,17 +462,19 @@ if (gor('hus')) {
     }]
   ].map(async ([n, vag, dag, o, prova]) => { const s = await oppna({ vag, dag, ...stor, ...o }); await prova(s, `husnummer, ${n}`); await s.context().close() }))
 }
-// "Kör gokart" blinkar till ibland, tills man har öppnat spelet
+// Spelens knappar turas om att blinka till, tills man har öppnat ett spel
 if (gor('blink')) for (const [n, vag, o] of [['blink-dag', '?lage=dag', { viewport: { width: 1280, height: 720 } }], ['blink-jul', '?lage=jul', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) {
-  const s = await oppna({ vag, deviceScaleFactor: 2, ...o }), kor = s.locator('.gor .kor')
+  const s = await oppna({ vag, deviceScaleFactor: 2, ...o }), kor = s.locator('.gor .kor[data-blinkar]')
   await s.waitForSelector('.gor .kor[data-blinkar]')
   const antal = await kor.evaluate((e) => { const l = e.getAnimations().filter((a) => a.animationName === 'blinka'); l.forEach((a) => { a.pause(); a.currentTime = 150 }); return l.length })
-  ok(antal === 1, `${n}: knappen blinkar inte`)
+  ok(antal === 1 && (await kor.textContent()) === 'Kör gokart', `${n}: knappen blinkar inte`)
   await s.screenshot({ path: `${mapp}/${n}.png` })
   await s.waitForTimeout(1800)
   ok(!(await s.locator('[data-blinkar]').count()), `${n}: blinkningen tar inte slut`)
   if (n === 'blink-dag') {
-    await kor.click(); await s.waitForSelector('.gor', { state: 'detached' })
+    await s.waitForSelector('.gor .kor[data-blinkar]', { timeout: 20000 })
+    ok((await kor.count()) === 1 && (await kor.textContent()) === 'Vattenkrig', `${n}: knapparna turas inte om`)
+    await s.getByRole('button', { name: 'Kör gokart' }).click(); await s.waitForSelector('.gor', { state: 'detached' })
     await s.getByRole('button', { name: /gatan/i }).first().click(); await s.waitForSelector('.gor .kor')
     await s.mouse.move(640, 300); await s.waitForTimeout(7000)
     ok(!(await s.locator('[data-blinkar]').count()), `${n}: blinkar fast spelet har varit öppet`)

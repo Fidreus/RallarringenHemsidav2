@@ -1,5 +1,5 @@
 // Sköter topplistan medan servern går. Körs i containern:
-//   docker compose exec sida node server/topp.mjs                                  de tjugo bästa på varje lista
+//   docker compose exec sida node server/topp.mjs                                  de tjugo bästa på varje lista, gokartens och snöbollskrigets
 //   docker compose exec sida node server/topp.mjs jul-varv                         alla rader på en lista
 //   docker compose exec sida node server/topp.mjs bort <id> <id>                   tar bort en eller flera rader. Id står sist på raden
 //   docker compose exec sida node server/topp.mjs bort --samma-namn-som <id>       tar bort alla rader med samma namn som den raden, på alla listor
@@ -22,7 +22,13 @@ const be = (method, v) => new Promise((klar) => {
 })
 
 const nar = (ms) => (ms ? new Date(ms).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' }) : '')
-const skrivRad = (r, plats) => console.log(`${plats.padStart(4)}  ${r.tid.toFixed(3).padStart(8)} s  ${(r.namn || '(hemlig)').padEnd(14)}  ${r.forare.padEnd(8)}  ${(r.svarighet ?? 'ensam').padEnd(6)}  ${(r.hjalpratt ? 'hjälpratt' : '').padEnd(9)}  ${nar(r.nar).padEnd(16)}  ${r.id}`)
+// Gokartens rader har en tid, snöbollskrigets poäng. Svårigheten för en sådan står i listans namn
+const skrivRad = (r, plats) => {
+  const krig = r.poang !== undefined
+  const resultat = krig ? `${String(r.poang).padStart(4)} poäng` : `${r.tid.toFixed(3).padStart(8)} s`, vem = (krig ? r.figur : r.forare).padEnd(8)
+  const hur = krig ? ''.padEnd(17) : `${(r.svarighet ?? 'ensam').padEnd(6)}  ${(r.hjalpratt ? 'hjälpratt' : '').padEnd(9)}`
+  console.log(`${plats.padStart(4)}  ${resultat}  ${(r.namn || '(hemlig)').padEnd(14)}  ${vem}  ${hur}  ${nar(r.nar).padEnd(16)}  ${r.id}`)
+}
 
 if (vad === 'bort') {
   const lika = val[0] === '--samma-namn-som' && val.shift()

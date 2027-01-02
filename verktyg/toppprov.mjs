@@ -1,4 +1,4 @@
-// Provar gokartspelets topplista: reglerna i node mot en låtsasserver, och rutorna i en webbläsare utan 3D-världen.
+// Provar spelens topplistor: gokartens och snöbollskrigets regler i node mot en låtsasserver, och gokartens rutor i en webbläsare utan 3D-världen.
 //   node verktyg/toppprov.mjs                      reglerna och det som sparas i webbläsaren, ett par sekunder
 //   node verktyg/toppprov.mjs --bilder [mapp]      även rutorna (banvalet, pilarna genom menyn och resultatet vid ett varv också), med bilder. Standard: .foto/topp. Med storlekar sist (390x844 1280x720) bara de
 //   node verktyg/toppprov.mjs --tavlan [mapp]      bara tavlan i startmenyn. Ligger det bilder i .foto/tavla/bak (jul*.png, dag*.png, 1920x1080 ur menyn utan rutor) visas den mot dem
@@ -22,23 +22,24 @@ const { rensaNamn, ordna, skapaTopplista, servern, visad, placering, listnamn, b
 // --- Låtsasservern -----------------------------------------------------------------------------------------
 /** Så lite som en riktig server behöver göra. `hur`: uppe, nere (500), hanger (svarar aldrig), skrap (en webbsida). */
 function latsasserver({ minst = { varv: 14, lopp: 42, bullar: 20 }, perMinut = 20 } = {}) {
-  const s = { hur: 'uppe', stora: true, listor: {}, anrop: [], tider: [] }
+  const s = { hur: 'uppe', stora: true, krig: true, listor: {}, anrop: [], tider: [] }
   /** Ger [kod, svar]. */
   s.svara = (metod, url, text) => {
-    const lista = new URL(url, 'http://topp').searchParams.get('lista'), [, slag, stor] = /^(?:dag|jul)-(varv|lopp|bullar)(-stora)?$/.exec(lista ?? '') ?? []
+    const lista = new URL(url, 'http://topp').searchParams.get('lista'), [, slag, stor] = /^(?:dag|jul)-(varv|lopp|bullar)(-stora)?$/.exec(lista ?? '') ?? [], krig = /^(?:dag|jul)-snokrig-(lugn|lagom|vild)$/.test(lista ?? '')
     s.anrop.push(`${metod} ${lista}`)
     if (s.hur === 'nere') return [500, 'trasig']
     if (s.hur === 'skrap') return [200, '<!doctype html><title>Logga in på nätet</title>']
-    if (!slag || (stor && !s.stora)) return [400, '{}'] // `stora` falskt: en server från före Stora varvet
+    if (krig ? !s.krig : !slag || (stor && !s.stora)) return [400, '{}'] // `stora` eller `krig` falskt: en server från före
     const rader = (s.listor[lista] ??= [])
     if (metod === 'GET') return [200, JSON.stringify({ rader })]
     let r
     try { r = JSON.parse(text) } catch { return [400, '{}'] }
-    if (typeof r.id !== 'string' || r.id.length > 40 || typeof r.namn !== 'string' || rensaNamn(r.namn) !== r.namn || !(r.tid >= (stor ? 120 : minst[slag])) || r.tid > 3600 || !(r.nar <= Date.now() + 6e4)) return [422, '{}']
+    const duger = krig ? Number.isInteger(r.poang) && r.poang >= 1 && r.poang <= 200 : r.tid >= (stor ? 120 : minst[slag]) && r.tid <= 3600
+    if (typeof r.id !== 'string' || r.id.length > 40 || typeof r.namn !== 'string' || rensaNamn(r.namn) !== r.namn || !duger || !(r.nar <= Date.now() + 6e4)) return [422, '{}']
     s.tider = s.tider.filter((t) => t > Date.now() - 6e4)
     if (s.tider.length >= perMinut) return [429, '{}']
     s.tider.push(Date.now())
-    if (!rader.some((o) => o.id === r.id)) s.listor[lista] = [...rader, r].sort((a, b) => a.tid - b.tid || a.nar - b.nar).slice(0, 10)
+    if (!rader.some((o) => o.id === r.id)) s.listor[lista] = [...rader, r].sort((a, b) => (krig ? b.poang - a.poang : a.tid - b.tid) || a.nar - b.nar).slice(0, 10)
     return [200, JSON.stringify({ rader: s.listor[lista], plats: s.listor[lista].findIndex((o) => o.id === r.id) + 1 || null })]
   }
   s.starta = () => new Promise((klar) => {
@@ -251,6 +252,108 @@ const PROV = {
     slapp(); await Promise.race([h, new Promise((r) => setTimeout(r, 50))])
     ok(namnen(o, 'jul-varv').join() === 'Kvick', 'ett gammalt svar skriver inte över ett nytt')
     s.stang()
+  },
+
+  // --- Snöbollskriget: src/spel/snokrig/topplista.ts och lager.ts ------------------------------------------------
+  async kriget() {
+    const { skapaKrigstopp, ordna, visad, placering, listnamn, arMin, MEST } = await ladda('../snokrig/topplista')
+    const match = (poang, o = {}, jag = {}) => ({ val: { arstid: 'jul', svarighet: 'lagom', ...o }, spelare: [{ manniska: true, figur: 'flatan', poang, ...jag }] })
+    const spela = (t, poang, namn, o) => { t.anmal(match(poang, o)); if (namn !== undefined) { t.skriv(namn); t.spara() } }
+    const L = 'jul-snokrig-lagom', namn = (t, l = L) => visad(t.lager.getState(), l).rader.map((r) => r.namn), r = (poang, o = {}) => ({ id: `k${poang}-${o.nar ?? 1}`, namn: 'Kalle', figur: 'luvan', poang, nar: 1, ...o })
+    ok(listnamn('dag', 'vild') === 'dag-snokrig-vild' && listnamn('jul', 'lugn') === 'jul-snokrig-lugn', 'listornas namn')
+    const l = ordna([r(7), r(20), r(12, { nar: 9, namn: 'sen' }), r(12, { nar: 2, namn: 'först' }), r(20)])
+    ok(l.map((o) => o.poang).join() === '20,12,12,7' && l[1].namn === 'först', 'mest poäng först, vid lika den som var först, samma id en gång')
+    const m = minnet(), t = skapaKrigstopp({ lagring: () => m }), s = () => t.lager.getState(), en = match(12)
+    t.anmal(en); t.anmal(en)
+    ok(s().listor[L].length === 1 && s().nya.rad.poang === 12 && !s().nya.klar, 'raden står på enhetens lista direkt, och en match ger en rad')
+    t.skriv('  Kalle '); t.spara(); t.skriv('Lisa'); t.spara()
+    ok(namn(t).join() === 'Kalle' && s().nya.klar && arMin(s(), L, s().listor[L][0]), 'Spara sätter namnet, en gång')
+    spela(t, 15); spela(t, 0)
+    ok(namn(t).join() === 'Kalle,Kalle' && s().utkast === 'Kalle' && s().nya === null, 'nästa match sparar den förra, och noll poäng anmäls inte')
+    t.anmal(match(30, {}, { manniska: false }))
+    ok(s().listor[L].length === 2, 'datorn hamnar aldrig på listan')
+    spela(t, 5, 'A', { arstid: 'dag', svarighet: 'vild' })
+    ok(namn(t, 'dag-snokrig-vild').join() === 'A' && !namn(t, 'jul-snokrig-vild').length && namn(t).length === 2, 'varje årstid och svårighet för sig')
+    for (let i = 0; i < 12; i++) spela(t, 20 + i, `Nr ${i}`)
+    spela(t, 18)
+    const p = placering(s(), s().nya)
+    ok(s().listor[L].length === MEST && p.plats === null && p.kvar === 22 - 18 + 1, `för få poäng: ${p.kvar} till fattas till plats tio`)
+    ok(namn(skapaKrigstopp({ lagring: () => m }), L).length === MEST, 'listan finns kvar nästa gång')
+    const a = skapaKrigstopp({ lagring: () => m }), b = skapaKrigstopp({ lagring: () => m })
+    spela(a, 3, 'B', { arstid: 'dag' }); spela(b, 4, 'C', { arstid: 'dag' }); spela(a, 2, 'D', { arstid: 'dag' })
+    ok(namn(a, 'dag-snokrig-lagom').join() === 'C,B,D', 'två flikar skriver inte över varandra')
+    // Namnet från gokartens lista, första gången. Dess nyckel läses bara
+    const g = minnet(); g.setItem('rallarrallyt-topp', JSON.stringify({ namn: 'Gokartaren', listor: {}, ko: [] }))
+    const forr = g.getItem('rallarrallyt-topp'), k = skapaKrigstopp({ lagring: () => g })
+    ok(k.lager.getState().namn === 'Gokartaren' && k.lager.getState().utkast === 'Gokartaren', 'den som kört gokart har sitt namn ifyllt')
+    spela(k, 8, 'Nytt')
+    ok(g.getItem('rallarrallyt-topp') === forr && skapaKrigstopp({ lagring: () => g }).lager.getState().namn === 'Nytt', 'och byter det här utan att gokartens ändras')
+    for (const text of ['{trasig', 'null', '7', '[]', '{"listor":7,"ko":{},"namn":5}', '{"listor":{"jul-snokrig-lagom":"x","jul-varv":[1]},"ko":[null,{"lista":"x"},{"lista":"jul-snokrig-lagom"}]}']) {
+      const m = minnet(); m.setItem('rallarkriget-topp', text)
+      let gick = true
+      try { const t = skapaKrigstopp({ lagring: () => m }); spela(t, 6, 'Kalle'); gick = namn(t).join() === 'Kalle' && JSON.parse(m.getItem('rallarkriget-topp')).namn === 'Kalle' } catch (e) { gick = false; console.log(e) }
+      ok(gick, `trasigt minne: ${text.slice(0, 40)}`)
+    }
+    const sparrad = skapaKrigstopp({ lagring: () => { throw new Error('SecurityError') } })
+    spela(sparrad, 6, 'Kalle'); spela(sparrad, 9, 'Lisa')
+    ok(namn(sparrad).join() === 'Lisa,Kalle', 'spärrad lagring: listan gäller tills sidan stängs')
+  },
+  async krigsservern() {
+    const { skapaKrigstopp, servern, visad, placering } = await ladda('../snokrig/topplista')
+    const s = latsasserver(), adress = await s.starta(), m = minnet(), t = skapaKrigstopp({ lagring: () => m, server: servern(adress, 250) }), nu = () => t.lager.getState(), L = 'jul-snokrig-lugn'
+    const spela = (poang, namn) => { t.anmal({ val: { arstid: 'jul', svarighet: 'lugn' }, spelare: [{ manniska: true, figur: 'rutan', poang }] }); if (namn !== undefined) { t.skriv(namn); t.spara() } }
+    s.listor[L] = Array.from({ length: 10 }, (_, i) => ({ id: `g${i}`, namn: `G${i}`, figur: 'tofsen', poang: 10 + i, nar: 1 }))
+    spela(15)
+    ok(visad(nu(), 'jul-snokrig-vild').vantar && placering(nu(), nu().nya).plats === 1 && !visad(nu(), L).gata, 'innan servern svarat visas enhetens lista')
+    await t.hamta('jul'); await t.tomKo()
+    const p = placering(nu(), nu().nya)
+    ok(p.gata && p.plats === 6 && s.anrop.filter((a) => a.startsWith('GET')).join() === 'GET jul-snokrig-lugn,GET jul-snokrig-lagom,GET jul-snokrig-vild' && !s.anrop.some((a) => a.startsWith('POST')), 'sedan gatans, och raden skickas inte förrän namnet är bestämt')
+    t.skriv('Kalle'); t.spara()
+    ok(await vanta(() => !nu().ko.length) && s.listor[L].some((r) => r.namn === 'Kalle' && r.poang === 15), 'Spara skickar den')
+    spela(5, 'Lite')
+    ok(!nu().ko.length, 'det som inte räcker till listan skickas inte')
+    for (const [hur, vad] of [['nere', 'trasig server'], ['skrap', 'en webbsida i stället för svar'], ['hanger', 'en server som inte svarar']]) {
+      s.hur = hur; spela(30, vad.slice(0, 5)); await vanta(() => nu().tyst)
+      ok(nu().ko.length === 1 && nu().tyst, `${vad}: raden väntar`)
+      s.hur = 'uppe'; s.tider = []; await t.hamta('jul'); await vanta(() => !nu().ko.length)
+      ok(!nu().ko.length && !nu().tyst, 'och kommer fram sedan')
+    }
+    // En server från före snöbollskriget: 400 betyder vänta
+    s.krig = false; spela(40, 'Förr'); await vila(40)
+    spela(41, 'Sen'); await t.hamta('jul'); await vila(80) // det som redan är på väg ska hinna få sitt svar
+    ok(nu().ko.length === 2 && !nu().tyst, 'äldre server: raderna väntar, och ingen kastas')
+    s.krig = true; s.tider = []; await t.tomKo()
+    ok(!nu().ko.length && s.listor[L][0].poang === 41 && s.listor[L][1].poang === 40, 'uppdaterad server: båda kommer fram')
+    spela(500, 'Fusk'); await vanta(() => !nu().ko.length)
+    ok(!nu().ko.length && !s.listor[L].some((r) => r.poang === 500), 'en rad som nekas slängs')
+    s.stang()
+  },
+  async krigslagret() {
+    const { useKrig, lasKrig, krig, kopplaMotor, visaResultat, visaMatare, kopplaMatare, matchval, andraVal, anmalEnhet } = await ladda('../snokrig/lager')
+    ok(lasKrig().val.figur === 'tofsen' && lasKrig().val.svarighet === 'lugn' && lasKrig().val.siktstod && lasKrig().val.ljud, 'första gången: Tofsen, lugn, siktstöd och ljud')
+    andraVal({ siktstod: false }); anmalEnhet('tangentbord'); const utan = matchval().siktstod
+    anmalEnhet('pek')
+    ok(!utan && matchval().siktstod, 'med tummarna är siktstödet alltid på')
+    let startade = 0, pausad = 0
+    krig.oppna('jul') // före kopplingen, som på sidan: öppnandet släpper en gammal motor
+    kopplaMotor({ starta: () => { startade++ }, paus: () => { pausad++ }, fortsatt() {}, avsluta() {}, ljud() {} })
+    const match = (poang, vinnare) => {
+      const val = matchval()
+      return { val, vinnare, poang: [vinnare === 0 ? 9 : 3, vinnare === 1 ? 9 : 3], spelare: [0, 1, 2, 3, 4, 5, 6, 7].map((id) => ({ id, lag: id < 4 ? 0 : 1, manniska: !id, figur: val.figur, poang: id ? id % 3 : poang, traffar: id % 3, kast: 20, flaggor: 0, lagat: 2 })) }
+    }
+    const spela = async (poang, vinnare) => { krig.starta(); await vila(5); visaResultat(match(poang, vinnare)); const r = lasKrig().resultat; krig.tillMenyn(); return r }
+    const a = await spela(6, 0)
+    ok(a.forra === null && a.stampel === 'Första segern' && a.rader.length === 8 && a.rader[0].jag && a.rader.every((r, i) => !i || a.rader[i - 1].poang >= r.poang) && a.prova.val.svarighet === 'lagom', 'första segern: ingen förra, raderna bäst först, och förslag om lagom')
+    const b = await spela(9, 0), c = await spela(2, 1), k = lasKrig().rekord.jul.lugn
+    ok(b.forra === 6 && b.rekord && b.stampel === 'Nytt rekord' && c.forra === 9 && !c.rekord && !c.stampel && k.poang === 9 && k.vinster === 2 && k.matcher === 3 && !lasKrig().rekord.dag.lugn, 'rekorden: flest poäng, vinster och matcher, per årstid och svårighet')
+    let sedda = 0
+    kopplaMatare(() => { sedda++ }); visaMatare({}, [], 0.016)
+    krig.starta(); await vila(5)
+    const igang = lasKrig().skede
+    krig.paus('Fliken var gömd')
+    ok(sedda === 1 && startade === 4 && igang === 'kor' && useKrig.getState().skede === 'paus' && lasKrig().pausorsak === 'Fliken var gömd' && pausad >= 1, 'mätarna ropas på, och paus med orsak')
+    krig.avsluta()
+    ok(!lasKrig().oppet && lasKrig().skede === 'meny', 'avsluta stänger')
   }
 }
 // --- Flera banor, och det som sparas i webbläsaren --------------------------------------------------------------

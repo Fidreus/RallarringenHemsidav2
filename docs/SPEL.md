@@ -105,6 +105,8 @@ Servern kan inte lita på det som skickas. Den måste själv kontrollera listans
 - Ligger `nar` i framtiden går klockan fel i telefonen. Då sätter servern sin egen tid och tar in raden.
 - En rad som är borttagen kommer inte in igen. Den som skickar den får ett vanligt svar.
 
+**Snöbollskriget** använder samma server, med listorna `dag-snokrig-lugn`, `dag-snokrig-lagom`, `dag-snokrig-vild` och samma tre med `jul`. Raden är `id`, `namn`, `figur` (`tofsen`, `luvan`, `flatan`, `rutan`), `poang` (de egna poängen i en match, heltal 1 till 225, `KRIG` i `server/regler.mjs`) och `nar`. Mest poäng står först, vid lika den som var först. `id`, `namn`, `nar` och svaren är som ovan, och raderna tas bort på samma sätt. Svarar servern 400 är den från före snöbollskriget: då väntar raden i kön. Sidans del är `src/spel/snokrig/topplista.ts`.
+
 Servern finns i `server/` och provas med `node verktyg/serverprov.mjs`. Hur den körs hemma på en Unraid står i [DRIFT.md](DRIFT.md).
 
 Svarskoder: 400, 409, 413 och 422 betyder att raden aldrig tas in, då slänger spelet den. Allt annat, till exempel 429 för den som skickar för ofta och 500, betyder försök igen senare. Ett undantag: 400 för en annan bana än gatan betyder att servern är backad till en version som inte känner till den. Då väntar raden i kön, och gatans rader skickas som vanligt.

@@ -6,12 +6,14 @@ import { vaggarOchStolpar } from '../../varld/gata/vaggar'
 import { TRIANGEL } from '../../varld/tomt'
 import { slump } from '../../varld/slump'
 import type { Lage } from '../../varld/typer'
+import { lastarvagar } from './lastarvag'
 import type { Bas, Bit, Falt, Hinder, LagId, Mur, P2 } from './typer'
 
-const ROD: P2 = [-30.6, 6.6], BLA: P2 = [-21.6, -6.8]
+const ROD: P2 = [-31.2, 6.15], BLA: P2 = [-21.6, -6.8]
 const KANT = 0.9 //    meter från gräskanten in till gränsen: ingen ska ut på gatan
 const BAKOM = 3.6, SIDAN = 9.5 // så långt bakom forten och åt sidan från mitten man får gå
 const RADIE = 2.35 //  murens avstånd från fortets mitt
+const BORD = 0.42 //   bordet med chokladen står i vägen som en rund pelare
 
 // Samma tal som HUS66 i varld/plats.ts, som inte går att läsa utan three
 const C = Math.cos(1.647), S = Math.sin(1.647), ur66 = ([X, Z]: readonly number[]): P2 => [X * C + Z * S - 53.092, -X * S + Z * C + 29.774]
@@ -68,21 +70,19 @@ export function skapaFalt(arstid: Lage, nyar = false): Falt {
   }
   const baser = [fort(0), fort(1)] as const
   // Skydden mitt på fältet, lika för båda lagen: samma plats sett från var sitt fort
-  for (const [fram, hoger, vrid] of [[5.4, -2.7, -0.3], [5.9, 2.9, 0.3]]) for (const fran of [0, 1]) {
+  for (const [fram, hoger, vrid] of [[4.9, -2.8, -0.3], [4.7, 2.95, 0.25]]) for (const fran of [0, 1]) {
     const p = franRod(fran ? L - fram : fram, fran ? -hoger : hoger), mot = rikt + vrid + (fran ? Math.PI : 0), nr = mur({ slag: 'skydd', lag: null, x: p[0], z: p[1], rikt: mot, besok: null })
-    const rader = arstid === 'jul' ? [4, 3, 2] : [2, 2, 1]
+    const rader = arstid === 'jul' ? [4, 3, 2] : [2, 2, 2]
     rader.forEach((n, rad) => { for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * M.b; lagg(nr, M.slag, rad, p[0] - Math.cos(mot) * s, p[1] + Math.sin(mot) * s, mot, M.b, arstid === 'jul' ? 0.37 : 0.42, M.d + 0.04) } })
   }
-  // Drivorna som Johnny skjuter in från gatan
-  for (const [besok, fram] of [[0, L * 0.5], [1, L * 0.3]] as const) {
-    const p = franRod(fram, 4.3), nr = mur({ slag: 'driva', lag: null, x: p[0], z: p[1], rikt, besok })
-    ;[4, 3, 2].forEach((n, rad) => { for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * 0.62; lagg(nr, 'driva', rad, p[0] + H.x * s, p[1] + H.z * s, rikt, 0.64, 0.38, 1.3 - rad * 0.35) } })
+  // Drivorna som Johnny skjuter in från gatan. Båda ligger på mittlinjen, så att de är till lika stor nytta för båda lagen
+  for (const [besok, hoger, vrid] of [[0, -1.4, -0.1], [1, 2.15, 0.3]] as const) {
+    const p = franRod(L / 2, hoger), mot = rikt + vrid, nr = mur({ slag: 'driva', lag: null, x: p[0], z: p[1], rikt: mot, besok })
+    ;[4, 3, 2].forEach((n, rad) => { for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * 0.62; lagg(nr, 'driva', rad, p[0] - Math.cos(mot) * s, p[1] + Math.sin(mot) * s, mot, 0.64, 0.38, 1.3 - rad * 0.35) } })
   }
   const hinder: Hinder[] = vaggarOchStolpar(arstid).stolpar.filter((q) => q.x > -46 && q.x < -10 && q.z > -18 && q.z < 18)
     .map((q) => ({ x: q.x, z: q.z, r: q.r, h: q.slag === 'trad' ? (q.r > 1.5 ? 9 : 4) : q.slag === 'lykta' ? 6 : 0.9, slag: q.slag === 'trad' ? (q.r > 1.5 ? 'gran' : 'trad') : 'annat' }))
-  const in1 = franRod(L * 0.5, 5.4)
-  return {
-    arstid, nyar, mitt: franRod(L / 2, 0), rikt, langd: L, grans: granslinje(), baser, murar, bitar, hinder,
-    lastarvag: [[-8.5, -11.5], [-13.5, -3.2], [-18, 4.2], in1]
-  }
+  for (const b of baser) hinder.push({ x: b.varm[0], z: b.varm[1], r: BORD, h: 0.8, slag: 'annat' })
+  const lastarvagar_ = lastarvagar(franRod, rikt, L)
+  return { arstid, nyar, mitt: franRod(L / 2, 0), rikt, langd: L, grans: granslinje(), baser, murar, bitar, hinder, lastarvag: lastarvagar_[0].in_, lastarvagar: lastarvagar_ }
 }

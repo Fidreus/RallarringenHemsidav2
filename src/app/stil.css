@@ -112,10 +112,10 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
   .vyer button:not(:disabled):hover, .verktyg button:hover { color: var(--markor); }
 }
 
-/* De två stora sakerna att göra */
+/* Det stora att göra */
 .gor { display: flex; gap: 10px; }
 .gor .knapp { white-space: nowrap; min-height: 44px; }
-/* Tre knappar i rad: "Gå på gatan" är fylld medan man går */
+/* Fyra knappar i rad, varav två spel: "Gå på gatan" är fylld medan man går */
 .gor [data-pa] { background: var(--text); color: var(--panel); }
 .gor .kor { background: var(--markor); border-color: var(--markor); color: var(--yta); }
 .gor .kor[data-blinkar]:not(:hover, :focus-visible) { animation: blinka 1.5s ease-out; }
@@ -128,7 +128,7 @@ h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1;
 /* Nyår: tolvslaget när man vill, och ljudet */
 .festen { display: flex; gap: 10px; }
 .festen .knapp { white-space: nowrap; }
-/* Guldkant, så att det syns vad som är nytt utan att ta över från gokarten. Bredden är densamma när det står Avbryt */
+/* Guldkant, så att det syns vad som är nytt utan att ta över från spelen. Bredden är densamma när det står Avbryt */
 .festen .tolv { border-color: var(--markor); color: var(--markor); }
 .festen .tolv::after { content: 'Tolvslaget'; display: block; height: 0; overflow: hidden; visibility: hidden; }
 .festen .tolv[data-pa] { background: var(--text); border-color: var(--text); color: var(--panel); }
@@ -343,7 +343,7 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 
 /* På nyår finns ett läge och två knappar till. Raden delas tidigare, och blir ändå inte högre än i jul ------------ */
 [data-nyar] .rad { grid-template-columns: auto auto 1fr auto auto auto; }
-@media (max-width: 2240px) {
+@media (max-width: 2500px) {
   /* Två rader som delar på bredden var för sig: ::before är radbytet */
   [data-nyar] .rad { display: flex; flex-wrap: wrap; gap: 0 28px; padding-top: 12px; }
   [data-nyar] .rad::before { content: ''; order: 2; width: 100%; }
@@ -353,10 +353,10 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
   [data-nyar] .verktyg { order: 4; }
 }
 /* Liten dator och surfplatta på tvären: fortfarande två. Bildkvaliteten finns i Om sidan */
-@media (max-width: 1250px) {
+@media (max-width: 1340px) {
   [data-nyar] .rad .kvalitet { display: none; }
 }
-@media (max-width: 1080px) {
+@media (max-width: 1340px) {
   [data-nyar] .rad { column-gap: 18px; }
   [data-nyar] .gor { margin-left: -8px; }
   [data-nyar] :is(.festen, .gor) .knapp { padding-inline: 12px; }
@@ -435,6 +435,13 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
   .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) .gor .knapp { padding-inline: 5px; }
   .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) .verktyg { column-gap: 9px; }
 }
+/* Fyra val och två spel på en liten telefon på tvären: allt i översta raden krymper lite */
+@media (max-height: 480px) and (min-width: 600px) and (max-width: 720px) {
+  .rad:has(.vaxel label:nth-of-type(4)) { column-gap: 7px; }
+  .rad:has(.vaxel label:nth-of-type(4)) .vaxel span { min-width: 36px; padding-inline: 6px; }
+  .rad:has(.vaxel label:nth-of-type(4)) .gor { gap: 4px; }
+  .rad:has(.vaxel label:nth-of-type(4)) .gor .knapp { padding-inline: 5px; }
+}
 /* Smal telefon: kanterna behövs, annars blir vyerna tre rader och guiden får inte plats. På de smalaste blir valet av bildkvalitet bara en pil, och det finns i Om sidan */
 @media (max-width: 380px) { .ram[data-helskarm] .rad { padding-inline: 10px; } }
 @media (max-width: 340px) { .ram[data-helskarm] .rad .kvalitet { display: none; } .ram[data-helskarm] .verktyg { justify-content: flex-end; } }
@@ -448,25 +455,68 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
   [data-nyar] .rad:has(.vaxel label:nth-of-type(4)) .vaxel span { min-width: 44px; padding-inline: 8px; }
   [data-nyar] .rad:has(.vaxel label:nth-of-type(4)) :is(.festen, .gor) .knapp { padding-inline: 8px; }
 }
-/* Liten telefon på tvären: med tre val får vyerna inte plats bredvid, så de får en egen rad */
-@media (max-height: 480px) and (min-width: 600px) and (max-width: 720px) {
-  .rad:has(.vaxel label:nth-of-type(3)), [data-nyar] .rad:has(.vaxel label:nth-of-type(3)) { grid-template-columns: auto 1fr auto; }
+/* Smal dator och surfplatta under nyårshelgen: med två spel får tolvslaget och ljudet flytta ner till vyerna */
+@media (min-width: 951px) and (max-width: 1340px) and (min-height: 481px) {
+  [data-nyar] .rad .gor { margin-left: auto; }
+  [data-nyar] .rad .festen { order: 4; margin: 0; }
+  [data-nyar] .rad .verktyg { margin-left: auto; }
+}
+@media (min-width: 951px) and (max-width: 1100px) and (min-height: 481px) { [data-nyar] .rad .vyer { flex-basis: 100%; } }
+/* Telefon på tvären: med tre val och två spel får vyerna inte plats bredvid, så de får en egen rad */
+@media (max-height: 480px) and (min-width: 600px) and (max-width: 1000px) {
+  /* max-content: med mycket stor text ska raden märka att det inte går, i stället för att knapparna läggs på växeln */
+  .rad:has(.vaxel label:nth-of-type(3)), [data-nyar] .rad:has(.vaxel label:nth-of-type(3)) { grid-template-columns: max-content 1fr max-content; }
   .rad:has(.vaxel label:nth-of-type(3)) .gor { grid-column: 3; }
   .rad:has(.vaxel label:nth-of-type(3)) .vyer { grid-row: 2; grid-column: 1 / 3; }
   .rad:has(.vaxel label:nth-of-type(3)) .verktyg { grid-row: 2; grid-column: 3; justify-self: end; }
   [data-nyar] .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) .festen { grid-row: 3; }
 }
+/* Två spel gör knapparna bredare än det lilla på raden under. Raderna delar därför på bredden var för sig, som på nyår */
+@media (min-width: 951px) and (max-width: 1890px) and (min-height: 481px) {
+  html:not([data-nyar]) .rad { display: flex; flex-wrap: wrap; gap: 0 28px; padding-top: 12px; }
+  html:not([data-nyar]) .rad::before { content: ''; order: 2; width: 100%; }
+  html:not([data-nyar]) .rad .gor { order: 1; margin-left: auto; }
+  html:not([data-nyar]) .rad .vyer { order: 3; flex: 1 1 0; justify-content: flex-start; }
+  html:not([data-nyar]) .rad .verktyg { order: 4; margin-left: auto; }
+}
+@media (min-width: 951px) and (max-width: 1080px) and (min-height: 481px) { html:not([data-nyar]) .rad .vyer { flex-basis: 100%; } }
+@media (min-width: 951px) and (max-width: 1250px) and (min-height: 481px) { html:not([data-nyar]) .ram[data-helskarm] .rad .kvalitet { display: none; } }
+@media (min-width: 951px) and (max-width: 1150px) and (min-height: 481px) {
+  .rad .gor { gap: 8px; }
+  .rad:has(.vaxel label:nth-of-type(4)) { column-gap: 12px; }
+  .rad h1 { font-size: 23px; }
+  .rad:has(.vaxel label:nth-of-type(4)) .vaxel span { min-width: 44px; padding-inline: 8px; }
+  .rad .gor .knapp { padding-inline: 8px; }
+}
+/* Surfplatta och smalt fönster: två spel får inte plats bredvid växeln. Knapparna får en egen rad, och det lilla flyttar upp */
+@media (min-width: 721px) and (max-width: 950px) and (min-height: 481px) {
+  html:not([data-nyar]) .rad .vaxel { justify-self: start; }
+  html:not([data-nyar]) .rad .gor { grid-row: 2; grid-column: 1 / -1; padding-top: 8px; }
+  html:not([data-nyar]) .rad .vyer { grid-row: 3; grid-column: 1 / -1; }
+  html:not([data-nyar]) .rad .verktyg { grid-row: 1; grid-column: 3; justify-content: flex-end; }
+}
+@media (min-width: 721px) and (max-width: 820px) and (min-height: 481px) { html:not([data-nyar]) .rad .kvalitet { display: none; } }
+/* Smal telefon: de två spelen bredvid varandra under de andra två */
+@media (max-width: 480px) { .gor { display: grid; grid-template-columns: 1fr 1fr; } }
 /* Den minsta telefonen: namnet och tre val på samma rad */
 @media (max-width: 345px) {
   .rad:has(.vaxel label:nth-of-type(3)) h1 { font-size: 20px; }
   .rad:has(.vaxel label:nth-of-type(3)) .vaxel span { min-width: 0; padding-inline: 7px; }
 }
-/* Fyra val under nyårshelgen: i helskärm på en vanlig skärm blir det två rader, och på en surfplatta kortare knappar */
-@media (min-width: 1861px) and (max-width: 2100px) {
-  html:not([data-nyar]) .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(4)) { grid-template-columns: auto 1fr auto; row-gap: 0; padding-top: 12px; }
-  html:not([data-nyar]) .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(4)) .vaxel { justify-self: start; }
-  html:not([data-nyar]) .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(4)) .vyer { grid-row: 2; grid-column: 1 / 3; justify-content: flex-start; }
-  html:not([data-nyar]) .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(4)) .verktyg { grid-row: 2; grid-column: 3; justify-content: flex-end; }
+/* Vanlig stor skärm: två spel får plats på en rad om luften krymper lite */
+@media (min-width: 1861px) and (max-width: 2240px) {
+  html:not([data-nyar]) .rad { column-gap: 18px; }
+  html:not([data-nyar]) .rad :is(.vyer, .verktyg) { column-gap: 17px; }
+  html:not([data-nyar]) .rad .gor .knapp { padding-inline: 12px; }
+  html:not([data-nyar]) .rad:has(.vaxel label:nth-of-type(4)) h1 { font-size: 23px; }
+  html:not([data-nyar]) .rad:has(.vaxel label:nth-of-type(4)) .vaxel span { min-width: 44px; padding-inline: 8px; }
+}
+/* I helskärm på en vanlig skärm blir det två rader: "Avsluta helskärm" är längre */
+@media (min-width: 1861px) and (max-width: 2240px) {
+  html:not([data-nyar]) .ram[data-helskarm] .rad { grid-template-columns: auto 1fr auto; row-gap: 0; padding-top: 12px; }
+  html:not([data-nyar]) .ram[data-helskarm] .rad .vaxel { justify-self: start; }
+  html:not([data-nyar]) .ram[data-helskarm] .rad .vyer { grid-row: 2; grid-column: 1 / 3; justify-content: flex-start; }
+  html:not([data-nyar]) .ram[data-helskarm] .rad .verktyg { grid-row: 2; grid-column: 3; justify-content: flex-end; }
 }
 @media (min-width: 721px) and (max-width: 820px) {
   .rad:has(.vaxel label:nth-of-type(4)) { column-gap: 12px; }

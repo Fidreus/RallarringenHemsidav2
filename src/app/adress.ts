@@ -1,4 +1,4 @@
-/** Läser och skriver sidans adress: /40 (rallarringen.se/40, för alla hus på gatan), ?lage=sommar&vy=langs&kvalitet=hog, ?hus=40, ?folj=sigge och ?spel=gokart (med &bana=stora för en viss bana). Går bara #-delen fram (inbäddad sida) duger #sommar, #vinter, #jul, #gokart, #sigge och #nr40, hopsatta med bindestreck. När besökaren väljer något försvinner #-delen, för då står allt före den. */
+/** Läser och skriver sidans adress: /40 (rallarringen.se/40, för alla hus på gatan), ?lage=sommar&vy=langs&kvalitet=hog, ?hus=40, ?folj=sigge och ?spel=gokart (med &bana=stora för en viss bana) eller ?spel=snokrig. Går bara #-delen fram (inbäddad sida) duger #sommar, #vinter, #jul, #gokart, #snokrig, #sigge och #nr40, hopsatta med bindestreck. När besökaren väljer något försvinner #-delen, för då står allt före den. */
 import gatukarta from '../../data/gatukarta.json'
 import { BANID } from '../spel/gokart/banor/lista'
 import type { Kvalitet, Lage } from '../varld/typer'
@@ -8,6 +8,9 @@ import { hittaVy, VYER, type VyId } from './titta/vyer'
 
 export type Kvalitetsval = Kvalitet | 'auto'
 export type FoljId = Foljbar['id']
+/** Sidans spel (app/spelen.ts). */
+export type SpelId = 'gokart' | 'snokrig'
+const SPELIDN: readonly SpelId[] = ['gokart', 'snokrig']
 /** Det besökaren väljer mellan. Sommar heter 'dag' i koden. Nyår är julläget med djupare natt och fyrverkerier (varld/nyar), och vinter är julläget utan tomten och hans nissar. */
 export type Visning = Lage | 'nyar' | 'vinter'
 export interface Arstid { lage: Lage; nyar: boolean; vinter: boolean }
@@ -37,7 +40,7 @@ export function lasHash() {
     ord,
     visning: VISNINGAR.find((v) => ord.includes(v) || ord.includes(iAdressen(v))) ?? null,
     hus: hittaHus(Number(/^nr(\d+)$/.exec(ord.find((o) => o.startsWith('nr')) ?? '')?.[1] ?? 0)),
-    spel: ord.includes('gokart'),
+    spel: SPELIDN.find((s) => ord.includes(s)) ?? null,
     folj: ord.map(hittaFolj).find((f) => f) ?? null
   }
 }
@@ -82,9 +85,9 @@ export const adress = {
   /** Någon har skrivit rallarringen.se/40 och inte bett om något mer. `husstart` = kameran åker ner till det huset efter den första titten över gatan. */
   husnr,
   husstart,
-  /** Öppnar gokartspelet när världen är klar. */
-  spel: q.get('spel') === 'gokart' || hash.spel,
-  /** Banan som är vald när spelet öppnas från länken. null = den som valdes sist. */
+  /** Spelet som öppnas när världen är klar. */
+  spel: SPELIDN.find((s) => s === q.get('spel')) ?? hash.spel,
+  /** Banan som är vald när gokarten öppnas från länken. null = den som valdes sist. */
   bana: BANID.find((b) => b === q.get('bana')) ?? null,
   vy: hittaVy(vy, lage).id,
   /** Någon på gatan som kameran följer (varld/liv). */
@@ -108,14 +111,14 @@ export const adress = {
   tabla: tal('tabla')
 }
 
-export function skrivAdress(v: Arstid & { vy: VyId | null; hus: number | null; folj: FoljId | null; kvalitet: Kvalitetsval; spel: boolean }) {
+export function skrivAdress(v: Arstid & { vy: VyId | null; hus: number | null; folj: FoljId | null; kvalitet: Kvalitetsval; spel: SpelId | null }) {
   if (adress.foto) return
   // Numret i /40 står kvar så länge det är det huset som visas
   const n = new URLSearchParams(location.search), kvar = !!v.hus && v.hus === husIVagen()
   const satt = (namn: string, varde: string | null, standard: string) => (varde === null || varde === standard ? n.delete(namn) : n.set(namn, varde))
   satt('lage', iAdressen(visningen(v)), adress.lageValt ? '' : iAdressen(sasong))
   satt('vy', v.vy, standardvy(v.lage))
-  satt('spel', v.spel ? 'gokart' : null, '')
+  satt('spel', v.spel, '')
   n.delete('bana') // den har valt banan, och sedan gäller det man väljer i menyn
   satt('folj', v.folj, '')
   satt('hus', v.hus && !kvar ? String(v.hus) : null, '')

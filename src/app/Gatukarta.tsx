@@ -1,8 +1,8 @@
 /** "Hitta ditt hus": gatan ritad uppifrån. Tryck på ett hus, så flyger kameran dit. På pekskärm finns också alla nummer som knappar, för där är husen små att träffa. */
 import { useEffect, useRef, type MouseEvent } from 'react'
 import karta from '../../data/gatukarta.json'
-import { useSpel } from '../spel/gokart/lager'
 import { las } from './lager'
+import { oppet } from './spelen'
 import { valjHus } from './styr'
 
 const LUFT = 7
@@ -17,7 +17,7 @@ const morkt = (hex: string) => [1, 3, 5].reduce((s, i, n) => s + parseInt(hex.sl
 /** På en stor skärm ligger kartan kvar över bildens vänstra kant. Huset ska synas helt bredvid den, och stå mitt i bilden igen när kartan stängs (titta/hus.ts). */
 function rikta() {
   const { hus } = las()
-  if (hus && !useSpel.getState().oppet && matchMedia('(min-width: 721px)').matches) valjHus(hus)
+  if (hus && !oppet().id && matchMedia('(min-width: 721px)').matches) valjHus(hus)
 }
 
 export function Gatukarta({ valt, valj, stang }: { valt: number | null; valj(nr: number): void; stang(): void }) {

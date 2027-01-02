@@ -106,6 +106,8 @@ export interface Falt {
   hinder: readonly Hinder[]
   /** Johnnys väg: längs gatan öster om fältet och in till platsen där drivan läggs. Reglerna kör den, bilden ritar den bara. */
   lastarvag: readonly P2[]
+  /** Samma väg för varje besök: in till drivan, och ut därifrån när han backat tillbaka till gatan. Det är bakaxelns mitt som följer den. */
+  lastarvagar: readonly { in_: readonly P2[]; ut: readonly P2[] }[]
 }
 
 // --- Matchen ------------------------------------------------------------------------------------------

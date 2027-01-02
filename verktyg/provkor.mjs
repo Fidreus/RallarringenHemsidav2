@@ -214,7 +214,11 @@ try {
   })
   await steg('byte av bildkvalitet', async () => {
     const nu = await s.evaluate(() => window.__varld.kvalitet), ny = nu === 'lag' ? 'mellan' : 'lag'
+    // I ett så här smalt fönster står valet i Om sidan, för att de två spelknapparna ska få plats i raden
+    const iRaden = await s.locator('.rad .kvalitet').isVisible()
+    if (!iRaden) await s.getByRole('button', { name: 'Om sidan' }).click()
     await s.getByRole('combobox').selectOption(ny)
+    if (!iRaden) { await s.keyboard.press('Escape'); await s.getByRole('dialog').waitFor({ state: 'detached' }) }
     await lugn(s)
     await bild(s, '6-kvalitet')
     return (await s.evaluate(() => window.__varld.kvalitet)) === ny && s.url().includes(`kvalitet=${ny}`) ? `${nu} till ${ny}` : false
@@ -262,6 +266,69 @@ try {
     await finns('.rr[data-skede=meny]')
     await s.getByRole('button', { name: 'Kör', exact: true }).click()
     await finns('.rr[data-skede=kor]'); await s.goBack(); await finns('.rr[data-skede=paus]'); await s.goBack(); await borta('.rr')
+    return s.url().includes('prov') && !s.url().includes('spel=')
+  })
+  // Snöbollskriget (på sommaren vattenkriget), i samma ordning som gokarten
+  const krigsskede = (v) => s.locator(`.sk[data-skede=${v}]`).waitFor()
+  /** Från knappen till en match, paus och fortsättning. `bild_` = namnet på bilderna. */
+  async function krigaEnStund(knapp, bild_) {
+    await s.getByRole('button', { name: knapp }).click()
+    await krigsskede('meny')
+    await s.waitForTimeout(4000)
+    await bild(s, `${bild_}-meny`)
+    if (!s.url().includes('spel=snokrig')) throw new Error(s.url())
+    await s.getByRole('button', { name: 'Starta', exact: true }).click()
+    await krigsskede('kor')
+    if (await s.locator('.rad').isVisible()) throw new Error('raden syns under matchen')
+    await s.waitForTimeout(6000)
+    await bild(s, `${bild_}-match`)
+    await s.keyboard.press('Escape')
+    await krigsskede('paus')
+    await bild(s, `${bild_}-paus`)
+    await s.waitForTimeout(600) // pausrutan tar inte emot tryck den första halvsekunden
+    await s.getByRole('button', { name: 'Fortsätt', exact: true }).click()
+    await krigsskede('kor')
+    await s.waitForTimeout(1000)
+    await s.keyboard.press('Escape')
+    await krigsskede('paus')
+    await s.waitForTimeout(600)
+    await s.getByRole('button', { name: 'Till menyn' }).click()
+    await krigsskede('meny')
+  }
+  const stangKriget = async () => {
+    await s.getByRole('button', { name: 'Tillbaka till gatan' }).click()
+    await s.locator('.sk').waitFor({ state: 'detached' })
+    await s.waitForTimeout(1500)
+  }
+  await steg('vattenkrig: menyn, match, paus, fortsätt, meny och tillbaka till gatan', async () => {
+    const fore = await stilla(s)
+    await krigaEnStund('Vattenkrig', '6-vattenkrig')
+    await stangKriget()
+    const b = await stilla(s)
+    return avstand(fore, b) < 0.1 && !s.url().includes('spel=') ? 'kameran står där den stod' : `kameran ${fore} blev ${b}` && false
+  })
+  await steg('snöbollskrig på nyår: festen, Sigge och hjullastaren gör plats, och kommer tillbaka', async () => {
+    await s.locator('.vaxel label', { hasText: 'Nyår' }).click(); await lugn(s); await s.waitForTimeout(1500)
+    const runt = () => s.evaluate(() => {
+      const v = window.__varld, finns = (id) => !!v.liv.foljbara.find((f) => f.id === id)?.finns()
+      return { fest: !!v.scen.getObjectByName('firare')?.visible, firare: finns('firare'), sigge: finns('sigge'), lastare: finns('lastare') }
+    })
+    const fore = await runt()
+    await krigaEnStund('Snöbollskrig', '6-snokrig')
+    const under = await runt()
+    await stangKriget()
+    await s.waitForTimeout(2000)
+    const efter = await runt()
+    await s.locator('.vaxel label', { hasText: 'Sommar' }).click(); await lugn(s)
+    const svar = JSON.stringify({ fore, under, efter })
+    if (!fore.fest || !fore.firare || Object.values(under).some(Boolean) || !efter.fest || !efter.firare || !efter.sigge) throw new Error(svar)
+    return 'festen borta och tillbaka'
+  })
+  await steg('bakåtknappen pausar matchen och stänger spelet', async () => {
+    await s.getByRole('button', { name: 'Vattenkrig' }).click()
+    await krigsskede('meny')
+    await s.getByRole('button', { name: 'Starta', exact: true }).click()
+    await krigsskede('kor'); await s.goBack(); await krigsskede('paus'); await s.goBack(); await s.locator('.sk').waitFor({ state: 'detached' })
     return s.url().includes('prov') && !s.url().includes('spel=')
   })
   await steg('Om sidan öppnas och stängs med tangentbordet', async () => {

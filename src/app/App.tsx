@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react'
-import { spel, useSpel } from '../spel/gokart/lager'
-import { adress, mitti, visningen, type Visning } from './adress'
+import { adress, mitti, visningen, type SpelId, type Visning } from './adress'
 import { useBakat } from './bakat'
 import { Foljlista } from './Foljlista'
 import { Gatukarta } from './Gatukarta'
@@ -9,6 +8,7 @@ import { Kvalitet, slapp } from './Kvalitet'
 import { satt, useLager, type Fas } from './lager'
 import { Om } from './Om'
 import { Ritning } from './Ritning'
+import { SPEL, useOppet, vanta } from './spelen'
 import { Spelram } from './Spelram'
 import { foljHash, forsokIgen, forsokNyar, forsokSpelet, gaPaGatan, hamtaSpel, oppnaSpel, starta, stoppa, tolvslaget, valjHus, valjLage, valjVy, vaxlaLjud } from './styr'
 import { vyerFor } from './titta/vyer'
@@ -75,24 +75,24 @@ function useHelskarm() {
   return { pa, framme, vaxla, rad }
 }
 
-/** "Kör gokart" blinkar till som ett par strålkastare då och då, tills man har öppnat spelet en gång. */
+/** Spelens knappar turas om att blinka till som ett par strålkastare då och då, tills man har öppnat ett spel en gång. */
 function useBlink(pa: boolean) {
-  const [blinkar, satt] = useState(false)
+  const [blinkar, satt] = useState<SpelId | null>(null)
   useEffect(() => {
-    if (!pa) return satt(false)
-    let t = window.setTimeout(function blinka() {
-      satt(!document.hidden)
-      t = window.setTimeout(() => { satt(false); t = window.setTimeout(blinka, 13000) }, 1600)
+    if (!pa) return satt(null)
+    let nr = 0, t = window.setTimeout(function blinka() {
+      satt(document.hidden ? null : nr++ % 2 ? 'snokrig' : 'gokart')
+      t = window.setTimeout(() => { satt(null); t = window.setTimeout(blinka, 13000) }, 1600)
     }, 5000)
     return () => clearTimeout(t)
   }, [pa])
-  return blinkar || undefined
+  return blinkar
 }
 
 export function App() {
   const bild = useRef<HTMLDivElement>(null)
   const { fas, andel, vad, lage, nyar, vinter, vy, hus, liv, folj, laget, byter, bygger, besked, spelfel, nyarsfel, repris, ljud } = useLager()
-  const spelar = useSpel((s) => s.oppet), skede = useSpel((s) => s.skede)
+  const { id: spel, skede } = useOppet(), spelar = !!spel
   const [om, sattOm] = useState(false), [karta, sattKarta] = useState(false), [lista, sattLista] = useState(false)
   const skarm = useHelskarm(), harKort = useRef(false)
   if (spelar) harKort.current = true
@@ -116,15 +116,15 @@ export function App() {
 
   useEffect(() => { if (spelar) { sattKarta(false); sattLista(false) } }, [spelar])
   // Loppet börjar inte förrän årstiden är på plats: annars avbryts det när nyår är hämtat
-  useEffect(() => { spel.vanta(spelar && byter) }, [spelar, byter])
+  useEffect(() => { vanta(byter) }, [spel, byter])
   useEffect(() => { if (!liv.length) sattLista(false) }, [liv])
   // I pausen räknas inget nytt steg: den kan ha börjat med bakåtknappen
-  useBakat(!spelar ? +om + +(karta || lista) : skede === 'paus' ? null : skede === 'meny' ? 1 : 2, (till) => {
+  useBakat(!spel ? +om + +(karta || lista) : skede === 'paus' ? null : skede === 'meny' ? 1 : 2, (till) => {
     if (om) sattOm(false)
-    else if (!spelar) { sattKarta(false); sattLista(false) }
-    else if (skede === 'kor') spel.paus()
-    else if (till) spel.tillMenyn()
-    else spel.avsluta()
+    else if (!spel) { sattKarta(false); sattLista(false) }
+    else if (skede === 'kor') SPEL[spel].lager.paus()
+    else if (till) SPEL[spel].lager.tillMenyn()
+    else SPEL[spel].lager.avsluta()
   })
   useEffect(() => { document.querySelector('.vyer [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [vy, folj, spelar])
 
@@ -134,9 +134,9 @@ export function App() {
   return (
     <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || undefined} data-spel={spelar ? (skede === 'meny' ? 'meny' : 'kor') : undefined}>
       <main className="bild">
-        <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spelar ? 'Gokartspelet Rallarrallyt' : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${nyar ? 'på nyår' : vinter ? 'på vintern' : lage === 'jul' ? 'i juletid' : 'på sommaren'}. ${laget === 'gar' ? 'Pil upp och ner går, pil åt sidan vrider. Escape tar dig upp över gatan igen.' : 'Piltangenterna tar dig ner på gatan. Zooma med plus och minus.'}`} />
+        <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spel ? SPEL[spel].duk(lage) : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${nyar ? 'på nyår' : vinter ? 'på vintern' : lage === 'jul' ? 'i juletid' : 'på sommaren'}. ${laget === 'gar' ? 'Pil upp och ner går, pil åt sidan vrider. Escape tar dig upp över gatan igen.' : 'Piltangenterna tar dig ner på gatan. Zooma med plus och minus.'}`} />
         {Nyar && <Nyar spelar={spelar} />}
-        {spelar && fas === 'klar' && <Spelram />}
+        {spel && fas === 'klar' && <Spelram key={spel} id={spel} />}
         {spelfel && !spelar && fas === 'klar' && (
           <div className="fel spelfel" role="alert">
             <p>Spelet gick inte att visa. Kontrollera att du har internet och försök igen.</p>
@@ -198,7 +198,9 @@ export function App() {
         {!spelar && <div className="gor">
           <button type="button" className="knapp" disabled={fas !== 'klar'} data-pa={laget === 'gar' || undefined} onClick={(e) => { sattKarta(false); sattLista(false); gaPaGatan(); slapp(e.currentTarget) }}>{laget === 'gar' ? 'Sluta gå' : 'Gå på gatan'}</button>
           <button type="button" className="knapp" disabled={fas !== 'klar'} aria-expanded={karta} onClick={() => { sattLista(false); sattKarta(!karta) }}>{hus ? `Hus nr ${hus}` : 'Hitta ditt hus'}</button>
-          <button type="button" className="knapp kor" data-blinkar={blinkar} disabled={fas !== 'klar'} onPointerEnter={hamtaSpel} onFocus={hamtaSpel} onClick={oppnaSpel}>Kör gokart</button>
+          {(['gokart', 'snokrig'] as const).map((id) => (
+            <button key={id} type="button" className="knapp kor" data-blinkar={blinkar === id || undefined} disabled={fas !== 'klar'} onPointerEnter={() => hamtaSpel(id)} onFocus={() => hamtaSpel(id)} onClick={() => oppnaSpel(id)}>{SPEL[id].knapp(lage)}</button>
+          ))}
         </div>}
         {!spelar && <div className="verktyg">
           <Kvalitet />

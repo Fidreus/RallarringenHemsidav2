@@ -153,7 +153,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
   // Grannarnas bilar kommer när filerna är hämtade: livet väntar inte på dem, men regin behöver måtten redan nu
   const egna = besok.length, alltid = egna ? hamtas.length : 0
   matt.besok?.push(...KORANDE[kval].slice(0, alltid).map((g) => fordonsmatt(g.modell)))
-  let kastad = false, lopp = false, nyar = !!ctx.nyar && ctx.lage === 'jul', vinter = !!ctx.vinter && ctx.lage === 'jul', banans: Korridor | null = null, firare: Firare | null = null, prylar: Prylar | null = null, lucka: Lucka | null = null
+  let kastad = false, lopp = false, triangeln = false, nyar = !!ctx.nyar && ctx.lage === 'jul', vinter = !!ctx.vinter && ctx.lage === 'jul', banans: Korridor | null = null, firare: Firare | null = null, prylar: Prylar | null = null, lucka: Lucka | null = null
   // Nyår har sin egen regi ovanpå julens (nyar.ts). Den läses in först när den behövs
   let busmapp = nyar ? await import('./nyar').catch(ned('nyårsregin')) : null
   const nyRegi = () => (nyar && busmapp ? new Regi('jul', kval, matt, skapaFalt('jul', busmapp.GILLET), (r, i) => new busmapp!.Nyarsregi(r, i, tabla)) : new Regi(lage, kval, matt, undefined, null, !vinter))
@@ -352,9 +352,9 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
     if (!f) return
     if (kastad || firare) return f.kasta()
     firare = f
-    f.grupp.visible = nyar
+    f.grupp.visible = nyar && !triangeln
     grupp.add(f.grupp)
-    foljbara.splice(foljbara.indexOf(himlen), 0, { ...f.foljbar, get plats() { return f.foljbar.plats }, get hojd() { return f.foljbar.hojd }, finns: () => nyar && f.foljbar.finns() })
+    foljbara.splice(foljbara.indexOf(himlen), 0, { ...f.foljbar, get plats() { return f.foljbar.plats }, get hojd() { return f.foljbar.hojd }, finns: () => nyar && !triangeln && f.foljbar.finns() })
     f.borja()
     if (lopp) f.lopp(true)
   }
@@ -488,13 +488,18 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
     grupp, foljbara, tomte,
     async forbered() { for (const f of figurer) if ('forbered' in f) await f.forbered?.(); await andrum(); await faglar?.forbered() },
     async forberedNyar() { const fanns = !!firare, nya = await byggBus(); await byggFirare(); return firare && !fanns ? [firare.grupp, ...nya] : nya },
-    sattNyar(pa) { if (nyar === pa) return; nyar = pa; if (firare) { firare.grupp.visible = pa; if (pa) firare.borja() } byt() },
+    sattNyar(pa) { if (nyar === pa) return; nyar = pa; if (firare) { firare.grupp.visible = pa && !triangeln; if (pa) firare.borja() } byt() },
     sattVinter(pa) { if (vinter === pa) return; vinter = pa; byt() },
-    lopp(pagar, korridor = null) {
+    lopp(pagar, korridor = null, o) {
       // En annan bana: alla går hem och söker sig nya platser vid sidan av den
       if (pagar && lopp && korridor !== banans) { regi.sattLopp(false); vilt?.lopp(false) }
       sattKorridor((banans = pagar ? korridor : null))
-      lopp = pagar; firare?.lopp(pagar); regi.sattLopp(pagar); vilt?.lopp(pagar); slappFaglar((f) => f.lopp(pagar)); if (pagar) grannar?.allaHem()
+      // Är triangeln spelets göms festen på gräset med bord, eld och snö. Efteråt börjar den om, så att den slipper räkna ikapp tiden
+      const slappt = triangeln && !(pagar && o?.triangeln)
+      triangeln = pagar && !!o?.triangeln
+      lopp = pagar; firare?.lopp(pagar)
+      if (firare) { firare.grupp.visible = nyar && !triangeln; if (slappt && nyar) firare.borja() }
+      regi.sattLopp(pagar); vilt?.lopp(pagar); slappFaglar((f) => f.lopp(pagar)); if (pagar) grannar?.allaHem()
     },
     foljer(id) { regi.foljs = id },
     sattLage(nytt) {
@@ -512,7 +517,7 @@ export async function skapaLiv(ctx: Sammanhang): Promise<Liv> {
       // Den som åker runt i området ska få se tomten, och inte bara ha tur
       if (tomte && jul() && !nyar && !vinter && !lopp && regi.aker.t > 12 && tid > nastaTomte) { nastaTomte = tid + 100; tomte.kom() }
       rita(Math.min(dt, 0.25), tid, vem)
-      if (nyar) { himlen.uppdatera(dt); firare?.uppdatera(dt, tid, vem) }
+      if (nyar) { himlen.uppdatera(dt); if (!triangeln) firare?.uppdatera(dt, tid, vem) }
     },
     kasta() {
       kastad = true; ytterdorr.oppen = 0

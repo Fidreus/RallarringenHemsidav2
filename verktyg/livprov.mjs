@@ -5,6 +5,7 @@
 // I sommarvyn provas han på 7 med lövblåsen: att han inte går utanför taket, in i skorstenen eller på takfönstret, att röret och luften aldrig hoppar eller går genom något, och hur mycket av tomten och taket som luften når.
 // Där provas också barnet på 12 som klipper gräset: att ingenting hamnar utanför mattan eller i något, att händerna når styret, att ingen katt kommer nära, att allt händer och hur mycket som blir klippt.
 // Och han som tar sitt kaffe framför 66: att han går genom dörren när den är öppen, sitter mitt i stolen med fötterna stilla, är inne under ett lopp, och tar ett bloss ungefär var trettionde sekund.
+// Till sist ett snöbollskrig (jul, vinter och nyår): ingen får vara kvar på slagfältet i triangeln.
 // Vinter är som jul men utan nissar, så då provas att de andra klarar sig själva. Hararna och rådjuren har ett eget prov, viltprov.mjs.
 // Slumpen är densamma varje gång, men en annan bildtakt eller ett annat frö ger en annan timme: prova gärna 24, 30, 47 och 60. Bildtakten 0 är ojämn, som en dator med mycket att göra.
 import { dirname, resolve } from 'node:path'
@@ -395,6 +396,15 @@ if (sek >= 600) { // Ett lopp mitt i allt: ingen på gatan, och sedan tillbaka
   R.sattLopp(false); fest?.lopp(false); kla.f = null
   if (kvar.klippte && Math.hypot(kvar.x - R.klippning.x, kvar.z - R.klippning.z) > 0.05) felet('rundan tappade bort sig efter loppet', klocka())
   kor(30, (_, i) => { const d = DT * (i % 7 ? 1 : 7); if (nyar) himlen(d); R.stega(d, kam) })
+}
+if (sek >= 600 && jul) { // Och ett snöbollskrig: triangeln är spelets, och ingen är kvar innanför gränsen
+  const { korridor } = await server.ssrLoadModule('/src/spel/snokrig/runtom.ts'), { sattKorridor } = await server.ssrLoadModule('/src/varld/liv/vagar.ts')
+  sattKorridor(korridor); R.sattLopp(true); fest?.lopp(true); kla.f = null
+  // De första tjugo sekunderna hinner de ut, sedan får ingen vara där
+  let tid = 0, kvar = 0
+  kor(90, (t) => { if (nyar) himlen(DT); R.stega(DT, kam); if (R.bilar.some((b) => b.syns)) felet('snöbollskriget', 'en bil är kvar'); if (R.sigge.syns) felet('snöbollskriget', 'regins Sigge är kvar'); if (t > 20) for (const v of R.alla) if (v.syns && v.y === null && korridor(v.x, v.z) < 0) felet('snöbollskriget', `${v.namn} på slagfältet ${vid(v)}`) })
+  sattKorridor(null); R.sattLopp(false); fest?.lopp(false); kla.f = null
+  kor(30, () => { if (nyar) himlen(DT); R.stega(DT, kam) })
 }
 if (nyar && sek >= 600) { // Tio minuter med kameran på en nisse: då är det den och kompisarna som busar, så att den som tittar får se det
   const sedda = new Set(), t1 = R.tid; let sist = t1, langst = 0

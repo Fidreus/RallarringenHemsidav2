@@ -1,8 +1,8 @@
 # Rallarringen
 
-Gatan Rallarringen i Växjö i 3D: sommar, vinter, jul och nyår, liv på gatan och ett gokartspel. Ligger på https://rallarringen.se. Ägaren bor på gatan och skriver svenska. Svara på svenska, kort och utan tekniska ord som inte behövs. All kod, alla kommentarer och dokument är också på svenska.
+Gatan Rallarringen i Växjö i 3D: sommar, vinter, jul och nyår, liv på gatan, ett gokartspel och ett snöbollskrig. Ligger på https://rallarringen.se. Ägaren bor på gatan och skriver svenska. Svara på svenska, kort och utan tekniska ord som inte behövs. All kod, alla kommentarer och dokument är också på svenska.
 
-Läs först den del du ska ändra i [docs/BYGGDELAR.md](docs/BYGGDELAR.md) (världen, nyår, proven) eller [docs/SPEL.md](docs/SPEL.md) (gokarten). Hur en egen dator görs i ordning står i [docs/LOKALT.md](docs/LOKALT.md), och driften på Unraid i [docs/DRIFT.md](docs/DRIFT.md).
+Läs först den del du ska ändra i [docs/BYGGDELAR.md](docs/BYGGDELAR.md) (världen, nyår, proven), [docs/SPEL.md](docs/SPEL.md) (gokarten och topplistan) eller [docs/SNOKRIG.md](docs/SNOKRIG.md) (snöbollskriget). Hur en egen dator görs i ordning står i [docs/LOKALT.md](docs/LOKALT.md), och driften på Unraid i [docs/DRIFT.md](docs/DRIFT.md).
 
 ## Bestämt av ägaren
 
@@ -49,6 +49,7 @@ Skriver ägaren "snabb version" räcker det att bygga, prova det som ändringen 
 | knappar och rutor | `node verktyg/ytprov.mjs` |
 | nyår | `node verktyg/tablaprov.mjs`, `node verktyg/ljudprov.mjs` |
 | gokarten | `node verktyg/spelprov.mjs`, `node verktyg/spelfoto.mjs --prov`, och samma sak med `"kvalitet=lag" bana=stora` efter |
+| snöbollskriget | `node verktyg/snokrigprov.mjs`, `node verktyg/snokrigfoto.mjs --prov` |
 | topplistan och servern | `node verktyg/toppprov.mjs`, `node verktyg/serverprov.mjs` |
 
 Känt sedan förut: `livprov dag` med ojämn bildtakt (0) kan säga "bilen vrider sig" om lådcykeln, och någon enstaka gång "bilen hoppar" om en besökare långt bort på Kungsgårdsvägen. Korta körningar kan säga att något händer "för sällan". `provkor` slutar med 1 även när bara varningar om byggtider skrivits ut: läs raden "N av N steg fungerade".

@@ -1,7 +1,7 @@
 // Provar servern i server/ på riktigt: egen port, egen datamapp och en liten låtsassida. Klart på ungefär en halv minut.
 //   node verktyg/serverprov.mjs                 alla prov
 //   node verktyg/serverprov.mjs filerna ip      bara de som nämns
-// Till sist pratar spelets egen klient (src/spel/gokart/topplista.ts) med servern: skickar, hämtar och köar när den är nere.
+// Till sist pratar spelens egna klienter (src/spel/gokart/topplista.ts och src/spel/snokrig/topplista.ts) med servern: skickar, hämtar och köar när den är nere.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { Agent, createServer as webbserver, request } from 'node:http'
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { brotliCompressSync, gzipSync } from 'node:zlib'
 import { granser, privat, skapaPlatser, skapaSparr, tolka, varifran } from '../server/besokare.mjs'
 import { skapaLager } from '../server/lager.mjs'
-import { BANOR, idDuger, LISTOR } from '../server/regler.mjs'
+import { BANOR, idDuger, KRIG, LISTOR } from '../server/regler.mjs'
 
 if (process.platform === 'win32') { console.log('Servern provas som i Linux: kör det här i WSL. Inget är provat.'); process.exit(2) }
 const rot = resolve(fileURLToPath(new URL('..', import.meta.url))), mapp = mkdtempSync(join(tmpdir(), 'serverprov-')), dist = join(mapp, 'dist'), t0 = Date.now()
@@ -22,6 +22,7 @@ const ok = (villkor, text) => { if (!villkor) fel++; console.log(`  ${villkor ? 
 const MINST = BANOR.gatan
 /** Gatans sex, som de har hetat sedan topplistan kom. */
 const GATANS = ['dag-varv', 'dag-lopp', 'dag-bullar', 'jul-varv', 'jul-lopp', 'jul-bullar']
+const KRIGETS = ['dag-snokrig-lugn', 'dag-snokrig-lagom', 'dag-snokrig-vild', 'jul-snokrig-lugn', 'jul-snokrig-lagom', 'jul-snokrig-vild']
 /** Servern som låg ute innan banorna blev flera. Historiken skrivs aldrig om, så den går alltid att hämta. */
 const FORE = 'c4dfebe'
 function gammalServer() {
@@ -74,6 +75,7 @@ const franNy = () => ({ headers: { 'CF-Connecting-IP': `198.51.${(++nr >> 8) & 2
 /** Öppnar en anslutning och skickar precis den här texten. Ger det som kom tillbaka och hur länge anslutningen var öppen. */
 const ratt = (s, text) => new Promise((klar) => { let svar = ''; const t = Date.now(), c = connect(s.port, '127.0.0.1', () => c.write(text)); c.on('data', (d) => { svar += d }).on('error', () => {}).on('close', () => klar({ svar, kod: Number(svar.slice(9, 12)), ms: Date.now() - t })) })
 const listfil = (s, lista) => JSON.parse(readFileSync(join(s.data, `${lista}.json`), 'utf8')).rader
+const krigsrad = (poang, o = {}) => ({ id: `k${++nr}`, namn: 'Kalle', figur: 'tofsen', poang, nar: 1_760_000_000_000, ...o })
 const topp = (s, ...arg) => spawnSync(process.execPath, [join(rot, 'server/topp.mjs'), ...arg], { env: { ...process.env, SKOTSEL: s.SKOTSEL }, encoding: 'utf8' })
 
 const PROV = {
@@ -404,7 +406,7 @@ const PROV = {
   },
 
   async banorna() {
-    ok(LISTOR.join() === [...GATANS, 'dag-varv-stora', 'dag-lopp-stora', 'jul-varv-stora', 'jul-lopp-stora'].join(), 'gatans sex listor först och som förut, sedan Stora varvets fyra')
+    ok(LISTOR.join() === [...GATANS, 'dag-varv-stora', 'dag-lopp-stora', 'jul-varv-stora', 'jul-lopp-stora', ...KRIGETS].join(), 'gatans sex listor först och som förut, sedan Stora varvets fyra och snöbollskrigets sex')
     const s = await starta({ LITA_PA_PROXY: 'cloudflare' }), kod = async (lista, tid) => (await skicka(s, rad(tid), franNy(), lista)).kod
     ok((await kod('jul-varv-stora', BANOR.stora.varv)) === 200 && (await kod('dag-lopp-stora', BANOR.stora.lopp)) === 200, 'en tid på Stora varvet kommer in')
     ok((await kod('jul-varv-stora', BANOR.stora.varv - 0.1)) === 422 && (await kod('jul-lopp-stora', 60)) === 422 && (await kod('jul-varv', 60)) === 200, 'varje bana har sin egen gräns')
@@ -419,6 +421,46 @@ const PROV = {
     const d = readdirSync(join(t.data, 'kopior'))
     ok(d.length === 1 && ['dag-lopp-stora.json', 'jul-varv.json'].every((f) => existsSync(join(t.data, 'kopior', d[0], f))), 'dagskopian har också de nya listorna')
     await t.stoppa()
+  },
+
+  /** Snöbollskrigets listor: egna regler, mest poäng först, och gokartens rörs inte. */
+  async kriget() {
+    const s = await starta({ data: 'krig', LITA_PA_PROXY: 'cloudflare' }), in_ = (r, lista = 'jul-snokrig-lugn') => skicka(s, r, franNy(), lista), lugn = () => hamta(s, 'jul-snokrig-lugn')
+    const r = krigsrad(12, { namn: 'Åsa' }), svar = await in_({ ...r, tid: 5, extra: 1 })
+    ok(svar.kod === 200 && svar.json.plats === 1 && JSON.stringify(svar.json.rader) === JSON.stringify([r]), 'en rad kommer in, utan de okända fälten')
+    for (const [poang, namn, nar] of [[7, 'sju', 5], [20, 'tjugo', 5], [12, 'sen', r.nar + 5], [12, 'först', 1]]) await in_(krigsrad(poang, { namn, nar }))
+    ok((await lugn()).map((o) => o.namn).join() === 'tjugo,först,Åsa,sen,sju', 'mest poäng först, och vid lika den som var först')
+    ok((await in_({ ...r, poang: 99 })).json.plats === 3 && (await lugn()).length === 5, 'samma id en gång till ändrar ingenting')
+    const fore = Date.now()
+    ok((await in_(krigsrad(1, { id: 'fram', nar: fore + 9e9 }))).json.rader.find((o) => o.id === 'fram').nar <= Date.now(), 'aldrig ett datum i framtiden')
+    const daliga = []
+    for (const [vad, o] of [['noll', { poang: 0 }], ['negativt', { poang: -1 }], ['halva poäng', { poang: 2.5 }], ['text', { poang: '9' }], ['saknas', { poang: undefined }], ['för många', { poang: KRIG.hogst + 1 }], ['okänd figur', { figur: 'rav' }], ['ingen figur', { figur: undefined }], ['id', { id: 'a b' }], ['namn', { namn: ' x ' }], ['nar', { nar: -1 }]]) { const k = (await in_({ ...krigsrad(5), ...o })).kod; if (k !== 422) daliga.push(`${vad} gav ${k}`) }
+    ok(!daliga.length && (await lugn()).length === 6, daliga.join(', ') || '422 för det som inte duger, och inget av det sparades')
+    ok((await in_(krigsrad(KRIG.hogst))).json.plats === 1, `precis ${KRIG.hogst} poäng går bra`)
+    ok((await in_(rad(25))).kod === 422 && (await in_(krigsrad(5), 'jul-varv')).kod === 422 && !(await hamta(s)).length, 'en gokarttid tas inte emot här, och tvärtom')
+    ok((await Promise.all(KRIGETS.filter((l) => l !== 'jul-snokrig-lugn').map((l) => hamta(s, l)))).every((o) => !o.length), 'de andra listorna är orörda')
+    for (const lista of ['jul-snokrig', 'jul-snokrig-svår', 'jul-snokrig-lugn-stora', 'vinter-snokrig-lugn']) ok((await be(s, `/api/topplista?lista=${encodeURIComponent(lista)}`)).kod === 400, `400: ${lista} finns inte`)
+    for (let i = 0; i < 12; i++) await in_(krigsrad(30 + i), 'dag-snokrig-vild')
+    const vild = await hamta(s, 'dag-snokrig-vild'), utan = await in_(krigsrad(2), 'dag-snokrig-vild')
+    ok(vild.length === 10 && vild[0].poang === 41 && vild[9].poang === 32 && utan.json.plats === null && listfil(s, 'dag-snokrig-vild').length === 13, 'tio visas, alla sparas')
+    // Ägarens verktyg
+    const alla = topp(s), en = topp(s, 'jul-snokrig-lugn')
+    ok(alla.status === 0 && /dag-snokrig-vild: 13 rader/.test(alla.stdout) && new RegExp(`1 {2} ${KRIG.hogst} poäng {2}Kalle +tofsen `).test(en.stdout) && en.stdout.includes(r.id) && !/undefined|NaN/.test(alla.stdout + en.stdout), 'topp.mjs visar poäng och figur')
+    await in_(krigsrad(8, { namn: 'Bus' })); await skicka(s, rad(30, { namn: 'Bus' }), franNy())
+    const bus = (await lugn()).find((o) => o.namn === 'Bus'), bort = topp(s, 'bort', '--samma-namn-som', bus.id)
+    ok(/Borttaget: 2/.test(bort.stdout) && /jul-snokrig-lugn +8 poäng {2}Bus/.test(bort.stdout) && /jul-varv +30\.000 s {2}Bus/.test(bort.stdout), 'samma namn tas bort ur båda spelens listor')
+    ok(topp(s, 'bort', r.id).status === 0 && !(await lugn()).some((o) => o.id === r.id) && (await in_(r)).json.plats === null, 'och en borttagen rad kommer inte in igen')
+    await s.stoppa()
+    // Efter en omstart: samma ordning, och en sänkt gräns stryker inget som redan är sparat
+    writeFileSync(join(s.data, 'dag-snokrig-lugn.json'), JSON.stringify({ rader: [krigsrad(3), krigsrad(KRIG.hogst + 50, { id: 'gammal' })] }))
+    const om = await starta({ data: 'krig' })
+    ok((await hamta(om, 'dag-snokrig-lugn')).map((o) => o.poang).join() === `${KRIG.hogst + 50},3` && (await hamta(om, 'dag-snokrig-vild'))[0].poang === 41 && !/trasig/.test(om.text), 'listorna läses rätt igen efter en omstart')
+    await om.stoppa()
+    // Gränsen ska räcka för allt som går att få i spelet. Provet för matchen säger var det går: `MEST_POANG = <tal>`
+    const prov = join(rot, 'verktyg/snokrigprov.mjs')
+    if (!existsSync(prov)) return console.log(`  --   verktyg/snokrigprov.mjs finns inte, så gränsen ${KRIG.hogst} är inte jämförd med spelet`)
+    const mest = Number(/\bMEST_POANG\s*=\s*(\d+)/.exec(readFileSync(prov, 'utf8'))?.[1])
+    ok(mest > 0 && mest <= KRIG.hogst, mest ? `serverns gräns ${KRIG.hogst} räcker för spelets ${mest}` : 'verktyg/snokrigprov.mjs säger inte sin övre gräns (MEST_POANG)')
   },
 
   /** Uppdatera, backa och uppdatera igen, mot en och samma mapp. Inget får försvinna. */
@@ -436,15 +478,17 @@ const PROV = {
     s = await starta({ data, LITA_PA_PROXY: 'cloudflare' })
     ok((await alla(s, GATANS)) === svaren && bytes(GATANS) === fore, 'ny server: samma rader, och filerna är bit för bit lika')
     ok((await skicka(s, rad(200, { id: 'stor' }), franNy(), 'jul-varv-stora')).kod === 200 && bytes(GATANS) === fore, 'en rad på Stora varvet rör inte gatans filer')
+    ok((await skicka(s, krigsrad(9, { id: 'krigare' }), franNy(), 'jul-snokrig-lugn')).kod === 200 && bytes(GATANS) === fore, 'en rad i snöbollskriget rör inte heller dem')
     await s.stoppa()
-    const stora = bytes(['jul-varv-stora'])
+    const stora = bytes(['jul-varv-stora', 'jul-snokrig-lugn'])
     s = await starta({ data, kod, LITA_PA_PROXY: 'cloudflare' })
     ok((await alla(s, GATANS)) === svaren && (await skicka(s, rad(40, { id: 'backad' }), franNy())).json.plats === 1, 'backad server: gatans listor fungerar')
     ok((await be(s, '/api/topplista?lista=jul-varv-stora')).kod === 400 && (await skicka(s, rad(201), franNy(), 'jul-varv-stora')).kod === 400, 'och säger 400 om Stora varvet')
+    ok((await skicka(s, krigsrad(9), franNy(), 'jul-snokrig-lugn')).kod === 400, 'och om snöbollskriget')
     await s.stoppa()
-    ok(bytes(['jul-varv-stora']) === stora, 'utan att röra den filen')
+    ok(bytes(['jul-varv-stora', 'jul-snokrig-lugn']) === stora, 'utan att röra de filerna')
     s = await starta({ data, LITA_PA_PROXY: 'cloudflare' })
-    ok((await hamta(s, 'jul-varv-stora'))[0].id === 'stor' && (await hamta(s)).map((r) => r.id).join() === 'backad,gammal3', 'uppdaterad igen: både Stora varvets rad och gatans finns')
+    ok((await hamta(s, 'jul-snokrig-lugn'))[0].id === 'krigare' && (await hamta(s, 'jul-varv-stora'))[0].id === 'stor' && (await hamta(s)).map((r) => r.id).join() === 'backad,gammal3', 'uppdaterad igen: både Stora varvets rad och gatans finns')
     await s.stoppa()
   },
 
@@ -530,6 +574,39 @@ const PROV = {
       s = await starta({ data: 'backad', PORT: String(port) })
       await t.hamta('gatan', 'jul'); await vanta(() => !nu().ko.length)
       ok(!nu().ko.length && listfil(s, 'jul-lopp-stora')[0].namn === 'Stor' && !existsSync(join(s.data, 'jul-varv-stora.json')), 'uppdaterad igen: raden kommer fram, bara på loppets lista')
+      await s.stoppa()
+    } finally { await vite.close() }
+  },
+
+  /** Snöbollskrigets klient mot den riktiga servern, först en från före spelet. */
+  async krigsklienten() {
+    const { createServer } = await import('vite')
+    const vite = await createServer({ root: rot, configFile: false, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [], entries: [] }, cacheDir: join(mapp, 'vite-krig') })
+    try {
+      const { skapaKrigstopp, servern, visad } = await vite.ssrLoadModule('/src/spel/snokrig/topplista.ts')
+      const minne = () => { const m = new Map(); return { getItem: (n) => m.get(n) ?? null, setItem: (n, v) => m.set(n, v) } }
+      const spela = (t, poang, namn, svarighet = 'lugn') => { t.anmal({ val: { arstid: 'jul', svarighet }, spelare: [{ manniska: true, figur: 'luvan', poang }] }); t.skriv(namn); t.spara() }
+      const kod = gammalServer(), data = 'krigsklient'
+      let s = await starta(kod ? { data, kod } : { data })
+      const { port } = s, adress = `http://127.0.0.1:${port}/api/topplista`, enhet = () => { const m = minne(); return skapaKrigstopp({ lagring: () => m, server: servern(adress) }) }
+      const a = enhet(), b = enhet(), nu = () => a.lager.getState(), namn = (t, l = 'jul-snokrig-lugn') => visad(t.lager.getState(), l).rader.map((r) => r.namn), ko = () => nu().ko.length
+      if (kod) {
+        spela(a, 14, 'Åsa'); await a.hamta('jul')
+        ok(ko() === 1 && !nu().tyst && namn(a).join() === 'Åsa' && !visad(nu(), 'jul-snokrig-lugn').gata, 'server från före spelet: raden väntar, och enhetens lista syns')
+        await s.stoppa()
+        s = await starta({ data, PORT: String(port) })
+        await a.hamta('jul'); await vanta(() => !ko())
+        ok(!ko() && listfil(s, 'jul-snokrig-lugn')[0].namn === 'Åsa', 'uppdaterad server: raden kommer fram')
+      } else { console.log('  --   utan git provas inte spelet mot en backad server'); spela(a, 14, 'Åsa'); await vanta(() => !ko()) }
+      spela(b, 9, ''); await vanta(() => !b.lager.getState().ko.length); await a.hamta('jul')
+      ok(namn(a).join() === 'Åsa,' && visad(nu(), 'jul-snokrig-lugn').gata && visad(nu(), 'jul-snokrig-vild').gata && !namn(a, 'jul-snokrig-vild').length, 'två enheter ser varandras poäng')
+      ok(await servern(adress).skicka('jul-snokrig-lugn', krigsrad(KRIG.hogst + 1)).then(() => false, (e) => e.constructor.name === 'Nekad'), 'omöjligt många poäng nekas, så att spelet slänger raden')
+      await s.stoppa()
+      spela(a, 30, 'Åsa', 'vild'); await vanta(() => nu().tyst)
+      ok(ko() === 1 && namn(a, 'jul-snokrig-vild').join() === 'Åsa', 'servern nere: poängen syns ändå och väntar i kön')
+      s = await starta({ data, PORT: String(port) })
+      await a.hamta('jul'); await vanta(() => !ko())
+      ok(!ko() && !nu().tyst && listfil(s, 'jul-snokrig-vild')[0].poang === 30, 'och skickas när servern är uppe igen')
       await s.stoppa()
     } finally { await vite.close() }
   }

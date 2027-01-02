@@ -12,7 +12,13 @@ export const BANOR = {
   stora: { varv: 126, lopp: 126 }
 }
 /** En fil per lista. Gatans sex heter som de alltid har gjort och står först, andra banor har sitt id sist: `jul-varv-stora`. */
-export const LISTOR = Object.entries(BANOR).flatMap(([bana, g]) => ['dag', 'jul'].flatMap((lage) => Object.keys(g).map((slag) => `${lage}-${slag}${bana === 'gatan' ? '' : `-${bana}`}`)))
+const GOKART = Object.entries(BANOR).flatMap(([bana, g]) => ['dag', 'jul'].flatMap((lage) => Object.keys(g).map((slag) => `${lage}-${slag}${bana === 'gatan' ? '' : `-${bana}`}`)))
+/**
+ * Snöbollskriget: flest poäng i en match, en lista per årstid och svårighet, `jul-snokrig-lugn`. `hogst` = fler egna poäng än så hinner
+ * ingen få på en match. En poäng som spelet har visat får aldrig nekas här. verktyg/serverprov.mjs säger till om gränsen inte räcker.
+ */
+export const KRIG = { hogst: 225, figurer: ['tofsen', 'luvan', 'flatan', 'rutan'] }
+export const LISTOR = [...GOKART, ...['dag', 'jul'].flatMap((lage) => ['lugn', 'lagom', 'vild'].map((s) => `${lage}-snokrig-${s}`))]
 /** Så många rader visar spelet. */
 export const VISAS = 10
 export const HOGST = 3600
@@ -35,6 +41,7 @@ export function granska(lista, v, nu = Date.now(), gammal = false) {
   const { id, namn, forare, tid, nar, svarighet, hjalpratt } = v
   if (!idDuger(id)) return { fel: 'id' }
   if (!namnDuger(namn)) return { fel: 'namn' }
+  if (lista.split('-')[1] === 'snokrig') return granskaKrig(v, nu, gammal)
   if (!FORARE.includes(forare)) return { fel: 'forare' }
   if (typeof tid !== 'number' || !(tid > 0 && tid <= HOGST) || Math.round(tid * 1000) / 1000 !== tid) return { fel: 'tid' }
   const [, slag, bana = 'gatan'] = lista.split('-')
@@ -46,5 +53,14 @@ export function granska(lista, v, nu = Date.now(), gammal = false) {
   return { rad: { id, namn, forare, tid, nar: gammal ? nar : Math.min(nar, nu), svarighet, hjalpratt } }
 }
 
-/** Snabbast först. Vid lika tid står den kvar som var först. */
-export const ordna = (rader) => [...rader].sort((a, b) => a.tid - b.tid || a.nar - b.nar)
+/** Resten av en rad i snöbollskriget. `id` och `namn` är redan kontrollerade. */
+function granskaKrig({ id, namn, figur, poang, nar }, nu, gammal) {
+  if (!KRIG.figurer.includes(figur)) return { fel: 'figur' }
+  if (!Number.isSafeInteger(poang) || poang < 1) return { fel: 'poang' }
+  if (!gammal && poang > KRIG.hogst) return { fel: 'poang, så många går det inte att få' }
+  if (!Number.isSafeInteger(nar) || nar < 0) return { fel: 'nar' }
+  return { rad: { id, namn, figur, poang, nar: gammal ? nar : Math.min(nar, nu) } }
+}
+
+/** Snabbast först, i snöbollskriget flest poäng först. Vid lika står den kvar som var först. En lista har bara ett slags rader. */
+export const ordna = (rader) => [...rader].sort((a, b) => ('poang' in a ? b.poang - a.poang : a.tid - b.tid) || a.nar - b.nar)

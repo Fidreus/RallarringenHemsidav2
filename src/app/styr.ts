@@ -1,10 +1,11 @@
 /** Kopplar ihop världen och gränssnittet. Laddas först när sidans ram redan syns. */
 import type { Varld } from '../varld/varld'
-import { andraVal, spel, useSpel } from '../spel/gokart/lager'
+import { andraVal } from '../spel/gokart/lager'
 import type { Kvalitet } from '../varld/typer'
-import { mitti, adress, lasHash, nySasong, urVisning, visaNyarsvalet, visningen, skrivAdress, type FoljId, type Kvalitetsval, type Visning } from './adress'
+import { mitti, adress, lasHash, nySasong, urVisning, visaNyarsvalet, visningen, skrivAdress, type FoljId, type Kvalitetsval, type SpelId, type Visning } from './adress'
 import { gissaNiva, orkarRuntom } from './gissa'
 import { las, satt } from './lager'
+import { oppet, SPEL } from './spelen'
 import type { Knapp, Titta } from './titta/titta'
 import { hittaVy, vyerFor, type VyId } from './titta/vyer'
 
@@ -61,7 +62,7 @@ const namnet = (id: FoljId) => varld?.liv?.foljbara.find((f) => f.id === id)?.na
 export const vadGor = (id: FoljId) => varld?.liv?.foljbara.find((f) => f.id === id)?.gor?.() ?? ''
 /** Byter helgen medan sidan är öppen följer den med, så att den som har en flik kvar från i går också får sin nedräkning. Den som själv valt läge får bara valet i växeln. */
 function foljSasongen() {
-  if (useSpel.getState().oppet || las().byter || las().repris) return // efteråt
+  if (oppet().id || las().byter || las().repris) return // efteråt
   const ny = nySasong()
   if (!ny) return
   if (!adress.lageValt && visningen(las()) !== ny) void bytLage(ny)
@@ -76,7 +77,7 @@ function kollaLivet() {
   if (liv.length !== nu.length || liv.some((f, i) => f.id !== nu[i].id || f.namn !== nu[i].namn)) satt({ liv })
   if (livsstart && Date.now() > livsstart && liv.length) {
     livsstart = 0
-    if (las().vy === 'hela' && las().laget === 'tur' && !useSpel.getState().oppet) valjVy('livet')
+    if (las().vy === 'hela' && las().laget === 'tur' && !oppet().id) valjVy('livet')
   }
   // Är tolvslaget nära får huset vänta tills den första minuten på året är över
   if (husstart && Date.now() > husdags && !titta?.nastanTolv) valjHus(husstart)
@@ -120,9 +121,9 @@ export async function starta(el: HTMLElement) {
       uteblev: (lage, vinter) => {
         if (nr !== omgang || !las().nyar) return
         // I spelets meny sägs det där, annars i en ruta på sidan
-        const { oppet, skede } = useSpel.getState(), imenyn = oppet && skede === 'meny'
+        const { id, skede } = oppet(), imenyn = id && skede === 'meny' ? id : null
         satt({ lage, vinter, nyar: false, byter: false, nyarsfel: !imenyn, besked: '' })
-        if (imenyn) spel.sagFel('Nyår gick inte att hämta. Kontrollera att du har internet och försök igen.')
+        if (imenyn) SPEL[imenyn].lager.sagFel('Nyår gick inte att hämta. Kontrollera att du har internet och försök igen.')
       },
       runtom: () => orkarRuntom({ minne: (navigator as { deviceMemory?: number }).deviceMemory, pekskarm: matchMedia('(pointer: coarse)').matches }),
       forlorad: () => {
@@ -157,7 +158,7 @@ export async function starta(el: HTMLElement) {
     if (adress.folj && nr === 1) folj(adress.folj)
     if (adress.spel && nr === 1) {
       if (adress.bana) andraVal({ bana: adress.bana })
-      oppnaSpel()
+      oppnaSpel(adress.spel)
     }
   } catch (e) {
     console.error(e)
@@ -182,8 +183,8 @@ export function stoppa() {
 }
 
 export function forsokIgen() {
-  const el = hallare
-  if (useSpel.getState().oppet) spel.avsluta()
+  const el = hallare, { id } = oppet()
+  if (id) SPEL[id].lager.avsluta()
   spara()
   stoppa()
   if (el) void starta(el).catch(() => {})
@@ -269,43 +270,44 @@ export function valjHus(hus: number) {
 }
 
 /** Spelets filer hämtas redan när pekaren närmar sig knappen, så att klicket räknas som ett tryck när ljudet startar. */
-export const hamtaRutor = () => import('../spel/gokart/ui/Spelrutor')
-export const hamtaSpel = () => { hamtaRutor().catch(() => {}); import('../spel/gokart').catch(() => {}) }
+export const hamtaSpel = (id: SpelId) => { SPEL[id].rutor().catch(() => {}); SPEL[id].motor().catch(() => {}) }
 
-/** Gokartspelet laddas först när någon vill köra. Rutorna (Spelrutor) visas av sidan så länge spelet är öppet. */
-export function oppnaSpel() {
+/** Ett spel laddas först när någon vill spela. Rutorna visas av sidan så länge spelet är öppet (Spelram). */
+export function oppnaSpel(id: SpelId) {
   const v = varld, nr = omgang
-  if (!v || las().fas !== 'klar' || useSpel.getState().oppet) return
+  if (!v || las().fas !== 'klar' || oppet().id) return
   husstart = null
+  senaste = id
   satt({ spelfel: false })
-  spel.oppna(las().lage, las().nyar)
+  SPEL[id].lager.oppna(las().lage, las().nyar)
   spara()
-  import('../spel/gokart').then(({ Gokart }) => {
+  SPEL[id].motor().then((nytt) => {
     if (nr !== omgang) return
-    if (!useSpel.getState().oppet) return spara() // stängt innan det hann laddas
+    if (oppet().id !== id) return spara() // stängt innan det hann laddas
     titta = null
-    v.sattUpplevelse(new Gokart({ lamna: () => void lamnaSpel(v) }))
+    v.sattUpplevelse(nytt({ lamna: () => void lamnaSpel(v) }))
   }).catch(spelFel)
 }
 /** Spelet eller dess rutor gick inte att hämta, eller stannade på ett fel. */
 export function spelFel(e: unknown) {
   console.error(e)
-  if (!useSpel.getState().oppet) return // redan stängt
-  spel.avsluta()
+  const { id } = oppet()
+  if (!id) return // redan stängt
+  SPEL[id].lager.avsluta()
   spara()
   satt({ spelfel: true })
 }
-let spelforsok = 0
+let senaste: SpelId = 'gokart', spelforsok = 0
 /** Andra gången laddas sidan om: har den bytts ut på servern sedan den öppnades heter spelets filer något annat. */
 export function forsokSpelet() {
-  oppnaSpel()
+  oppnaSpel(senaste)
   if (spelforsok++ && navigator.onLine) location.reload() // adressen säger att spelet ska öppnas
 }
 
 function lamnaSpel(v: Varld) {
   spara()
   return v.overtona(() => {
-    if (v !== varld || useSpel.getState().oppet) return // öppnat igen under tiden
+    if (v !== varld || oppet().id) return // öppnat igen under tiden
     v.sattUpplevelse((titta = nyTitta()))
   }, 0.6)
 }
@@ -322,11 +324,11 @@ export function foljHash() {
   if (visning && visning !== visningen(las())) void valjLage(visning)
   if (hus) valjHus(hus)
   else if (vem) folj(vem)
-  if (kor) oppnaSpel()
+  if (kor) oppnaSpel(kor)
 }
 
 export function spara() {
   const { lage, nyar, vinter, vy, hus, folj, kvalitet } = las()
   // Den som laddar om sidan innan kameran har åkt ner till huset i adressen ska också komma dit
-  skrivAdress({ lage, nyar, vinter, vy: husstart ? null : vy, hus: husstart ?? hus, folj, kvalitet, spel: useSpel.getState().oppet })
+  skrivAdress({ lage, nyar, vinter, vy: husstart ? null : vy, hus: husstart ?? hus, folj, kvalitet, spel: oppet().id })
 }

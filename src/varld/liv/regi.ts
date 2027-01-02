@@ -1822,7 +1822,8 @@ export class Regi {
     for (const v of [this.katt12, this.vegas, ...this.nissar]) {
       if (v.inne) continue // den som sitter inne sitter kvar
       // Den som står på gatan när loppet börjar ställs vid sidan direkt
-      if (this.falt.gata(v.x, v.z) < 1.5) { const p = this.falt.plats(v.x, v.z, 0.36, 9, 1.7); if (p) v.stall(p.x, p.z, v.yaw) }
+      // Mitt på ett slagfält kan det vara långt till kanten
+      if (this.falt.gata(v.x, v.z) < 1.5) { const p = this.falt.plats(v.x, v.z, 0.36, 16, 1.7); if (p) v.stall(p.x, p.z, v.yaw) }
       this.satt(v, this.#askadare(v), 1)
     }
     this.klippregi?.lopp()

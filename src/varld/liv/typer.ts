@@ -158,8 +158,9 @@ export interface Liv extends Del {
   /**
    * I ett lopp är gatan kartarnas: inga bilar, och djur och nissar håller sig vid sidan. Spelet flyttar Sigge själv. Går banan utanför gatan säger
    * `korridor` hur långt det är till dess kant, och då håller de sig borta därifrån också. Säg till igen när banan byts.
+   * `triangeln`: spelet håller till på gräset i triangeln (snöbollskriget), så då göms också grannarnas fest på nyår, tills loppet är slut.
    */
-  lopp(pagar: boolean, korridor?: import('./vagar').Korridor | null): void
+  lopp(pagar: boolean, korridor?: import('./vagar').Korridor | null, o?: { triangeln?: boolean }): void
   /** Vem kameran följer just nu, eller null. Nissarna blir inte rädda för en kamera som följer en av dem. */
   foljer?(id: Foljbar['id'] | null): void
 }
