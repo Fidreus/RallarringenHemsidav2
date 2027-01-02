@@ -11,7 +11,7 @@ export function staket(s: Staketbit, m: Nat, sno: Snonat, fro: number, fin: bool
   const fas = fin ? 0.004 : 0, h = s.hojd, L = s.linje, lagt = s.stil === 'prydnad'
   // Hörn och jämnt fördelade stolpar däremellan
   const P: P2[] = []
-  for (let k = 1; k < L.length; k++) { const a = L[k - 1], b = L[k], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / FACK[s.stil])); for (let q = k > 1 ? 1 : 0; q <= n; q++) P.push([a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n]) }
+  for (let k = 1; k < L.length; k++) { const a = L[k - 1], b = L[k], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / (s.nr === 5 ? 1.2 : FACK[s.stil]))); for (let q = k > 1 ? 1 : 0; q <= n; q++) P.push([a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n]) }
   const topp = (k: number) => (s.avslut && k === 0 ? h + s.avslut : h)
   const mitt = L[Math.floor(L.length / 2)], gata = motGatan(mitt[0], mitt[1]).n
   const tvar = (k: number): V3 => { const a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)], x = b[0] - a[0], z = b[1] - a[1], l = Math.hypot(x, z) || 1; return [-z / l, 0, x / l] }
@@ -62,6 +62,11 @@ export function staket(s: Staketbit, m: Nat, sno: Snonat, fro: number, fin: bool
         if (vit && !avsl) { regel(f, l, h - 0.014, 0.028, 0.115, -0.018, yta, 0.01); kapa(f, l, h, -0.018, 0.118, 0.075) } else if (!avsl) kapa(f, l, h, 0, 0.05, 0.03)
       }
     } else if (s.stil === 'liggande') {
+      if (s.nr === 5) { // åtta smala brädor med springor och ingen överliggare, upptill fem centimeter under stolparna
+        for (let q = 0; q < 8; q++) regel(f, l, 0.13 + q * ((h - 0.05 - 0.16) / 7), 0.06, 0.022, 0.061)
+        kapa(f, l, h - 0.05, 0.061, 0.03, 0.03)
+        continue
+      }
       const luft = s.nr === 30 ? 0.12 : 0.02, glest = s.nr === 10 ? 0.045 : 0.02, n = Math.max(2, Math.round((h - 0.1) / (s.nr === 10 ? 0.12 : 0.14))), b = (h - 0.08 - (s.nr === 30 ? luft : 0)) / n
       for (let q = 0; q < n; q++) regel(f, l, 0.08 + (q + 0.5) * b, b - glest, 0.022, 0)
       regel(f, l, h - 0.014, 0.03, 0.1, -0.02, yta, 0.01); kapa(f, l, h, -0.02, 0.1, 0.07)
@@ -104,6 +109,7 @@ export function staket(s: Staketbit, m: Nat, sno: Snonat, fro: number, fin: bool
     if (s.stil === 'racke') { stolpe(k, 0.09, H + (slut ? 0.05 : -0.036), 0, stolpyta, slut); return }
     if (s.stil === 'spjal') { stolpe(k, 0.07, H + 0.02, 0.075, stolpyta); return }
     // Planken: stolparna står på insidan. De låga vita har synliga stolpar med lock där linjen slutar
+    if (s.nr === 5) { stolpe(k, 0.1, H, 0, stolpyta); return }
     const synlig = slut && !vader && h <= 1.25, ra = stolpe(k, 0.095, synlig ? H + 0.05 : H - 0.03, synlig ? 0 : 0.105, stolpyta, synlig)
     if (synlig) m.lada(ra, 0, H + 0.062, 0, 0.13, 0.024, 0.13, stolpyta, 0.006)
   })

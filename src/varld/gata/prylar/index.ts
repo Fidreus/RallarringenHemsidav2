@@ -4,6 +4,7 @@ import { uNatt, uSno } from '../../miljo'
 import type { Del, Kvalitet, Sammanhang } from '../../typer'
 import { nivaVarld } from '../../mark/hojd'
 import { hojd, type P2 } from '../data'
+import { hojdMark } from '../hojd'
 import { Samnat, utomSyn, type Bit } from '../samnat'
 import { NARA66, avstRekt, mjuk, tillRam } from '../mark/former'
 import { Nat, Snonat } from './form'
@@ -54,7 +55,7 @@ function fotskuggor() {
   const P: number[] = [], S: number[] = [], M: number[] = [], I: number[] = []
   for (const h of HINDER) {
     const [mork, bred, del] = FOT[h.slag], rund = h.form === 'cirkel', hx = rund ? h.r * del : h.l / 2, hz = rund ? hx : (h.b / 2) * del, m = Math.min(bred, rund ? h.r * 0.9 + 0.05 : 1), c = rund ? 1 : Math.cos(h.v), s = rund ? 0 : Math.sin(h.v), A = Math.min(12, Math.max(1, Math.ceil((hx + m) / 0.8))), B = Math.min(4, Math.max(1, Math.ceil((hz + m) / 0.8))), bas = P.length / 3
-    for (let a = 0; a <= A; a++) for (let b = 0; b <= B; b++) { const u = ((a / A) * 2 - 1) * (hx + m), v = ((b / B) * 2 - 1) * (hz + m), x = h.x + u * c - v * s, z = h.z + u * s + v * c; P.push(x, hojd(x, z) + 0.012, z); S.push(u / m, v / m, mork); M.push(hx / m, hz / m) }
+    for (let a = 0; a <= A; a++) for (let b = 0; b <= B; b++) { const u = ((a / A) * 2 - 1) * (hx + m), v = ((b / B) * 2 - 1) * (hz + m), x = h.x + u * c - v * s, z = h.z + u * s + v * c; P.push(x, hojdMark(x, z, h.slag === 'mur' ? 9 : -0.3) + 0.012, z); S.push(u / m, v / m, mork); M.push(hx / m, hz / m) }
     for (let a = 0; a < A; a++) for (let b = 0; b < B; b++) { const p = bas + a * (B + 1) + b, q = p + B + 1; I.push(p, p + 1, q, q, p + 1, q + 1) }
   }
   const g = new BufferGeometry()

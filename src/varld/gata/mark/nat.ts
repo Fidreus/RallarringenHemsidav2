@@ -5,14 +5,15 @@
 import { BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three/webgpu'
 import type { Kvalitet } from '../../typer'
 import { markhojd, niva } from '../../mark/hojd'
-import { hojd } from '../hojd'
+import { hojdMark } from '../hojd'
 import { skarningsruta } from '../skarning'
+import { murruta } from '../stodmur'
 import { ovardat, vallruta } from '../vall'
 import { F, KVAR, MITT, NARA66, RADIE, TVARS, andraSidan, avstRekt, iKvar, klamp, mjuk, nedkort, urRam, type Hal, type Karta } from './former'
 import { lutningar, snotjocklek } from './sno'
 
-/** Husramens höjd: marken i världen, avläst i husramens koordinater. */
-export const hojdRam = (X: number, Z: number) => { const w = urRam(X, Z); return hojd(w[0], w[1]) }
+/** Husramens höjd: marken i världen, avläst i husramens koordinater. `fran` = var den stiger bakom en stödmur, se hojdMark. */
+export const hojdRam = (X: number, Z: number, fran = 0.28) => { const w = urRam(X, Z); return hojdMark(w[0], w[1], fran) }
 
 /** Bitar inne i hålet som den färdiga ytan lämnar öppna (hela meter): infarten till nr 62, entrén till nr 68 och golvkanten på nr 64. De ligger en hårsmån lägre, så att den färdiga ytan vinner där båda finns. */
 const LAPPAR: Hal[] = [{ x0: 32, x1: 38, z0: -2, z1: 8 }, { x0: -21, x1: -13, z0: -6, z1: 2 }, { x0: 18, x1: 28, z0: -3, z1: 3 }]
@@ -109,7 +110,7 @@ async function gatansPlan(k: Karta, kval: Kvalitet, paus: () => Promise<void> | 
   await paus()
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const n = j * nx + i, d = vagnara[n], ytter = avstRekt(x0 + i, z0 + j, inre) > 0, w = urRam(x0 + i + 0.5, z0 + j + 0.5)
-    vill[n] = Math.min(vill[n], ytter ? (d < 1 ? (hog ? 8 : 16) : 32) : d < 9 ? (hog ? 2 : 4) : d < (hog ? 24 : 14) ? 4 : 8, vallruta(w[0], w[1], kval), skarningsruta(w[0], w[1], kval))
+    vill[n] = Math.min(vill[n], ytter ? (d < 1 ? (hog ? 8 : 16) : 32) : d < 9 ? (hog ? 2 : 4) : d < (hog ? 24 : 14) ? 4 : 8, vallruta(w[0], w[1], kval), skarningsruta(w[0], w[1], kval), murruta(w[0], w[1]))
     // Där en lång gokartbana går över gräset är det nedkört
     if (iKvar(x0 + i + 0.5, z0 + j + 0.5) && nedkort(k, x0 + i + 0.5, z0 + j + 0.5) > 0.15) vill[n] = Math.min(vill[n], kval === 'lag' ? 2 : 1)
   }
@@ -224,8 +225,8 @@ export async function byggNat(k: Karta, { x0, z0, nx, nz, vill, slag, slapp }: R
     // Gräset runt nr 66 ligger någon centimeter högre och är lite ojämnt: samma höjd vid skarven, utjämnat på fyra meter
     const y = (ut < -0.01 && !andraSidan(X, Z) ? niva(X, Z) - 0.012 : hojdRam(X, Z)) + (ut >= 0 && ut < 4 ? markhojd(klamp(X, hal.x0 + 0.01, hal.x1 - 0.01), klamp(Z, hal.z0 + 0.01, hal.z1 - 0.01)) * mjuk(4, 0, ut) * mjuk(0.1, -0.3, k.prov(F.asfalt, X, Z)) : 0)
     pos[v * 3] = X; pos[v * 3 + 1] = y; pos[v * 3 + 2] = Z
-    // Normalen ur höjdfunktionen: sömlös över hålets kant och över rutor av olika storlek
-    const ax = (hojdRam(X - e, Z) - hojdRam(X + e, Z)) / (2 * e), az = (hojdRam(X, Z - e) - hojdRam(X, Z + e)) / (2 * e), l = Math.sqrt(ax * ax + az * az + 1)
+    // Normalen ur höjdfunktionen, utan steget i stödmuren: sömlös över hålets kant och över rutor av olika storlek
+    const slat = (x: number, z: number) => hojdRam(x, z, -9), ax = (slat(X - e, Z) - slat(X + e, Z)) / (2 * e), az = (slat(X, Z - e) - slat(X, Z + e)) / (2 * e), l = Math.sqrt(ax * ax + az * az + 1)
     nor[v * 3] = ax / l; nor[v * 3 + 1] = 1 / l; nor[v * 3 + 2] = az / l
     lutningar(k, X, Z, sno, v * 4)
     sno[v * 4 + 3] = vildtal(k, X, Z)

@@ -27,10 +27,11 @@ const kalkod = (a: Art) => artnr(a) + (ARTER[artnr(a)].kal ? 0.5 : 0)
 
 /**
  * Häckens arter på tomterna. Ur filmen från april 2017 och översiktsfotot: häcken mellan 62 och 64 hade kvar rostbruna löv som avenbok och bok,
- * de andra lövhäckarna var kala. Nr 1, 3, 5 och 7 har en knivskarpt klippt vintergrön häck med små blad, de andra vintergröna är tuja.
+ * de andra lövhäckarna var kala. Nr 1 och 7 har en knivskarpt klippt vintergrön häck med små blad, de andra vintergröna är tuja. Häcken i norr
+ * längs nr 3 och 5 är en enda lång, mörkgrön tujahäck (foto januari 2027).
  */
 function hackart(nr: number, h: Hack): { som: Art; vin: Art; ton: V3 } {
-  if (h.vintergron) return nr < 10 ? { som: 'sma', vin: 'sma', ton: nr === 7 ? [0.95, 1.0, 0.5] : [0.78, 0.92, 0.6] } : { som: 'tuja', vin: 'tuja', ton: nr === 52 ? [0.6, 0.76, 0.62] : nr === 70 ? [0.92, 0.98, 0.58] : [0.72, 0.88, 0.62] }
+  if (h.vintergron) return nr < 10 && h.art !== 'tuja' ? { som: 'sma', vin: 'sma', ton: nr === 7 ? [0.95, 1.0, 0.5] : [0.78, 0.92, 0.6] } : { som: 'tuja', vin: 'tuja', ton: nr === 52 ? [0.6, 0.76, 0.62] : nr === 70 ? [0.92, 0.98, 0.58] : nr < 10 ? [0.56, 0.7, 0.5] : [0.72, 0.88, 0.62] }
   if (nr === 62) return { som: 'hack', vin: 'brun', ton: [0.7, 0.84, 0.66] }
   if (nr === 50) return { som: 'sma', vin: 'kal', ton: [0.8, 0.92, 0.62] }
   const r = tal(h.linje[0][0], h.linje[0][1], 1), t = 0.66 + r() * 0.16

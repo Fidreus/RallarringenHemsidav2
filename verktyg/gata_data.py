@@ -62,8 +62,7 @@ for nr in sorted(HUS):
         r['oppningar'] = [oppning(o, r) for o in f.get('oppningar', [])]
         r['entre'] = dict(stolpar=[q[:2] + [farg(q[2]) or q[2]] for q in e.get('stolpar', []) if isinstance(q, list)])
     else:
-        a = [d for d in f.get('avvikelser', []) if isinstance(d, dict) and 'delar' in d]
-        r['delar'] = [valj(d, 'poly', 'nock', 'nockhojd', 'takfot', 'slag', 'anvandning', 'valmad') for d in (a[0]['delar'] if a else h['delar'])]
+        r['delar'] = [valj(d, 'poly', 'nock', 'nockhojd', 'takfot', 'slag', 'anvandning', 'valmad') for d in h['delar']]
         l = f.get('lokaltSystem'); O = []
         for o in f.get('oppningar', []):
             q = oppning(o, r); q.pop('plan', None); q.pop('mitt', None)
@@ -76,7 +75,7 @@ for nr in sorted(HUS):
             cx = sum(p[0] for p in r['delar'][0]['poly']) / 4; cz = sum(p[1] for p in r['delar'][0]['poly']) / 4
             if q['n'][0] * (q['p'][0] - cx) + q['n'][1] * (q['p'][1] - cz) < 0: q['n'] = [-q['n'][0], -q['n'][1]]
             O.append(q)
-        r['oppningar'] = O; r['entre'] = dict(p=(varld(l, *e['mitt']) if l and e.get('mitt') else e.get('mitt_varld') or h.get('entre')), stolpar=[(varld(l, q[0], q[1]) if l else q[:2]) + [q[2]] for q in e.get('stolpar', []) + e.get('stolpar_varld', [])])
+        r['oppningar'] = O; r['entre'] = dict(p=(varld(l, *e['mitt']) if l and e.get('mitt') else e.get('mitt_varld') or h.get('entre')), stolpar=[(varld(l, q[0], q[1]) if l else q[:2]) + [q[2]] for q in e.get('stolpar') or e.get('stolpar_varld', [])])
         r['port'] = h.get('port')
     (ut['husA'] if h['typ'] == 'A' else ut['husB']).append(r)
     md += [f'## Nr {nr} (typ {h["typ"]})', ''] + ['- ' + a for a in f.get('avvikelser', []) if isinstance(a, str)] + ([f'- Panel: {f["panel"]}'] if f.get('panel') else []) + ([f'- Entré: {json.dumps({k: v for k, v in e.items() if k in ("skarmtak", "dorr", "trapp", "om")}, ensure_ascii=False)}'] if e else [])

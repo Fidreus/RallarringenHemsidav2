@@ -35,12 +35,11 @@
    },
    "avvikelser": [
     "Enplanshus, spegelvänd tvilling till nr 12: samma mått från entrégavelns ytterhörn till stolpe, fönster och huvudgavel",
-    "ENTRÉTAKET ÄR FEL I UT: nocken ligger på 4,7 (inte 5,3) och 1,7 m söder om huvudnocken, vid [-42.25,-53.75] till [-41.1,-53.85]. Dess södra takfall ligger i samma plan som huvudtakets södra takfall, så från gatan syns två förskjutna gavlar: den höga bakom, den lägre framför till höger",
-    "Övriga takdelar i ut ligger cirka 0,5 m för långt åt sydost (flytta -0,45; -0,3). Nockar över tomten ur filmen: huvudtak 5,5, södra flygeln 4,65, norra flygeln 5,2, takfötter 2,55. Alla takdelar rättade:",
-    "Takdelarna står i fältet delar",
+    "Entrétakets nock ligger på 4,7 och 1,7 m söder om huvudnocken, vid [-42.25,-53.75] till [-41.1,-53.85]. Dess södra takfall ligger i samma plan som huvudtakets södra takfall, så från gatan syns två förskjutna gavlar: den höga bakom, den lägre framför till höger",
+    "Nockar över tomten ur filmen: huvudtak 5,5, södra flygeln 4,65, norra flygeln 5,2, takfötter 2,55",
     "Entrégavelns vägg går från X 0 till X 4,1. Till vänster om den, X -1,4 till 0, är entrén indragen till Z -0,85 under taket",
     "Uterummet i nordväst har svart falsat plåttak (sju band) och helglasad norrsida: fem höga glaspartier med vita stolpar cirka 0,95 m isär från golv till y 2,2",
-    "Svarta stuprör och svart plåt på vindskivornas ovankant mot vita gavlar"
+    "Takpannorna är mörkt brunröda, mycket mörkare än på nr 7 (foto januari 2027). Svarta stuprör och svart plåt på vindskivornas ovankant mot vita gavlar"
    ],
    "oppningar": [
     {
@@ -66,30 +65,10 @@
     {
      "vagg": "huvudgavel-fram",
      "slag": "fonster",
-     "mitt": -2.45,
-     "y": 1.15,
-     "b": 0.4,
-     "h": 0.95,
-     "luft": 1,
-     "sprojs": "ingen",
-     "foder": "vit",
-     "karm": "vit",
-     "sakerhet": "medel",
-     "plan": {
-      "axel": "Z",
-      "varde": -0.85
-     },
-     "om": "smalt fönster precis till vänster om entréstolpen, foto 2",
-     "x": -40.94,
-     "z": -57.66
-    },
-    {
-     "vagg": "uterum-fram",
-     "slag": "fonster",
-     "mitt": -6.3,
-     "y": 0.97,
-     "b": 0.8,
-     "h": 1.25,
+     "mitt": -2.85,
+     "y": 1.1,
+     "b": 0.9,
+     "h": 1.2,
      "luft": 1,
      "sprojs": "ingen",
      "foder": "vit",
@@ -97,19 +76,17 @@
      "sakerhet": "hog",
      "plan": {
       "axel": "Z",
-      "varde": -1.1
+      "varde": -0.85
      },
-     "om": "mörkt glas ovanför vit bröstning",
-     "x": -40.99,
-     "z": -61.52
+     "om": "foto januari 2027"
     },
     {
      "vagg": "uterum-fram",
      "slag": "altandorr",
-     "mitt": -5.25,
-     "y": 0.2,
-     "b": 0.6,
-     "h": 2.0,
+     "mitt": -6.78,
+     "y": 0.1,
+     "b": 0.85,
+     "h": 2.05,
      "luft": 1,
      "sprojs": "ingen",
      "foder": "vit",
@@ -119,29 +96,79 @@
       "axel": "Z",
       "varde": -1.1
      },
-     "om": "hög glasdörr",
-     "x": -40.91,
-     "z": -60.47
+     "om": "mörkt glas, lika högt som det intill, underkanten skyms av planket (foto januari 2027)"
     },
     {
-     "vagg": "entre",
-     "slag": "dorr",
-     "mitt": -0.7,
-     "y": 0.05,
-     "b": 1.0,
-     "h": 2.07,
+     "vagg": "uterum-fram",
+     "slag": "altandorr",
+     "mitt": -5.68,
+     "y": 0.1,
+     "b": 0.95,
+     "h": 2.05,
      "luft": 1,
      "sprojs": "ingen",
      "foder": "vit",
      "karm": "vit",
-     "sakerhet": "lag",
+     "sakerhet": "hog",
+     "plan": {
+      "axel": "Z",
+      "varde": -1.1
+     },
+     "om": "ljust glas, troligen skjutdörr (foto januari 2027)"
+    },
+    {
+     "vagg": "entre",
+     "slag": "dorr",
+     "mitt": -0.525,
+     "y": 0.05,
+     "b": 0.7,
+     "h": 2.15,
+     "luft": 1,
+     "sprojs": "ingen",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "hog",
      "plan": {
       "axel": "Z",
       "varde": -0.85
      },
-     "om": "dörren syns inte i någon bild; läget taget från nr 12, spegelvänt",
-     "x": -40.81,
-     "z": -55.91
+     "om": "vit dörr mellan två smala mörka sidoljus (foto januari 2027)"
+    },
+    {
+     "vagg": "entre",
+     "slag": "fonster",
+     "mitt": -1.04,
+     "y": 0.4,
+     "b": 0.27,
+     "h": 1.8,
+     "luft": 1,
+     "sprojs": "ingen",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "hog",
+     "plan": {
+      "axel": "Z",
+      "varde": -0.85
+     },
+     "om": "smalt mörkt sidoljus"
+    },
+    {
+     "vagg": "entre",
+     "slag": "fonster",
+     "mitt": -0.01,
+     "y": 0.4,
+     "b": 0.27,
+     "h": 1.8,
+     "luft": 1,
+     "sprojs": "ingen",
+     "foder": "vit",
+     "karm": "vit",
+     "sakerhet": "hog",
+     "plan": {
+      "axel": "Z",
+      "varde": -0.85
+     },
+     "om": "smalt mörkt sidoljus"
     },
     {
      "vagg": "sodra-flygeln-vast",
@@ -226,30 +253,19 @@
    ],
    "entre": {
     "mitt": [
-     -0.7,
+     -0.525,
      -0.85
     ],
     "skarmtak": "eget",
     "stolpar": [
      [
-      -1.44,
-      0.12,
-      "svart i filmen (från norr), smal"
+      -1.3,
+      0.1,
+      "vit, smal. Det svarta bredvid är stupröret"
      ]
     ],
-    "dorr": "syns inte",
-    "trapp": "0.1, ljus platta cirka 1,6 x 1,9 m",
-    "mitt_varld": [
-     -40.81,
-     -55.91
-    ],
-    "stolpar_varld": [
-     [
-      -41.83,
-      -56.58,
-      "svart i filmen (från norr), smal"
-     ]
-    ]
+    "dorr": "vit, med smala mörka sidoljus",
+    "trapp": "0.1, ljus platta cirka 1,6 x 1,9 m"
    },
    "farger": {
     "fasad": "#EEEEEA",
@@ -260,7 +276,7 @@
    },
    "panel": "stående, vit. Vågrät list i takfotshöjd (cirka y 2,6) på norra gaveln, slät gavelspets ovanför",
    "tak": {
-    "farg": "#C08F88",
+    "farg": "#74534C",
     "skorsten": [
      {
       "slag": "fyrkantigt svart plåtrör 0,5 x 0,5 m",
@@ -375,12 +391,12 @@
         -50.95
        ],
        [
-        -45.4,
+        -45.55,
         -55
        ],
        [
-        -45.7,
-        -63.1
+        -45.85,
+        -62.7
        ],
        [
         -45.1,
@@ -471,6 +487,94 @@
       "slag": "trä",
       "farg": "#B4B4AE",
       "om": "trall norr om uterummet"
+     },
+     {
+      "poly": [
+       [
+        -46,
+        -62.9
+       ],
+       [
+        -45.3,
+        -64.5
+       ],
+       [
+        -42.5,
+        -67.75
+       ],
+       [
+        -41.5,
+        -67.8
+       ],
+       [
+        -41.5,
+        -66.3
+       ],
+       [
+        -42.35,
+        -66.5
+       ],
+       [
+        -45.2,
+        -62.9
+       ],
+       [
+        -45.5,
+        -62.5
+       ],
+       [
+        -45.85,
+        -62.6
+       ]
+      ],
+      "slag": "rabatt",
+      "om": "jord i höjd med murens krön, på båda sidor om planket"
+     },
+     {
+      "poly": [
+       [
+        -48.1,
+        -64.2
+       ],
+       [
+        -46.3,
+        -62.9
+       ],
+       [
+        -45.9,
+        -62.6
+       ],
+       [
+        -45.55,
+        -56.4
+       ],
+       [
+        -45.2,
+        -56.3
+       ],
+       [
+        -45.05,
+        -53.9
+       ],
+       [
+        -45.35,
+        -53.8
+       ],
+       [
+        -45,
+        -50.95
+       ],
+       [
+        -44.75,
+        -46.45
+       ],
+       [
+        -46.75,
+        -46.45
+       ]
+      ],
+      "slag": "asfalt",
+      "om": "asfalt ända in till blocken och uppfarten, lagd för sig (film och flygfoto)"
      }
     ],
     "murar": [
@@ -501,8 +605,8 @@
         -56.3
        ],
        [
-        -45.85,
-        -63.1
+        -45.9,
+        -62.6
        ]
       ],
       "hojd": 0.3,
@@ -529,334 +633,186 @@
      {
       "linje": [
        [
-        -46.0,
-        -63.3
+        -45.87,
+        -62.64
        ],
        [
-        -45.7,
-        -64.4
+        -45.83,
+        -63.26
        ],
        [
-        -43.0,
-        -66.8
-       ],
-       [
-        -42.2,
-        -67.5
-       ],
-       [
-        -39.9,
-        -68.0
-       ],
-       [
-        -36.8,
-        -68.3
-       ],
-       [
-        -32.2,
-        -68.7
+        -45.65,
+        -63.67
        ]
       ],
-      "hojd": 0.4,
-      "slag": "betongsten",
-      "farg": "#A9A8A4",
-      "om": "låg ljusgrå stödmur runt gathörnet utanför plank och häck"
-     }
-    ],
-    "staket": [
+      "hojd": 0.42,
+      "bredd": 0.3,
+      "slag": "stapelsten",
+      "om": "stödmur av staplade betongstenar, 0,105 höga och 0,34 långa, utan fog och krönsten. Skiften räknas från krönet. Framsidan är avläst i foto från januari 2027. Fyra skift"
+     },
      {
       "linje": [
        [
-        -45.4,
-        -63.2
+        -45.65,
+        -63.67
        ],
        [
-        -42.2,
+        -45.47,
+        -64.07
+       ],
+       [
+        -44.78,
+        -65.01
+       ],
+       [
+        -43.29,
         -66.7
+       ],
+       [
+        -42.61,
+        -67.43
+       ],
+       [
+        -42.2,
+        -67.65
+       ],
+       [
+        -41.49,
+        -67.72
        ]
       ],
-      "hojd": 1.1,
-      "slag": "plank",
-      "farg": "#F2F2EF",
-      "om": "tätt vitt plank snett över hörnet, tydligt kännetecken"
-     }
-    ],
-    "hackar": [
+      "hojd": 0.525,
+      "bredd": 0.3,
+      "slag": "stapelsten",
+      "om": "fem skift runt hörnet, mörka av fukt och mossa"
+     },
      {
       "linje": [
        [
-        -41.4,
-        -67.6
+        -41.49,
+        -67.72
        ],
        [
-        -32,
-        -67.6
+        -40.59,
+        -67.8
        ],
        [
-        -22,
-        -69.0
+        -36.69,
+        -68.15
        ],
        [
-        -12.8,
-        -69.6
+        -29.99,
+        -68.7
+       ],
+       [
+        -27,
+        -69.03
        ]
       ],
-      "hojd": 1.9,
-      "bredd": 1.6,
-      "art": "okänd",
-      "om": "tät vintergrön klippt häck med små blad"
+      "hojd": 0.42,
+      "bredd": 0.3,
+      "slag": "stapelsten",
+      "om": "fyra skift längs häcken"
+     },
+     {
+      "linje": [
+       [
+        -27,
+        -69.03
+       ],
+       [
+        -24.99,
+        -69.25
+       ],
+       [
+        -19.09,
+        -69.75
+       ],
+       [
+        -13,
+        -70.33
+       ]
+      ],
+      "hojd": 0.315,
+      "bredd": 0.3,
+      "slag": "stapelsten",
+      "om": "tre skift"
+     },
+     {
+      "linje": [
+       [
+        -13,
+        -70.33
+       ],
+       [
+        -7.49,
+        -70.85
+       ],
+       [
+        0.01,
+        -71.5
+       ]
+      ],
+      "hojd": 0.21,
+      "bredd": 0.3,
+      "slag": "stapelsten",
+      "om": "två skift framför häcken på nr 3, syns till ungefär x = 0"
      }
     ],
     "buskar": [
      {
-      "x": -45.9,
-      "z": -64.0,
-      "radie": 0.35,
-      "hojd": 0.6,
-      "farg": "mörkgrön, liten kon"
+      "x": -42.6,
+      "z": -67.25,
+      "radie": 0.65,
+      "hojd": 1.95,
+      "farg": "grön",
+      "om": "flerstammig, kal på vintern, rödbruna grenar. Sommarfärgen är okänd"
      },
      {
-      "x": -45.2,
-      "z": -64.8,
-      "radie": 0.35,
-      "hojd": 0.6,
-      "farg": "mörkgrön, liten kon"
+      "x": -43.4,
+      "z": -66.3,
+      "radie": 0.2,
+      "hojd": 0.9,
+      "farg": "grön",
+      "om": "gles klätterväxt mot planket"
      },
      {
-      "x": -44.5,
-      "z": -65.5,
-      "radie": 0.35,
-      "hojd": 0.6,
-      "farg": "mörkgrön, liten kon"
+      "x": -44.2,
+      "z": -65.3,
+      "radie": 0.2,
+      "hojd": 0.95,
+      "farg": "grön",
+      "om": "gles klätterväxt mot planket"
      },
      {
-      "x": -43.8,
-      "z": -66.1,
-      "radie": 0.35,
-      "hojd": 0.6,
-      "farg": "mörkgrön, liten kon"
+      "x": -39.5,
+      "z": -65.9,
+      "radie": 1.2,
+      "hojd": 3.2,
+      "farg": "grön",
+      "om": "kal på vintern, sticker upp bakom häcken"
      },
      {
-      "x": -42.9,
-      "z": -66.9,
-      "radie": 0.35,
-      "hojd": 0.6,
-      "farg": "mörkgrön, liten kon"
+      "x": -44.05,
+      "z": -59.85,
+      "radie": 0.85,
+      "hojd": 1.6,
+      "farg": "mörkgrön, klippt",
+      "om": "tät, rund och vintergrön"
+     },
+     {
+      "x": -43.5,
+      "z": -52.8,
+      "radie": 0.7,
+      "hojd": 0.8,
+      "farg": "grön"
      }
     ],
     "annat": [
-     "Mellan planket och stödmuren en smal rabatt med mörk jord"
+     "Mellan planket och stödmuren en smal rabatt med jord i höjd med krönet"
     ]
    },
-   "ram": "lokaltSystem; varje öppning har dessutom sin mitt i världen i x och z",
-   "delar": [
-    {
-     "poly": [
-      [
-       -41.45,
-       -60.5
-      ],
-      [
-       -28.05,
-       -61.6
-      ],
-      [
-       -27.25,
-       -51.3
-      ],
-      [
-       -40.65,
-       -50.25
-      ]
-     ],
-     "nock": [
-      [
-       -41.05,
-       -55.4
-      ],
-      [
-       -27.95,
-       -56.45
-      ]
-     ],
-     "nockhojd": 5.5,
-     "takfot": 2.55,
-     "slag": "sadel",
-     "anvandning": "bostad"
-    },
-    {
-     "poly": [
-      [
-       -38.95,
-       -47.2
-      ],
-      [
-       -27.1,
-       -48.1
-      ],
-      [
-       -27.81,
-       -57.07
-      ],
-      [
-       -39.65,
-       -56.17
-      ]
-     ],
-     "nock": [
-      [
-       -33.01,
-       -47.8
-      ],
-      [
-       -33.75,
-       -54.75
-      ]
-     ],
-     "nockhojd": 4.65,
-     "takfot": 2.55,
-     "slag": "sadel",
-     "anvandning": "bostad"
-    },
-    {
-     "poly": [
-      [
-       -37.75,
-       -63.6
-      ],
-      [
-       -28.15,
-       -64.35
-      ],
-      [
-       -27.55,
-       -56.8
-      ],
-      [
-       -37.15,
-       -56.1
-      ]
-     ],
-     "nock": [
-      [
-       -33.15,
-       -64.0
-      ],
-      [
-       -32.65,
-       -57.4
-      ]
-     ],
-     "nockhojd": 5.2,
-     "takfot": 2.55,
-     "slag": "sadel",
-     "anvandning": "bostad"
-    },
-    {
-     "poly": [
-      [
-       -42.5,
-       -57.1
-      ],
-      [
-       -41.45,
-       -57.2
-      ],
-      [
-       -40.75,
-       -49.95
-      ],
-      [
-       -41.85,
-       -49.85
-      ]
-     ],
-     "nock": [
-      [
-       -42.25,
-       -53.75
-      ],
-      [
-       -41.1,
-       -53.85
-      ]
-     ],
-     "nockhojd": 4.7,
-     "takfot": 2.55,
-     "slag": "sadel",
-     "anvandning": "entré"
-    },
-    {
-     "poly": [
-      [
-       -41.45,
-       -63.4
-      ],
-      [
-       -37.65,
-       -63.8
-      ],
-      [
-       -37.35,
-       -60.8
-      ],
-      [
-       -41.35,
-       -60.5
-      ]
-     ],
-     "nock": [
-      [
-       -41.15,
-       -60.8
-      ],
-      [
-       -37.45,
-       -61.05
-      ]
-     ],
-     "nockhojd": 2.95,
-     "takfot": 2.65,
-     "slag": "pulpet",
-     "anvandning": "uterum",
-     "om": "lägst i norr, högst mot huvudtaket; svart falsad plåt"
-    },
-    {
-     "poly": [
-      [
-       -28.06,
-       -64.18
-      ],
-      [
-       -26.16,
-       -64.18
-      ],
-      [
-       -25.96,
-       -60.48
-      ],
-      [
-       -27.86,
-       -62.18
-      ]
-     ],
-     "nock": [
-      [
-       -28.06,
-       -64.18
-      ],
-      [
-       -27.86,
-       -62.18
-      ]
-     ],
-     "nockhojd": 2.6,
-     "takfot": 2.3,
-     "slag": "pulpet",
-     "anvandning": "uterum"
-    }
-   ],
-   "delar_om": "rättade, se avvikelser"
+   "ram": "lokaltSystem; varje öppning har dessutom sin mitt i världen i x och z"
   },
   {
    "nr": 7,
@@ -1252,6 +1208,50 @@
       "slag": "rabatt",
       "farg": "#5B4A3A",
       "om": "smal rabatt med gulgröna risiga buskar och ljus kantsten, skärmar uteplatsen mot gräset"
+     },
+     {
+      "poly": [
+       [
+        -46.75,
+        -46.45
+       ],
+       [
+        -44.75,
+        -46.45
+       ],
+       [
+        -44.4,
+        -40.15
+       ],
+       [
+        -46.25,
+        -40.15
+       ]
+      ],
+      "slag": "asfalt",
+      "om": "asfalt ända in, lagd för sig (film och flygfoto)"
+     },
+     {
+      "poly": [
+       [
+        -45.95,
+        -36.1
+       ],
+       [
+        -43.9,
+        -36.1
+       ],
+       [
+        -43.85,
+        -34.85
+       ],
+       [
+        -45.85,
+        -34.85
+       ]
+      ],
+      "slag": "asfalt",
+      "om": "asfalt ända in, lagd för sig (film och flygfoto), framför gången"
      }
     ],
     "murar": [

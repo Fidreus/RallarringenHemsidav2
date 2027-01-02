@@ -37,16 +37,15 @@ Skapad av `verktyg/gata_data.py` ur `data/matning/`. Måtten är i husramen (se 
 ## Nr 5 (typ B)
 
 - Enplanshus, spegelvänd tvilling till nr 12: samma mått från entrégavelns ytterhörn till stolpe, fönster och huvudgavel
-- ENTRÉTAKET ÄR FEL I UT: nocken ligger på 4,7 (inte 5,3) och 1,7 m söder om huvudnocken, vid [-42.25,-53.75] till [-41.1,-53.85]. Dess södra takfall ligger i samma plan som huvudtakets södra takfall, så från gatan syns två förskjutna gavlar: den höga bakom, den lägre framför till höger
-- Övriga takdelar i ut ligger cirka 0,5 m för långt åt sydost (flytta -0,45; -0,3). Nockar över tomten ur filmen: huvudtak 5,5, södra flygeln 4,65, norra flygeln 5,2, takfötter 2,55. Alla takdelar rättade:
-- Takdelarna står i fältet delar
+- Entrétakets nock ligger på 4,7 och 1,7 m söder om huvudnocken, vid [-42.25,-53.75] till [-41.1,-53.85]. Dess södra takfall ligger i samma plan som huvudtakets södra takfall, så från gatan syns två förskjutna gavlar: den höga bakom, den lägre framför till höger
+- Nockar över tomten ur filmen: huvudtak 5,5, södra flygeln 4,65, norra flygeln 5,2, takfötter 2,55
 - Entrégavelns vägg går från X 0 till X 4,1. Till vänster om den, X -1,4 till 0, är entrén indragen till Z -0,85 under taket
 - Uterummet i nordväst har svart falsat plåttak (sju band) och helglasad norrsida: fem höga glaspartier med vita stolpar cirka 0,95 m isär från golv till y 2,2
-- Svarta stuprör och svart plåt på vindskivornas ovankant mot vita gavlar
+- Takpannorna är mörkt brunröda, mycket mörkare än på nr 7 (foto januari 2027). Svarta stuprör och svart plåt på vindskivornas ovankant mot vita gavlar
 - Panel: stående, vit. Vågrät list i takfotshöjd (cirka y 2,6) på norra gaveln, slät gavelspets ovanför
-- Entré: {"skarmtak": "eget", "dorr": "syns inte", "trapp": "0.1, ljus platta cirka 1,6 x 1,9 m"}
+- Entré: {"skarmtak": "eget", "dorr": "vit, med smala mörka sidoljus", "trapp": "0.1, ljus platta cirka 1,6 x 1,9 m"}
 - Enplanshus med korsformat tegeltak: huvudkropp i öst-väst och en flygel åt norr och en åt söder. Söderflygelns nock är cirka 0,6 m lägre än huvudnocken. Taket mot väster går ut 1 m extra över entrén och har egen lägre nock vid z -53,5. Uterummet i nordvästra hörnet har mörkt falsat plåttak som lutar svagt åt norr. Vitt genomskinligt altantak i nordost (bara i ortofotot). Skorstenen är en fyrkantig mörkbrun eller svart plåtskorsten, toppen cirka 1,2 m över nocken. Det röda röret vid (-38,9; -57,4) är litet. Ingen garageport syns, uppfarten slutar vid söderflygelns västvägg. Takfoten i delar är takets ytterkant, väggarna ligger cirka 0,5 m innanför. Höjder och läge på taket är uppmätta i drönarfilmen från 2017.
-- Framför: Mellan planket och stödmuren en smal rabatt med mörk jord
+- Framför: Mellan planket och stödmuren en smal rabatt med jord i höjd med krönet
 
 ## Nr 6 (typ C)
 

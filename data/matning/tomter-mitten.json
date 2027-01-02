@@ -414,206 +414,207 @@
    "fasad": "vit",
    "hex": "#EEEEEA",
    "vindskivor": "vit",
-   "tak": "#C08F88",
+   "tak": "#74534C",
    "platsfel": null,
    "delar": [
     {
      "poly": [
       [
-       -41.0,
-       -60.2
+       -41.45,
+       -60.5
       ],
       [
-       -27.6,
-       -61.3
+       -28.05,
+       -61.6
       ],
       [
-       -26.8,
-       -51.0
+       -27.25,
+       -51.3
       ],
       [
-       -40.2,
-       -49.95
+       -40.65,
+       -50.25
       ]
      ],
      "nock": [
       [
-       -40.6,
-       -55.1
+       -41.05,
+       -55.4
       ],
       [
-       -27.5,
-       -56.15
+       -27.95,
+       -56.45
       ]
      ],
-     "nockhojd": 5.2,
-     "takfot": 2.5,
+     "nockhojd": 5.5,
+     "takfot": 2.55,
      "slag": "sadel",
      "anvandning": "bostad"
     },
     {
      "poly": [
       [
-       -38.5,
-       -46.9
-      ],
-      [
-       -26.65,
-       -47.8
-      ],
-      [
-       -27.36,
-       -56.77
-      ],
-      [
-       -39.2,
-       -55.87
-      ]
-     ],
-     "nock": [
-      [
-       -32.56,
-       -47.5
-      ],
-      [
-       -33.3,
-       -54.45
-      ]
-     ],
-     "nockhojd": 4.6,
-     "takfot": 2.5,
-     "slag": "sadel",
-     "anvandning": "bostad"
-    },
-    {
-     "poly": [
-      [
-       -37.3,
-       -63.3
-      ],
-      [
-       -27.7,
-       -64.05
+       -38.95,
+       -47.2
       ],
       [
        -27.1,
-       -56.5
+       -48.1
       ],
       [
-       -36.7,
-       -55.8
+       -27.81,
+       -57.07
+      ],
+      [
+       -39.65,
+       -56.17
       ]
      ],
      "nock": [
       [
-       -32.7,
-       -63.7
+       -33.01,
+       -47.8
       ],
       [
-       -32.2,
-       -57.1
+       -33.75,
+       -54.75
       ]
      ],
-     "nockhojd": 5.0,
-     "takfot": 2.5,
+     "nockhojd": 4.65,
+     "takfot": 2.55,
      "slag": "sadel",
      "anvandning": "bostad"
     },
     {
      "poly": [
       [
-       -41.9,
+       -37.75,
+       -63.6
+      ],
+      [
+       -28.15,
+       -64.35
+      ],
+      [
+       -27.55,
+       -56.8
+      ],
+      [
+       -37.15,
+       -56.1
+      ]
+     ],
+     "nock": [
+      [
+       -33.15,
+       -64.0
+      ],
+      [
+       -32.65,
+       -57.4
+      ]
+     ],
+     "nockhojd": 5.2,
+     "takfot": 2.55,
+     "slag": "sadel",
+     "anvandning": "bostad"
+    },
+    {
+     "poly": [
+      [
+       -42.5,
+       -57.1
+      ],
+      [
+       -41.45,
        -57.2
       ],
       [
-       -40.8,
-       -57.3
-      ],
-      [
-       -40.2,
+       -40.75,
        -49.95
       ],
       [
-       -41.3,
+       -41.85,
        -49.85
       ]
      ],
      "nock": [
       [
-       -41.75,
-       -53.45
+       -42.25,
+       -53.75
       ],
       [
-       -40.7,
-       -53.55
+       -41.1,
+       -53.85
       ]
      ],
-     "nockhojd": 4.45,
-     "takfot": 2.6,
+     "nockhojd": 4.7,
+     "takfot": 2.55,
      "slag": "sadel",
      "anvandning": "entré"
     },
     {
      "poly": [
       [
-       -41.0,
-       -63.1
+       -41.45,
+       -63.4
       ],
       [
-       -37.2,
-       -63.5
+       -37.65,
+       -63.8
       ],
       [
-       -36.9,
+       -37.35,
+       -60.8
+      ],
+      [
+       -41.35,
        -60.5
-      ],
-      [
-       -40.9,
-       -60.2
       ]
      ],
      "nock": [
       [
-       -40.7,
-       -60.5
+       -41.15,
+       -60.8
       ],
       [
-       -37.0,
-       -60.75
+       -37.45,
+       -61.05
       ]
      ],
-     "nockhojd": 2.78,
-     "takfot": 2.5,
+     "nockhojd": 2.95,
+     "takfot": 2.65,
      "slag": "pulpet",
-     "anvandning": "uterum"
+     "anvandning": "uterum",
+     "om": "lägst i norr, högst mot huvudtaket; svart falsad plåt"
     },
     {
      "poly": [
       [
-       -27.61,
-       -63.88
+       -28.06,
+       -64.18
       ],
       [
-       -25.71,
-       -63.88
+       -26.16,
+       -64.18
       ],
       [
-       -25.51,
-       -60.18
+       -25.96,
+       -60.48
       ],
       [
-       -27.41,
-       -61.88
+       -27.86,
+       -62.18
       ]
      ],
      "nock": [
       [
-       -27.61,
-       -63.88
+       -28.06,
+       -64.18
       ],
       [
-       -27.41,
-       -61.88
+       -27.86,
+       -62.18
       ]
      ],
      "nockhojd": 2.6,
@@ -655,7 +656,7 @@
    ],
    "solceller": [],
    "anm": "Enplanshus med korsformat tegeltak: huvudkropp i öst-väst och en flygel åt norr och en åt söder. Söderflygelns nock är cirka 0,6 m lägre än huvudnocken. Taket mot väster går ut 1 m extra över entrén och har egen lägre nock vid z -53,5. Uterummet i nordvästra hörnet har mörkt falsat plåttak som lutar svagt åt norr. Vitt genomskinligt altantak i nordost (bara i ortofotot). Skorstenen är en fyrkantig mörkbrun eller svart plåtskorsten, toppen cirka 1,2 m över nocken. Det röda röret vid (-38,9; -57,4) är litet. Ingen garageport syns, uppfarten slutar vid söderflygelns västvägg. Takfoten i delar är takets ytterkant, väggarna ligger cirka 0,5 m innanför. Höjder och läge på taket är uppmätta i drönarfilmen från 2017.",
-   "entre-utformning": "Under det framskjutna taket mot väster, indragen, på en plattform med trappsteg. Smal svart stolpe eller stuprör i takets nordvästra hörn, inga vita stolpar. En andra dörr med litet välvt skärmtak anas i innerhörnet vid (-38; -49,3).",
+   "entre-utformning": "Under det framskjutna taket mot väster, indragen, på en plattform med trappsteg. Svart stuprör och en smal vit stolpe i takets nordvästra hörn. En andra dörr med litet välvt skärmtak anas i innerhörnet vid (-38; -49,3).",
    "fasadlasning": {
     "synlig": [
      "bak",
@@ -759,7 +760,7 @@
      "söderflygelns gavel mot nr 7 är slät och vit utan fönster",
      "svarta stuprör",
      "smala vita vindskivor",
-     "uterummets västvägg är vit och tät"
+     "uterummets västvägg har två glaspartier i mannshöjd (foto januari 2027)"
     ],
     "anm": "Lägena är i världskoordinater, avlästa i foto 2 (2017) och 4 (omkring 2021), fel upp till 0,5 m."
    }
@@ -2461,9 +2462,10 @@
        -69.8
       ]
      ],
-     "hojd": 1.9,
+     "hojd": 2.1,
      "bredd": 1.7,
-     "vintergron": true
+     "vintergron": true,
+     "art": "tuja"
     },
     {
      "linje": [
@@ -2631,69 +2633,44 @@
     {
      "linje": [
       [
-       -40.3,
-       -67.4
+       -42.15,
+       -66.98
       ],
       [
-       -34,
-       -67.9
+       -41.6,
+       -67.05
       ],
       [
-       -27.5,
-       -68.6
+       -30,
+       -68.05
       ],
       [
-       -21.5,
-       -69.0
-      ],
-      [
-       -12.8,
-       -69.7
+       -12.4,
+       -69.68
       ]
      ],
-     "hojd": 1.9,
+     "hojd": 2.25,
      "bredd": 1.6,
-     "vintergron": true
+     "vintergron": true,
+     "art": "tuja"
     }
    ],
    "staket": [
     {
      "linje": [
       [
-       -45.3,
-       -63.2
+       -45.65,
+       -63.25
       ],
       [
-       -41.9,
-       -66.8
+       -42.64,
+       -66.94
       ]
      ],
-     "hojd": 0.9,
+     "hojd": 0.85,
      "slag": "plank",
-     "farg": "#EDEDE8"
-    },
-    {
-     "linje": [
-      [
-       -45.4,
-       -63
-      ],
-      [
-       -45.3,
-       -55
-      ],
-      [
-       -44.6,
-       -51
-      ],
-      [
-       -42.6,
-       -51.2
-      ]
-     ],
-     "hojd": 0.3,
-     "slag": "mur",
-     "farg": "#5A5650"
+     "farg": "#D8D9D6",
+     "om": "åtta liggande brädor och stolpar var 1,2 m (foto januari 2027)"
     },
     {
      "linje": [
@@ -2713,44 +2690,10 @@
      "hojd": 1.1,
      "slag": "plank",
      "farg": "#F0F0EC"
-    },
-    {
-     "linje": [
-      [
-       -41.1,
-       -68.6
-      ],
-      [
-       -27,
-       -69.6
-      ],
-      [
-       -12.6,
-       -70.7
-      ]
-     ],
-     "hojd": 0.4,
-     "slag": "mur",
-     "farg": "#9A9790"
     }
    ],
    "trad": [],
-   "buskar": [
-    {
-     "x": -43.5,
-     "z": -60.1,
-     "radie": 0.9,
-     "hojd": 0.9,
-     "farg": "grön"
-    },
-    {
-     "x": -43.5,
-     "z": -52.8,
-     "radie": 0.7,
-     "hojd": 0.8,
-     "farg": "grön"
-    }
-   ],
+   "buskar": [],
    "bodar": [
     {
      "poly": [

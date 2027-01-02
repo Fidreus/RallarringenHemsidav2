@@ -11,6 +11,7 @@ Hela Rallarringen: 39 hus, tomter, häckar, vägen, lyktstolpar, triangeln i mit
 | `src/varld/gata/data.ts` | Alla mått, typade: `HUSA`, `HUSB`, `TOMTER`, `GEMENSAMT`, `iVarlden(plats, X, Z)`, `ruta(x, z)` |
 | `src/varld/gata/hojd.ts` | `hojd(x, z)`: markens höjd i världen. Allt som står på marken ska stå på den |
 | `src/varld/gata/vall.ts` | Vallen mot Kungsgårdsvägen bakom nr 60 till 70 och den lägre på andra sidan vägen, som räknad form ovanpå mätnätet. Ingår i `hojd(x, z)`; `grundhojd(x, z)` är marken utan den, för kameror som flyger högt. `ovardat(x, z)` säger var gräset växer fritt |
+| `src/varld/gata/stodmur.ts` | Jorden bakom stödmuren vid nr 5, i jämnhöjd med krönet. Ingår i `hojd(x, z)`. Den som ritar marken tar `hojdMark(x, z, fran)`, där stigningen ligger inne i muren |
 | `src/varld/gatukant.ts` | Gatans kant: `sdGata(X, Z)` är meter till asfaltens kant (negativt på asfalten), `motKanten(x, z)` detsamma i världen, och `franGatan(p, minst)` flyttar ut något som står för nära. Gemensam för marken, spelet och prylarna |
 | `docs/HUSEN.md` | Egenheter per hus i ord. Läs husets rader innan du bygger det |
 | `data/matning/` | Råa avläsningar. Ändras de: kör `python3 verktyg/gata_data.py` och `verktyg/gata_hojd.py` |
@@ -19,7 +20,9 @@ Husen ställs på `niva` (golvets marknivå), marken runt om på `hojd`. Skillna
 
 ## Gatans kant
 
-Tomterna går i en rak linje mot asfalten, utan kantsten. Häckar, plattor och gräs går ända fram. Bara ön i mitten har en remsa armerat gräs längst ut, där det parkeras.
+Tomterna går i en rak linje mot asfalten, utan kantsten. Häckar, plattor och gräs går ända fram. Bara ön i mitten har en remsa armerat gräs längst ut, där det parkeras: hålsten med jord, mossa och kort gräs i hålen (`armering` i `mark/ytor.ts`). Stenen ligger bar i hörnet vid nr 5, och på resten av remsan har den vuxit igen. Framför uppfarterna och den låga muren på nr 5 och 7 är det asfalt.
+
+Runt hörnet vid nr 5 och längs häckarna i norr står en stödmur av staplade betongstenar innanför remsan, och häcken och planket står uppe på den. Linjen och antalet skift är avlästa i foto och står som `stapelsten` i `data/matning/fasader-norr.json`. Ändras de följer jorden, häcken, staketet och hindren med.
 
 - Kanten står i `data/matning/gatukant.json`: hörn med rundning, och raka linjer emellan. Ska den flyttas ändras den där, och sedan körs `python3 verktyg/gata_data.py`. Då dras tomternas ytor, häckar, staket och murar till kanten (`verktyg/gata_kant.py`), och `--flyttat` skriver ut hur långt varje sak flyttades.
 - Rita aldrig en egen kant. Fråga `gatukant.ts`, annars blir den vågig igen: förr räknades den ur kartans mittlinje, och tomternas ytor slutade olika långt från den.

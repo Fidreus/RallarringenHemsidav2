@@ -23,7 +23,7 @@ interface Egen { kapa?: string; ranna?: string; stolpe?: string; tjock?: number;
 const EGET: Record<number, Egen> = {
   2: { foder: '#a5a18d', skarmar: [[0, 'z1', 8.12, 1.5]], ror: [{ p: [-91.49, 109.85], slag: 'rokror', topp: 0.4 }, { p: [-78.8, 112.2], slag: 'huv' }] },
   4: { foder: '#b1ad9a', skarmar: [[1, 'x1', -0.72, 2], [2, 'x0', -0.72, 2]] },
-  5: { kapa: '#1e1f21', ranna: '#1e1f21', stolpe: '#1e1f21', plat: { 4: { c: farg('#202124'), fals: true }, 5: { c: farg('#d9dcda'), fals: true } }, ror: [{ p: [-33.02, -56.45], slag: 'plat', topp: 1.25, c: '#2a2523' }, { p: [-35.5, -57.57], slag: 'huv' }, { p: [-34.8, -55.1], slag: 'huv' }, { p: [-38.81, -57.25], slag: 'luftror' }] },
+  5: { kapa: '#1e1f21', ranna: '#1e1f21', plat: { 4: { c: farg('#202124'), fals: true }, 5: { c: farg('#d9dcda'), fals: true } }, ror: [{ p: [-33.02, -56.45], slag: 'plat', topp: 1.25, c: '#2a2523' }, { p: [-35.5, -57.57], slag: 'huv' }, { p: [-34.8, -55.1], slag: 'huv' }, { p: [-38.81, -57.25], slag: 'luftror' }] },
   6: { foder: '#b1ad9a', skarmar: [[1, 'x0', -0.72, 2], [2, 'x1', -0.72, 2]], ror: [{ p: [-47.76, 118.46], slag: 'vent' }, { p: [-50.13, 120.04], slag: 'vent' }, { p: [-42.3, 113.16], slag: 'huv' }] },
   12: { ror: [{ p: [-23.51, 47.4], slag: 'plat', topp: 1.35, c: '#232426' }, { p: [-23.57, 44.93], slag: 'huv' }, { p: [-26.37, 47.11], slag: 'huv' }, { p: [-26.94, 47.64], slag: 'luftror' }] },
   32: { ror: [{ p: [98.2, -106.6], slag: 'plat', topp: 1.6, c: '#1f2022' }, { p: [96.6, -108.9], slag: 'huv' }, { p: [101.3, -108.6], slag: 'huv' }], lampor: 2 },
@@ -118,10 +118,10 @@ export function byggHus(l: Lager, f: Husform, kvalitet: Grad) {
   for (const q of e.ror ?? []) rorPaTak(r, f, q)
   for (const s of h.tak.solceller ?? []) if (s.poly) solceller(r, f, s.poly)
 
-  if (h.nr === 5 && grad) { // parabolen på taket, sedd i både film och foto 4
+  if (h.nr === 5 && grad) { // parabolen på taket, sedd i film och foton
     const [x, z] = [0.45, 5.46], y = takY(f.delar[0], x, z), n = new Nat()
-    r.l.vagg.ror([r.W([x, y - 0.1, z]), r.W([x, y + 0.56, z])], 0.025, 6, farg('#8f9496'), [0, 0.6, 0.9, 0.5], true)
-    parabol(n, r.W([x, y + 0.52, z]), r.D([1, 0, 0]), farg('#a9b0b6'))
+    r.l.vagg.ror([r.W([x, y - 0.1, z]), r.W([x, y + 0.79, z])], 0.025, 6, farg('#8f9496'), [0, 0.6, 0.9, 0.5], true)
+    parabol(n, r.W([x, y + 0.75, z]), r.D([1, 0, 0]), farg('#a9b0b6'))
     for (let i = 0; i < n.d.length; i += 4) { const ra = n.d[i]; n.d[i] = 0; n.d[i + 1] = 0.6; n.d[i + 3] = ra }
     r.l.vagg.fogaTill(n)
   }

@@ -10,7 +10,7 @@ import { armering, GRASTON } from '../../mark/ytor'
 import { utanLampskugga } from '../../ljus/lampskugga'
 import { textur } from '../../texturer'
 import type { Kvalitet } from '../../typer'
-import { LOST, type Hal, type Karta } from './former'
+import { iRam, LOST, type Hal, type Karta } from './former'
 import { stenmonster } from './monster'
 import { medLyktsken } from './lyktsken'
 import { laggSno, snolager } from './sno'
@@ -79,6 +79,8 @@ export async function kartnoder(k: Karta, kval: Kvalitet, paus: () => Promise<vo
 }
 
 const P = (): Nod => T.positionGeometry.xz
+/** Hörnet vid nr 5, där hålstenen i den armerade remsan ligger bar (foto). På resten av remsan har den vuxit igen. */
+const HORNET = iRam([-41.5, -69])
 const storlek = (p: Nod): Nod => T.fwidth(p.x).add(T.fwidth(p.y))
 /** Upprepningsfri textur, som i mark/ytor.ts. enkel = bara det ena lagret. */
 function tvalager(t: { f: Texture; n: Texture }, p: Nod, meter: Nod | number, val: Nod, meter2: number, enkel = false): { f: Nod; l: Nod; h: Nod } {
@@ -171,7 +173,7 @@ export function stenmaterial(k: Kartnoder, kval: Kvalitet) {
   const tra = T.texture(textur('texturer/fine_grained_wood/diff.jpg', { farg: true }), T.vec2(q.x.div(1.7).add(ett.mul(5)), q.y.div(0.9).add(ett.mul(3)))).g
   const fT = farg.mul(tra.mul(1.5).add(0.45)).mul(ett.mul(0.3).add(0.85)).mul(T.mix(T.vec3(1), T.vec3(0.95, 1, 1.03), stort.x))
 
-  const arm = armering(p, grov, fin, stort), fog = T.mix(T.mix(T.mix(fogP, arm.fog, armerad), fogT, arTra), fogM, arMark).toVar()
+  const arm = armering(q, A.x.negate().max(0), T.smoothstep(4, 15, T.length(p.sub(T.vec2(...HORNET)))), grov, fin, stort), fog = T.mix(T.mix(T.mix(fogP, arm.fog, armerad), fogT, arTra), fogM, arMark).toVar()
   let f: Nod = T.mix(T.mix(fP, fT, arTra), fM, arMark)
   f = f.mul(T.mix(tf.sub(0.5).mul(1.35).add(1).max(0.2), T.vec3(1), arTra)).mul(stort.x.mul(0.3).add(0.84)).mul(grov.y.mul(0.24).add(0.88))
   // Mörkt där regnvattnet står och där däcken går

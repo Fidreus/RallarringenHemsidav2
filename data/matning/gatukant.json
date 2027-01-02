@@ -1,5 +1,5 @@
 {
- "_om": "Rallarringens kant mot tomterna, avläst i två flygfoton som räknats om till markplanet (27 december 2026). Mellan hörnen är kanten en rät linje: tomterna går rakt mot asfalten. Tredje talet är hörnets radie i meter. Världskoordinater. I väster går ute in under Kungsgårdsvägens asfalt, så att det inte blir något glapp i infarten. Asfalten är allt innanför ute som inte är ö. verktyg/gata_data.py drar tomternas ytor, häckar, staket och murar ut till kanten.",
+ "_om": "Rallarringens kant mot tomterna, avläst i två flygfoton som räknats om till markplanet (27 december 2026). Mellan hörnen är kanten en rät linje: tomterna går rakt mot asfalten. Tredje talet är hörnets radie i meter. Utan radie är hörnet skarpt, som där ön är snett avskuren utanför stödmuren på nr 5 (foto januari 2027). Världskoordinater. I väster går ute in under Kungsgårdsvägens asfalt, så att det inte blir något glapp i infarten. Asfalten är allt innanför ute som inte är ö. verktyg/gata_data.py drar tomternas ytor, häckar, staket och murar ut till kanten.",
  "ute": [
   [-117.5, 73.2], [-113.5, 74.9], [-109.5, 77.6], [-93, 77.85], [-90.6, 79.2], [-87, 79.3], [-84.8, 77.85],
   [-65.04, 77.6, 14], [-45.03, 43.37, 12], [-48.85, -6.65], [-54.29, -64.17, 8],
@@ -8,8 +8,8 @@
   [90.6, -115.55, 2], [58.5, -113.22, 3], [60.35, -72.68, 4.5], [90, -73.86], [93.9, -74.9], [95.7, -74.4], [98.9, -76.1], [103.2, -75], [103.3, -70.6], [98.6, -67.9], [95.3, -69], [91.1, -71.4], [85.9, -69.6], [82.2, -67.35],
   [27.97, -65.2, 9], [-57.82, 81.6, 4], [-56.6, 85, 2], [-53.5, 87.6], [-55.5, 90], [-57.7, 88.5], [-62.2, 86.35], [-71.9, 86.6], [-78.2, 86.8], [-85.2, 86.6], [-86.3, 85.4], [-90.2, 85.4], [-92.2, 86.7], [-100, 87.6], [-106.5, 88], [-109.8, 89.6], [-112.2, 92], [-113.6, 95.5], [-117.5, 96.5]
  ],
- "o": [[-39.98, 38.59, 4], [26.93, -75.91, 5.5], [-48.22, -69.29, 4]],
- "_armering": "Så bred är den armerade remsan längst ut på ön: gammal marksten med jord och gräs i fogarna, mellan häckarna och asfalten vid nr 3, 5 och 7 och runt triangeln, där det parkeras.",
+ "o": [[-39.98, 38.59, 4], [26.93, -75.91, 5.5], [-43.9, -69.6], [-47.85, -64.5]],
+ "_armering": "Så bred är den armerade remsan längst ut på ön: hålsten av betong med jord, mossa och kort gräs i hålen, mellan häckarna och asfalten vid nr 3, 5 och 7 och runt triangeln, där det parkeras. Mönstret syns i fotot av hörnet vid nr 5. På de andra ställena är remsan så övervuxen i filmen att stenen inte syns. Framför uppfarterna och muren på nr 5 och nr 7 är det asfalt.",
  "armering": 2.15,
  "_mitt": "Gatans mittlinje mitt emellan de räta kanterna där kartans låg upp till en dryg meter snett: vägens id i data/karta.json, punktens nummer och dess nya läge.",
  "mitt": {

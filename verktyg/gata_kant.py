@@ -52,7 +52,7 @@ def yta(t, y):
     hackar = [] if y['slag'] in ('gras', 'rabatt') else [s for h in t['hackar'] for s in zip(h['linje'], h['linje'][1:])]
     for i, (x, z) in enumerate(p):
         m, o = d[i][0], d[i][3]; r = RACK[y['slag']]; ny = None
-        if o: r = ARM + 0.45 if y['slag'] == 'marksten' and (nr != 5 or y.get('fram')) else 0   # på ön ligger den armerade remsan emellan, utom vid uppfarterna
+        if o: r = ARM + 0.45 if y['slag'] == 'marksten' and nr not in (5, 7) else 0   # på ön ligger den armerade remsan emellan, eller asfalten vid nr 5 och 7, utom vid uppfarterna till nr 1 och 3
         # Ett hörn i ytans sida, där nästa hörn redan är närmare gatan, ligger rätt. Likaså där ytan själv eller en annan yta ligger emellan
         sida = any(m - d[j][0] > 0.6 * math.hypot(p[j][0] - x, p[j][1] - z) for j in (i - 1, (i + 1) % len(p)))
         if -0.3 < m <= 0 or 0 < m < r and not sida: ny = till(x, z, -0.3)
@@ -74,7 +74,7 @@ def linje(nr, l, halv, slag):
             if rakt < 0.45: langs = True; kvar = kvar or kant(*q)[0] > halv + fri + rack
         mal = None
         if x > 94: rack = min(rack, 1.3)
-        if o and slag == 'hack' and langs and 1 < d - halv < ARM + 1.3: mal = ARM + (0.32 if n[1] > 0.9 else 0.1) + halv   # innanför den armerade remsan, och muren i norr
+        if o and slag == 'hack' and langs and 1 < d - halv < ARM + 1.3: mal = ARM + (-0.1 if n[1] > 0.9 else 0.1) + halv   # innanför den armerade remsan, i norr ovanpå stödmuren
         # Norra änden på nr 3 blir kvar: där smalnar remsan av i flygfotona, och häcken når asfalten
         elif langs and d < halv + fri + rack and not (d > halv + fri and (o or kvar and d > halv + 0.5)): mal = halv + fri
         elif not langs and d < (0.15 if slag == 'mur' else 1.1): mal = 0.12 if slag != 'hack' else max(0.2, 0.04 + halv * snett)   # möter häcken gatan snett är det hörnet som ska stanna i kanten

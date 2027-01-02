@@ -95,7 +95,7 @@ function planen(d: Del, nock?: number[]) {
 }
 
 /** Entrégavelns slutna del och den indragna entrén, avlästa på nr 5, 12, 32 och 48. Huset är samma modell på de andra. */
-const SLUTEN = (nr: number) => (nr === 5 ? 4.1 : 3.45), STOLPE = (nr: number) => (nr === 5 ? 5.5 : 5.6)
+const SLUTEN = (nr: number) => (nr === 5 ? 4.1 : 3.45), STOLPE = (nr: number) => (nr === 5 ? 5.83 : 5.6)
 
 /** Norra flygelns vägg mot uterummet på nr 5, inmätt i filmen: takfoten sticker ut nästan en meter där. */
 const NORRVAGG = 1.86
@@ -157,7 +157,7 @@ function delarna(h: HusB, ram: Ram): { delar: Del[]; nisch?: Nisch; fack: Fack[]
       fack.push({ r: { x0: nisch.x0, x1: nisch.x1, z0, z1: d.v.z1 }, del: d.i, slag: 'entre', stolpar: [[b - t * 0.07, d.v.z1 - 0.07]], sidor: ['z1', v ? 'x1' : 'x0'] })
     } else if (d.anv === 'uterum') {
       // Uterummen står dikt an mot huset
-      if (h.nr === 5) d.v = { x0: d.r.x0 + 0.1, x1: -4.65, z0: NORRVAGG, z1: d.r.z1 - 0.12 }
+      if (h.nr === 5) d.v = { x0: d.r.x0 + 0.1, x1: -4.65, z0: NORRVAGG, z1: d.r.z1 - 0.38 }
       else d.v = { ...d.v, z1: H.v.z0 }
       d.rum = [d.v]
     }
@@ -238,7 +238,7 @@ export const GISSADE: Record<number, Tillagg[]> = {
 
 /** Rättade lägen: s = meter längs väggen i husramen, v = [del, sida], h = höjd. Entrédörren hamnar annars i stolpen eller på den slutna gaveln, och norrgaveln på nr 46 har flyttat ut sedan fotot togs. */
 const JUSTERA: Record<number, Record<number, { s?: number; v?: [number, Sida]; y?: number; h?: number; form?: 'rund' }>> = {
-  5: { 2: { s: -6.15 }, 3: { s: -5.12 }, 4: { s: -0.12 }, 6: { h: 1.98 }, 7: { s: -3.75, y: 1.35, form: 'rund' }, 8: { s: -0.7, y: 0.33, h: 1.76 } }, 32: { 1: { s: -0.45 } }, 44: { 1: { s: -0.42 }, 2: { s: 0.4 } },
+  5: { 8: { h: 1.98 }, 9: { s: -3.75, y: 1.35, form: 'rund' }, 10: { s: -0.7, y: 0.33, h: 1.76 } }, 32: { 1: { s: -0.45 } }, 44: { 1: { s: -0.42 }, 2: { s: 0.4 } },
   46: { 1: { s: -0.13 }, 2: { s: 0.66 }, 4: { v: [0, 'z0'] }, 5: { v: [0, 'z0'] }, 6: { v: [0, 'z0'] } }
 }
 

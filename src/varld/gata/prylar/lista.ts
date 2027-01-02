@@ -41,9 +41,9 @@ export interface Staketbit { nr: number; linje: P2[]; hojd: number; stil: Stil; 
 const TRA: Record<number, Partial<Staketbit>> = {
   2: { stil: 'ranch', slanor: 2 }, 6: { stil: 'ranch', slanor: 2 }, 18: { stil: 'racke' }, 26: { stil: 'ranch', slanor: 2 }, 38: { stil: 'plank' }, 44: { stil: 'ranch', slanor: 3 }, 48: { stil: 'prydnad' }, 62: { stil: 'spjal' }
 }
-/** Det som slaget i datan inte säger: nr 1 har ett högre avslut mot uppfarten, nr 10 och 12 har liggande brädor (filmen), nr 30 en springa under överliggaren. */
+/** Det som slaget i datan inte säger: nr 1 har ett högre avslut mot uppfarten, nr 5 (foto), 10 och 12 har liggande brädor (filmen), nr 30 en springa under överliggaren. */
 const EGET: Record<string, Partial<Staketbit>> = {
-  '1:0': { avslut: 0.42 }, '10:0': { stil: 'liggande' }, '12:0': { stil: 'liggande' }, '30:0': { stil: 'liggande' }, '48:0': { farg: '#868883' }, '48:1': { farg: '#868883' },
+  '1:0': { avslut: 0.42 }, '5:0': { stil: 'liggande' }, '10:0': { stil: 'liggande' }, '12:0': { stil: 'liggande' }, '30:0': { stil: 'liggande' }, '48:0': { farg: '#868883' }, '48:1': { farg: '#868883' },
   '68:0': { stil: 'spjal', stolpe: '#2B2A2A', plint: true }, '68:1': { stil: 'spjal', stolpe: '#2B2A2A', plint: true }
 }
 export const STAKET: Staketbit[] = TOMTER.flatMap((t) => t.staket.map((s, i): Staketbit => ({
@@ -54,20 +54,21 @@ export const STAKET: Staketbit[] = TOMTER.flatMap((t) => t.staket.map((s, i): St
 )
 
 // --- Murar och kantstenar ---
-/** block = råhuggna betongblock som muren vid nr 66, natur = oregelbundna granitstenar, puts = slät putsad mur, kant = låg rad av stående sten. */
-export interface Murbit { nr: number; linje: P2[]; hojd: number; bredd: number; stil: 'block' | 'natur' | 'puts' | 'kant'; farg: Hex; tackt?: Hex; /** Blocklängd i meter. */ langd?: number }
+/** block = råhuggna betongblock som muren vid nr 66, natur = oregelbundna granitstenar, puts = slät putsad mur, kant = låg rad av stående sten, stapel = stödmur av staplade betongstenar med jord bakom (stodmur.ts). */
+export interface Murbit { nr: number; linje: P2[]; hojd: number; bredd: number; stil: 'block' | 'natur' | 'puts' | 'kant' | 'stapel'; farg: Hex; tackt?: Hex; /** Blocklängd i meter. */ langd?: number }
 const MURFARG: Record<number, { farg: Hex; tackt?: Hex }> = { 5: { farg: '#A9A59B' }, 7: { farg: '#9C978C' }, 46: { farg: '#A39E94' }, 52: { farg: '#A6A196' }, 54: { farg: '#77746E' }, 56: { farg: '#8B867F' }, 58: { farg: '#8E8A80' }, 60: { farg: '#928D84' }, 62: { farg: '#A0967F' }, 70: { farg: '#6E6D6B' }, 8: { farg: '#A7A297' }, 12: { farg: '#A8A49A' } }
 const KANT = (h: number) => h <= 0.13
 export const MURAR: Murbit[] = [
-  // De decimeterhöga raderna av sten vid nr 10 och 14 syns inte i flygfotona, där går tomten rakt mot asfalten. Norra muren vid nr 5 är hopsatt av två avläsningar nedan
-  ...TOMTER.flatMap((t) => t.murar.filter((_, i) => !(t.nr === 10 || t.nr === 14 || (t.nr === 5 && i === 3))).flatMap((m): Murbit[] => {
+  // De decimeterhöga raderna av sten vid nr 10 och 14 syns inte i flygfotona, där går tomten rakt mot asfalten.
+  ...TOMTER.flatMap((t) => t.murar.filter(() => t.nr !== 10 && t.nr !== 14).flatMap((m): Murbit[] => {
     const natur = m.slag === 'natursten' || t.nr === 54 || t.nr === 52, b = m.bredd ?? (KANT(m.hojd) ? 0.12 : 0.24), bas = { nr: t.nr, hojd: m.hojd, bredd: b, stil: KANT(m.hojd) && b < 0.3 ? 'kant' : natur ? 'natur' : 'block', ...(MURFARG[t.nr] ?? { farg: '#A09B91' }) } as const
+    // Stödmuren runt hörnet är mörkare där den är som högst, av fukt och mossa
+    if (m.slag === 'stapelsten') return [{ ...bas, stil: 'stapel', linje: m.linje, farg: m.hojd > 0.5 ? '#827F76' : '#98958E' }]
     if (t.nr === 5 && m.hojd === 0.5) return [{ ...bas, linje: m.linje, farg: '#77746F', tackt: '#B5B1A8' }]
     // Nr 62: dubbel mur med jord emellan
     if (b > 0.5) return [-1, 1].map((s) => ({ ...bas, bredd: 0.18, linje: m.linje.map((p): P2 => [p[0], p[1] + s * (b / 2 - 0.09)]) }))
     return [{ ...bas, linje: m.linje }]
   })),
-  { nr: 5, linje: [[-46, -63.3], [-45.7, -64.4], [-43, -66.8], [-42.2, -67.5], [-39.9, -68.3], [-36.8, -68.75], [-27, -69.6], [-12.6, -70.7]], hojd: 0.35, bredd: 0.26, stil: 'natur', farg: '#9A9790' },
   { nr: 46, linje: [[-1.3, -80], [2.7, -80.3]], hojd: 0.25, bredd: 0.2, stil: 'block', farg: '#8A857B' },
   { nr: 52, linje: [[-82.2, -124.6], [-80.6, -122.6], [-78.9, -121.6], [-70, -121.3], [-62.8, -120.9]], hojd: 0.4, bredd: 0.3, stil: 'natur', farg: '#A8A296' },
   { nr: 24, linje: [[38.7, -48.8], [38.7, -47.4], [39.7, -46.5], [41.2, -46.3]], hojd: 0.8, bredd: 0.2, stil: 'puts', farg: '#EEEEEA' },

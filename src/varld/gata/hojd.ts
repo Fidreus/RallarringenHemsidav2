@@ -1,11 +1,13 @@
 /**
  * Markens höjd i världskoordinater, uppmätt i drönarfilmen och drönarfotona. 0 = gatan utanför nr 66. Rallarringen, tomterna och infarten läses ur ett nät på två
  * meter (data/hojd.json, verktyg/gata_hojd.py), vägarna och kvarteren runt om ur ett på fyra (data/hojd-ute.json, verktyg/hojd_ute.mjs). Ovanpå ligger vallen
- * mot Kungsgårdsvägen (vall.ts) och skärningarna ner till gångtunnlarna (skarning.ts). Ren räkning utan three, så att även spelets regler kan läsa den.
+ * mot Kungsgårdsvägen (vall.ts), jorden bakom stödmuren vid nr 5 (stodmur.ts) och skärningarna ner till gångtunnlarna (skarning.ts). Ren räkning utan three,
+ * så att även spelets regler kan läsa den.
  */
 import ute from '../../../data/hojd-ute.json'
 import data from '../../../data/hojd.json'
 import { skarning, skarningTackt } from './skarning'
+import { bakomMuren } from './stodmur'
 import { vall } from './vall'
 
 const { x0, z0, steg, nx, nz } = data
@@ -47,7 +49,9 @@ export function grundhojd(x: number, z: number): number {
   return y + (runtom(x, z) - y) * (yta(vikt, nx, nz, u, v) / 255)
 }
 /** Marken som den ligger: den översta ytan. Över en tunnel är det vägen, i skärningen utanför är det stigen. Det som är nere i röret står i tunnel.ts. */
-export function hojd(x: number, z: number): number { const y = grundhojd(x, z); return skarning(x, z, y + vall(x, z, y)) }
+export function hojd(x: number, z: number): number { return hojdMark(x, z, -0.3) }
+/** Som hojd, men bakom stödmuren stiger marken först `fran` meter in från framsidan. Den som ritar marken lägger stigningen inne i muren, så att nätets rutor inte sticker ut. */
+export function hojdMark(x: number, z: number, fran: number): number { const y = grundhojd(x, z); return skarning(x, z, y + vall(x, z, y)) + bakomMuren(x, z, fran) }
 /** Som hojd, men med slänten rakt över tunnlarnas mynningar. Bara för den som ritar marken runt dem. */
 export function hojdTackt(x: number, z: number): number { const y = grundhojd(x, z); return skarningTackt(x, z, y + vall(x, z, y)) }
 

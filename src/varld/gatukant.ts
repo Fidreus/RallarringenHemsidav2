@@ -9,7 +9,7 @@ const RAM = { x: -53.092, z: 29.774, rotY: 1.647 }, C = Math.cos(RAM.rotY), S = 
 const tillRam = ([x, z]: P2): P2 => [(x - RAM.x) * C - (z - RAM.z) * S, (x - RAM.x) * S + (z - RAM.z) * C]
 /** Asfaltens ytterkant, och ön i mitten: triangeln och nr 1 till 7. Husramen för nr 66. */
 export const UTE = GEMENSAMT.gatan.ute.map(tillRam), ON = GEMENSAMT.gatan.o.map(tillRam)
-/** Så bred är den armerade remsan längst ut på ön, där det parkeras: gammal marksten med jord och gräs i fogarna. */
+/** Så bred är den armerade remsan längst ut på ön, där det parkeras: hålsten med jord, mossa och gräs i hålen. */
 export const REMSA = GEMENSAMT.gatan.armering
 
 type Kant = { ax: number; az: number; ex: number; ez: number; l2: number; on: boolean }
