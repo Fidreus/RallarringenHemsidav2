@@ -374,7 +374,7 @@ try {
     if (!iRaden) { await s.locator('.menyknapp').focus(); await s.keyboard.press('Enter') }
     await om.focus()
     await s.keyboard.press('Enter')
-    const d = s.getByRole('dialog')
+    const d = s.locator('dialog.om') // menyn är också en ruta, och den tonar bort samtidigt
     await d.waitFor()
     await bild(s, '7-om')
     const text = await d.textContent()

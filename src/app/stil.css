@@ -164,7 +164,8 @@ h1 { margin-right: 18px; font-size: 27px; font-weight: 600; letter-spacing: -0.0
 .meny, .spelval { grid-area: 1 / 1; z-index: 3; place-self: end; display: flex; flex-direction: column; width: min(24em, 100%); max-height: calc(100% - 24px); overflow: hidden; overflow: clip; }
 /* Den syns tills den har åkt ner, men när den öppnas går det att ta emot fokus direkt */
 :is(.meny, .spelval)[inert] { visibility: hidden; transition: visibility 0.25s; }
-.ark { --panel: var(--yta); min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 8px; background: var(--yta); border: solid var(--foder); border-width: 4px 0 0 4px; transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), background-color var(--ton), border-color var(--ton); }
+/* En aning genomskinlig, som raden i helskärm: Chromium ritar annars ingen duk alls bakom en helt tät yta som täcker det mesta av den */
+.ark { --panel: var(--yta); min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 8px; background: color-mix(in srgb, var(--yta) 97%, transparent); border: solid var(--foder); border-width: 4px 0 0 4px; transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), background-color var(--ton), border-color var(--ton); }
 [inert] > .ark { transform: translateY(100%); }
 .avd { margin-bottom: 12px; break-inside: avoid; }
 .avd:last-child { margin-bottom: 0; }
