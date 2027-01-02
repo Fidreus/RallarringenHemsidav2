@@ -25,7 +25,7 @@ export function Ark({ id, namn, oppen, knapp, tangent, stang, children }: Ruta &
     const e = ruta.current!
     if (!oppen) { if (e.contains(document.activeElement)) knapp.current?.focus(); return }
     e.firstElementChild!.scrollTop = 0
-    if (tangent.current) ['.vyer [aria-pressed=true]', ':checked', ':enabled'].map((q) => e.querySelector<HTMLElement>(q)).find(Boolean)?.focus()
+    if (tangent.current) ['.vyer [aria-pressed=true]', 'input:checked', ':enabled'].map((q) => e.querySelector<HTMLElement>(q)).find(Boolean)?.focus()
     // Pilarna och bokstäverna styr annars kameran, också när fokus är kvar på menyknappen efter ett klick. Och den som går på gatan går kvar efter Esc
     const av = (k: KeyboardEvent) => { k.stopPropagation(); if (k.key === 'Escape') stang() }
     addEventListener('keydown', av, true)

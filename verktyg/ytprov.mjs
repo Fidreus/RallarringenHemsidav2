@@ -1,5 +1,5 @@
 // Provar gränssnittet i fjorton skärmstorlekar med en enfärgad bild i stället för 3D-världen. Klart på några minuter.
-// node verktyg/ytprov.mjs [mapp för bilder] [rutor|meny|krig|nyar|tolv|datum|stort|start|hus|blink]     Standard: .foto/yta och allt. Flera delar skrivs med komma emellan. Delarna kan köras samtidigt i var sin mapp.
+// node verktyg/ytprov.mjs [mapp för bilder] [rutor|meny|gomd|krig|nyar|tolv|datum|stort|start|hus|blink]     Standard: .foto/yta och allt. Flera delar skrivs med komma emellan. Delarna kan köras samtidigt i var sin mapp.
 // Letar efter rutor som krockar, text som kapas, saker utanför skärmen och knappar som är för små för ett finger,
 // och kontrollerar att tangentbord, pilar och skärmläsartext gör det de säger.
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
 import { taLas } from './las.mjs'
 import { pw } from './lasare.mjs'
-import { finns, fram, menyOppen, oppnaMeny, stangMeny, syns as synlig, valj, valjArstid } from './menyn.mjs'
+import { finns, fram, gomMenyn, menyOppen, oppnaMeny, stangMeny, syns as synlig, valj, valjArstid } from './menyn.mjs'
 const rot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const mapp = resolve(process.argv[2] ?? `${rot}/.foto/yta`), ut = `${mapp}/bygge`
 const bara = process.argv[3]?.split(','), gor = (del) => !bara || bara.includes(del)
@@ -69,9 +69,9 @@ async function oppna({ vag = '', dag, spion, ram, trog, ...o }) {
   return s
 }
 const matt = (s) => s.evaluate(() => {
-  const r = (e) => { const b = e?.checkVisibility({ visibilityProperty: true }) ? e.getBoundingClientRect() : null; return b && b.width ? [b.left, b.top, b.right, b.bottom] : null }
+  const r = (e) => { const b = e?.checkVisibility({ visibilityProperty: true, opacityProperty: e.matches('.menyknapp') }) ? e.getBoundingClientRect() : null; return b && b.width ? [b.left, b.top, b.right, b.bottom] : null }
   // Grupperna kan stå både i raden och i menyn: den första som syns gäller
-  const rutor = Object.fromEntries(['.bild', '.rad', '.guide', '.guide-knapp', '.kors', '.bygger', '.karta', '.foljlista', '.festen', '.nyklocka', '.vaxel', '.vyer', '.gor', '.verktyg', 'h1'].map((q) => [q, [...document.querySelectorAll(q)].map(r).find(Boolean) ?? null]))
+  const rutor = Object.fromEntries(['.bild', '.rad', '.guide', '.guide-knapp', '.kors', '.bygger', '.karta', '.foljlista', '.festen', '.nyklocka', '.vaxel', '.vyer', '.gor', '.verktyg', 'h1', '.menyknapp', '.spelfel', '.himlaskrift'].map((q) => [q, [...document.querySelectorAll(q)].map(r).find(Boolean) ?? null]))
   const iRaden = [...document.querySelectorAll('.rad h1, .rad .vaxel, .rad button, .rad .kvalitet')].filter((e) => !e.closest('.meny, .spelval')).map(r).filter(Boolean)
   const text = (e) => (e.ariaLabel || e.textContent).trim().slice(0, 24)
   return {
@@ -81,7 +81,7 @@ const matt = (s) => s.evaluate(() => {
     // En enda spelknapp, "Spel", och ingen per spel. Den får bara ge plats åt det som pågår
     perSpel: document.querySelectorAll('.rad [data-id]').length,
     spel: [...document.querySelectorAll('.rad .spelaknapp')].filter((e) => r(e)).map(text).join(),
-    upptagen: !!document.querySelector('.ram[data-spel], .kors, .tolv[data-pa]') || !!document.querySelector('.ram[data-ui=nej], .ram[data-foto]'),
+    upptagen: !!document.querySelector('.ram[data-spel], .ram[data-gomd=stangd], .kors, .tolv[data-pa]') || !!document.querySelector('.ram[data-ui=nej], .ram[data-foto]'),
     foljer: !!document.querySelector('.menyknapp')?.checkVisibility() && [...document.querySelectorAll('.rad button')].some((e) => !e.closest('.meny') && r(e) && /Följer/.test(e.textContent)),
     // Årstiderna har en osynlig kant runt om att trycka på
     sma: [...document.querySelectorAll('.rad button, .rad select, .meny button, .meny select, .spelval button, .hjalp button, .foljlista button, .karta .knapp')].filter((e) => { const b = r(e); return b && b[3] - b[1] < 43.5 }).map(text),
@@ -91,10 +91,11 @@ const matt = (s) => s.evaluate(() => {
 })
 const krockar = (a, b) => a && b && Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1
 async function granska(s, namn, langt) {
-  const m = await matt(s), q = m.rutor
+  const m = await matt(s), q = m.rutor, gomd = (await s.locator('.ram[data-gomd=stangd]:not([data-spel])').count()) > 0
   ok(!(await s.locator('.ram[data-trang]').count()), `${namn}: raden får inte plats med vanlig text`)
   for (const [a, b] of [['.guide', '.kors'], ['.guide-knapp', '.kors'], ['.guide', '.bygger'], ['.guide-knapp', '.bygger'], ['.kors', '.bygger'], ['.guide', '.rad'], ['.kors', '.rad'], ['.foljlista', '.guide'], ['.foljlista', '.guide-knapp'], ['.foljlista', '.rad'], ['.guide-knapp', '.rad'],
     ['.nyklocka', '.guide'], ['.nyklocka', '.guide-knapp'], ['.nyklocka', '.kors'], ['.nyklocka', '.festen'], ['.nyklocka', '.bygger'], ['.nyklocka', '.foljlista'], ['.festen', '.guide'], ['.festen', '.guide-knapp'], ['.festen', '.kors'], ['.festen', '.foljlista'],
+    ...['.guide', '.guide-knapp', '.kors', '.foljlista', '.karta', '.nyklocka', '.bygger', '.spelfel', '.himlaskrift'].map((a) => ['.menyknapp', a]),
     ...['h1', '.vaxel', '.festen', '.gor', '.vyer', '.verktyg'].flatMap((a, i, l) => l.slice(i + 1).map((b) => [a, b]))]) ok(!krockar(q[a], q[b]), `${namn}: ${a} ligger på ${b}`)
   { const { width: b, height: h } = s.viewportSize(), rad = q['.rad'], hojd = rad && rad[3] - rad[1]
     ok(m.rader, `${namn}: raden är mer än en rad`)
@@ -102,7 +103,12 @@ async function granska(s, namn, langt) {
     ok(!m.perSpel && (m.upptagen || m.spel === 'Spel'), `${namn}: raden ska ha en enda knapp Spel, och har ${m.perSpel} spelknappar och "${m.spel}"`)
     if (rad && (b <= 720 || h <= 480)) ok(hojd <= (h <= 480 ? 48.5 : 56.5), `${namn}: raden är ${hojd} px hög`) // provets skärmar har ingen kant att lägga till
     if (rad && b === 1920) ok(hojd <= 66.5, `${namn}: raden är ${hojd} px hög, högre än förut`)
-    if (b <= 720 && h > b && !(await s.locator('.ram[data-helskarm]').count())) ok(q['.bild'][3] - q['.bild'][1] >= h * 0.85, `${namn}: bilden får bara ${Math.round(((q['.bild'][3] - q['.bild'][1]) / h) * 100)} % av höjden`) }
+    if (gomd) {
+      const k = q['.menyknapp'], helt = q['.karta'] && (b <= 720 || h <= 480) // kartan på telefon täcker hela bilden och har sin egen Stäng
+      ok(q['.bild'].join() === [0, 0, b, h].join() && !rad && !q.h1, `${namn}: bilden får inte hela skärmen (${q['.bild']}), eller så syns raden`)
+      ok(helt ? !k : k && k[2] - k[0] >= 44 && k[3] - k[1] >= 44 && b - k[2] >= 8 && b - k[2] <= 20 && h - k[3] >= 8 && h - k[3] <= 20, `${namn}: knappen i hörnet är ${k}`)
+    }
+    if (b <= 720 && h > b) ok(q['.bild'][3] - q['.bild'][1] >= h * 0.85, `${namn}: bilden får bara ${Math.round(((q['.bild'][3] - q['.bild'][1]) / h) * 100)} % av höjden`) }
   for (const [vad, l] of Object.entries({ 'för låg': m.sma, kapad: langt ? [] : m.kapat, 'utanför skärmen': m.ute })) ok(!l.length, `${namn}: ${vad}: ${l.join(', ')}`)
   await s.screenshot({ path: `${mapp}/${namn.replaceAll(' ', '-')}.png` })
 }
@@ -110,7 +116,7 @@ const laget = (s) => s.evaluate(() => ({ lage: document.documentElement.dataset.
 /** När kameran följer någon står det ingenting i bilden, och ingen mening om vad som händer någonstans på sidan. */
 const utanText = async (s, n) => {
   const t = await s.evaluate(() => [
-    ...[...document.querySelectorAll('.bild *')].filter((e) => !e.closest('.nyklocka') && e.getBoundingClientRect().width > 1 && [...e.childNodes].some((c) => c.nodeType === 3 && c.data.trim()) && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((e) => e.textContent),
+    ...[...document.querySelectorAll('.bild *, .ram[data-gomd=stangd] .rad *')].filter((e) => !e.closest('.nyklocka') && e.getBoundingClientRect().width > 1 && [...e.childNodes].some((c) => c.nodeType === 3 && c.data.trim()) && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((e) => e.textContent),
     ...window.__varld.liv.foljbara.map((f) => f.gor?.()).filter((m) => m && document.body.textContent.includes(m))
   ])
   ok(!t.length, `${n}: text när kameran följer: ${t.join(' | ')}`)
@@ -122,7 +128,9 @@ async function granskaMeny(s, namn, finger) {
   const rad = await s.locator('.rad').boundingBox(), fore = await knapp.boundingBox()
   await oppnaMeny(s, o); await s.waitForTimeout(450)
   const efter = await knapp.boundingBox(), radE = await s.locator('.rad').boundingBox()
-  ok(Math.abs(fore.x - efter.x) < 1 && Math.abs(fore.width - efter.width) < 1 && Math.abs(rad.height - radE.height) < 1, `${namn}: Stäng flyttar knappen eller raden`)
+  // Är menyn gömd växer knappen åt vänster, men är kvar i hörnet
+  const gomd = (await s.locator('.ram[data-gomd]').count()) > 0
+  ok(Math.abs(fore.x + fore.width - efter.x - efter.width) < 1 && Math.abs(fore.y - efter.y) < 1 && (gomd ? fore.width <= efter.width : Math.abs(fore.width - efter.width) < 1) && Math.abs(rad.height - radE.height) < 1, `${namn}: Stäng flyttar knappen eller raden`)
   ok((await knapp.getAttribute('aria-controls')) === (await s.locator('.meny').getAttribute('id')) && (await s.getByRole('button', { name: 'Stäng menyn', exact: true }).count()) === 1, `${namn}: menyknappen säger inte vad den gör`)
   ok((await s.getByRole('dialog', { name: 'Meny', exact: true }).count()) === 1 && !(await s.locator('.karta, .foljlista').count()) && !(await s.locator('.spelval').isVisible()), `${namn}: menyn ligger inte ensam`)
   await s.screenshot({ path: `${mapp}/${namn.replaceAll(' ', '-')}-meny.png` })
@@ -156,7 +164,7 @@ async function granskaMeny(s, namn, finger) {
   } else ok(m.width > 300 && m.width < 470 && m.x + m.width > b - 70 && m.y + m.height <= efter.y + 2, `${namn}: rutan ligger inte ovanför knappen till höger (${JSON.stringify(m)})`)
   // Varje knapp på precis ett ställe. Spelen har en egen del i menyn på telefonen, och på större skärmar räcker knappen Spel
   const vyer = (await s.locator('.vyer button').allTextContents()).map((t) => new RegExp(`^${t}$`))
-  for (const n of [...vyer, /^(Gå på gatan|Sluta gå)$/, /^(Hitta ditt hus|Hus nr \d+)$/, /^Om sidan$/, /^(Avsluta h|H)elskärm$/, ...((await s.locator('.festen').count()) ? [/^(Avbryt tolvslaget|Tolvslaget)$/, /^Ljud från fyrverkerierna$/] : [])]) {
+  for (const n of [...vyer, /^(Gå på gatan|Sluta gå)$/, /^(Hitta ditt hus|Hus nr \d+)$/, /^Om sidan$/, /^(Göm menyn|Visa menyn alltid)$/, /^(Avsluta h|H)elskärm$/, ...((await s.locator('.festen').count()) ? [/^(Avbryt tolvslaget|Tolvslaget)$/, /^Ljud från fyrverkerierna$/] : [])]) {
     const antal = await s.getByRole('button', { name: n }).count()
     ok(antal === 1, `${namn}: ${n} syns på ${antal} ställen`)
   }
@@ -177,6 +185,8 @@ const grupper = (s) => s.evaluate(() => {
   return { rad: namn('.rad .vaxel'), radVald: vald('.rad .vaxel'), arstid: vald('.meny .vaxel'), hogtid: vald('.meny .hogtider'), hogtider: namn('.meny .hogtider'), nyar: 'nyar' in document.documentElement.dataset }
 })
 const fokus = (s) => s.evaluate(() => document.activeElement?.ariaLabel || document.activeElement?.textContent.trim().slice(0, 20))
+/** Väntar på det som står över himlen på nyår. */
+const visar = (s, vad, sek = 20) => s.waitForFunction((v) => new RegExp(v).test(document.querySelector('.himlaskrift:not([hidden])')?.dataset.visar ?? ''), vad, { timeout: sek * 1000 }).then(() => true, () => false)
 
 const SKARMAR_BREDA = [[2560, 1440, 0], [1920, 1080, 0]]
 if (gor('meny')) for (const [w, h, finger] of [[390, 844, 1], [1280, 720, 0], ...SKARMAR_BREDA]) {
@@ -331,7 +341,7 @@ if (gor('meny')) for (const [w, h, finger] of [[390, 844, 1], [844, 390, 1], [32
   if (await iMenyn('Om sidan')) { await tryck(k('Stäng')); await s.locator('.om').waitFor({ state: 'detached' }) }
   if (await iMenyn('Gå på gatan')) { await s.waitForTimeout(300); await valj(s, 'Sluta gå', o) }
   if (await iMenyn('Tolvslaget')) { await s.waitForTimeout(600); await valj(s, 'Avbryt tolvslaget', o); await s.waitForTimeout(600) }
-  if (await iMenyn('Helskärm')) { await s.waitForSelector('.ram[data-helskarm]', { state: 'attached' }); await s.evaluate(() => document.exitFullscreen()); await s.waitForSelector('.ram:not([data-helskarm])', { state: 'attached' }) }
+  if (await iMenyn('Helskärm')) { await s.waitForSelector('.ram[data-gomd=stangd]', { state: 'attached' }); await s.evaluate(() => document.exitFullscreen()); await s.waitForSelector('.ram:not([data-gomd])', { state: 'attached' }) }
   // Ljud och bildkvalitet lämnar den öppen
   if (!(await synlig(s, k('Ljud från fyrverkerierna')))) {
     await oppnaMeny(s, o); await tryck(k('Ljud från fyrverkerierna')); await s.waitForTimeout(300); ok(await menyOppen(s), `${n}: ljudet stänger menyn`)
@@ -377,6 +387,105 @@ if (gor('meny')) for (const [w, h, finger] of [[390, 844, 1], [844, 390, 1], [32
   await tillbaka.press('Enter'); await s.waitForSelector('.ram:not([data-spel])', { state: 'attached' }); await s.waitForTimeout(500)
   ok(await stangd(), `${n}: menyn är öppen efter spelet`)
   ok((await fokus(s)) === 'Spel', `${n}: fokus efter spelet är på ${await fokus(s)} i stället för Spel`)
+  await s.context().close()
+}
+// Gömd meny: bara en halvgenomskinlig knapp i hörnet. Den tar fram raden och menyn ovanpå bilden, och när menyn stängs göms båda igen
+/** Hur tät knappen är, och hur väl strecken syns mot den när det är helt vitt eller helt svart bakom. */
+const glaset = (s) => s.locator('.menyknapp').evaluate((e) => {
+  const c = getComputedStyle(e), tal = (f) => { const t = f.match(/[\d.]+/g).map(Number); return f.startsWith('rgb') ? [...t.slice(0, 3).map((v) => v / 255), t[3] ?? 1] : [...t.slice(0, 3), t[3] ?? 1] }
+  const b = tal(c.backgroundColor), ljus = (f) => f.slice(0, 3).reduce((n, v, i) => n + (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i], 0.05), s = ljus(tal(c.color))
+  return { tat: b[3], kontrast: Math.min(...[0, 1].map((bak) => { const m = ljus(b.slice(0, 3).map((v) => v * b[3] + bak * (1 - b[3]))); return Math.max(m, s) / Math.min(m, s) })) }
+})
+if (gor('gomd')) for (const lage of ['dag', 'jul', 'nyar']) for (const [w, h, finger] of [[390, 844, 1], [844, 390, 1], [320, 568, 1], [900, 700, 0], [1280, 720, 0], ...SKARMAR_BREDA]) {
+  const s = await oppna({ vag: `?lage=${lage}&vy=hela&klocka=2026-12-31T23:10:00`, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `gömd ${w}x${h} ${lage}`, o = { finger }, telefon = w <= 720 || h <= 480
+  const tryck = (l) => l[finger ? 'tap' : 'click'](), k = (namn) => s.getByRole('button', { name: namn, exact: true }), knapp = s.locator('.menyknapp'), sagt = () => s.locator('main > [role=status]').textContent(), minne = () => s.evaluate(() => localStorage.getItem('rallarringen-meny'))
+  const klar = () => s.waitForSelector('.vantan[data-klar]', { state: 'attached' }).then(() => s.waitForTimeout(400)), paKnappen = () => s.evaluate(() => !!document.activeElement?.matches('.menyknapp'))
+  /** Bara bilden och knappen är kvar, när raden och menyn har tonat bort. */
+  const borta = async () => {
+    await s.waitForTimeout(350)
+    const tomt = await s.waitForFunction(() => !['.meny', '.spelval', '.rad h1', '.rad .vaxel', '.spelaknapp'].some((q) => document.querySelector(q)?.checkVisibility({ visibilityProperty: true })), null, { timeout: 2000 }).then(() => true, () => false)
+    return tomt && (await s.locator('.ram[data-gomd=stangd]').count()) === 1 && (await knapp.isVisible()) && (await knapp.getAttribute('aria-expanded')) === 'false' && (await k('Meny').count()) === 1
+  }
+  ok(!(await s.locator('.ram[data-gomd]').count()) && (await minne()) === null, `${n}: menyn är gömd för den som aldrig valt det`)
+  await s.evaluate(() => { window.__varld.sattUpplevelse = () => {} })
+  await gomMenyn(s, true, o)
+  ok((await borta()) && (await sagt()).startsWith('Menyn är gömd') && (await minne()) === 'gomd', `${n}: Göm menyn gömmer inte menyn, säger det inte eller minns det inte: "${await sagt()}"`)
+  const g = await glaset(s)
+  ok(g.tat > 0.4 && g.tat < 0.7 && g.kontrast >= 3, `${n}: knappen är ${g.tat} tät med kontrasten ${g.kontrast.toFixed(1)}`)
+  // Guiden, förloppet och felrutan ligger aldrig på knappen
+  if (await k('Så styr du').count()) await tryck(k('Så styr du'))
+  await s.waitForTimeout(100); await granska(s, n)
+  await tryck(k('Stäng guiden')); await s.waitForTimeout(100)
+  await s.evaluate(() => document.querySelector('.bild').insertAdjacentHTML('beforeend', '<p class="bygger prov"><span>Anpassar bilden till din dator</span><span>45 %</span></p><div class="fel spelfel prov"><p>Spelet gick inte att visa. Kontrollera att du har internet och försök igen.</p><div><button class="knapp">Försök igen</button><button class="knapp">Stäng</button></div></div>'))
+  await granska(s, `${n} felruta`); await s.evaluate(() => document.querySelectorAll('.prov').forEach((e) => e.remove()))
+  // Menyn är som vanligt, ovanpå en bild som inte ändrar storlek
+  await granskaMeny(s, n, finger); ok(await borta(), `${n}: raden är kvar när menyn stängts`)
+  await oppnaMeny(s, o); await s.waitForTimeout(350)
+  const bild = await s.locator('.bild').boundingBox(), rad = await s.locator('.rad').boundingBox()
+  ok(bild.width === w && bild.height === h && rad.x === 0 && rad.width === w && Math.abs(rad.y + rad.height - h) < 1 && (await s.locator('.rad h1').isVisible()) && (await s.locator('.spelaknapp').isVisible()), `${n}: raden ligger inte över bildens nederkant`)
+  await tryck(knapp); ok(await borta(), `${n}: knappen gömmer inte igen`)
+  await oppnaMeny(s, o); await s.keyboard.press('Escape'); ok(await borta(), `${n}: Esc gömmer inte igen`)
+  await oppnaMeny(s, o); await s.waitForTimeout(200); await s.goBack(); ok(await borta(), `${n}: bakåtknappen gömmer inte igen`)
+  await oppnaMeny(s, o); await s.waitForTimeout(400)
+  { const y = telefon ? Math.max(4, (await s.locator('.meny').boundingBox()).y / 2) : h / 3; await (finger ? s.touchscreen.tap(30, y) : s.mouse.click(30, y)); ok(await borta(), `${n}: ett tryck på bilden gömmer inte igen`) }
+  // Tangentbordet: knappen blir tydligare, fokus går in i menyn och tillbaka, också från en knapp i raden
+  await knapp.focus(); await s.keyboard.press('Shift+Tab'); await s.keyboard.press('Tab')
+  if (await paKnappen()) ok((await glaset(s)).tat === 1, `${n}: knappen blir inte tydligare med fokus`)
+  await knapp.focus(); await s.keyboard.press('Enter'); await s.locator('.meny').waitFor(); await s.waitForTimeout(300)
+  ok(await s.evaluate(() => document.querySelector('.meny').contains(document.activeElement)), `${n}: fokus går inte in i menyn`)
+  await s.keyboard.press('Escape'); ok((await borta()) && (await paKnappen()), `${n}: fokus är på ${await fokus(s)} när menyn göms`)
+  await s.keyboard.press('Enter'); await s.locator('.meny').waitFor(); await s.waitForTimeout(300); await s.locator('.spelaknapp').focus(); await s.keyboard.press('Enter'); await s.locator('.spelval').waitFor()
+  ok(await s.locator('.rad h1').isVisible(), `${n}: raden är inte framme med rutan Spel`)
+  await s.keyboard.press('Escape'); ok((await borta()) && (await paKnappen()), `${n}: fokus är på ${await fokus(s)} när rutan Spel göms`)
+  await s.keyboard.press('Enter'); await s.locator('.meny').waitFor(); await s.waitForTimeout(300); await s.locator('.spelaknapp').focus(); await s.keyboard.press('Escape'); ok((await borta()) && (await paKnappen()), `${n}: fokus är på ${await fokus(s)} när raden göms`)
+  // Det man väljer gömmer menyn, och det som pågår når man genom knappen
+  await valj(s, 'Längs gatan', o); ok((await borta()) && (await s.evaluate(() => document.querySelector('.vyer [aria-pressed=true]')?.textContent)) === 'Längs gatan', `${n}: Längs gatan gömmer inte menyn`)
+  await valjArstid(s, lage === 'jul' ? 'Nyår' : 'Jul', o); ok(await borta(), `${n}: en högtid gömmer inte menyn`)
+  await valjArstid(s, { dag: 'Sommar', jul: 'Jul', nyar: 'Nyår' }[lage], o); ok(await borta(), `${n}: årstiden gömmer inte menyn`)
+  await valj(s, 'Gå på gatan', o); await s.waitForTimeout(300); await granska(s, `${n} går`)
+  await oppnaMeny(s, o); ok(await synlig(s, k('Sluta gå')), `${n}: Sluta gå kommer inte fram med menyn`); await tryck(k('Sluta gå')); ok((await borta()) && !(await s.locator('.kors').count()), `${n}: det går inte att sluta gå`)
+  if (lage === 'nyar') {
+    await valj(s, 'Tolvslaget', o); await s.waitForSelector('.tolv[data-pa]', { state: 'attached' }); ok(await visar(s, '^[5-9]$'), `${n}: räknar inte ner`); await granska(s, `${n} tolvslaget`)
+    await oppnaMeny(s, o); ok(await synlig(s, k('Avbryt tolvslaget')), `${n}: Avbryt kommer inte fram med menyn`); await tryck(k('Avbryt tolvslaget')); await s.waitForTimeout(600); ok((await borta()) && !(await s.evaluate(() => window.__tabla.arRepris)), `${n}: det går inte att avbryta tolvslaget`)
+  }
+  // Kartan och listan, och fokus tillbaka till knappen
+  await knapp.focus(); await s.keyboard.press('Enter'); await k('Hitta ditt hus').press('Enter'); await s.locator('.karta').waitFor(); await s.waitForTimeout(300); await granska(s, `${n} karta`)
+  await s.keyboard.press('Escape'); await s.locator('.karta').waitFor({ state: 'detached' }); ok((await borta()) && (await paKnappen()), `${n}: fokus är på ${await fokus(s)} efter kartan`)
+  await valj(s, 'Följ någon', o); await s.locator('.foljlista').waitFor(); await s.waitForTimeout(300); await granska(s, `${n} lista`)
+  await tryck(k(/^Vegas/)); await s.waitForTimeout(400); await utanText(s, n); ok(await borta(), `${n}: menyn är framme när kameran följer någon`)
+  // Spelen har egna knappar. Efteråt är knappen tillbaka
+  await valj(s, 'Kör gokart', o); await s.waitForSelector('.ram[data-spel]', { state: 'attached' })
+  const tillbaka = s.getByRole('button', { name: /^Tillbaka/ })
+  await tillbaka.waitFor(); await s.waitForTimeout(400)
+  ok(!(await knapp.count()) && !(await s.locator('.rad h1').isVisible()) && !(await s.locator('.rad .vaxel').isVisible()) && (await s.locator('.bild').boundingBox()).height === h, `${n}: raden eller knappen syns i spelets meny`)
+  await s.screenshot({ path: `${mapp}/${n.replaceAll(' ', '-')}-spelet.png` })
+  await tillbaka.press('Enter'); await s.waitForSelector('.ram:not([data-spel])', { state: 'attached' }); await s.waitForTimeout(500)
+  ok((await borta()) && (await paKnappen()), `${n}: fokus är på ${await fokus(s)} efter spelet`)
+  // Nästa besök, och fram igen
+  await s.reload(); await klar(); ok(await borta(), `${n}: menyn är inte gömd vid nästa besök`)
+  await gomMenyn(s, false, o); await s.waitForTimeout(350)
+  ok((await s.locator('.rad h1').isVisible()) && !(await s.locator('.meny').isVisible()) && (await sagt()) === 'Menyn visas alltid' && (await s.locator('.bild').boundingBox()).height < h - 40, `${n}: Visa menyn alltid tar inte fram raden: "${await sagt()}"`)
+  await s.reload(); await klar(); ok(!(await s.locator('.ram[data-gomd]').count()) && (await s.locator('.rad h1').isVisible()), `${n}: raden är inte framme vid nästa besök`)
+  // Helskärm börjar alltid gömd, glömmer vad man valde i den, och ändrar inte hur det är annars
+  const hel = (pa) => s.waitForFunction((pa) => !!document.fullscreenElement === pa, pa), visas = () => s.locator('.ram:not([data-gomd]) .rad h1').isVisible()
+  for (const annars of ['framme', 'gomd']) {
+    if (annars === 'gomd') await gomMenyn(s, true, o)
+    for (let i = 0; i < 2; i++) {
+      await valj(s, 'Helskärm', o); await hel(true); ok(await borta(), `${n}: menyn är inte gömd i helskärm, gång ${i + 1}, annars ${annars}`)
+      await gomMenyn(s, false, o); await s.waitForTimeout(350); ok((await visas()) && (await s.evaluate(() => !!document.fullscreenElement)), `${n}: Visa menyn alltid gäller inte i helskärm, annars ${annars}`)
+      if (i) await valj(s, 'Avsluta helskärm', o); else { await oppnaMeny(s, o); await s.evaluate(() => document.exitFullscreen()) }
+      await hel(false); await s.waitForTimeout(350)
+      ok((annars === 'gomd' ? await borta() : await visas()) && !(await menyOppen(s)) && (await minne()) === annars, `${n}: efter helskärm är det inte som förut, annars ${annars}`)
+    }
+  }
+  await s.context().close()
+}
+if (gor('gomd')) {
+  // Med spärrad lagring gäller valet sidan ut
+  const s = await oppna({ ram: true, viewport: { width: 1000, height: 700 } }), i = s.frames()[1]
+  await gomMenyn(i); await s.waitForTimeout(350)
+  ok(!(await i.locator('.rad h1').isVisible()) && (await i.locator('.menyknapp').isVisible()), 'gömd utan lagring: menyn göms inte')
+  await gomMenyn(i, false); ok(await i.locator('.rad h1').isVisible(), 'gömd utan lagring: menyn kommer inte fram')
   await s.context().close()
 }
 // Snöbollskrigets rutor: menyn, Så spelar du, mätarna när allt händer på en gång, pausen och resultatet. Matchen står stilla och får sina händelser härifrån
@@ -452,26 +561,23 @@ if (gor('nyar')) for (const lage of ['dag', 'vinter', 'jul']) for (const [w, h, 
   await granska(s, n)
   await s.context().close()
 }
-// Helskärm: raden ligger över bilden. Guiden, pilarna och listan ska hålla sig ovanför den
+// Helskärm: menyn är gömd från början. Guiden, pilarna, listan och kartan ska hålla sig undan från knappen i alla storlekar
 if (gor('nyar')) for (const lage of ['dag', 'jul', 'nyar']) for (const [w, h, finger] of [[2560, 1440, 0], [2000, 1100, 0], [1160, 800, 0], [960, 540, 0], ...SKARMAR]) {
-  const s = await oppna({ vag: `?lage=${lage}&vy=hela&klocka=2026-12-31T23:10:00`, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h} ${lage} helskärm`, tryck = (namn) => s.getByRole('button', { name: namn, exact: true })[finger ? 'tap' : 'click']()
-  // Raden göms 2,6 s efter senaste rörelsen, och på en upptagen dator hinner det gå. Vänta ut det som glider in, och rör sedan pekaren så att raden är framme när det mäts
-  const vakna = async () => { await s.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})))); await s.evaluate(() => dispatchEvent(new PointerEvent('pointermove'))); await s.waitForTimeout(500) }
-  await valj(s, 'Helskärm', { finger }); await s.waitForSelector('.ram[data-helskarm][data-framme]'); await s.waitForTimeout(500)
+  const s = await oppna({ vag: `?lage=${lage}&vy=hela&klocka=2026-12-31T23:10:00`, viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `${w}x${h} ${lage} helskärm`, o = { finger }, tryck = (namn) => s.getByRole('button', { name: namn, exact: true })[finger ? 'tap' : 'click']()
+  await valj(s, 'Helskärm', o); await s.waitForSelector('.ram[data-gomd=stangd]'); await s.waitForTimeout(400)
+  ok(await s.evaluate(() => !!document.fullscreenElement), `${n}: ingen helskärm`)
   if (await s.getByRole('button', { name: 'Så styr du' }).count()) await tryck('Så styr du')
-  await s.waitForTimeout(100); await vakna(); await granska(s, n)
+  await s.waitForTimeout(100); await granska(s, n)
+  await oppnaMeny(s, o); await s.waitForTimeout(400)
+  const rad = await s.locator('.rad').boundingBox(), bild = await s.locator('.bild').boundingBox()
   // Ligger raden utanför skärmen går det inte att trycka på något i den: skriv upp det och gå till nästa storlek, så att resten av proven körs
-  const nere = await s.locator('.rad').boundingBox()
-  if (nere.y + nere.height > h + 1) { ok(false, `${n}: raden går ${Math.round(nere.y + nere.height - h)} px nedanför skärmen`); await s.context().close(); continue }
-  // Med menyn öppen göms raden inte
-  await vakna()
-  if (await s.locator('.menyknapp').isVisible()) {
-    await oppnaMeny(s, { finger }); await s.waitForTimeout(3300)
-    ok((await s.locator('.ram[data-framme]').count()) === 1 && (await s.locator('.menyknapp').isVisible()) && (await s.locator('.meny').isVisible()), `${n}: raden göms fast menyn är öppen`)
-    await stangMeny(s, { finger }); await s.waitForTimeout(350)
-  }
-  if (lage !== 'dag') { await vakna(); await valj(s, 'Följ någon', { finger }); await s.waitForSelector('.foljlista'); await vakna(); await granska(s, `${n} lista`); await s.keyboard.press('Escape'); await s.waitForSelector('.foljlista', { state: 'detached' }); await s.locator('.ram').hover({ position: { x: 5, y: 60 } }); await s.waitForTimeout(400) }
-  await vakna(); await valj(s, 'Gå på gatan', { finger }); await s.waitForTimeout(700); await vakna(); await granska(s, `${n} går`)
+  if (rad.y + rad.height > h + 1) { ok(false, `${n}: raden går ${Math.round(rad.y + rad.height - h)} px nedanför skärmen`); await s.context().close(); continue }
+  ok(bild.width === w && bild.height === h && (await s.locator('.rad h1').isVisible()) && (await s.locator('.meny').isVisible()), `${n}: raden och menyn kommer inte fram ovanpå bilden`)
+  await stangMeny(s, o); await s.waitForTimeout(350)
+  if (lage !== 'dag') { await valj(s, 'Följ någon', o); await s.waitForSelector('.foljlista'); await s.waitForTimeout(400); await granska(s, `${n} lista`); await s.keyboard.press('Escape'); await s.waitForSelector('.foljlista', { state: 'detached' }) }
+  await valj(s, 'Hitta ditt hus', o); await s.waitForSelector('.karta'); await s.waitForTimeout(400); await granska(s, `${n} karta`); await s.keyboard.press('Escape'); await s.waitForSelector('.karta', { state: 'detached' })
+  await valj(s, 'Gå på gatan', o); await s.waitForTimeout(700); await granska(s, `${n} går`)
+  if (await s.getByRole('button', { name: 'Stäng guiden' }).count()) { await tryck('Stäng guiden'); await s.waitForTimeout(100); await granska(s, `${n} går utan guide`) }
   await s.context().close()
 }
 // Tolvslaget: nedräkningen, önskan, ljudet och högtiderna. Räknar hur ofta skärmläsaren får besked och om något ljud skapas för tidigt
@@ -482,7 +588,6 @@ const SPION = () => {
   AudioBufferSourceNode.prototype.start = function (...a) { window.__ljud.startade++; return start.apply(this, a) }
   addEventListener('DOMContentLoaded', () => new MutationObserver(() => { const t = document.querySelector('main > [role=status]')?.textContent; if (t && t !== window.__besked.at(-1)) window.__besked.push(t) }).observe(document.body, { subtree: true, childList: true, characterData: true }))
 }
-const visar = (s, vad, sek = 20) => s.waitForFunction((v) => new RegExp(v).test(document.querySelector('.himlaskrift:not([hidden])')?.dataset.visar ?? ''), vad, { timeout: sek * 1000 }).then(() => true, () => false)
 const ljudet = (s) => s.evaluate(() => ({ antal: window.__ljud.kallor.length, lage: window.__ljud.kallor[0]?.state, startade: window.__ljud.startade }))
 const vyn = (s) => s.evaluate(() => document.querySelector('.vyer [aria-pressed=true]')?.textContent)
 if (gor('tolv')) await Promise.all([[1280, 720, 0], [390, 844, 1], [844, 390, 1]].map(async ([w, h, finger]) => {
@@ -617,23 +722,30 @@ if (gor('tolv')) {
 // Dubbelt så stor text, som i telefonens inställningar: allt ska gå att nå, och bilden ska synas. Och starkare kontrast
 if (gor('stort')) await Promise.all([[1280, 720, 0], [390, 844, 1], [844, 390, 1]].map(async ([w, h, finger]) => {
   const s = await oppna({ vag: '?lage=nyar&vy=hela&klocka=2026-12-31T23:10:00', contrast: 'more', viewport: { width: w, height: h }, hasTouch: !!finger, isMobile: !!finger }), n = `stor text ${w}x${h}`, tryck = (namn) => s.getByRole('button', { name: namn, exact: true })[finger ? 'tap' : 'click']()
-  ok((await s.evaluate(() => getComputedStyle(document.querySelector('.verktyg')).color === getComputedStyle(document.querySelector('h1')).color)), `${n}: samma kontrast för den som bett om mer`)
+  ok((await s.evaluate(() => getComputedStyle(document.querySelector('.verktyg .kvalitet span')).color === getComputedStyle(document.querySelector('h1')).color)), `${n}: samma kontrast för den som bett om mer`)
   await s.screenshot({ path: `${mapp}/kontrast-${w}x${h}.png` })
   if (await s.getByRole('button', { name: 'Så styr du' }).count()) await tryck('Så styr du')
   const stor = () => s.evaluate(() => { for (const [e, px] of [...document.querySelectorAll('.ram *')].map((e) => [e, parseFloat(getComputedStyle(e).fontSize)])) e.style.fontSize = `${px * 2}px` }) // läses först, annars ärvs dubblingen nedåt
   await stor(); await s.waitForTimeout(500); await s.screenshot({ path: `${mapp}/stort-${w}x${h}.png` })
   // Den smala raden kan få plats ändå: då behöver den inte brytas om
   ok(await s.evaluate(() => { const r = document.querySelector('.rad'); return !!document.querySelector('.ram[data-trang]') || [r, ...r.children].filter((d) => !d.matches('.meny, .spelval') && getComputedStyle(d).overflowX === 'visible').every((d) => d.scrollWidth <= d.clientWidth + 1) }), `${n}: raden bryts inte om fast den inte får plats`)
-  const m = await s.evaluate(() => {
+  const raden = () => s.evaluate(() => {
     const syns = (e, i) => { e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, t = document.elementFromPoint(x, y); return x > 0 && x < innerWidth && y > 0 && y < innerHeight && !!t && (e.contains(t) || t.contains(e)) }
     return { gomda: [...document.querySelectorAll('.rad button, .rad label, .guide .stang')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.meny, .spelval') && !syns(e)).map((e) => e.ariaLabel || e.textContent), bild: document.querySelector('.bild').clientHeight / innerHeight }
-  })
+  }), m = await raden()
   ok(!m.gomda.length, `${n}: går inte att nå: ${m.gomda.join(', ')}`)
   ok(m.bild > 0.2, `${n}: bilden får bara ${Math.round(m.bild * 100)} % av höjden`)
   if (await s.locator('.menyknapp').isVisible()) {
     await oppnaMeny(s, { finger }); await stor(); await s.waitForTimeout(500); await s.screenshot({ path: `${mapp}/stort-meny-${w}x${h}.png` })
-    const g = await s.evaluate(() => [...document.querySelectorAll('.meny button, .meny select, .meny label')].filter((e) => { if (!e.checkVisibility({ visibilityProperty: true })) return false; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, t = document.elementFromPoint(x, y); return !(x > 0 && x < innerWidth && y > 0 && y < innerHeight && t && (e.contains(t) || t.contains(e))) }).map((e) => e.ariaLabel || e.textContent))
+    const iMenyn = () => s.evaluate(() => [...document.querySelectorAll('.meny button, .meny select, .meny label')].filter((e) => { if (!e.checkVisibility({ visibilityProperty: true })) return false; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, t = document.elementFromPoint(x, y); return !(x > 0 && x < innerWidth && y > 0 && y < innerHeight && t && (e.contains(t) || t.contains(e))) }).map((e) => e.ariaLabel || e.textContent)), g = await iMenyn()
     ok(!g.length, `${n}: går inte att nå i menyn: ${g.join(', ')}`)
+    // Gömd meny: knappen är kvar i hörnet, och allt går att nå genom den
+    await gomMenyn(s, true, { finger }); await s.waitForTimeout(500); await s.screenshot({ path: `${mapp}/stort-gomd-${w}x${h}.png` })
+    const k = await s.locator('.menyknapp').boundingBox()
+    ok(k.width >= 44 && k.height >= 44 && w - k.x - k.width <= 20 && h - k.y - k.height <= 20 && k.x + k.width < w && k.y + k.height < h, `${n}: den gömda menyns knapp är på ${Object.values(k).map(Math.round)}`)
+    await oppnaMeny(s, { finger }); await s.waitForTimeout(500); await s.screenshot({ path: `${mapp}/stort-gomd-meny-${w}x${h}.png` })
+    const kvar = [...(await raden()).gomda, ...(await iMenyn())]
+    ok(!kvar.length, `${n}: går inte att nå med gömd meny: ${kvar.join(', ')}`)
   }
   await s.context().close()
 }))

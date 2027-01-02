@@ -43,6 +43,10 @@ Under bilden finns en enda rad, aldrig två, och resten ligger i menyn som fäll
 - **Menyn** är ett ark i full bredd på telefon, med tre spalter på tvären, och en ruta till höger på större skärmar. Ryms inte allt på telefonen tonar den bort nertill, så att man ser att det finns mer.
 - **Rutorna** (menyn och Spel) ligger alltid i sidan men är `inert` och gömda när de är stängda. Medan en är öppen når inga tangenter kameran. Kartan, listan, menyn och Spel är aldrig öppna samtidigt (`ruta` i `App.tsx`), och bakåtknappen stänger den som är öppen.
 - **Med mycket stor text** bryts raden där det behövs (`data-trang`), och menyn rullar.
+- **Gömd meny** är ett eget läge, `data-gomd` på `.ram` (`useSkarm` i `App.tsx`, "Gömd meny" i `stil.css`). Bilden får hela skärmen, och kvar är bara menyknappen, halvgenomskinlig i nedre högra hörnet. Ett tryck tar fram raden och menyn ovanpå bilden (`oppen`), och när menyn stängs göms båda (`stangd`). Bilden ändrar aldrig storlek. Man väljer Göm menyn och Visa menyn alltid under Mer, och webbläsaren minns valet (`rallarringen-meny`).
+- **Helskärm** börjar alltid med gömd meny. Visa menyn alltid gäller där bara så länge helskärmen varar, och efteråt är det som förut.
+- **Det som ligger nertill i bilden** (guiden, pilarna, listan) håller sig undan från den gömda menyns knapp. Lägg inget nytt i nedre högra hörnet. Kartan på telefon täcker hela bilden, och då är knappen borta så länge.
+- **Knappen är 55 % tät** för att strecken ska synas mot både snö i sol och natt: minst 3:1 även mot helt vitt och helt svart.
 
 `node verktyg/ytprov.mjs` provar allt detta utan 3D-världen. Prov som klickar på något här går genom `verktyg/menyn.mjs`, som öppnar menyn eller Spel när knappen inte står i raden.
 

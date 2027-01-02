@@ -1,6 +1,6 @@
 // Klickar igenom hela sidan i headless Chromium och rapporterar konsolfel.
 // node verktyg/provkor.mjs [adress] [mapp för bilder] [dator|gatan|krig|mobil]     Standard: http://localhost:5173/index.html, .foto/provkor och alla delar
-// dator = gatan (till och med gokarten) och krig (snöbollskriget, Om sidan, helskärm, förlorad grafik och husnumret i adressen) i samma fönster.
+// dator = gatan (till och med gokarten) och krig (snöbollskriget, Om sidan, helskärm med gömd meny, förlorad grafik och husnumret i adressen) i samma fönster.
 // Delarna går att köra samtidigt i var sin mapp.
 // PROV_TOM=1 byter ut de tunga delarna mot tomma, för att snabbt prova bara gränssnittet (kräver dev-servern).
 // Väntar på sin tur i samma kö som de andra verktygen (las.mjs).
@@ -9,7 +9,7 @@ import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { taLas } from './las.mjs'
 import { startaLasare } from './lasare.mjs'
-import { finns, fram, menyOppen, oppnaMeny, stangMeny, syns, valj, valjArstid } from './menyn.mjs'
+import { finns, fram, gomMenyn, menyOppen, oppnaMeny, stangMeny, syns, valj, valjArstid } from './menyn.mjs'
 const [adress = 'http://localhost:5173/index.html', mapp = fileURLToPath(new URL('../.foto/provkor', import.meta.url)), bara] = process.argv.slice(2)
 mkdirSync(mapp, { recursive: true })
 const slapp = await taLas()
@@ -388,10 +388,17 @@ try {
     if (!(await k.count())) { await stangMeny(s); return 'stöds inte här' }
     await k.click()
     await s.waitForFunction(() => !!document.fullscreenElement)
-    await s.waitForTimeout(4500)
+    // Bara bilden och den halvgenomskinliga knappen. Den tar fram raden och menyn, och där går helskärmen att avsluta
+    const namnet = s.locator('.rad h1'), helt = (v) => s.waitForFunction((v) => (document.querySelector('.bild').clientHeight === innerHeight) === v, v)
+    await helt(true); await s.waitForTimeout(4500)
+    const gomd = (await s.locator('.menyknapp').isVisible()) && !(await namnet.isVisible())
     await bild(s, '8-helskarm')
-    await s.evaluate(() => document.exitFullscreen())
-    return 'på och av'
+    await oppnaMeny(s); await s.waitForTimeout(600)
+    const oppen = (await namnet.isVisible()) && (await s.evaluate(() => document.querySelector('.bild').clientHeight === innerHeight))
+    await bild(s, '8-helskarm-meny')
+    await s.getByRole('button', { name: 'Avsluta helskärm', exact: true }).click()
+    await s.waitForFunction(() => !document.fullscreenElement); await helt(false)
+    return gomd && oppen && (await namnet.isVisible()) && !(await menyOppen(s)) ? 'gömd, öppnad från knappen och avslutad' : false
   })
   await steg('förlorad grafik går att starta om', async () => {
     const forra = fel.length
@@ -477,6 +484,17 @@ try {
     await m.locator('.meny').waitFor({ state: 'hidden' })
     const b = await stilla(m)
     return !(await menyOppen(m)) && avstand(a, b) > 0.5 && (await m.locator('.vyer [aria-pressed=true]').textContent()) === 'Över taken' ? `flyttad ${avstand(a, b).toFixed(1)} m` : false
+  })
+  await steg('mobil: menyn göms bakom en knapp och kommer fram igen', async () => {
+    const namnet = m.locator('.rad h1')
+    await gomMenyn(m, true, finger); await m.waitForTimeout(600)
+    const gomd = !(await namnet.isVisible()) && (await m.evaluate(() => document.querySelector('.bild').clientHeight === innerHeight))
+    await bild(m, '11-mobil-gomd')
+    await oppnaMeny(m, finger); await m.waitForTimeout(600)
+    await bild(m, '11-mobil-gomd-meny')
+    const oppen = await namnet.isVisible()
+    await gomMenyn(m, false, finger)
+    return gomd && oppen && (await namnet.isVisible())
   })
   await steg('mobil: nyår får också plats, och tolvslaget syns', async () => {
     await valjArstid(m, 'Nyår', finger)

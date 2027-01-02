@@ -34,17 +34,14 @@ const FEL: Partial<Record<Fas, { text: string; knapp?: string }>> = {
   fel: { text: 'Bilden gick inte att visa. Kontrollera att du har internet och försök igen.', knapp: 'Försök igen' }
 }
 
-/** I helskärm göms raden tills användaren rör sig. */
-function useHelskarm() {
-  const [pa, sattPa] = useState(false), [framme, sattFramme] = useState(true), rad = useRef<HTMLElement>(null)
+/** Med mycket stor text går raden inte ihop: då bryts den där det behövs, och rullar i stället för att bilden försvinner. */
+function useRadmatt() {
+  const rad = useRef<HTMLElement>(null)
   const matt = () => {
     const e = rad.current!, ram = e.parentElement!
-    // Med mycket stor text går det inte ihop: då bryts raden där det behövs, och rullar i stället för att bilden försvinner
     ram.removeAttribute('data-trang'); ram.removeAttribute('data-hograd')
     ram.toggleAttribute('data-trang', [e, ...e.children].some((d) => d.scrollWidth > d.clientWidth + 1))
     ram.toggleAttribute('data-hograd', e.scrollHeight > innerHeight * 0.7)
-    // I helskärm ligger raden över bilden. Guiden, pilarna, listan och menyn håller sig ovanför den (stil.css)
-    ram.style.setProperty('--radhojd', `${e.offsetHeight}px`)
   }
   useLayoutEffect(matt) // raden kan ha fått andra knappar
   useEffect(() => {
@@ -55,22 +52,30 @@ function useHelskarm() {
     document.fonts.addEventListener('loadingdone', matt)
     return () => { o.disconnect(); document.fonts.removeEventListener('loadingdone', matt) }
   }, [])
+  return rad
+}
+
+const MENYN = 'rallarringen-meny'
+const gomdForut = () => { try { return localStorage.getItem(MENYN) === 'gomd' } catch { return false } }
+/** Helskärmen, och om raden och menyn är gömda bakom en knapp. Annars minns webbläsaren valet, men helskärm börjar alltid med dem gömda, och det man väljer där gäller bara så länge den varar. */
+function useSkarm() {
+  const [hel, sattHel] = useState(false), [gomdHel, sattGomdHel] = useState(true), [gomdAnnars, sattGomdAnnars] = useState(gomdForut), gomd = hel ? gomdHel : gomdAnnars, forra = useRef(gomd)
   useEffect(() => {
-    const andra = () => sattPa(!!document.fullscreenElement)
+    const andra = () => { sattHel(!!document.fullscreenElement); sattGomdHel(true) }
     document.addEventListener('fullscreenchange', andra)
     return () => document.removeEventListener('fullscreenchange', andra)
   }, [])
   useEffect(() => {
-    if (!pa) return sattFramme(true)
-    let t = 0
-    const visa = () => { sattFramme(true); clearTimeout(t); t = window.setTimeout(() => sattFramme(false), 2600) }
-    visa()
-    const h = ['pointermove', 'pointerdown', 'keydown'] as const
-    h.forEach((n) => window.addEventListener(n, visa))
-    return () => { clearTimeout(t); h.forEach((n) => window.removeEventListener(n, visa)) }
-  }, [pa])
-  const vaxla = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})
-  return { pa, framme, vaxla, rad }
+    if (gomd !== forra.current) satt({ besked: gomd ? 'Menyn är gömd. Knappen Meny tar fram den' : 'Menyn visas alltid' })
+    forra.current = gomd
+  }, [gomd])
+  const gom = (v: boolean) => {
+    if (hel) return sattGomdHel(v)
+    sattGomdAnnars(v)
+    try { localStorage.setItem(MENYN, v ? 'gomd' : 'framme') } catch { /* spärrad lagring */ }
+  }
+  const vaxla = () => void (hel ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})
+  return { hel, gomd, gom, vaxla }
 }
 
 /** Knappen Spel blinkar till som ett par strålkastare då och då, tills man har öppnat ett spel en gång. */
@@ -92,7 +97,7 @@ export function App() {
   const { fas, andel, vad, lage, nyar, vinter, vy, hus, liv, folj, laget, byter, bygger, besked, spelfel, nyarsfel, repris, ljud } = useLager()
   const { id: spel, skede } = useOppet(), spelar = !!spel
   const [om, sattOm] = useState(false), [ruta, sattRuta] = useState<'karta' | 'lista' | 'meny' | 'spel' | null>(null) // bara en åt gången
-  const skarm = useHelskarm(), harKort = useRef(false), menyknapp = useRef<HTMLButtonElement>(null), spelknapp = useRef<HTMLButtonElement>(null), tangent = useRef(false)
+  const skarm = useSkarm(), rad = useRadmatt(), harKort = useRef(false), menyknapp = useRef<HTMLButtonElement>(null), spelknapp = useRef<HTMLButtonElement>(null), tangent = useRef(false)
   if (spelar) harKort.current = true
   const Nyar = useNedrakning(nyar && fas === 'klar' && adress.ui)
   const blinkar = useBlink(fas === 'klar' && !harKort.current && !ruta)
@@ -116,16 +121,22 @@ export function App() {
   // Det som pågår går alltid att avbryta i raden, och där det är trångt står det i stället för Spel
   const gar = laget === 'gar', iStallet = nyar && repris && !iRaden.festen ? 'tolv' : gar && !iRaden.gatan ? 'ga' : null
   const vaxla = (r: typeof ruta) => sattRuta(ruta === r ? null : r), stangMenyn = () => sattRuta((r) => (r === 'karta' || r === 'lista' ? r : null))
+  // Gömd: raden kommer fram med menyn eller Spel, och försvinner med dem
+  const gomd = skarm.gomd && (ruta === 'meny' || ruta === 'spel' ? 'oppen' : 'stangd')
 
   useEffect(() => { if (spelar) sattRuta(null) }, [spelar])
+  // Esc ur helskärm når aldrig fram som tangent, men den som trycker på Esc vill ha menyn stängd
+  useEffect(stangMenyn, [skarm.hel])
+  // Den som stod på en knapp i raden när den göms hamnar på knappen som är kvar
+  useLayoutEffect(() => { if (gomd === 'stangd' && rad.current!.contains(document.activeElement)) menyknapp.current?.focus() }, [gomd])
   useEffect(() => { if (iStallet) sattRuta((r) => (r === 'spel' ? null : r)) }, [iStallet])
   // Spelet börjar inte förrän årstiden är på plats och bilden klar: annars avbryts det när nyår är hämtat, eller står stilla medan världen byggs om
   useEffect(() => { vanta(byter || bygger) }, [spel, byter, bygger])
-  // Tillbaka från ett spel. Knappen man tryckte på där finns inte längre, så fokus går till knappen Spel
+  // Tillbaka från ett spel. Knappen man tryckte på där finns inte längre, så fokus går till knappen Spel, eller till menyknappen om raden är gömd
   useEffect(() => {
     if (spelar || !harKort.current) return
     tillGatan()
-    const knapp = spelknapp.current ?? menyknapp.current
+    const knapp = (skarm.gomd ? null : spelknapp.current) ?? menyknapp.current
     if (!knapp || document.activeElement !== document.body) return
     knapp.focus({ preventScroll: true })
     slapp(knapp)
@@ -176,14 +187,13 @@ export function App() {
   const mer = (
     <div className="verktyg">
       <Kvalitet />
-      <div>
-        {document.fullscreenEnabled && <button type="button" onClick={() => { stangMenyn(); skarm.vaxla() }}>{skarm.pa ? 'Avsluta helskärm' : 'Helskärm'}</button>}
-        <button type="button" onClick={() => { stangMenyn(); sattOm(true) }}>Om sidan</button>
-      </div>
+      <button type="button" onClick={() => { stangMenyn(); skarm.gom(!skarm.gomd) }}>{skarm.gomd ? <>Visa menyn <br />alltid</> : 'Göm menyn'}</button>
+      {document.fullscreenEnabled && <button type="button" onClick={() => { stangMenyn(); skarm.vaxla() }}>{skarm.hel ? <>Avsluta <br />helskärm</> : 'Helskärm'}</button>}
+      <button type="button" onClick={() => { stangMenyn(); sattOm(true) }}>Om sidan</button>
     </div>
   )
   return (
-    <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || ruta === 'meny' || ruta === 'spel' || undefined} data-spel={spelar ? (skede === 'meny' ? 'meny' : 'kor') : undefined}>
+    <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-gomd={gomd || undefined} data-spel={spelar ? (skede === 'meny' ? 'meny' : 'kor') : undefined}>
       <main className="bild">
         <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spel ? SPEL[spel].duk(lage) : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${nyar ? 'på nyår' : vinter ? 'på vintern' : lage === 'jul' ? 'i juletid' : 'på sommaren'}. ${gar ? 'Pil upp och ner går, pil åt sidan vrider. Escape tar dig upp över gatan igen.' : 'Piltangenterna tar dig ner på gatan. Zooma med plus och minus.'}`} />
         {Nyar && <Nyar spelar={spelar} />}
@@ -201,7 +211,7 @@ export function App() {
           </div>
         )}
         {ruta === 'karta' && fas === 'klar' && <Gatukarta valt={hus} valj={(nr) => { valjHus(nr); if (telefon) sattRuta(null) }} stang={() => sattRuta(null)} />}
-        {!spelar && fas === 'klar' && adress.ui && <Guide gomd={ruta === 'karta' || (!!ruta && (!iRaden.gatan || gar))} />}
+        {!spelar && fas === 'klar' && adress.ui && <Guide gomd={ruta === 'karta' || (!!ruta && (!iRaden.gatan || gar)) || gomd === 'oppen'} />}
         {ruta === 'lista' && !spelar && fas === 'klar' && <Foljlista stang={() => sattRuta(null)} />}
         <div className="vantan" data-klar={fas === 'klar' || undefined} aria-hidden={fas === 'klar'}>
           <div className="vantan-inne">
@@ -223,7 +233,7 @@ export function App() {
         <p className="dold" role="status">{besked}</p>
       </main>
 
-      <header ref={skarm.rad} className="rad">
+      <header ref={rad} className="rad">
         <h1>Rallarringen</h1>
         {(!telefon || spelar) && vaxeln('vaxel', 'Årstid', iVaxeln(visas))}
         {!spelar && <>
@@ -235,7 +245,7 @@ export function App() {
         </>}
       </header>
       {!spelar && <>
-        <Ark id="spelval" namn="Spel" oppen={ruta === 'spel'} knapp={spelknapp} tangent={tangent} stang={() => sattRuta(null)}><Spelen kort lage={lage} redo={redo} /></Ark>
+        <Ark id="spelval" namn="Spel" oppen={ruta === 'spel'} knapp={gomd ? menyknapp : spelknapp} tangent={tangent} stang={() => sattRuta(null)}><Spelen kort lage={lage} redo={redo} /></Ark>
         <Ark id="meny" namn="Meny" oppen={ruta === 'meny'} knapp={menyknapp} tangent={tangent} stang={() => sattRuta(null)}>
           <Avdelning del="spel" namn="Spel"><div className="gor"><Spelen lage={lage} redo={redo} /></div></Avdelning>
           {telefon && <Avdelning del="arstid" namn="Årstid">{vaxeln('vaxel', 'Årstid', ARSTIDER)}</Avdelning>}

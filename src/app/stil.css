@@ -51,7 +51,8 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); /* raden får aldrig göra sidan bredare än skärmen */
   padding: max(var(--kant), env(safe-area-inset-top)) max(var(--kant), env(safe-area-inset-right)) 0 max(var(--kant), env(safe-area-inset-left));
   background-color: var(--panel);
-  background-image: repeating-linear-gradient(90deg, var(--dager) 0 1px, transparent 1px 7px, var(--skugga) 7px 8px, transparent 8px 38px);
+  --brador: repeating-linear-gradient(90deg, var(--dager) 0 1px, transparent 1px 7px, var(--skugga) 7px 8px, transparent 8px 38px);
+  background-image: var(--brador);
   transition: background-color var(--ton), color var(--ton);
 }
 .bild {
@@ -164,7 +165,7 @@ h1 { margin-right: 18px; font-size: 27px; font-weight: 600; letter-spacing: -0.0
 .meny, .spelval { grid-area: 1 / 1; z-index: 3; place-self: end; display: flex; flex-direction: column; width: min(24em, 100%); max-height: calc(100% - 24px); overflow: hidden; overflow: clip; }
 /* Den syns tills den har åkt ner, men när den öppnas går det att ta emot fokus direkt */
 :is(.meny, .spelval)[inert] { visibility: hidden; transition: visibility 0.25s; }
-/* En aning genomskinlig, som raden i helskärm: Chromium ritar annars ingen duk alls bakom en helt tät yta som täcker det mesta av den */
+/* En aning genomskinlig, som raden när den ligger över bilden: Chromium ritar annars ingen duk alls bakom en helt tät yta som täcker det mesta av den */
 .ark { --panel: var(--yta); min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 8px; background: color-mix(in srgb, var(--yta) 97%, transparent); border: solid var(--foder); border-width: 4px 0 0 4px; transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), background-color var(--ton), border-color var(--ton); }
 [inert] > .ark { transform: translateY(100%); }
 .avd { margin-bottom: 12px; break-inside: avoid; }
@@ -179,10 +180,12 @@ h1 { margin-right: 18px; font-size: 27px; font-weight: 600; letter-spacing: -0.0
 .ark .vaxel { flex-wrap: wrap; }
 .ark .vaxel label { flex: 1 1 50%; }
 .ark :is(.vaxel, .hogtider) span { flex: 1; align-self: stretch; padding-inline: 8px; }
-/* Litet och lugnt sist. Ryms det inte på en rad är det Helskärm och Om sidan som flyttar ner */
-.verktyg, .verktyg div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
-.verktyg { color: var(--text2); font-size: 14px; }
+/* Litet och lugnt sist. Bildkvalitet står på två rader, så att alla fyra ryms i bredd. På den minsta telefonen flyttar den sista ner */
+.verktyg { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; font-size: clamp(13px, 3.6vw, 14px); line-height: 1.25; }
 .verktyg :is(button, select) { min-height: 44px; }
+.verktyg .kvalitet { position: relative; }
+.verktyg .kvalitet span { position: absolute; top: calc(22px - 1.25em); color: var(--text2); pointer-events: none; }
+.verktyg .kvalitet select { padding-top: 1.25em; background-position: right 5px top calc(50% + 0.7em), right 0 top calc(50% + 0.7em); }
 /* Spelen med en rad om vart och ett: så många i bredd som får plats */
 .spelval .inne { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15em), 1fr)); gap: 8px; padding-bottom: 6px; }
 .spelval .ark .kor { display: grid; gap: 2px; padding: 11px 16px 12px; text-align: left; line-height: 1.3; }
@@ -206,6 +209,8 @@ h1 { margin-right: 18px; font-size: 27px; font-weight: 600; letter-spacing: -0.0
   .meny, .spelval { max-height: calc(100% - 16px); }
   .ark { padding-block: 9px 8px; }
   .meny .inne { columns: 3; column-gap: 14px; }
+  .verktyg { display: grid; grid-template-columns: auto auto; justify-items: start; font-size: 13px; }
+  .verktyg button { text-align: left; }
   .meny .ark :is(.knapp, .vyer button, .vaxel span, .hogtider span) { padding-inline: 1px; font-size: clamp(13px, 2.1vw, 15px); }
   .avd { margin-bottom: 9px; }
   .avd h2 { line-height: 1.2; }
@@ -286,8 +291,6 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
   .guide li { font-size: 14px; }
 }
 .ram[data-ui='nej'] .hjalp { display: none; }
-/* I helskärm kommer raden upp när pekaren rör sig. Pilarna och guiden står alltid ovanför den, så att de inte flyttar sig under fingret. Höjden mäts i App.tsx: den beror på skärmen, läget och bokstävernas storlek. */
-.ram[data-helskarm] .hjalp[data-del] { bottom: calc(var(--radhojd) + 10px); }
 
 /* Följ någon, och meningen om det som händer i "Livet på gatan" ------------------ */
 .foljlista { position: absolute; right: 16px; bottom: 16px; z-index: 2; width: min(360px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 12px 16px 10px; background: var(--yta); border: 3px solid var(--foder); box-shadow: 0 3px 5px rgb(0 0 0 / 0.2); animation: fram 0.25s both; }
@@ -302,7 +305,6 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 @media (hover: hover) { .foljlista li button:hover b { color: var(--markor); } }
 @media (max-width: 720px) { .foljlista { left: 10px; right: 10px; bottom: 10px; width: auto; max-height: calc(100% - 20px); } }
 .ram[data-ui='nej'] .foljlista { display: none; }
-.ram[data-helskarm] .foljlista { bottom: calc(var(--radhojd) + 10px); max-height: calc(100% - var(--radhojd) - 20px); }
 
 /* Hitta ditt hus -------------------------------------------------------------- */
 .karta { position: absolute; inset: 0 auto 0 0; z-index: 2; display: grid; grid-template-rows: auto auto minmax(0, 1fr); width: min(430px, 100%); padding: 16px 18px 18px; background: var(--yta); border-right: 4px solid var(--foder); transition: background-color var(--ton), border-color var(--ton); }
@@ -384,17 +386,47 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 }
 @media (max-height: 480px) and (min-width: 600px) { :root { --kant: 8px; } }
 
-/* Helskärm: raden ligger över bilden och kommer fram när pekaren rör sig -------------- */
-/* minmax: annars gör menyn bilden högre än skärmen, också när den är stängd */
-.ram[data-helskarm] { padding: 0; grid-template-rows: minmax(0, 1fr); }
-.ram[data-helskarm] .bild { outline-width: 0; box-shadow: none; }
-/* En aning genomskinlig: Chromium klipper annars duken fel under en helt tät yta. */
-.ram[data-helskarm] .rad { position: absolute; inset: auto 0 0; padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); background: color-mix(in srgb, var(--panel) 97%, transparent); transform: translateY(101%); transition: transform 0.35s ease; }
-.ram[data-helskarm][data-framme] .rad, .ram[data-helskarm] .rad:hover, .ram[data-helskarm] .rad:has(:focus-visible) { transform: none; }
-.ram[data-helskarm] :is(.meny, .spelval) { margin-bottom: var(--radhojd); max-height: min(75dvh, 100% - var(--radhojd) - 24px); }
-@media (max-width: 720px) { .ram[data-helskarm] .rad { padding-inline: 12px; } }
+/* Gömd meny: bilden går ut till kanten och bara menyknappen är kvar, i hörnet. Den tar fram raden och menyn ovanpå bilden ---- */
+.ram[data-gomd] {
+  padding: 0;
+  --upp: calc(max(var(--kant), env(safe-area-inset-top)) + 4px);
+  --hoger: calc(max(var(--kant), env(safe-area-inset-right)) + 4px);
+  --ner: calc(max(var(--kant), env(safe-area-inset-bottom)) + 4px);
+  --vanster: calc(max(var(--kant), env(safe-area-inset-left)) + 4px);
+  --knapp: 54px; /* menyknappen och lite luft */
+}
+.ram[data-gomd] .bild { grid-row: 1 / 3; outline-width: 0; box-shadow: none; }
+.ram[data-gomd] .rad { padding-inline: var(--vanster) var(--hoger); padding-bottom: var(--ner); }
+.ram[data-gomd] .menyknapp { align-self: end; }
+/* En aning genomskinlig: Chromium klipper annars duken fel under en helt tät yta */
+.ram[data-gomd] .rad::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--brador) color-mix(in srgb, var(--panel) 97%, transparent); box-shadow: inset 0 4px var(--foder); }
+.ram[data-gomd] .rad > :not(.menyknapp), .ram[data-gomd] .rad::before { transition: opacity 0.25s, visibility 0.25s; }
+.ram[data-gomd='stangd'] .rad { visibility: hidden; max-height: none; overflow: visible; }
+.ram[data-gomd='stangd'] .rad > :not(.menyknapp), .ram[data-gomd='stangd'] .rad::before { opacity: 0; }
+/* Halvt genomskinlig, men inte mer än att strecken syns mot både snö och natt */
+.ram[data-gomd='stangd'] .menyknapp { visibility: visible; width: 44px; padding: 0; background-color: color-mix(in srgb, var(--panel) 55%, transparent); }
+.ram[data-gomd='stangd'] .menyknapp span { display: none; }
+.ram[data-gomd='stangd'] .menyknapp:focus-visible { background-color: var(--panel); outline-offset: -6px; }
+@media (hover: hover) { .ram[data-gomd='stangd'] .menyknapp:hover { background-color: var(--panel); color: var(--text); } }
+/* Det som ligger i bilden håller sig undan från knappen */
+.ram[data-gomd] .hjalp { inset: var(--upp) calc(var(--hoger) + var(--knapp)) var(--ner) var(--vanster); }
+.ram[data-gomd] .foljlista { right: var(--hoger); bottom: calc(var(--ner) + var(--knapp)); max-height: calc(100% - var(--ner) - var(--knapp) - var(--upp)); }
+.ram[data-gomd] :is(.nyklocka, .bygger) { padding-top: max(9px, env(safe-area-inset-top)); padding-right: max(16px, env(safe-area-inset-right)); }
+.ram[data-gomd] .vantan { padding-bottom: calc(var(--ner) + var(--knapp)); }
+@media (max-width: 720px) { .ram[data-gomd] .foljlista { left: var(--vanster); } }
+@media (max-width: 720px) and (min-height: 481px) {
+  .ram[data-gomd] .hjalp { right: var(--hoger); }
+  .ram[data-gomd] .hjalp[data-del='titta'] .guide { max-height: calc(100% - var(--knapp)); margin-bottom: var(--knapp); }
+}
+@media (max-width: 720px), (max-height: 480px) {
+  .ram[data-gomd] .ark { padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); }
+  /* Kartan täcker hela bilden, och har sin egen Stäng. Knappen går ändå att nå med tangentbordet, så att fokus kan gå tillbaka dit */
+  .ram[data-gomd] .bild:has(.karta) ~ .rad .menyknapp:not(:focus-visible) { opacity: 0; pointer-events: none; }
+  .ram[data-gomd] .karta { padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+@media (max-height: 480px) { .ram[data-gomd] .rad { padding-bottom: max(8px, env(safe-area-inset-bottom)); } }
 
-/* Mycket stor text (se useHelskarm i App.tsx): raden bryts där det behövs, och rullar, så att allt går att nå och bilden syns */
+/* Mycket stor text (se useRadmatt i App.tsx): raden bryts där det behövs, och rullar, så att allt går att nå och bilden syns */
 .ram[data-trang] .rad { flex-wrap: wrap; justify-content: flex-end; row-gap: 2px; }
 .ram[data-trang] .rad > * { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; margin-inline: 0; }
 .ram[data-trang] .rad > h1 { margin-right: auto; }
@@ -412,7 +444,7 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::after { animation-duration: 0s; }
-  .vyer button::after, .ram[data-helskarm] .rad, .ritning path, :is(.meny, .spelval)[inert], .ark, .menyknapp path { transition: none; }
+  .vyer button::after, .ram[data-gomd] .rad > :not(.menyknapp), .ram[data-gomd] .rad::before, .ritning path, :is(.meny, .spelval)[inert], .ark, .menyknapp path { transition: none; }
   .byter[data-pa] { animation: none; opacity: 1; width: 100%; }
 }
 
@@ -422,4 +454,5 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
   :root[data-lage='dag'] { --panel: #e6e1d6; --yta: #fff; --markor: #7a1f10; }
   .ram :is(.rad, .meny) :is(button, select):disabled { opacity: 0.75; }
   .ark .vyer button { border-color: var(--text); }
+  .ram[data-gomd='stangd'] .menyknapp { background-color: var(--panel); }
 }
