@@ -28,7 +28,7 @@ function nat(g: BufferGeometry, b: InstancedInterleavedBuffer, start: number, an
   i.setIndex(g.index); for (const k of Object.keys(g.attributes)) i.setAttribute(k, g.getAttribute(k))
   ;['iA', 'iB', 'iC', 'iD'].forEach((k, q) => i.setAttribute(k, new InterleavedBufferAttribute(b, 4, q * 4)))
   i.setDrawRange(start, antal); i.instanceCount = 0; i.boundingSphere = new Sphere(new Vector3(), 1e5)
-  const o = new Mesh(i, m); o.frustumCulled = false; o.receiveShadow = true; o.visible = false
+  const o = new Mesh(i, m); o.frustumCulled = false; o.receiveShadow = true; o.visible = false; o.renderOrder = 3 // efter lyktornas pölar och lastarens ljus, annars lyser stammarna en halvmeter upp
   return o
 }
 

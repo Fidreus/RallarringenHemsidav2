@@ -110,6 +110,8 @@ function rita(f: Falt, R: Ram, vag: readonly P2[][], kval: Kvalitet) {
  * och det som redan var ritat fick då också färg närmast marken: en lysande rand längs varje mur. Lyktornas pölar på gatan ritas i samma ordning (gata/prylar/material.ts).
  */
 const TRAMPAT = 2.1, SPAR = 2.2, STAR = 2.5 // skenet från lamporna har 2 (jul/sken.ts)
+/** Hjullastarens ljus och skugga på marken: ovanpå spåren, under det som står där. */
+export const UNDER = 2.3
 export const efterMarken = (g: Object3D) => g.traverse((o) => { const m = (o as Mesh).material as Material | undefined; if (m && !m.transparent && !o.renderOrder) o.renderOrder = STAR })
 
 const gangrar = () => { const m = new MeshBasicNodeMaterial({ depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12 }); m.blending = CustomBlending; m.blendSrc = DstColorFactor; m.blendDst = OneMinusSrcAlphaFactor; return m }

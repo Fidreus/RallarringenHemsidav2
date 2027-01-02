@@ -2,7 +2,7 @@
  * Gästerna på slagfältet: Sigge, som sätter sig mitt i kriget, och Johnny som skjuter in en driva med hjullastaren. Samma figur och samma maskin som på gatan,
  * ställda där reglerna säger. Går någon av dem inte att bygga spelas matchen utan bild av just den.
  */
-import { AdditiveBlending, CircleGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, SphereGeometry, Vector3, type Object3D, type PerspectiveCamera } from 'three/webgpu'
+import { AdditiveBlending, CircleGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, SphereGeometry, Vector3, type Material, type Object3D, type PerspectiveCamera } from 'three/webgpu'
 import * as TSL from 'three/tsl'
 import { hojd } from '../../../varld/gata/hojd'
 import { nattdamp, uNatt } from '../../../varld/miljo'
@@ -11,6 +11,7 @@ import type { Sammanhang } from '../../../varld/typer'
 import { snodjup } from '../../gokart/bild/snodjup'
 import { SIGGERING, STEG, type Bilddel, type Handelse, type Match } from '../typer'
 import { lysLastaren } from './faltljus'
+import { UNDER } from './spar'
 import { yta } from './yta'
 
 const T = TSL as any // eslint-disable-line -- samma som i mark/brus.ts
@@ -69,14 +70,31 @@ async function sigge(ctx: Sammanhang, kamera: PerspectiveCamera): Promise<Del> {
   }
 }
 
+/**
+ * Skuggan och ljuset som maskinen lägger på marken, skilda från rutorna och röken: `slag` säger vilka trianglar det är. Remsan dras mot kameran så att snön inte skär igenom den,
+ * och ritad sist målade den då också över stövlar och stamfötter som stod i ljuset. Här ritas den före allt som står på marken, som hinnorna i spar.ts.
+ */
+function markenForst(glas: Mesh, slag: readonly number[], m: Material) {
+  const g = glas.geometry, data = g.getAttribute('data'), ix = g.index!, mark: number[] = [], resten: number[] = []
+  for (let i = 0; i < ix.count; i++) (slag.includes(Math.round(data.getZ(ix.getX(i - (i % 3))) * 255)) ? mark : resten).push(ix.getX(i))
+  const o = new Mesh(g.clone().setIndex(mark), m)
+  g.setIndex(resten)
+  o.name = 'hjullastarens ljus på marken'; o.userData = glas.userData; o.renderOrder = UNDER
+  glas.parent!.add(o)
+  return o
+}
+
 /** Hjullastaren med Johnny i hytten. Maskinen sköter själv snön framför plogen, stänket, varningsljuset och röken: här står bara hur den körs. */
 async function lastare(ctx: Sammanhang, kamera: PerspectiveCamera): Promise<Del> {
-  const [{ skapaLastare }, manniska] = await Promise.all([import('../../../varld/liv/fordon'), import('../../../varld/liv/manniska').catch(utan('Johnny'))]), f = skapaLastare(ctx), g = f.grupp, jul = ctx.lage === 'jul', glas: Object3D[] = []
+  const [{ skapaLastare }, { SLAG }, manniska] = await Promise.all([import('../../../varld/liv/fordon'), import('../../../varld/liv/fordon/form'), import('../../../varld/liv/manniska').catch(utan('Johnny'))]), f = skapaLastare(ctx), g = f.grupp, jul = ctx.lage === 'jul', glas: Mesh[] = []
   let johnny: ReturnType<typeof import('../../../varld/liv/manniska').skapaManniska> | null = null
   try { johnny = f.sate && manniska ? manniska.skapaManniska(ctx, 'lastare') : null; if (johnny) f.sate!.add(johnny.grupp) } catch (e) { utan('Johnny')(e) }
   g.rotation.order = 'YXZ'
   g.visible = false
-  g.traverse((o) => { if (o.name === 'glas') glas.push(o) })
+  g.traverse((o) => { if (o.name === 'glas') glas.push(o as Mesh) })
+  const mMark = (glas[0].material as Material).clone(), pol = glas.map((o) => markenForst(o, [SLAG.mark, SLAG.varnpol], mMark))
+  mMark.transparent = false
+  if (ctx.kvalitet === 'hog') (mMark as Nod).mrtNode = T.mrt({ velocity: T.vec4(0) }) // marken rör sig inte med maskinen
   const vingar: [number, number] = [...VINGAR.bort], under: [number, number] = [0, 0], k: Korning = { fart: 0, styr: 0, broms: false, blinkers: 0, ljus: 0, blad: 0, under, ...(jul && { vingar }) }, kor: Rorelse = { fart: 0, svang: 0, hallning: 'kora', blick: [0, 0] }
   const { hjulbas, bredd, fram } = f.matt, h = bredd * 0.42, bakat = hjulbas - fram
   /** Sexton ton trycker ihop snön: båda hjulen på axeln står lika djupt. */
@@ -110,7 +128,7 @@ async function lastare(ctx: Sammanhang, kamera: PerspectiveCamera): Promise<Del>
       // Strålkastarna sitter på framvagnen, som vrids i midjan
       const a = L.rikt + krok, midja = fram - hjulbas / 2
       lysLastaren(x + S * midja + Math.sin(a) * LAMPA.fram, y + LAMPA.upp, z + C * midja + Math.cos(a) * LAMPA.fram, a, k.ljus * LAMPA.styrka)
-      for (const o of glas) o.visible = avstand < 80
+      for (let i = 0; i < glas.length; i++) glas[i].visible = pol[i].visible = avstand < 80
       if (!johnny) return
       kor.fart = L.fart
       // Han håller ögonen på dit han kör, och vänder sig när han backar
@@ -118,7 +136,7 @@ async function lastare(ctx: Sammanhang, kamera: PerspectiveCamera): Promise<Del>
       johnny.grupp.visible = avstand < 45
       if (johnny.grupp.visible) johnny.uppdatera(dt, kor, avstand)
     },
-    kasta() { lysLastaren(0, 0, 0, 0, 0); johnny?.kasta(); f.kasta() }
+    kasta() { lysLastaren(0, 0, 0, 0, 0); johnny?.kasta(); f.kasta(); mMark.dispose(); for (const o of pol) o.geometry.dispose() }
   }
 }
 

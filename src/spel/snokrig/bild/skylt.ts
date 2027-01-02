@@ -39,6 +39,8 @@ function rita() {
 export function skapaSkylt(ctx: Sammanhang, kamera: PerspectiveCamera): Bilddel & { grupp: Group; pa: boolean } {
   const bild = rita(), styrka = T.uniform(0), m = new MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false }), ruta = T.texture(bild)
   m.colorNode = ruta.rgb.mul(T.mix(1.5, 1.15, uNatt)); m.opacityNode = ruta.a.mul(styrka)
+  // Tidsfiltret på hög ljusar annars upp tunna mörka streck mot det vita, och bokstäverna blir ihåliga
+  if (ctx.kvalitet === 'hog') m.mrtNode = T.mrt({ velocity: T.vec4(9, 9, 0, T.step(0.1, ruta.a.mul(styrka))) })
   const skylt = new Mesh(new PlaneGeometry(B / H, 1).translate(0, 0.5, 0), m), grupp = new Group(), lugn = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null, p = new Vector3()
   skylt.name = 'skylten över spelaren'; skylt.renderOrder = 60; skylt.frustumCulled = false; skylt.visible = false
   grupp.name = 'skylt'; grupp.add(skylt)
