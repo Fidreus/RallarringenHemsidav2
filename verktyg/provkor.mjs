@@ -353,7 +353,7 @@ try {
     return s.url().includes('prov') && !s.url().includes('spel=')
   })
   await steg('det ena spelet stängs och det andra öppnas och stängs direkt: gatan får tillbaka sin kamera', async () => {
-    const fore = await stilla(s), meny = (v) => s.locator(`${v}[data-skede=meny]`).waitFor()
+    const fore = await stilla(s), tider = [], meny = (v) => s.locator(`${v}[data-skede=meny]`).waitFor()
     for (const [a, rutaA, b, rutaB] of [['Vattenkrig', '.sk', 'Kör gokart', '.rr'], ['Kör gokart', '.rr', 'Vattenkrig', '.sk']]) {
       await s.getByRole('button', { name: a }).click(); await meny(rutaA)
       await s.waitForTimeout(4000)
@@ -361,11 +361,15 @@ try {
       await s.getByRole('button', { name: b }).click(); await meny(rutaB)
       await s.waitForTimeout(150)
       await s.keyboard.press('Escape'); await s.locator(rutaB).waitFor({ state: 'detached' })
+      // Det spel som just öppnats bygger färdigt det den håller på med först, och så länge står kameran kvar där det förra slutade. På en långsam dator tar det längre än ett par sekunder
+      const t0 = Date.now(), nara = () => kamera(s).then((k) => avstand(fore, k) < 0.1)
+      while (!(await nara()) && Date.now() - t0 < TID) await s.waitForTimeout(200)
+      tider.push(((Date.now() - t0) / 1000).toFixed(1))
       await s.waitForTimeout(2500)
       const nu = await stilla(s)
       if (avstand(fore, nu) > 0.1) throw new Error(`${a} och sedan ${b}: kameran ${fore} blev ${nu}`)
     }
-    return 'kameran står där den stod'
+    return `kameran står där den stod, efter ${tider.join(' och ')} s`
   })
   await steg('Om sidan öppnas och stängs med tangentbordet', async () => {
     await s.getByRole('button', { name: 'Om sidan' }).focus()
