@@ -1,0 +1,531 @@
+<!doctype html>
+<!-- Sidan med siffrorna om besöken (docs/DRIFT.md). Servern lämnar ut den på en hemlig adress och svarar på samma adress med /siffror. Allt står i den här filen, och inget hämtas någon annanstans ifrån.
+     Servern släpper bara igenom just det här skriptet och den här stilen: inga style- eller onclick-attribut. Det som kommer från servern skrivs alltid som text. -->
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#d2ccc0" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#131f31" media="(prefers-color-scheme: dark)" />
+    <title>Besök på Rallarringen</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23d2ccc0'/%3E%3Cpath d='M3 17 16 6l13 11' fill='none' stroke='%2397321f' stroke-width='4'/%3E%3Cpath d='M9 28V17h14v11' fill='none' stroke='%231b2632' stroke-width='3'/%3E%3C/svg%3E" />
+    <style>
+      /* Samma fasad som på sidan (src/app/stil.css): gråbeige lockpanel med vita foder, och nattblå med fönsterljus i mörkt läge */
+      :root {
+        --panel: #d2ccc0; --skugga: rgb(60 50 34 / 0.09); --dager: rgb(255 255 255 / 0.22); --foder: #fbfaf6; --text: #1b2632; --text2: #48525c; --markor: #97321f; --yta: #f2efe8;
+        --linje: #dcd7cc; --stapel: #97321f; --spar: #e3ded3; --tant: #ffc163; --slackt: #b9c7d0;
+        --t1: #e6d3c6; --t2: #d8a794; --t3: #b55843; --t4: #97321f; --patung: #fbfaf6;
+        color-scheme: light; font-family: ui-sans-serif, system-ui, sans-serif; line-height: 1.4; -webkit-text-size-adjust: 100%;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --panel: #131f31; --skugga: rgb(0 0 0 / 0.2); --dager: rgb(150 180 225 / 0.05); --foder: #8b97a8; --text: #f4e9d2; --text2: #b9bcc0; --markor: #ffc163; --yta: #1a2940;
+          --linje: #2e3d55; --stapel: #cc8530; --spar: #26364f; --slackt: #0f1828;
+          --t1: #4a3f3c; --t2: #69513a; --t3: #8a5f2c; --t4: #cc8530; --patung: #131f31;
+          color-scheme: dark;
+        }
+      }
+      * { box-sizing: border-box; margin: 0; }
+      [hidden] { display: none !important; }
+      html { overflow-anchor: none; background: var(--panel); color: var(--text); }
+      body { min-height: 100dvh; padding: max(9px, env(safe-area-inset-top)) max(9px, env(safe-area-inset-right)) max(9px, env(safe-area-inset-bottom)) max(9px, env(safe-area-inset-left));
+        background: repeating-linear-gradient(90deg, var(--dager) 0 1px, transparent 1px 7px, var(--skugga) 7px 8px, transparent 8px 38px); }
+      button, input { font: inherit; color: inherit; }
+      :focus-visible { outline: 2px solid var(--markor); outline-offset: 3px; }
+      ul, ol { list-style: none; padding: 0; }
+      h1, h2, h3, h4, b, dt, dd, .stor { font-weight: 600; }
+      h1 { font-size: 1.5625rem; letter-spacing: -0.02em; line-height: 1.1; }
+      h2 { font-size: 1.375rem; letter-spacing: -0.015em; line-height: 1.2; text-wrap: balance; }
+      h3 { font-size: 1.0625rem; }
+      h4 { font-size: 1rem; }
+      .tyst { color: var(--text2); font-size: 0.9375rem; }
+      .dold { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+      header, main { max-width: 1480px; margin-inline: auto; }
+      header { display: grid; gap: 4px 20px; padding: 8px 3px 13px; }
+      #lage { color: var(--text2); font-size: 0.9375rem; min-height: 1.4em; }
+      #lage[data-fel] { color: var(--text); font-weight: 600; }
+      .vaxel { display: flex; flex-wrap: wrap; border: 0; padding: 0 0 1.5px 1.5px; min-width: 0; margin-top: 8px; }
+      .vaxel label { position: relative; flex: 1 1 auto; margin: 0 0 -1.5px -1.5px; cursor: pointer; }
+      .vaxel input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+      .vaxel span { display: grid; place-items: center; min-height: 44px; padding: 0 8px 1px; border: 1.5px solid var(--text); font-weight: 600; white-space: nowrap; }
+      .vaxel input:checked + span { background: var(--text); color: var(--panel); }
+      .vaxel input:focus-visible + span { outline: 2px solid var(--markor); outline-offset: 3px; }
+
+      main { background: var(--yta); outline: 4px solid var(--foder); outline-offset: -4px; box-shadow: 0 6px 5px 3px rgb(0 0 0 / 0.16); padding: 4px 18px 8px; min-height: 60dvh; }
+      main[data-vantar] > :not(footer) { opacity: 0.55; }
+      main > section { padding: 26px 0 30px; border-top: 1px solid var(--linje); }
+      main > section:first-of-type, #tal[hidden] + section { border: 0; }
+
+      /* De stora talen */
+      #tal { padding: 0; }
+      #tal dl { display: grid; grid-template-columns: 1fr 1fr; }
+      #tal dl > div { display: grid; align-content: start; padding: 16px 0 15px; border-bottom: 1px solid var(--linje); }
+      #tal dl > div:nth-child(odd):not(:first-child) { padding-left: 16px; border-left: 1px solid var(--linje); }
+      #tal dl > div:nth-last-child(-n + 2) { border-bottom: 0; }
+      #tal dt { font-size: 1rem; }
+      #tal dd { font-weight: 400; color: var(--text2); font-size: 0.9375rem; }
+      #tal .stor { font-size: 2.25rem; line-height: 1.15; letter-spacing: -0.025em; color: var(--text); }
+      #tal .stor small { font-size: 1.25rem; letter-spacing: 0; }
+      #tal dl > .nu { grid-column: 1 / -1; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 12px; padding: 20px 0 14px; }
+      #tal .nu .stor:not([data-tal]) { font-size: 1.25rem; letter-spacing: -0.01em; }
+      .fonster { display: flex; gap: 6px; }
+      /* Ett fönster per besökare, tänt så länge någon är här */
+      .fonster i { width: 20px; height: 26px; border: 2px solid var(--foder); outline: 1px solid var(--text2); background: linear-gradient(var(--foder) 0 0) center / 2px 100% no-repeat, linear-gradient(var(--foder) 0 0) center / 100% 2px no-repeat, var(--slackt); }
+      .fonster [data-tant] { background-color: var(--tant); }
+      #jamfort { padding: 10px 0 14px; }
+
+      /* Besöken dag för dag. Skylten pekar på den stapel man valt, annars på den högsta */
+      .graf { position: relative; margin: 14px 0 0 var(--ticks, 2.1rem); outline-offset: 2px; touch-action: pan-y; cursor: default; user-select: none; -webkit-user-select: none; }
+      .skylt { display: grid; align-content: start; width: max-content; max-width: 100%; min-height: 3.375rem; text-align: center; line-height: 1.25; }
+      .skylt b { font-size: 1.125rem; }
+      .skylt span { font-size: 0.875rem; color: var(--text2); }
+      .rit { position: relative; height: 170px; border-bottom: 1px solid var(--text2); }
+      .rit i { position: absolute; left: 0; right: 0; border-top: 1px solid var(--linje); }
+      .rit i b { position: absolute; right: calc(100% + 7px); top: 0; transform: translateY(-50%); font: normal 0.8125rem/1 ui-sans-serif, system-ui, sans-serif; color: var(--text2); font-variant-numeric: tabular-nums; }
+      .rit .pinne { position: absolute; width: 1px; background: var(--text2); }
+      .staplar { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; }
+      .staplar div { width: calc(100% - 2px); max-width: 24px; margin-inline: auto; background: var(--stapel); forced-color-adjust: none; }
+      .staplar [data-delvis] { background: repeating-linear-gradient(135deg, var(--stapel) 0 2px, color-mix(in srgb, var(--stapel) 45%, var(--yta)) 2px 5px); }
+      .staplar [data-vald] { background: var(--text); }
+      .axel { position: relative; height: 1.85em; font-size: 0.8125rem; color: var(--text2); }
+      .axel span { position: absolute; top: 6px; transform: translateX(-50%); white-space: nowrap; line-height: 1.2; }
+      #diagram > .tyst { margin-top: 12px; }
+      details { margin-top: 6px; }
+      .rulla { overflow-x: auto; }
+      summary, .mer { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; font-size: 0.9375rem; text-decoration: underline var(--markor) 1.5px; text-underline-offset: 4px; }
+      summary { list-style: none; }
+      summary::-webkit-details-marker { display: none; }
+      .mer { border: 0; padding: 0; background: none; }
+      @media (hover: hover) { summary:hover, .mer:hover, .vaxel input:not(:checked) + span:hover { color: var(--markor); } }
+      table { border-collapse: collapse; min-width: min(100%, 380px); font-variant-numeric: tabular-nums; }
+      th, td { padding: 6px 0 6px 18px; border-bottom: 1px solid var(--linje); text-align: right; font-weight: 400; }
+      th:first-child, td:first-child { padding-left: 0; text-align: left; }
+      thead th { color: var(--text2); font-size: 0.9375rem; }
+
+      /* Det de gjorde */
+      .topp3 { display: grid; gap: 12px; margin: 12px 0 30px; }
+      .topp3 li { display: grid; grid-template-columns: 1.3em 1fr; align-items: baseline; font-size: 0.9375rem; color: var(--text2); }
+      .topp3 b { font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.015em; color: var(--text); text-wrap: balance; }
+      .topp3 b:first-child { color: var(--markor); }
+      .topp3 span { grid-column: 2; }
+      .spalter { display: grid; gap: 30px 44px; align-items: start; }
+      .spalter > div { display: grid; gap: 30px; min-width: 0; }
+      .spalter > div:empty { display: none; }
+      .del { min-width: 0; }
+      .del h4 { margin-top: 14px; }
+      .del > .tyst { margin-top: 2px; }
+      :is(.lista, .vantetid) + .tyst, .mer + .tyst { margin-top: 10px; }
+      h2 + .tyst { margin-top: 4px; }
+      .tyst + .spalter { margin-top: 18px; }
+      .lista { display: grid; gap: 9px; margin-top: 10px; }
+      .lista li { display: grid; grid-template-columns: 1fr auto; gap: 3px 14px; line-height: 1.3; }
+      .lista span { min-width: 0; overflow-wrap: anywhere; }
+      .lista b { font-variant-numeric: tabular-nums; }
+      .lista div { grid-column: 1 / -1; height: 8px; background: var(--spar); forced-color-adjust: none; }
+      .lista div i { display: block; height: 100%; min-width: 2px; background: var(--stapel); }
+      .hus { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.875rem, 1fr)); gap: 5px; margin-top: 10px; }
+      .hus li { position: relative; display: grid; place-items: center; padding: 5px 0 6px; line-height: 1.15; background: var(--t1); }
+      .hus b { font-size: 1.0625rem; }
+      .hus span { font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+      .hus [data-ton='2'] { background: var(--t2); }
+      .hus [data-ton='3'] { background: var(--t3); }
+      .hus [data-ton='4'] { background: var(--t4); color: var(--patung); }
+      @media (prefers-color-scheme: light) { .hus [data-ton='3'] { color: var(--patung); } }
+      .vantetid { display: flex; flex-wrap: wrap; gap: 6px 28px; margin-top: 8px; }
+      .vantetid div { display: grid; }
+      .vantetid b { font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.015em; }
+
+      /* Senaste besöken */
+      #besoken h3 { margin-top: 20px; padding-bottom: 6px; border-bottom: 1px solid var(--linje); }
+      #besoken li { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); padding: 9px 0 10px; border-bottom: 1px solid var(--linje); line-height: 1.35; }
+      #besoken time { grid-row: span 2; font-weight: 600; font-variant-numeric: tabular-nums; }
+      #besoken .tyst { overflow-wrap: anywhere; }
+      #besoken .har { margin-right: 10px; color: var(--text); font-weight: 600; }
+      .har::before { content: ''; display: inline-block; width: 9px; height: 12px; margin: 0 7px -1px 1px; background: var(--tant); outline: 1px solid var(--text2); }
+
+      #tomt { text-align: center; padding: 44px 0 56px; }
+      #tomt svg { display: block; width: min(420px, 100%); margin: 0 auto 26px; fill: none; stroke: var(--text); stroke-width: 1.6; }
+      #tomt svg .ruta { fill: var(--slackt); stroke-width: 1; }
+      #tomt p { max-width: 46ch; margin: 8px auto 0; color: var(--text2); text-wrap: balance; }
+      #tomt .knapp { margin-top: 20px; min-height: 44px; padding: 0 20px 1px; border: 1.5px solid var(--text); background: none; font-weight: 600; cursor: pointer; }
+      footer { padding: 18px 0 16px; border-top: 1px solid var(--linje); font-size: 0.9375rem; color: var(--text2); }
+      footer p { max-width: 90ch; }
+
+      @media (max-width: 359px) { .vaxel span { padding-inline: 4px; font-size: 0.9375rem; } }
+      @media (min-width: 640px) {
+        body { padding: 14px; }
+        h1 { font-size: 1.6875rem; }
+        header { grid-template-columns: 1fr auto; align-items: center; padding: 6px 4px 16px; }
+        .vaxel { grid-column: 2; grid-row: 1 / 3; margin: 0; }
+        .vaxel span { padding-inline: 16px; }
+        main { padding: 6px 30px 10px; }
+        #tal dl { grid-template-columns: repeat(4, 1fr); }
+        #tal dl > div:not(.nu) { border-bottom: 0; }
+        #tal dl > div:not(.nu, :nth-child(2)) { padding-left: 20px; border-left: 1px solid var(--linje); }
+        #tal .stor { font-size: 2.625rem; }
+        .topp3 { grid-template-columns: repeat(3, auto); justify-content: start; gap: 12px 56px; }
+        .spalter { grid-template-columns: 1fr 1fr; }
+        #gjorde .spalter > :nth-child(2), #annat .spalter > :first-child { grid-row: span 2; }
+        .rit { height: 200px; }
+        #besoken li { grid-template-columns: 4em minmax(0, 15em) minmax(0, 1fr); gap: 0 20px; }
+        #besoken time { grid-row: auto; }
+      }
+      @media (min-width: 1040px) {
+        body { padding: 14px 28px 28px; }
+        header { padding-top: 12px; }
+        main { padding: 8px 44px 14px; }
+        #tal dl { grid-template-columns: 1.25fr repeat(4, 1fr); }
+        #tal dl > div, #tal dl > .nu { display: grid; grid-column: auto; grid-template-columns: 1fr; align-content: start; align-items: start; gap: 0; padding: 26px 0 22px; border-bottom: 0; }
+        #tal dl > div:not(.nu, :nth-child(2)), #tal dl > div:nth-child(2) { padding-left: 24px; border-left: 1px solid var(--linje); }
+        #tal .nu .stor { min-height: 3.375rem; }
+        #tal .nu .stor:not([data-tal]) { font-size: 1.625rem; line-height: 3.375rem; }
+        #tal .stor { font-size: 2.9375rem; }
+        main > section { padding: 34px 0 40px; }
+        #tal { padding: 0; }
+        .spalter { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 60px; }
+        .spalter > div { gap: 36px; }
+        #gjorde .spalter > :nth-child(2), #annat .spalter > :first-child { grid-row: auto; }
+        .rit { height: 240px; }
+        #besoken li { grid-template-columns: 4em minmax(0, 18em) minmax(0, 1fr); }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Besök på Rallarringen</h1>
+      <p id="lage">Hämtar siffrorna</p>
+      <p id="sagt" class="dold" role="status"></p>
+      <fieldset class="vaxel" id="period">
+        <legend class="dold">Hur långt tillbaka</legend>
+        <label><input type="radio" name="dagar" value="1" /><span>I dag</span></label>
+        <label><input type="radio" name="dagar" value="7" /><span>7 dagar</span></label>
+        <label><input type="radio" name="dagar" value="30" /><span>30 dagar</span></label>
+        <label><input type="radio" name="dagar" value="365" /><span>12 månader</span></label>
+      </fieldset>
+    </header>
+    <main>
+      <section id="tal" aria-label="De stora talen" hidden></section>
+      <section id="tomt" hidden>
+        <svg viewBox="0 0 210 44" aria-hidden="true">
+          <path d="M0 43H210M8 43V23L24 9 40 23V43M50 43V23L66 9 82 23V43M92 43V23L108 9 124 23V43M134 43V23L150 9 166 23V43M176 43V23L192 9 208 23V43" />
+          <path class="ruta" d="M14 26h8v8h-8zM27 26h8v8h-8zM56 26h8v8h-8zM69 26h8v8h-8zM98 26h8v8h-8zM111 26h8v8h-8zM140 26h8v8h-8zM153 26h8v8h-8zM182 26h8v8h-8zM195 26h8v8h-8z" />
+        </svg>
+        <h2></h2>
+        <p></p>
+        <button type="button" class="knapp" hidden>Försök igen</button>
+      </section>
+      <section id="diagram" hidden>
+        <h2 data-ank="diagram"></h2>
+        <div class="graf" tabindex="0" role="slider" aria-valuemin="0">
+          <p class="skylt"><b></b><span></span></p>
+          <div class="rit"></div>
+          <div class="axel" aria-hidden="true"></div>
+        </div>
+        <p class="tyst"></p>
+        <details><summary>Visa som tabell</summary><div class="rulla"><table></table></div></details>
+      </section>
+      <section id="gjorde" hidden></section>
+      <section id="annat" hidden></section>
+      <section id="besoken" hidden></section>
+      <footer><p>Inga kakor och inga ip-adresser. Enskilda besök sparas i 30 dagar, sedan finns bara summorna kvar. Ingen känns igen från en dag till nästa.</p></footer>
+    </main>
+    <noscript>Sidan behöver JavaScript för att visa siffrorna.</noscript>
+    <script>
+      'use strict'
+      // --- Namnen, samma som på sidan. Den och det som byter namn med årstiden har båda namnen. Det som saknas här visas med sitt id, så att en ny vy eller högtid syns ändå. Ny: lägg till en rad ---
+      const NAMN = {
+        lage: { dag: 'Sommar', vinter: 'Vinter', jul: 'Jul', nyar: 'Nyår' },
+        vy: { hela: 'Hela gatan', livet: 'Livet på gatan', langs: 'Längs gatan', taken: 'Över taken', granen: 'Runt granen' },
+        folj: { sigge: 'Sigge', vegas: 'Vegas', katt12: 'Katten på 12', nisse: 'En nisse', tomte: 'Tomten', skottare: 'Skottaren eller lövblåsaren på 7', klippare: 'Gräsklipparen på 12', lastare: 'Johnny i hjullastaren', v70: 'V70:n på 62', ladcykel: 'Lådcykeln', hare: 'En hare', radjur: 'Ett rådjur', firare: 'Grannarna på gräset', himlen: 'Fyrverkerierna' },
+        spel: { gokart: 'Gokarten', snokrig: 'Snöbolls- och vattenkriget' },
+        bana: { gatan: 'Gatan', stora: 'Stora varvet' },
+        spellage: { lopp: 'Lopp', tid: 'Tidskörning', fri: 'Fri körning' },
+        krig: { lugn: 'Lugn', lagom: 'Lagom', vild: 'Vild' },
+        enhet: { mobil: 'Telefon', surfplatta: 'Surfplatta', dator: 'Dator' },
+        niva: { hog: 'hög', mellan: 'mellan', lag: 'låg' },
+        fran: { '': 'Direkt hit', 'facebook.com': 'Facebook', 'messenger.com': 'Messenger', 'instagram.com': 'Instagram', 'whatsapp.com': 'WhatsApp', 'gmail.com': 'Gmail', 'google.com': 'Google', 'bing.com': 'Bing', 'duckduckgo.com': 'DuckDuckGo', 'x.com': 'X', 'github.com': 'GitHub', andra: 'Andra sidor' },
+        fel: { saknas: 'Webbläsaren kunde inte visa bilden', forlorad: 'Bilden försvann', fel: 'Bilden gick inte att visa', spel: 'Spelet gick inte att visa', nyar: 'Nyår gick inte att hämta' }
+      }
+      const namn = (slag, id) => NAMN[slag]?.[id] ?? (id ? id[0].toUpperCase() + id.slice(1) : 'Okänt')
+      const korning = (v) => { const [bana, lage] = v.split('-'); return `${namn('spellage', lage)} på ${namn('bana', bana)}` }
+      /** Sidan man kom ifrån. De som inte har något namn här visas som de är. */
+      const sajt = (v) => NAMN.fran[v] ?? v
+
+      // --- Orden och talen ---
+      const DAG = ['söndag', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag'], MANAD = ['jan', 'feb', 'mars', 'april', 'maj', 'juni', 'juli', 'aug', 'sept', 'okt', 'nov', 'dec']
+      const tal = (n) => Math.round(n).toLocaleString('sv-SE'), antal = (n, en, flera) => `${tal(n)} ${n === 1 ? en : flera}`, besok = (n) => antal(n, 'besök', 'besök')
+      const datum = (s) => new Date(`${s.slice(0, 10)}T12:00Z`), dygn = (a, b) => Math.round((datum(a) - datum(b)) / 864e5)
+      const dagText = (s, d = datum(s)) => `${DAG[d.getUTCDay()]} ${d.getUTCDate()} ${MANAD[d.getUTCMonth()]}`, kortDag = (s, d = datum(s)) => `${d.getUTCDate()} ${MANAD[d.getUTCMonth()]}`
+      /** Veckan i diagrammet: "21–27 dec" eller "28 dec – 3 jan". */
+      const spann = (a, b) => (a.slice(0, 7) === b.slice(0, 7) ? `${datum(a).getUTCDate()}–${kortDag(b)}` : `${kortDag(a)} – ${kortDag(b)}`)
+      const klock = (t) => String(t).padStart(2, '0')
+      const och = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} och ${l.at(-1)}`)
+      const mitti = (s) => s.replace(/^(E)(?=n |tt )|^(Skott|Gräs|Gran|Katt|Tomt|Lådc|Fyrv)/, (m) => m.toLowerCase()), versal = (s) => s[0].toUpperCase() + s.slice(1)
+      /** "3 av 10 besök", och "1 av 40" för det som är ovanligt. */
+      const andel = (n, av) => (av <= 12 || n === 1 ? `${n} av ${tal(av)} besök` : n >= av ? 'alla besök' : n / av > 0.95 ? 'nästan alla besök' : n / av < 0.095 ? `1 av ${tal(av / n > 100 ? Math.round(av / n / 50) * 50 : av / n > 20 ? Math.round(av / n / 5) * 5 : av / n)} besök` : `${Math.round((n / av) * 10)} av 10 besök`)
+      /** En tid på halva minuten när, upp till tio minuter: 214 s är 3½ min. */
+      const halvtid = (s) => { const h = Math.round(s / 30); return s < 60 ? [Math.round(s), 's'] : s > 600 ? [Math.round(s / 60), 'min'] : [`${h >> 1}${h & 1 ? '½' : ''}`, 'min'] }
+      const tid = (s) => (s < 3570 ? halvtid(s).join(' ') : `${Math.floor(s / 3600 + 0.01)} tim ${Math.round((s % 3600) / 60) % 60} min`.replace(' 0 min', ''))
+
+      // --- Sidan byggs av små bitar. Text blir alltid text, aldrig HTML ---
+      const $ = (val, i = document) => i.querySelector(val)
+      function e(tagg, egna, ...inne) {
+        const b = document.createElement(tagg)
+        for (const [n, v] of Object.entries(egna ?? {})) if (typeof v === 'function') b.addEventListener(n, v); else if (v !== false && v != null) b.setAttribute(n, v === true ? '' : v)
+        b.append(...inne.flat(2).filter((d) => d != null && d !== false))
+        return b
+      }
+      const med = (b, stil) => { Object.assign(b.style, stil); return b }
+      /** Listorna som någon fällt ut. */
+      const utfallt = new Set()
+      const merknapp = (id, text) => e('button', { type: 'button', class: 'mer', id: `mer-${id}`, 'aria-expanded': String(utfallt.has(id)), click() { utfallt[utfallt.has(id) ? 'delete' : 'add'](id); rita() } }, utfallt.has(id) ? 'Visa färre' : text)
+      const sorterat = (v = {}) => Object.entries(v).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
+      /** Det som fyller hela stapeln. Minst fyra, så att ett enda besök inte ser ut som många. */
+      const full = (tal) => Math.max(4, ...tal)
+      /** En rad per sak: namnet, hur många besök och en stapel. */
+      function lista(id, rader, mest = full(rader.map((r) => r[1]))) {
+        const manga = rader.length > 8
+        return [e('ul', { class: 'lista' }, (manga && !utfallt.has(id) ? rader.slice(0, 6) : rader).map(([n, v]) => e('li', null, e('span', null, n), e('b', null, tal(v)), e('div', null, med(e('i'), { width: `${(v / mest) * 100}%` }))))), manga && merknapp(id, `Visa alla ${rader.length}`)]
+      }
+      const del = (rubrik, ...inne) => e('div', { class: 'del' }, e('h3', { 'data-ank': rubrik }, rubrik), ...inne)
+
+      // --- De stora talen ---
+      const FORE = { 7: 'Jämfört med de 7 dagarna före.', 30: 'Jämfört med de 30 dagarna före.', 365: 'Jämfört med de 12 månaderna före.' }
+      function stora(s) {
+        const { summa: v, forra: f, justnu, dagar } = s, har = borta ? 0 : justnu
+        // I dag är inte slut än, så då står bara gårdagens tal bredvid
+        const mot = (nu, da) => (!f ? null : dagar === 1 ? `${tal(da)} i går` : nu === da ? 'Lika många som förut' : nu > da ? `▲ ${tal(nu - da)} fler` : `▼ ${tal(da - nu)} färre`)
+        const motTid = () => (!f || !f.tid || !v.tid ? null : dagar === 1 ? `${halvtid(f.tid).join(' ')} i går` : Math.abs(v.tid / f.tid - 1) < 0.1 ? 'Ungefär som förut' : v.tid > f.tid ? '▲ Längre än förut' : '▼ Kortare än förut')
+        const ruta = (rubrik, varde, enhet, ...rader) => e('div', null, e('dt', null, rubrik), e('dd', { class: 'stor' }, String(varde), enhet && e('small', null, ` ${enhet}`)), rader.map((r) => r && e('dd', null, r)))
+        const [t, enhet] = v.tid ? halvtid(v.tid) : ['–']
+        return [
+          e('dl', null,
+            e('div', { class: 'nu' }, e('dt', null, 'Just nu'), e('dd', { class: 'stor', 'data-tal': borta || har > 0 }, borta ? '–' : har ? tal(har) : 'Ingen här'), e('dd', { class: 'fonster', 'aria-hidden': 'true' }, Array.from({ length: Math.min(Math.max(har, 1), 6) }, () => e('i', { 'data-tant': har > 0 })))),
+            ruta('Besökare', tal(v.besokare), null, mot(v.besokare, f?.besokare)), ruta('Besök', tal(v.besok), null, mot(v.besok, f?.besok)),
+            ruta('Tid per besök', t, enhet, motTid()), ruta('Besök med spel', tal(v.spelade), null, v.spelade > 0 && versal(andel(v.spelade, v.besok)), mot(v.spelade, f?.spelade))),
+          (!f || dagar > 1) && e('p', { class: 'tyst', id: 'jamfort' }, `${f ? FORE[dagar] : 'Det finns inget att jämföra med än.'}${dagar > 1 ? ' Besökare räknas dag för dag: den som kommer två dagar räknas två gånger.' : ''}`)
+        ]
+      }
+
+      // --- Diagrammet ---
+      let poster = [], vald = null, hogst = 0
+      function diagram(s) {
+        const timvis = s.dagar === 1, nu = Number(s.nu.slice(11, 13)), glest = s.perdag.length > 1 && dygn(s.perdag[1].dag, s.perdag[0].dag) > 1, man = s.steg?.startsWith('m')
+        poster = timvis
+          ? s.pertimme.slice(0, nu + 1).map((n, t) => ({ id: t, besok: n, text: t === nu ? `sedan klockan ${t}` : `klockan ${t}–${t + 1}`, delvis: t === nu }))
+          : s.perdag.map((d, i, l) => {
+            const sist = i === l.length - 1, slut = sist ? s.nu : new Date(+datum(l[i + 1].dag) - 864e5).toISOString()
+            return { ...d, id: d.dag, delvis: sist, text: man ? `${MANAD[datum(d.dag).getUTCMonth()]} ${d.dag.slice(0, 4)}` : glest && dygn(slut, d.dag) > 0 ? spann(d.dag, slut) : sist ? 'i dag hittills' : `${i === l.length - 2 && !glest ? 'i går, ' : ''}${dagText(d.dag)}` }
+          })
+        const flest = Math.max(...poster.map((p) => p.besok)), mest = full([flest]), tio = 10 ** Math.floor(Math.log10(mest)), steg = Math.max(1, [0.2, 0.5, 1, 2, 5].map((k) => k * tio).find((k) => mest / k <= 4)), tak = Math.ceil(mest / steg) * steg
+        hogst = poster.findLastIndex((p) => p.besok === flest)
+        const platser = timvis ? 24 : poster.length, ruta = $('#diagram')
+        $('h2', ruta).textContent = `Besök per ${timvis ? 'timme i dag' : man ? 'månad' : glest ? 'vecka' : 'dag'}`
+        const ticks = Array.from({ length: tak / steg }, (_, i) => (i + 1) * steg)
+        $('.graf', ruta).style.setProperty('--ticks', `${(tal(tak).length + 1) / 2}rem`)
+        $('.rit', ruta).replaceChildren(
+          ...ticks.map((t) => med(e('i', null, e('b', null, tal(t))), { bottom: `${(t / tak) * 100}%` })), e('div', { class: 'pinne' }),
+          e('div', { class: 'staplar' }, Array.from({ length: platser }, (_, i) => { const p = poster[i]; return med(e('div', { 'data-delvis': p?.delvis }), p?.besok ? { height: `${(p.besok / tak) * 100}%`, minHeight: '2px' } : { height: 0 }) })))
+        // Så många ord som får plats: var sjunde dag, varje ny månad och var tredje timme
+        const smal = ruta.clientWidth < 620, ny = (i) => !i || poster[i].dag.slice(0, 7) !== poster[i - 1].dag.slice(0, 7)
+        const ord = timvis ? [0, 3, 6, 9, 12, 15, 18, 21].filter((t) => !smal || t % 6 === 0).map((t) => [t, klock(t)])
+          : glest || man ? poster.map((p, i) => [i, MANAD[datum(p.dag).getUTCMonth()], ny(i)]).filter((p) => p[2] && p[0] < platser - 1).filter((p, i, l) => man || !l[i + 1] || l[i + 1][0] - p[0] > 2).filter((_, i, l) => !smal || l.length < 7 || i % 2 === 1)
+          : poster.map((p, i) => [i, platser > 7 ? kortDag(p.dag) : `${DAG[datum(p.dag).getUTCDay()].slice(0, 3)}${smal ? '' : ` ${datum(p.dag).getUTCDate()}`}`]).filter(([i]) => platser <= 7 || (platser - 1 - i) % 7 === 0)
+        $('.axel', ruta).replaceChildren(...ord.map(([i, t]) => med(e('span', null, t), platser > 7 && i === platser - 1 ? { right: 0, transform: 'none' } : { left: `${((i + 0.5) / platser) * 100}%` })))
+        // Med stor text får inte alla plats. Det sista ordet är alltid kvar
+        let kant = Infinity
+        for (const o of [...$('.axel', ruta).children].reverse()) { const r = o.getBoundingClientRect(); if (r.right > kant - 4) o.remove(); else kant = r.left }
+        // När på dygnet: de tre timmar i följd då det är mest folk
+        const tre = s.pertimme.map((n, t, l) => n + (l[t + 1] ?? 0) + (l[t + 2] ?? 0)), bast = tre.indexOf(Math.max(...tre))
+        $('.tyst', ruta).textContent = !timvis && s.summa.besok >= 20 ? `Mest folk är det mellan klockan ${Math.min(bast, 21)} och ${Math.min(bast, 21) + 3}.` : ''
+        $('table', ruta).replaceChildren(e('thead', null, e('tr', null, [timvis ? 'Tid' : man ? 'Månad' : glest ? 'Vecka' : 'Dag', !timvis && 'Besökare', 'Besök'].filter(Boolean).map((t) => e('th', { scope: 'col' }, t)))),
+          e('tbody', null, poster.slice(poster.findIndex((p) => p.besok)).toReversed().map((p) => e('tr', null, e('td', null, versal(p.text)), !timvis && e('td', null, tal(p.besokare)), e('td', null, tal(p.besok))))))
+        const g = $('.graf', ruta)
+        g.setAttribute('aria-label', $('h2', ruta).textContent)
+        g.setAttribute('aria-valuemax', poster.length - 1)
+        peka()
+      }
+      /** Flyttar skylten. Den hålls innanför diagrammet, och pinnen går ner till stapeln. */
+      function peka() {
+        const g = $('.graf'), skylt = $('.skylt'), i = vald === null ? hogst : Math.max(0, poster.findIndex((p) => p.id === vald)), p = poster[i]
+        if (!p || !g.clientWidth) return
+        skylt.firstChild.textContent = besok(p.besok)
+        skylt.lastChild.textContent = `${p.text}${p.besokare === undefined ? '' : `, ${antal(p.besokare, 'besökare', 'besökare')}`}`
+        const staplar = [...$('.staplar').children], mitt = ((i + 0.5) / staplar.length) * g.clientWidth, halv = skylt.offsetWidth / 2, kant = Number.parseFloat(getComputedStyle(g).marginLeft)
+        skylt.style.transform = `translateX(${Math.max(-kant, Math.min(mitt - halv, g.clientWidth - 2 * halv))}px)`
+        med($('.pinne'), { left: `${mitt}px`, top: '-6px', bottom: staplar[i].style.height })
+        staplar.forEach((d, n) => d.toggleAttribute('data-vald', vald !== null && n === i))
+        g.setAttribute('aria-valuenow', i)
+        g.setAttribute('aria-valuetext', `${skylt.lastChild.textContent}: ${besok(p.besok)}`)
+      }
+      {
+        const g = $('.graf'), till = (i) => { const p = poster[Math.max(0, Math.min(poster.length - 1, i))]; if (p && p.id !== vald) { vald = p.id; peka() } }
+        const folj = (h) => { const r = $('.rit').getBoundingClientRect(); till(Math.floor(((h.clientX - r.left) / r.width) * $('.staplar').children.length)) }, slapp = () => { vald = null; peka() }
+        g.addEventListener('pointerdown', folj)
+        g.addEventListener('pointermove', folj)
+        g.addEventListener('pointerleave', (h) => h.pointerType === 'mouse' && slapp())
+        g.addEventListener('blur', slapp)
+        g.addEventListener('keydown', (h) => {
+          const nu = vald === null ? hogst : poster.findIndex((p) => p.id === vald), dit = { ArrowLeft: nu - 1, ArrowDown: nu - 1, ArrowRight: nu + 1, ArrowUp: nu + 1, Home: 0, End: poster.length - 1 }[h.key]
+          if (dit !== undefined) { h.preventDefault(); till(dit) } else if (h.key === 'Escape') slapp()
+        })
+        // Bredden avgör hur många ord som får plats under
+        let bredd = innerWidth
+        addEventListener('resize', () => { if (innerWidth !== bredd) { bredd = innerWidth; if (siffror && !$('#diagram').hidden) diagram(siffror) } })
+      }
+
+      // --- Vad de gjorde ---
+      function gjorde({ val: v, akte, summa, dagar }) {
+        const spel = sorterat(v.spel), kor = sorterat(v.kor).map(([k, n]) => [korning(k), n])
+        // Svårigheterna har en egen ordning
+        const krig = Object.keys({ ...NAMN.krig, ...v.krig }).filter((k) => v.krig?.[k]).map((k) => [namn('krig', k), v.krig[k]]), mest = full([...kor, ...krig].map((r) => r[1]))
+        const omspel = ([id, n]) => {
+          const klart = v.klart?.[id], rader = { gokart: kor, snokrig: krig }[id] ?? []
+          return [e('h4', null, namn('spel', id)), e('p', { class: 'tyst' }, `Öppnades i ${besok(n)}${klart ? `, ${id === 'gokart' ? 'i mål' : 'spelades klart'} i ${tal(klart)}` : ''}.`), rader.length > 0 && lista(id, rader, mest)]
+        }
+        const valt = (slag) => sorterat(v[slag]).map(([id, n]) => [namn(slag, id), n]), bit = (rubrik, id, rader, ...mer) => rader.length > 0 && del(rubrik, ...lista(id, rader), ...mer)
+        const hus = Object.entries(v.hus ?? {}).filter(([, n]) => n > 0).sort((a, b) => a[0] - b[0]), flest = Math.max(...hus.map((h) => h[1])), vinnare = hus.filter((h) => h[1] === flest).map((h) => h[0])
+        // Servern lämnar ut numren först dagen efter, och bara för dagar då minst fem olika besökare åkte till minst tre olika hus. Annars syns det i listan längst ner vem som åkte vart
+        const husen = hus.length
+          ? [e('p', { class: 'tyst' }, `${flest < 2 || vinnare.length > 3 ? 'Husnumret, och under det hur många besök som åkte dit.' : `Flest åkte till nummer ${och(vinnare)}. Under numret står hur många besök som åkte dit.`} Dagens hus syns i morgon.`),
+            e('ul', { class: 'hus' }, hus.map(([nr, n]) => e('li', { 'data-ton': Math.ceil((n / flest) * 4) }, e('b', null, e('span', { class: 'dold' }, 'nummer '), nr), e('span', null, tal(n), e('span', { class: 'dold' }, ' besök')))))]
+          : [e('p', { class: 'tyst' }, `${besok(akte)} åkte till ett hus. Vilka hus det var syns ${dagar === 1 ? 'i morgon' : 'dagen efter'}, om minst fem olika besökare åkte till minst tre olika hus samma dag.`)]
+        const ovrigt = [['Gick på gatan', v.ga], ['Tryckte på Tolvslaget', v.tolv], ['Slog på ljudet från raketerna', v.ljud]].filter((r) => r[1] > 0)
+        // "Hela gatan" är knappen man trycker på för att komma tillbaka, så den säger inget om vad som är roligt. Det som en enda gjort får inte heller vara med
+        const topp = [...valt('spel'), ...sorterat(v.vy).filter(([id]) => id !== 'hela').map(([id, n]) => [namn('vy', id), n]), ...valt('folj'), ...valt('lage'), ['Gå på gatan', v.ga ?? 0], ['Tolvslaget', v.tolv ?? 0]].filter((r) => r[1] > 1).sort((a, b) => b[1] - a[1]).slice(0, 3)
+        if (!spel.length && !akte && !ovrigt.length && !['vy', 'folj', 'lage'].some((k) => valt(k).length)) return [e('h2', { 'data-ank': 'gjorde' }, 'Vad de gjorde'), e('p', { class: 'tyst' }, 'De tittade bara runt.')]
+        return [
+          e('h2', { 'data-ank': 'gjorde' }, topp.length ? 'Det här valde flest' : 'Vad de gjorde'),
+          e('p', { class: 'tyst' }, 'Talen är hur många besök som gjorde det, inte hur många gånger.'),
+          topp.length > 0 && e('ol', { class: 'topp3' }, topp.map(([t, n], i) => e('li', null, e('b', null, String(i + 1)), e('b', null, t), e('span', null, versal(andel(n, summa.besok)))))),
+          e('div', { class: 'spalter' },
+            e('div', null, spel.length > 0 && del('Spel', ...spel.map(omspel))),
+            e('div', null, bit('Vyer', 'vy', valt('vy')), bit('Följde', 'folj', valt('folj')), bit('Annat de gjorde', 'ovrigt', ovrigt)),
+            e('div', null, bit('Årstid och högtid', 'lage', valt('lage')), akte > 0 && del('Hus', ...husen)))
+        ]
+      }
+
+      // --- Var de kom ifrån, telefon eller dator, och det som krånglade ---
+      function annat({ fran, enhet, laddat = {}, niva = {}, fel = {}, summa }) {
+        const direkt = fran?.[''] ?? 0, rader = sorterat(fran).map(([v, n]) => [sajt(v), n])
+        const enheter = sorterat(enhet), vanta = Object.keys(NAMN.enhet).filter((k) => laddat[k]), kvalitet = sorterat(niva), krangel = sorterat(fel)
+        return [e('div', { class: 'spalter' },
+          e('div', null, rader.length > 0 && del('Var de kom ifrån', ...lista('fran', rader), direkt > 0 && e('p', { class: 'tyst' }, 'Direkt hit är den som skrev adressen själv, eller tryckte på en länk i till exempel ett sms.'))),
+          e('div', null, enheter.length > 0 && del('Telefon eller dator', ...lista('enhet', enheter.map(([k, n]) => [namn('enhet', k), n])))),
+          e('div', null,
+            krangel.length > 0 && del('Det som krånglade', e('ul', { class: 'lista' }, krangel.map(([k, n]) => e('li', null, e('span', null, namn('fel', k)), e('b', null, tal(n)))))),
+            vanta.length > 0 && del('Så länge fick de vänta', e('p', { class: 'tyst' }, 'Vanlig väntan innan bilden syntes.'), e('div', { class: 'vantetid' }, vanta.map((k) => e('div', null, e('b', null, `${tal(Math.max(1, laddat[k]))} s`), e('span', { class: 'tyst' }, namn('enhet', k))))),
+              kvalitet.length > 0 && e('p', { class: 'tyst' }, `Bildens kvalitet: ${och(kvalitet.map(([k, n]) => `${namn('niva', k)} i ${tal(n)}`))} besök.`), !krangel.length && summa.besok > 0 && e('p', { class: 'tyst' }, 'Inget har krånglat.'))))]
+      }
+
+      // --- Senaste besöken ---
+      const gang = (n, en, flera) => (n === 1 ? en : `${n} ${flera}`)
+      /** Ett besök i ord, i den ordning det hände: "Valde Nyår, åkte till ett hus, körde gokart (2 lopp på Gatan, i mål), följde Sigge". */
+      function beratta(spar) {
+        const grupp = new Map()
+        for (const [, kod, v] of spar) {
+          const g = { kor: 'gokart', krig: 'snokrig', spel: v, klart: v }[kod] ?? kod
+          if (!grupp.has(g)) grupp.set(g, [])
+          grupp.get(g).push([kod, v])
+        }
+        const ordet = {
+          lage: (l) => `valde ${och(l)}`, vy: (l) => `såg ${och(l)}`, folj: (l) => `följde ${och(l.map(mitti))}`, hus: (_, n) => (n > 1 ? 'åkte till flera hus' : 'åkte till ett hus'), ga: () => 'gick på gatan', tolv: () => 'tryckte på Tolvslaget', ljud: () => 'slog på ljudet', kvalitet: () => 'bytte bildkvalitet', fel: (l) => `krångel: ${och(l.map((t) => t[0].toLowerCase() + t.slice(1)))}`
+        }
+        const rakna = (l) => { const m = new Map(); for (const v of l) m.set(v, (m.get(v) ?? 0) + 1); return [...m] }
+        const text = [...grupp].map(([g, l]) => {
+          const varden = (kod) => l.filter((r) => r[0] === kod).map((r) => r[1]), klart = varden('klart').length
+          if (ordet[g]) return ordet[g]([...new Set(l.map((r) => namn(g, r[1])))], l.length)
+          const inom = g === 'gokart'
+            ? rakna(varden('kor')).map(([v, n]) => { const [bana, lage] = v.split('-'); return `${lage === 'lopp' ? gang(n, 'ett lopp', 'lopp') : lage === 'tid' ? gang(n, 'en tidskörning', 'tidskörningar') : 'fri körning'} på ${namn('bana', bana)}` })
+            : varden('krig').length ? [`${gang(varden('krig').length, 'en match', 'matcher')} på ${och(rakna(varden('krig')).map(([v]) => namn('krig', v).toLowerCase()))}`] : []
+          if (!inom.length) return `öppnade ${NAMN.spel[g] ? NAMN.spel[g].toLowerCase() : namn('spel', g)}`
+          return g === 'gokart' ? `körde gokart (${inom.join(', ')}${klart ? ', i mål' : ''})` : `spelade snöbolls- eller vattenkrig (${inom})`
+        })
+        return text.length ? `${versal(text.join(', '))}.` : 'Tittade runt.'
+      }
+      function besoken({ senaste: alla, nu, summa }) {
+        const dagar = {}
+        for (const b of utfallt.has('besoken') ? alla : alla.slice(0, 10)) (dagar[b.start.slice(0, 10)] ??= []).push(b)
+        return [
+          e('h2', { 'data-ank': 'besoken' }, 'Senaste besöken'),
+          Object.entries(dagar).map(([d, l]) => [e('h3', { 'data-ank': d }, versal({ 0: 'i dag', 1: 'i går' }[dygn(nu, d)] ?? dagText(d))), e('ol', null, l.map((b) => e('li', { 'data-ank': `${b.start}${b.enhet}${b.fran}` },
+            e('time', { datetime: b.start }, b.start.slice(11, 16)),
+            e('p', { class: 'tyst' }, b.igang && !borta && e('span', { class: 'har' }, 'Här nu'), `${namn('enhet', b.enhet)}, ${tid(b.sek)}${b.fran ? `, från ${b.fran === 'andra' ? 'en annan sida' : sajt(b.fran)}` : ''}`),
+            e('p', { class: !b.spar.length && 'tyst' }, beratta(b.spar)))))]),
+          alla.length > 10 && merknapp('besoken', `Visa ${alla.length < summa.besok ? 'de' : 'alla'} ${alla.length}${alla.length < summa.besok ? ' senaste' : ''}`)
+        ]
+      }
+
+      // --- Hämta och rita ---
+      let siffror = null, nr = 0, senast = 0, slut = false, borta = false
+      const ritat = {}
+      function rita() {
+        const s = siffror, finns = s.summa.besok > 0
+        // Ritas bara om när något ändrats. Det som står överst i fönstret står kvar där, också när det kommer nya rader ovanför
+        const ankare = () => [...document.querySelectorAll('[data-ank]')], kvar = scrollY > 0 && ankare().find((b) => b.getBoundingClientRect().bottom > 0 && b.offsetParent)
+        // Två besök samma minut kan vara lika. De räknas bakifrån, för nya rader läggs överst
+        const lika = () => ankare().filter((b) => b.dataset.ank === kvar.dataset.ank), bakifran = kvar && lika().indexOf(kvar) - lika().length, hojd = kvar && kvar.getBoundingClientRect().top, fokus = document.activeElement?.id
+        for (const [id, bygg] of Object.entries({ tal: stora, diagram, gjorde, annat, besoken })) {
+          const ruta = $(`#${id}`), nyckel = JSON.stringify([id === 'besoken' ? [s.senaste, s.nu.slice(0, 10)] : { ...s, nu: s.nu.slice(0, 13), senaste: 0 }, [...utfallt], borta])
+          ruta.hidden = id === 'tal' ? !finns && !s.forra && !s.justnu : !finns || (id === 'besoken' && !s.senaste.length)
+          if (ruta.hidden || ritat[id] === nyckel) continue
+          ritat[id] = nyckel
+          if (id === 'diagram') diagram(s)
+          else ruta.replaceChildren(...bygg(s).flat(2).filter(Boolean))
+        }
+        $('#tomt').hidden = finns
+        if (!finns) tomt(s.dagar === 365 ? 'Inga besök än' : s.dagar === 1 ? 'Inga besök i dag än' : `Inga besök de senaste ${s.dagar} dagarna`, s.dagar === 1 && s.forra ? 'Så fort någon tittar in på sidan syns det här.' : 'Så fort någon tittar in på rallarringen.se syns det här, oftast inom en minut.')
+        if (kvar) { const dit = lika().at(bakifran); if (dit) scrollBy({ top: dit.getBoundingClientRect().top - hojd, behavior: 'instant' }) }
+        if (fokus?.startsWith('mer-')) document.getElementById(fokus)?.focus({ preventScroll: true })
+      }
+      function tomt(rubrik, text, knapp = false) { $('#tomt h2').textContent = rubrik; $('#tomt p').textContent = text; $('#tomt .knapp').hidden = !knapp; $('#tomt').hidden = false }
+      const dagar = () => Number($('#period input:checked').value)
+      /** Skärmläsaren får höra när servern slutar svara och när den är tillbaka, inte klockslaget varje gång. */
+      function sag(text, fel = false) {
+        const l = $('#lage')
+        for (const b of fel || l.hasAttribute('data-fel') ? [l, $('#sagt')] : [l]) if (b.textContent !== text) b.textContent = text
+        l.toggleAttribute('data-fel', fel)
+      }
+
+      async function hamta(byte = false) {
+        const min = ++nr, d = dagar()
+        if (byte) $('main').toggleAttribute('data-vantar', true)
+        try {
+          const svar = await fetch(`${location.pathname.replace(/\/+$/, '')}/siffror?dagar=${d}`, { cache: 'no-store', signal: AbortSignal.timeout(15000) })
+          slut = svar.status === 404 || svar.status === 410
+          if (!svar.ok) throw new Error(svar.status)
+          const s = await svar.json()
+          if (min !== nr) return
+          if (siffror?.dagar !== s.dagar) { vald = null; utfallt.clear() }
+          siffror = s
+          senast = Date.now()
+          borta = false
+          rita()
+          sag(`Uppdaterad klockan ${s.nu.slice(11, 16)}`)
+        } catch (fel) {
+          if (min !== nr) return
+          console.warn('Siffrorna gick inte att hämta', fel)
+          sag(slut ? 'Adressen gäller inte längre' : siffror ? `Servern svarar inte. Siffrorna är från klockan ${siffror.nu.slice(11, 16)}` : 'Servern svarar inte', true)
+          borta = true
+          if (slut) { for (const ruta of document.querySelectorAll('main > section')) ruta.hidden = true; tomt('Den här adressen gäller inte längre', 'Siffrorna har flyttat till en ny adress, eller så är statistiken avstängd på servern.') }
+          else if (!siffror) tomt('Siffrorna går inte att hämta just nu', 'Servern svarar inte. Sidan försöker igen av sig själv om en stund.', true)
+          // Den valda perioden gick inte att hämta: knappen går tillbaka till den som visas
+          else { if (siffror.dagar !== d) valj(siffror.dagar); rita() }
+        }
+        $('main').removeAttribute('data-vantar')
+      }
+      // Perioden står efter # i adressen, så att den är kvar när sidan laddas om. Inget sparas i webbläsaren
+      const valj = (d) => { ($(`#period [value='${d}']`) ?? $(`#period [value='7']`)).checked = true; history.replaceState(null, '', `#${dagar()}`) }
+      valj(Number(location.hash.slice(1)) || 7)
+      $('#period').addEventListener('change', () => { valj(dagar()); hamta(true) })
+      $('#tomt .knapp').addEventListener('click', () => hamta(true))
+      setInterval(() => { if (!document.hidden && !slut && Date.now() - senast > 20000) hamta() }, 30000)
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && !slut && Date.now() - senast > 20000) hamta() })
+      hamta(true)
+    </script>
+  </body>
+</html>

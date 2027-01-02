@@ -1,11 +1,12 @@
 // Listorna på disken: en fil per lista i datamappen. Servern är den enda som skriver i dem.
 //
-// En ny version skrivs i en egen fil, trycks ner på disken och byter sedan namn. Går strömmen mitt i finns antingen den gamla eller den nya, aldrig en halv.
+// Filerna skrivs med disk.mjs, så att ett strömavbrott aldrig lämnar en halv.
 //   jul-varv.json          en lista. De andra heter likadant, se LISTOR i regler.mjs
 //   borttagna.json         id på rader som är borttagna. De kommer inte in igen
 //   kopior/2026-12-23/     filerna så som de var innan den dagens första ändring. De 14 senaste sparas
 import { mkdir, open, readdir, readFile, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { datum, skriv } from './disk.mjs'
 import { granska, idDuger, LISTOR, ordna, VISAS } from './regler.mjs'
 
 /** Så många skrivningar får vänta på varandra, så många dagar sparas kopior och så många borttagna id blir ihågkomna. */
@@ -14,18 +15,6 @@ const FILER = [...LISTOR, 'borttagna'].map((n) => `${n}.json`)
 
 /** En rad på varje rad i filen, så att den går att läsa för den som öppnar den. */
 const somText = (rader) => `{"rader":[\n${rader.map((r) => JSON.stringify(r)).join(',\n')}\n]}\n`
-const idag = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-') }
-
-async function skriv(mapp, fil, text) {
-  const mal = join(mapp, fil), ny = `${mal}.ny`
-  try {
-    const f = await open(ny, 'w')
-    try { await f.writeFile(text); await f.sync() } finally { await f.close() }
-    await rename(ny, mal)
-  } catch (e) { await rm(ny, { force: true }).catch(() => {}); throw e }
-  // Namnbytet ska också ner på disken. Alla filsystem klarar inte det, och då räcker det som redan är gjort
-  try { const m = await open(mapp, 'r'); try { await m.sync() } finally { await m.close() } } catch {}
-}
 
 /**
  * `mest` = så många rader sparas per lista. Långt fler än de tio som visas: nästa flyttar upp när en tas bort, och den som skickar in en
@@ -90,7 +79,7 @@ export function skapaLager(mapp, { mest = 5000, logg = console.error } = {}) {
   }
   /** Innan dagens första ändring läggs allt undan så som det är. Går inte det försöker nästa ändring igen, och raden sparas ändå. */
   function dagensKopia() {
-    const dag = idag()
+    const dag = datum()
     if (dag !== kopierad) {
       kopierad = dag
       kopian = kopiera(dag).catch((e) => { kopierad = ''; logg(`Dagens kopia av listorna gick inte att spara: ${e.message}`) })

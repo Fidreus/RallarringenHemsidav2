@@ -1,4 +1,4 @@
-// Kollar att sidan och topplistan fungerar hela vägen, så som en besökare når dem. Skickar aldrig in någon tid.
+// Kollar att sidan, topplistan och statistiken fungerar hela vägen, så som en besökare når dem. Skickar aldrig in någon tid och räknas inte som ett besök.
 //   node server/koll.mjs https://rallarringen.se                                genom Cloudflare och Traefik
 //   node server/koll.mjs https://rallarringen.se --via 192.168.1.10 --osakert   rakt på Traefik, innan DNS pekar hit
 //   node server/koll.mjs http://127.0.0.1:8080                                  bara servern själv
@@ -101,6 +101,12 @@ await steg('Skicka till topplistan', async () => {
   // Ett tomt objekt är ingen rad och nekas alltid. Kommer nejet från vår server vet vi att det går att skicka
   const s = await hamta('/api/topplista?lista=dag-varv', { method: 'POST', body: '{}' })
   kolla([422, 429].includes(s.kod) && /"fel"/.test(s.kropp), 'Det går att skicka till topplistan (provat med ett tomt svar som nekas)', `${s.kod} ${stoppad(s)}`)
+})
+await steg('Statistiken', async () => {
+  // Ett tomt objekt är inget besök. Adressen till siffrorna är hemlig, så den nämns aldrig här
+  const s = await hamta('/api/besok', { method: 'POST', body: '{}' }), egen = /"fel"/.test(s.kropp)
+  if (s.kod === 404 && egen) skriv('INFO', 'Statistiken är av')
+  else if (kolla([422, 429].includes(s.kod) && egen, 'Statistiken är på och tar emot besök (provat med ett tomt svar som nekas)', `${s.kod} ${stoppad(s)}`)) skriv('INFO', 'Har ägaren inte fått adressen till statistiken än visas den med server/adress.mjs. Hur står under Statistik i docs/DRIFT.md')
 })
 await steg('Datamappen', async () => {
   const v = JSON.parse((await hamta('/halsa')).kropp)

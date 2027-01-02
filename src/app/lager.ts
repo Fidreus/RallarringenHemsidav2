@@ -47,5 +47,7 @@ export interface Lager {
 export const useLager = create<Lager>(() => ({
   fas: 'laddar', andel: 0, vad: 'Startar', lage: adress.lage, nyar: adress.nyar, vinter: adress.vinter, vy: adress.hus || adress.folj ? null : adress.vy, hus: adress.hus, liv: [], folj: null, laget: 'tur', nedtryckt: new Set(), kvalitet: adress.kvalitet, niva: null, byter: false, bygger: false, repris: false, ljud: false, spelfel: false, nyarsfel: false, besked: ''
 }))
+/** Beskedet när någon trycker på Tolvslaget. Statistiken känner igen trycket på det, också strax före tolv då ingen repris behövs. */
+export const SNART = 'Snart räknas det ner till tolvslaget'
 export const satt = useLager.setState
 export const las = useLager.getState

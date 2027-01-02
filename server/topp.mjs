@@ -5,21 +5,10 @@
 //   docker compose exec sida node server/topp.mjs bort --samma-namn-som <id>       tar bort alla rader med samma namn som den raden, på alla listor
 // Servern gör ändringen själv, så inget som kommer in samtidigt försvinner. En borttagen rad kommer inte in igen.
 // Namnen är skrivna av okända. Därför behöver de aldrig skrivas i ett kommando.
-import { request } from 'node:http'
 import { idDuger, LISTOR, VISAS } from './regler.mjs'
+import { avbryt, be } from './uttag.mjs'
 
-const socketPath = process.env.SKOTSEL ?? '/tmp/rallarringen.sock', [vad, ...val] = process.argv.slice(2), KORT = 20
-const avbryt = (text) => { console.error(text); process.exit(1) }
-
-const be = (method, v) => new Promise((klar) => {
-  const f = request({ socketPath, method, path: '/' }, async (svar) => {
-    const s = JSON.parse(Buffer.concat(await svar.toArray()))
-    if (svar.statusCode === 200) klar(s)
-    else avbryt(`Det gick inte: ${s.fel}`)
-  })
-  f.on('error', (e) => avbryt(`Servern svarar inte (${e.code}). Kommandot ska köras i samma container som servern, och servern måste vara igång.`))
-  f.end(v && JSON.stringify(v))
-})
+const [vad, ...val] = process.argv.slice(2), KORT = 20
 
 const nar = (ms) => (ms ? new Date(ms).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' }) : '')
 // Gokartens rader har en tid, snöbollskrigets poäng. Svårigheten för en sådan står i listans namn

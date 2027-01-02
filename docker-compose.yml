@@ -14,6 +14,8 @@ services:
       LITA_PA_PROXY: ${LITA_PA_PROXY-cloudflare}
       PER_MINUT: ${PER_MINUT:-120}
       PER_DYGN: ${PER_DYGN:-3000}
+      STATISTIK: ${STATISTIK:-}
+      DOMAN: ${DOMAN:-rallarringen.se} # bara till länken som adress.mjs skriver ut
     volumes:
       - type: bind
         source: ${DATAMAPP:-/mnt/user/appdata/rallarringen}

@@ -14,8 +14,8 @@ const cacheFor = (vag) => (vag.endsWith('.html') ? 'no-cache' : /^\/assets\/.+-[
 
 const hash = (data, sort = 'base64') => createHash('sha256').update(data).digest(sort)
 
-/** Skripten och stilen som står direkt i index.html släpps igenom med sina hashar. Inget annat skript får köras, inte heller det som en proxy skjuter in. */
-function sakerhet(html) {
+/** Säkerhetshuvudena till en sida. Skripten och stilen som står direkt i den släpps igenom med sina hashar. Inget annat skript får köras, inte heller det som en proxy skjuter in. */
+export function sakerhet(html) {
   const inne = (tagg) => [...html.matchAll(new RegExp(`<${tagg}(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)</${tagg}>`, 'g'))].map((m) => ` 'sha256-${hash(m[1])}'`).join('')
   return {
     'Content-Security-Policy': [

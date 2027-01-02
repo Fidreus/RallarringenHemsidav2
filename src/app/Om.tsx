@@ -34,6 +34,7 @@ export function Om({ stang, iMenyn }: { stang(): void; /** Ligger knapparna i me
         <p>Rallarringen i Växjö på sommaren, på vintern, i juletid och på nyår. Husen, tomterna och gatan är uppmätta i flygfoton, drönarfoton och en film uppifrån. Det som inte syns där är gissat, till exempel en del dörrar, fönster och trädgårdar. Stämmer något inte med ditt hus? Säg till, så rättas det.</p>
         <p>Gokartarna kör på gatan eller ett längre varv genom området. Förarna är påhittade.</p>
         <p>Snöbollskriget står mellan två lag på gräset vid den stora granen. På sommaren är det vattenkrig. Alla som spelar är påhittade.</p>
+        {import.meta.env.VITE_STATISTIK && <p>Besöken och vad man väljer på sidan sparas på gatans egen server, utan kakor och utan namn. Enskilda besök tas bort efter 30 dagar.</p>}
 
         <h3>Nyår på gatan</h3>
         <p>Från den 29 december till och med nyårsdagen är natten djupare och himlen full av raketer. Grannarna är ute med tomtebloss, och nissarna är kvar och busar. På nyårsafton räknas det ner till tolvslaget, som kommer samtidigt för alla som tittar.</p>

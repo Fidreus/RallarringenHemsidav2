@@ -39,7 +39,7 @@ Under bilden finns en enda rad, aldrig två, och resten ligger i menyn som fäll
 - **Raden** har namnet, knappen Spel och Meny på alla skärmar. Surfplattor och datorer har också årstidsväxeln, och sedan mer ju bredare det blir: Gå på gatan och Hitta ditt hus, nyårets knappar, och sist vyerna. Bredderna står överst i `Meny.tsx`, och `useRaden` säger vad som får plats. En knapp finns bara på ett ställe åt gången, utom spelen som ligger både bakom Spel och i menyn.
 - **Växeln i raden** har Sommar, Vinter och den högtid som visas eller pågår enligt datumet (`iVaxeln` i `adress.ts`), som mest fyra val. Alla högtider finns i menyn.
 - **På smala skärmar** står "Sluta gå" i stället för Spel medan man går, och "Avbryt" medan tolvslaget visas i repris.
-- **En ny högtid** är en rad i `HOGTIDER` och ett ord i `Visning` (`adress.ts`). **Ett nytt spel** är ett id i `SPELIDN` (`adress.ts`) och en post i `SPEL` (`spelen.ts`). Menyn, rutan och adressen följer med av sig själva.
+- **En ny högtid** är en rad i `HOGTIDER` och ett ord i `Visning` (`adress.ts`). **Ett nytt spel** är ett id i `SPELIDN` (`adress.ts`) och en post i `SPEL` (`spelen.ts`). Menyn, rutan och adressen följer med av sig själva. Statistiken behöver dess id i `server/statistikregler.mjs` och ett namn i `NAMN` i `server/statistik.html`, och ett spel också i `SPELEN` i `src/app/statistik.ts`. `serverprov.mjs` och typkontrollen säger till om något glöms.
 - **Menyn** är ett ark i full bredd på telefon, med tre spalter på tvären, och en ruta till höger på större skärmar. Ryms inte allt på telefonen tonar den bort nertill, så att man ser att det finns mer.
 - **Rutorna** (menyn och Spel) ligger alltid i sidan men är `inert` och gömda när de är stängda. Medan en är öppen når inga tangenter kameran. Kartan, listan, menyn och Spel är aldrig öppna samtidigt (`ruta` i `App.tsx`), och bakåtknappen stänger den som är öppen.
 - **Med mycket stor text** bryts raden där det behövs (`data-trang`), och menyn rullar.
@@ -213,3 +213,13 @@ En del av trakten (`varld/trakten/hus.ts`), som hämtas efter första bilden.
 Verktygen startar webbläsaren genom `verktyg/lasare.mjs`, som använder datorns grafikkort när det finns ett (se [LOKALT.md](LOKALT.md)), och delar på låsen i `.foto/`, så att bara så många som datorn orkar körs samtidigt.
 
 `node verktyg/scen.mjs` tar bilder med ett eget litet program som styr kameran, klockan och livet på gatan. Hur det används står överst i filen. `FOTO_ADRESS` väljer en annan server än `http://localhost:5173/` och `FOTO_TID` den längsta väntan i sekunder.
+
+## Statistiken
+
+`app/statistik.ts` räknar på besökarens sida och skickar hela besöket till `POST /api/besok` på den egna servern: inga kakor, inget sparat i webbläsaren och ingenting till någon annan. Den byggs bara med `VITE_STATISTIK` (adressen dit den skickar), och `main.tsx` hämtar den först när bilden visas eller inte gick att visa. En flik som aldrig tas fram räknas inte.
+
+- **Läser bara lagren** (sidans, gokartens och snöbollskrigets) och jämför med hur de såg ut förut. Nya saker i gränssnittet behöver därför inget anrop. Ett nytt spel läggs in i `SPELEN`, annars säger typkontrollen ifrån.
+- **Det sidan gör av sig själv räknas inte**: helgens årstid (`adress.lageValt`), gatans nya kamera efter ett spel, att den som slutar gå hamnar i Hela gatan, att kameran går till Livet på gatan eller till huset eller den man följer i adressen utan att någon trycker, och att en länk öppnar ett spel. Det spelet räknas först när någon startar det. Lägger sidan till fler egna byten måste de undantas i `sidan`.
+- **Tolvslaget** räknas när någon trycker på knappen, också strax före tolv på nyårsafton. Den som bara har sidan framme när klockan slår räknas inte.
+- Koderna i `spar` och vilka värden servern tar emot står i `server/statistikregler.mjs`.
+- `node verktyg/statistikprov.mjs` gör besök mot den riktiga servern med en enfärgad bild, på dator och på telefon, och öppnar sidan med siffrorna. Det trycker på knapparna efter deras namn, så byter en knapp namn eller plats ändras provet.

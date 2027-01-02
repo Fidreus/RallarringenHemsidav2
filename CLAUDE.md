@@ -14,6 +14,7 @@ Läs först den del du ska ändra i [docs/BYGGDELAR.md](docs/BYGGDELAR.md) (vär
 - Inga beskrivande texter i bild när kameran följer någon.
 - Nr 66 har ingen egen knapp och framhävs inte. Åkturerna går genom hela området.
 - Topplistan i spelet är gemensam för alla och ligger på ägarens egen server.
+- Besöken räknas bara på ägarens egen server, utan kakor och utan något som pekar ut någon. Siffrorna ligger på en hemlig adress som aldrig får stå i git: skriv `/<adress>` i exempel. Hur den visas och byts står under Statistik i DRIFT.md.
 - Johnny på 64 kör hjullastare, en Cat 938M med vikplog. Aldrig en traktor. Han får nämnas vid förnamn.
 - Harar, rådjur och fåglar rör sig på gatan i Sommar. I snön finns de som hör vintern till, men färre.
 - Katterna: Sigge och en till bor på 12, Vegas på 66. Sigge och Vegas får nämnas vid namn.
@@ -51,7 +52,7 @@ Skriver ägaren "snabb version" räcker det att bygga, prova det som ändringen 
 | nyår | `node verktyg/tablaprov.mjs`, `node verktyg/ljudprov.mjs` |
 | gokarten | `node verktyg/spelprov.mjs`, `node verktyg/spelfoto.mjs --prov`, och samma sak med `"kvalitet=lag" bana=stora` efter |
 | snöbollskriget | `node verktyg/snokrigprov.mjs`, `node verktyg/snokrigfoto.mjs --prov` |
-| topplistan och servern | `node verktyg/toppprov.mjs`, `node verktyg/serverprov.mjs` |
+| topplistan, statistiken och servern | `node verktyg/toppprov.mjs`, `node verktyg/serverprov.mjs`, `node verktyg/statistikprov.mjs` |
 
 Känt sedan förut: `livprov dag` med ojämn bildtakt (0) kan säga "bilen vrider sig" om lådcykeln, och någon enstaka gång "bilen hoppar" om en besökare långt bort på Kungsgårdsvägen. Korta körningar kan säga att något händer "för sällan". `provkor` slutar med 1 även när bara varningar om byggtider skrivits ut: läs raden "N av N steg fungerade".
 

@@ -4,7 +4,7 @@ import { andraVal } from '../spel/gokart/lager'
 import type { Kvalitet } from '../varld/typer'
 import { mitti, adress, lasHash, nySasong, urVisning, visningen, skrivAdress, SPELIDN, type FoljId, type Kvalitetsval, type SpelId, type Visning } from './adress'
 import { gissaNiva, orkarRuntom } from './gissa'
-import { las, satt } from './lager'
+import { las, satt, SNART } from './lager'
 import { oppet, SPEL } from './spelen'
 import type { Knapp, Titta } from './titta/titta'
 import { hittaVy, vyerFor, type VyId } from './titta/vyer'
@@ -237,7 +237,7 @@ export async function tolvslaget() {
   // Är det riktiga tolvslaget strax här räcker det att titta upp
   const snart = tabla.kvar !== null && tabla.kvar > 0 && tabla.kvar < 62
   if (!snart) tabla.repris()
-  satt({ repris: !snart, besked: 'Snart räknas det ner till tolvslaget' })
+  satt({ repris: !snart, besked: SNART })
 }
 
 let ljudkalla: AudioContext | null = null

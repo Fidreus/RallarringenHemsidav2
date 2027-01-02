@@ -7,8 +7,8 @@ COPY index.html vite.config.ts tsconfig.json ./
 COPY public ./public
 COPY data ./data
 COPY src ./src
-# Adressen till topplistan byggs in i sidan. Utan den sparas tiderna bara i var och ens webbläsare
-RUN VITE_TOPPLISTA=/api/topplista npx vite build
+# Adresserna till topplistan och statistiken byggs in i sidan. Utan den första sparas tiderna bara i var och ens webbläsare, utan den andra räknas inga besök
+RUN VITE_TOPPLISTA=/api/topplista VITE_STATISTIK=/api/besok npx vite build
 COPY server/komprimera.mjs ./
 RUN node komprimera.mjs dist
 

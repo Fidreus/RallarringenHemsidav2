@@ -55,17 +55,33 @@ export const granser = (perMinut = 120, perDygn = 3000) => [
   [() => 'alla', perMinut, MINUT], [() => 'alla', perDygn, DYGN]
 ]
 
-/** Håller reda på gränserna. Det som nekas räknas inte. Minns högst `mest` håll per gräns: är det fullt glöms den som skickade för längst sedan. */
+/** Samma sak för statistiken. En öppen sida skickar högst var tjugonde sekund, och många telefoner kan dela på en adress. */
+export const besoksgranser = [
+  [(hall) => hall, 60, MINUT], [(hall) => hall, 5000, DYGN],
+  [natet, 180, MINUT], [natet, 10_000, DYGN],
+  [() => 'alla', 1200, MINUT], [() => 'alla', 100_000, DYGN]
+]
+/** Och så många av dem får vara nya besök, så att ingen ensam kan fylla dagen (MEST i statistik.mjs). Ett besök som får vänta räknas nästa gång det skickas. */
+export const nyagranser = [[(hall) => hall, 20, 10 * MINUT], [(hall) => hall, 200, DYGN], [natet, 60, 10 * MINUT], [natet, 600, DYGN]]
+
+/**
+ * Håller reda på gränserna. Det som nekas räknas inte. Minns högst `mest` håll per gräns: är det fullt glöms den som skickade för längst sedan.
+ * Tiden räknas från att servern startade, för datorns klocka kan ställas om. Då hade den som nyss skickat fått vänta tills klockan hunnit ikapp.
+ */
 export function skapaSparr(regler = granser(), mest = 5000) {
   const minns = regler.map(() => new Map())
   /** Ger 0 om det går bra, annars hur många sekunder det är kvar. */
-  return (hall, nu = Date.now()) => {
-    const vem = regler.map(([vilka]) => vilka(hall)), nyss = regler.map(([, , tid], i) => (minns[i].get(vem[i]) ?? []).filter((t) => t > nu - tid))
-    const kvar = Math.max(...regler.map(([, antal, tid], i) => (nyss[i].length >= antal ? nyss[i].at(-antal) + tid - nu : 0)))
+  return (hall, nu = performance.now()) => {
+    const vem = regler.map(([vilka]) => vilka(hall)), listor = vem.map((v, i) => minns[i].get(v) ?? [])
+    // Tiderna står i ordning, så det räcker att titta på en enda. Den som nekas får inte kosta något, hur fullt det än är
+    const kvar = Math.max(...regler.map(([, antal, tid], i) => (listor[i].at(-antal) ?? -Infinity) + tid - nu))
     if (kvar > 0) return Math.ceil(kvar / 1000)
     minns.forEach((m, i) => {
+      const l = listor[i], antal = regler[i][1]
+      l.push(nu)
+      if (l.length > 2 * antal) l.splice(0, l.length - antal)
       m.delete(vem[i])
-      m.set(vem[i], [...nyss[i], nu])
+      m.set(vem[i], l)
       if (m.size > mest) m.delete(m.keys().next().value)
     })
     return 0
