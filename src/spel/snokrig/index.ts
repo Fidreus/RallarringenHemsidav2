@@ -124,8 +124,8 @@ export class Snokrig implements Upplevelse {
       starta: (val, forlopp) => {
         ljud.starta()
         ljud.klick('kor')
-        // Går det inte står menyn kvar med besked, och då ska det krigas bakom den igen
-        return this.#stall(val, this.val.dator === true, forlopp).catch((e) => { if (!this.#slut && !this.#match) this.#visaBakom(); throw e })
+        // Går det inte kommer menyn tillbaka med besked, och då ska det krigas bakom den igen. Först när den är framme: `#visaBakom` gör inget annars
+        return this.#stall(val, this.val.dator === true, forlopp).catch((e) => { setTimeout(() => { if (!this.#slut && !this.#match) this.#visaBakom() }); throw e })
       },
       paus: () => {
         ljud.paus(true)

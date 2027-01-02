@@ -200,7 +200,7 @@ export class Matverk {
       case 'sigge': if (h.gor === 'satter sig') this.#besked('Sigge sätter sig mitt på fältet', 3); break
       case 'lastare':
         if (h.gor === 'kommer') this.#besked('Johnny kommer med hjullastaren', 3)
-        else if (h.gor === 'lagger') this.#besked('Ny driva att gömma sig bakom', 3)
+        else if (h.gor === 'lagger') this.#besked(`Ny ${this.#ord.hog} att gömma sig bakom`, 3)
         break
     }
   }

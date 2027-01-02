@@ -86,8 +86,8 @@ export function skapaMatch(val: Matchval, falt: Falt, o: { dator?: boolean } = {
       if (q.lag === s.lag || !traffbar(q)) continue
       const dx = q.x - s.x, dz = q.z - s.z, e = Math.hypot(dx, dz)
       if (e > 21 || e < 0.5) continue
-      // Handen sitter en bit ut åt höger, så bollen måste gå lite åt vänster för att träffa mitt på. Nära är det mycket, och då får stödet dra så långt
-      const hand = Math.asin(MATT.hand.hoger / e), mest = Math.max(REGLER.stoddrag, hand), sikt = Math.max(REGLER.stodsikt, hand + 0.1), v = vinkel(Math.atan2(dx, dz) + hand - s.rikt), k = klamp((sikt - Math.abs(v)) / 0.05)
+      // Handen sitter en bit ut åt höger, så bollen måste gå lite åt vänster för att träffa mitt på. Nära är det mycket, och då får stödet dra så långt, men mjukt: annars rycker bågen när siktet sveper förbi
+      const hand = Math.asin(MATT.hand.hoger / e), mest = Math.max(REGLER.stoddrag, hand), sikt = Math.max(REGLER.stodsikt, hand + 0.1), v = vinkel(Math.atan2(dx, dz) + hand - s.rikt), k = klamp((sikt - Math.abs(v)) / Math.max(0.05, hand))
       if (k * (1 - Math.abs(v) / sikt) > bast) { bast = k * (1 - Math.abs(v) / sikt); d = klamp(v, -mest, mest) * k }
     }
     return d
@@ -102,8 +102,8 @@ export function skapaMatch(val: Matchval, falt: Falt, o: { dator?: boolean } = {
     if (hjalp > 0) for (const q of spelare) {
       if (q.lag === s.lag || !traffbar(q)) continue
       const dx = q.x - x, dz = q.z - z, d = dx * S + dz * C, sida = Math.abs(dx * C - dz * S), y = brost(q.huk)
-      if (d <= 0 || d >= narmast || sida > 0.5 || fysik.svep(x, MATT.hand.upp, z, dx, y - MATT.hand.upp, dz)) continue
-      narmast = d; lut = Math.min(s.lut, lerp(s.lut, lutMot(d, y), hjalp * klamp((NARA - d) / 1.2) * klamp((0.5 - sida) / 0.12)))
+      if (d <= 0 || d >= narmast || sida > 0.6 || fysik.svep(x, MATT.hand.upp, z, dx, y - MATT.hand.upp, dz)) continue
+      narmast = d; lut = Math.min(s.lut, lerp(s.lut, lutMot(d, y), hjalp * klamp((NARA - d) / 1.2) * klamp((0.6 - sida) / 0.35)))
     }
     return lut
   }
