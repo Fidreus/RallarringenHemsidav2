@@ -205,7 +205,8 @@ export function byggGatan(arstid: Lage, lage: Spellage, nyar: boolean): Bana {
   const nara_ = (x: number, z: number, r: number) => { let ja = false; lada(x - r, x + r, z - r, z + r, (c) => { if (nadd[c]) ja = true }); return ja }
   const nas = (w: Vagg) => { const l = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]), k = Math.ceil(l / 0.5), r = 0.9 + (w.tjock ?? TJOCK[w.slag]); for (let i = 0; i <= k; i++) if (nara_(w.a[0] + ((w.b[0] - w.a[0]) * i) / k, w.a[1] + ((w.b[1] - w.a[1]) * i) / k, r)) return true; return false }
   const egna = vaggar.slice(fasta, forst)
-  vaggar = [...vaggar.slice(0, fasta).filter(nas), ...egna]
+  // Husens väggar är alltid kvar: en kart i full fart tar sig in på en tomt som fyllningen räknar som stängd
+  vaggar = [...vaggar.slice(0, fasta).filter((w) => w.slag === 'hus' || nas(w)), ...egna]
   // Banden delas där de går genom hus eller bakom en häck, och rätas ut så att pinnarna hamnar lagom glest
   for (const l of band) {
     let bit: Pt[] = []
