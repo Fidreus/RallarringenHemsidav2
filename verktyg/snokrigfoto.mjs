@@ -191,7 +191,8 @@ async function provkor(s, larm) {
     E.dispatchEvent = function (e) { if (e.type === 'dispose') lever.delete(this); return dispatchEvent.call(this, e) }
     window.S.losa = () => { const kvar = new Set(lever); window.S.v.scen.traverse((o) => kvar.delete(o.geometry)); return kvar.size }
   })
-  const minne = () => i('(({ texturer, program }) => ({ geometrier: S.losa(), texturer, program }))(S.v.info)')
+  // Figurerna på gatan får var sin lilla textur för skelettet första gången de ritas, och den ligger kvar. När det händer beror på vem som råkar synas, så de som finns i scenen räknas bort
+  const minne = () => i('(({ texturer, program }) => { const ben = new Set(); S.v.scen.traverse((o) => { if (o.skeleton?.boneTexture) ben.add(o.skeleton.boneTexture) }); return { geometrier: S.losa(), texturer: texturer - ben.size, program } })(S.v.info)')
   const vy = () => i('({ fov: S.v.kamera.fov, near: S.v.kamera.near, barn: S.v.scen.children.filter((o) => o.name !== "trakten").map((o) => o.name || o.type), pekare: S.v.duk.style.cursor })')
   const oppna = async (o = '{ dator: true }') => { await i(`S.oppna(${o})`); await i('S.vanta(() => S.g.bakom)'); await i('new Promise((r) => setTimeout(r, 1200))') }
   const stang = async () => { await i('S.spel.avsluta()'); await i('new Promise((r) => setTimeout(r, 300))') }
