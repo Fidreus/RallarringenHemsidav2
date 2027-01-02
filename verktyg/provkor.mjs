@@ -1,5 +1,6 @@
 // Klickar igenom hela sidan i headless Chromium och rapporterar konsolfel.
-// node verktyg/provkor.mjs [adress] [mapp för bilder] [dator|mobil]     Standard: http://localhost:5173/index.html, .foto/provkor och båda delarna
+// node verktyg/provkor.mjs [adress] [mapp för bilder] [dator|gatan|krig|mobil]     Standard: http://localhost:5173/index.html, .foto/provkor och alla delar
+// dator = gatan (till och med gokarten) och krig (snöbollskriget, Om sidan, helskärm, förlorad grafik och husnumret i adressen) i samma fönster.
 // Delarna går att köra samtidigt i var sin mapp.
 // PROV_TOM=1 byter ut de tunga delarna mot tomma, för att snabbt prova bara gränssnittet (kräver dev-servern).
 // Väntar på sin tur i samma kö som de andra verktygen (las.mjs).
@@ -60,6 +61,22 @@ const bild = (s, n) => s.screenshot({ path: `${mapp}/${n}.png` })
 try {
   if (bara !== 'mobil') {
   const s = await oppna({ vag: '?lage=dag&prov' })
+  if (bara === 'krig') {
+    await klar(s)
+    // I vanliga fall har gatans steg redan tagit fram nyår i växeln
+    if (!(await s.locator('.vaxel label', { hasText: 'Nyår' }).count())) {
+      await s.getByRole('button', { name: 'Om sidan' }).click()
+      await s.getByRole('button', { name: /^(Smygtitta på nyår|Visa nyår)$/ }).click()
+      await lugn(s)
+      await s.locator('.vaxel label', { hasText: 'Sommar' }).click(); await lugn(s)
+    }
+    // Gatans steg slutar vid nr 40. Där står kameran still: i Hela gatan åker den runt av sig själv, och då går det inte att se om spelet ställde tillbaka den
+    await s.getByRole('button', { name: 'Hitta ditt hus' }).click()
+    await s.getByRole('button', { name: 'Nummer 40', exact: true }).click()
+    await stilla(s)
+    if (await s.locator('.karta').count()) await s.keyboard.press('Escape')
+    await s.locator('.karta').waitFor({ state: 'detached' })
+  } else {
   await steg('laddskärmen visar förlopp', async () => {
     await s.waitForFunction(() => Number(document.querySelector('.forlopp')?.getAttribute('aria-valuenow')) > 12)
     await bild(s, '1-laddar')
@@ -256,7 +273,8 @@ try {
     await s.locator('.rr').waitFor({ state: 'detached' })
     await s.waitForTimeout(1500)
     const b = await stilla(s)
-    return avstand(fore, b) < 0.1 && !s.url().includes('spel=') ? 'kameran står där den stod' : `kameran ${fore} blev ${b}`
+    if (avstand(fore, b) > 0.1 || s.url().includes('spel=')) throw new Error(`kameran ${fore} blev ${b}, ${s.url()}`)
+    return 'kameran står där den stod'
   })
   await steg('bakåtknappen stänger kartan och pausar loppet, och lämnar inte sidan', async () => {
     const finns = (v) => s.locator(v).waitFor(), borta = (v) => s.locator(v).waitFor({ state: 'detached' })
@@ -268,6 +286,8 @@ try {
     await finns('.rr[data-skede=kor]'); await s.goBack(); await finns('.rr[data-skede=paus]'); await s.goBack(); await borta('.rr')
     return s.url().includes('prov') && !s.url().includes('spel=')
   })
+  }
+  if (bara !== 'gatan') {
   // Snöbollskriget (på sommaren vattenkriget), i samma ordning som gokarten
   const krigsskede = (v) => s.locator(`.sk[data-skede=${v}]`).waitFor()
   /** Från knappen till en match, paus och fortsättning. `bild_` = namnet på bilderna. */
@@ -305,7 +325,8 @@ try {
     await krigaEnStund('Vattenkrig', '6-vattenkrig')
     await stangKriget()
     const b = await stilla(s)
-    return avstand(fore, b) < 0.1 && !s.url().includes('spel=') ? 'kameran står där den stod' : `kameran ${fore} blev ${b}` && false
+    if (avstand(fore, b) > 0.1 || s.url().includes('spel=')) throw new Error(`kameran ${fore} blev ${b}, ${s.url()}`)
+    return 'kameran står där den stod'
   })
   await steg('snöbollskrig på nyår: festen, Sigge och hjullastaren gör plats, och kommer tillbaka', async () => {
     await s.locator('.vaxel label', { hasText: 'Nyår' }).click(); await lugn(s); await s.waitForTimeout(1500)
@@ -394,8 +415,9 @@ try {
     return fore && efter && sist && a[1] > 30 && b[1] < 12 ? `från ${a[1].toFixed(0)} till ${b[1].toFixed(0)} meters höjd` : `${fore} ${efter} ${sist} ${a} ${b}` && false
   })
   }
+  }
 
-  if (bara !== 'dator') {
+  if (!bara || bara === 'mobil') {
   const m = await oppna({ vag: '?lage=jul&vy=langs&prov', viewport: { width: 375, height: 740 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })
   await steg('mobil: länk till jul och Längs gatan, stilla för den som valt mindre rörelse', async () => {
     await klar(m)

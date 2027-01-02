@@ -192,7 +192,7 @@ En del av trakten (`varld/trakten/hus.ts`), som hämtas efter första bilden.
 
 `node verktyg/serie.mjs mapp "kvalitet=hog&tid=5" 960x540 gata:dag:gatan entre:jul:entre` tar flera bilder i en enda sidladdning. Kameran är en av sidans vyer, ett namn i `data/kameror.json` eller tal i husramen. `FOTO_DELAR=1` skriver ut trianglar och ritanrop per del, och för den senaste skuggkartan.
 
-`node verktyg/provkor.mjs` klickar igenom hela gränssnittet och rapporterar konsolfel. `PROV_TOM=1` byter ut de tunga delarna mot tomma, för att snabbt prova bara gränssnittet.
+`node verktyg/provkor.mjs` klickar igenom hela gränssnittet och rapporterar konsolfel. `PROV_TOM=1` byter ut de tunga delarna mot tomma, för att snabbt prova bara gränssnittet. Det går att dela upp: sist på raden väljer `gatan`, `krig` eller `mobil` en del, och delarna får köras var för sig i egna mappar.
 
 `node verktyg/granser.mjs hog mellan lag` går genom dag, jul och nyår och räknar texturerna i varje shader. Fler än 16 går inte att rita på en vanlig dator.
 
