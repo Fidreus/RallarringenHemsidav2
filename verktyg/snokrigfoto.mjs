@@ -192,7 +192,7 @@ async function provkor(s, larm) {
     window.S.losa = () => { const kvar = new Set(lever); window.S.v.scen.traverse((o) => kvar.delete(o.geometry)); return kvar.size }
   })
   const minne = () => i('(({ texturer, program }) => ({ geometrier: S.losa(), texturer, program }))(S.v.info)')
-  const vy = () => i('({ fov: S.v.kamera.fov, barn: S.v.scen.children.filter((o) => o.name !== "trakten").map((o) => o.name || o.type), pekare: S.v.duk.style.cursor })')
+  const vy = () => i('({ fov: S.v.kamera.fov, near: S.v.kamera.near, barn: S.v.scen.children.filter((o) => o.name !== "trakten").map((o) => o.name || o.type), pekare: S.v.duk.style.cursor })')
   const oppna = async (o = '{ dator: true }') => { await i(`S.oppna(${o})`); await i('S.vanta(() => S.g.bakom)'); await i('new Promise((r) => setTimeout(r, 1200))') }
   const stang = async () => { await i('S.spel.avsluta()'); await i('new Promise((r) => setTimeout(r, 300))') }
   await i('S.v.sattUpplevelse(null)') // sidans egen styrning lämnar scenen när spelet öppnas, med sin ring på marken
@@ -217,7 +217,7 @@ async function provkor(s, larm) {
   if (g0) ok(!g1.sigge && !g1.lastare && !!g2.sigge === !!g0.sigge, `Sigge och lastaren är inte på två ställen: Sigge på gatan ${[g0, g1, g2].map((g) => (g.sigge ? 'ja' : 'nej')).join(', ')}, lastaren ${[g0, g1, g2].map((g) => (g.lastare ? 'ja' : 'nej')).join(', ')}`)
   else ok(false, 'världen har inget liv')
   ok(e.barn.length === fore.barn.length, `inget kvar i scenen (${fore.barn.length} före, ${e.barn.length} efter${e.barn.length > fore.barn.length ? `: ${e.barn.slice(-4)}` : ''})`)
-  ok(e.fov === fore.fov && e.pekare === fore.pekare, `bildvinkel och pekare tillbaka (${e.fov})`)
+  ok(e.fov === fore.fov && e.near === fore.near && e.pekare === fore.pekare, `bildvinkel och pekare tillbaka (${e.fov})`)
   ok(await i('!S.las().oppet && !document.querySelector(".sk")'), 'rutorna är borta')
   // Första gången skapas sådant som delas och ligger kvar, så det är andra och femte gången som jämförs
   const siffror = (m) => `${m.geometrier}/${m.texturer}/${m.program}`, vaxer = (a, b) => b.geometrier > a.geometrier || b.texturer > a.texturer || b.program > a.program
@@ -263,12 +263,13 @@ async function provkor(s, larm) {
   const spela = await i(() => {
     const { S } = window, g = S.g, m = g.match, { STILLA } = S.Ty, p = m.spelare[0], n = (f) => S.hant.filter(f).length, kor = (sek, f, klart) => { g.fjarr = f; for (let j = 0; j < sek * 60 && !klart(); j++) S.tick(); g.fjarr = null; return klart() }, ut = {}
     const rod = m.falt.baser[0], bla = m.falt.baser[1], mot = (x, z) => Math.atan2(x - p.x, z - p.z)
-    // Träffa någon: gå mot den närmaste och kasta
-    let drar = 0, lut = 0.1
+    // Träffa någon: gå mot den närmaste och kasta. Handen går inte runt något, så står den still bakom en mur i åtta sekunder börjar den om snett bakom den den siktar på
+    let drar = 0, lut = 0.1, steg = 0
     p.bollar = 6
     ut.traff = kor(40, () => {
       const q = m.spelare.slice(4).filter((q) => !q.nersnoad && q.fredad <= 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]
       if (!q) return STILLA
+      if (++steg % 480 === 0) { const v = Math.atan2(bla.x - q.x, bla.z - q.z) + (steg % 960 ? 0.6 : -0.6); Object.assign(p, { x: q.x + Math.sin(v) * 4, z: q.z + Math.cos(v) * 4, vx: 0, vz: 0, sno: 0, nersnoad: false }) }
       const l = Math.hypot(q.x - p.x, q.z - p.z), till = l / 11
       if (!p.bollar) return { ...STILLA, rikt: p.rikt, gor: true }
       drar = drar > 0.35 + l * 0.03 ? 0 : drar + 1 / 60

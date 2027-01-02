@@ -49,22 +49,24 @@ const LUFT = 0.4 //      så nära en stam eller granens grenar får den komma
 const FLYTT = 2.5 //     längre än så går ingen mellan två bilder: då är det en ny match
 /** Turen bakom menyn: två långsamma åkningar, från husen mot gatan och från gatan mot granen. Längs fältet från mitten, åt höger om det, och höjden, från och till. */
 const TURER = [{ a: [0.2, -13.2, 4.6], b: [5.2, -12.6, 5.6] }, { a: [6.4, 10.6, 5.4], b: [-5.6, 11.2, 4.2] }] as const, TURTID = 17
+/** Närmare än så ritas inget under turen: björkarnas hängande kvistar blir svarta flikar alldeles intill kameran. */
+const GLES = 2.5
 
 export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
   const k = val.kamera, stilla = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null, lugn = () => val.lugn ?? stilla?.matches ?? false
-  const oron = { x: 0, y: 1.6, z: 0, hx: 1, hz: 0 }, fov0 = k.fov
+  const oron = { x: 0, y: 1.6, z: 0, hx: 1, hz: 0 }, fov0 = k.fov, near0 = k.near
   let spelare = val.spelare ?? 0, ny = true, skift = 0, skiftat = 0
   // Det som glider: platsen, markens höjd, avståndet, sidan, lyftet, hur mycket armen är dragen och hur mycket man hukar
   let fx = 0, fz = 0, fy = 0, avst = BAK, sida = HOGER, lyft = 0, spant = 0, huk = 0, stotx = 0, stoty = 0, stotfx = 0, stotfy = 0, turtid = 0, slutid = 0, slutvinkel = 0, over = 0
   /** Färdig ställning: läge och punkt att titta på. Två stycken, så att den ena kan tona över i den andra. */
   const jakt = { x: 0, y: 0, z: 0, mx: 0, my: 0, mz: 0, fov: 50 }, flyg = { ...jakt }, mal = { x: 0, z: 0 }, med: Spelare[] = []
 
-  const satt = (a: typeof jakt, b: typeof jakt | null, t: number, over = 0) => {
+  const satt = (a: typeof jakt, b: typeof jakt | null, t: number, over = 0, near = near0) => {
     const f = b ?? a, u = b ? t : 0, v = blanda(a.fov, f.fov, u)
     k.position.set(blanda(a.x, f.x, u), blanda(a.y, f.y, u) + over, blanda(a.z, f.z, u))
     k.lookAt(blanda(a.mx, f.mx, u), blanda(a.my, f.my, u), blanda(a.mz, f.mz, u))
     if (skiftat > 1e-3) k.rotateY(Math.atan(skiftat * k.aspect * Math.tan((v * Math.PI) / 360)))
-    if (Math.abs(k.fov - v) > 0.01) { k.fov = v; k.updateProjectionMatrix() }
+    if (Math.abs(k.fov - v) > 0.01 || k.near !== near) { k.fov = v; k.near = near; k.updateProjectionMatrix() }
     k.updateMatrixWorld()
     const e = k.matrixWorld.elements
     oron.x = k.position.x; oron.y = k.position.y; oron.z = k.position.z; oron.hx = e[0]; oron.hz = e[2]
@@ -168,10 +170,18 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
     for (let i = 0; i < 24; i++) {
       const v = (i / 24) * 2 * Math.PI, dx = Math.sin(v), dz = Math.cos(v)
       mur(m, mal.x, mal.z, dx, dz, 5, 0.9, 1.9, 0.3)
+      const vagg = skymt.bort < 5 ? 1 : skymt.hogre
       // Den som står mellan kameran och vinnarna, eller alldeles framför den, fyller halva bilden
       let ivagen = 0
       for (const o of m.spelare) { const ox = o.x - mal.x, oz = o.z - mal.z, langs = ox * dx + oz * dz; if (!med.includes(o) && langs > 1 && langs < 9 && Math.abs(ox * dz - oz * dx) < 0.8 + langs * 0.14) ivagen++ }
-      const p = -1.1 * ivagen + 2 * fritt(m.falt, mal.x, mal.z, dx * 6.5, dz * 6.5, 1.5) - (skymt.bort < 5 ? 1 : skymt.hogre) + 0.7 * Math.cos(v - bast.rikt) + 0.3 * Math.cos(v - fran)
+      // Kameran glider en bit åt sidan medan de jublar, så det ska vara fritt där också, till var och en av dem
+      let fri = 1, skymda = 0
+      for (let j = 0; j < 3; j++) {
+        const u = v + j * 0.15, sx = Math.sin(u) * 6.5, sz = Math.cos(u) * 6.5
+        fri = Math.min(fri, fritt(m.falt, mal.x, mal.z, sx, sz, 1.5))
+        for (const s of med) if (fritt(m.falt, s.x, s.z, mal.x + sx - s.x, mal.z + sz - s.z, 1.5, 0.15) < 1) skymda++
+      }
+      const p = -1.1 * ivagen + 2 * fri - (fri < 0.65 ? 2 : 0) - (1.5 * skymda) / (3 * med.length) - vagg + 0.7 * Math.cos(v - bast.rikt) + 0.3 * Math.cos(v - fran)
       if (p > mest) { mest = p; slutvinkel = v }
     }
   }
@@ -228,9 +238,9 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
       f.x = falt.mitt[0] + S * langs - C * hoger; f.z = falt.mitt[1] + C * langs + S * hoger; f.y = y + blanda(a[2], b[2], u) + 1.2 * st
       undan(falt, f, 3.5)
       f.mx = mal.x; f.mz = mal.z; f.my = y + 1.6; f.fov = 46 + 18 * st
-      satt(f, null, 0)
+      satt(f, null, 0, 0, GLES)
       ny = true; slutid = 0
     },
-    kasta() { ny = true; k.fov = fov0; k.updateProjectionMatrix() }
+    kasta() { ny = true; k.fov = fov0; k.near = near0; k.updateProjectionMatrix() }
   }
 }

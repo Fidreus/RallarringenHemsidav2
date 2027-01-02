@@ -365,8 +365,9 @@ try {
   await s.context().close()
   await steg('ett husnummer sist i adressen: först hela gatan, sedan ner till huset', async () => {
     const h = await oppna({ vag: '/34?lage=jul&prov&kvalitet=lag' }), dar = () => new URL(h.url()).pathname
-    await klar(h)
-    const a = await kamera(h), fore = (await h.locator('.vyer [aria-pressed=true]').textContent()) === 'Hela gatan' && dar() === '/34'
+    // Allt läses i samma ögonblick som världen blir klar: hela gatan visas bara i fem sekunder, och en belastad dator hinner annars förbi
+    const { a, vy, vag } = await (await h.waitForFunction(() => document.querySelector('.vantan[data-klar]') && { a: window.__varld.kamera.position.toArray(), vy: document.querySelector('.vyer [aria-pressed=true]')?.textContent, vag: location.pathname })).jsonValue()
+    const fore = vy === 'Hela gatan' && vag === '/34'
     await bild(h, '9-husnummer-forst')
     await h.getByRole('button', { name: 'Hus nr 34' }).waitFor()
     const b = await stilla(h)

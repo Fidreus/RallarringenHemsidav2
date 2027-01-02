@@ -58,7 +58,7 @@ Medan spelet är öppet är triangeln spelets. Gatans Sigge, hjullastare och bil
 
 ## Prova
 
-- `node verktyg/snokrigprov.mjs` kör reglerna utan webbläsare: fältet, kasten, murarna, flaggorna, gästerna och hela matcher, dator mot dator och med påhittade spelare. Ett ord efter kör bara de proven: `node verktyg/snokrigprov.mjs mur flagga`.
+- `node verktyg/snokrigprov.mjs` kör reglerna utan webbläsare: fältet, kasten, murarna, flaggorna, gästerna, slutbilden (att vinnarna syns) och hela matcher, dator mot dator och med påhittade spelare. Ett ord efter kör bara de proven: `node verktyg/snokrigprov.mjs mur flagga`.
 - `node verktyg/snokrigfoto.mjs --prov "kvalitet=lag&lage=jul"` spelar en match i den riktiga sidan med tangenter och mus: startar, går, kastar, träffar, tar flaggan, blir nersnöad, pausar, slutar. Dessutom bildtakter, läckor, byte av årstid och att gatan är som förut efteråt. `SPEL_NIVA=mellan` före byter också kvalitet mitt i en match.
 - `node verktyg/snokrigfoto.mjs <mapp> "kvalitet=mellan&lage=vinter" 1280x720 meny mur full johnny sigge slut resultat` tar bilder i valda ögonblick. Överst i filen står vilka som finns. `jmf=1` skriver också vad spelet kostar utöver gatan.
 - `node verktyg/krigsljudprov.mjs` mäter ljudet.

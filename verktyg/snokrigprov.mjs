@@ -14,6 +14,7 @@ const sparfil = medVarde('--spar', null), fro0 = +medVarde('--fro', 1), fran = +
 const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [], entries: [] }, cacheDir: resolve(rot, 'node_modules/.vite-snokrigprov') })
 const las = (f) => server.ssrLoadModule(`/src/spel/snokrig/${f}.ts`)
 const Ty = await las('typer'), { skapaFalt } = await las('falt'), { skapaMatch, REGLER } = await las('match'), Fy = await las('fysik'), { motKanten } = await server.ssrLoadModule('/src/varld/gatukant.ts'), { vaggarOchStolpar } = await server.ssrLoadModule('/src/varld/gata/vaggar.ts'), { slump } = await server.ssrLoadModule('/src/varld/slump.ts')
+const { PerspectiveCamera, Vector3 } = await import('three'), { skapaSpelkamera } = await las('bild/kamera'), { yta: markhojd } = await las('bild/yta')
 const { STEG, STILLA, MATT, MATCHTID, FORLANGNING, MEST_BOLLAR, SIGGERING } = Ty, { vinkel, klamp } = Fy
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, hyp = Math.hypot
 
@@ -333,6 +334,33 @@ const PROV = {
     ok(m.fas === 'slut' && m.vinnare === 0 && h.some((e) => e.typ === 'slut'), 'nästa poäng vinner')
     h = kor(m, 3, () => alla({ 0: st({ kasta: true, gaZ: 1 }) })); ok(!h.some((e) => e.typ === 'kast') && m.tid > 180, 'efter slutet kastar ingen, men tiden går')
     const o = stilla(); kor(o, MATCHTID + FORLANGNING - o.tid + 0.5); ok(o.fas === 'slut' && o.vinnare === null, 'ingen poäng i förlängningen: oavgjort efter 30 s')
+  },
+  /** Slutbilden: vinnarna ska synas när resultatet kommer, inte marken eller en stam. */
+  slutbild() {
+    const p = new Vector3(), syns = [], daliga = []
+    let n = 0
+    for (const arstid of ['jul', 'dag']) for (const form of [16 / 9, 390 / 844]) for (let fro = 1; fro <= 12; fro++) {
+      const m = ny({ arstid, fro }, { dator: true }), k = new PerspectiveCamera(46, form, 0.1, 600), kam = skapaSpelkamera({ kamera: k, spelare: 0 })
+      while (m.fas !== 'slut') { m.steg({}); m.handelser() }
+      kam.uppdatera(m, [], 0, 1)
+      // Fri sikt till huvud och bröst: inom bilden, och ingen stam eller bit av en mur emellan
+      const fritt = (s) => [1.05, 1.5].some((h) => {
+        const y = k.userData.mark + h, c = k.position
+        p.set(s.x, y, s.z).project(k)
+        if (Math.abs(p.x) > 0.96 || Math.abs(p.y) > 0.96 || p.z > 1) return false
+        const dx = s.x - c.x, dz = s.z - c.z, l2 = dx * dx + dz * dz
+        for (const o of m.falt.hinder) { const t = ((o.x - c.x) * dx + (o.z - c.z) * dz) / l2; if (t > 0 && t < 1 && o.h > 1 && hyp(c.x + dx * t - o.x, c.z + dz * t - o.z) < o.r) return false }
+        for (let i = 0; i < m.falt.bitar.length; i++) { const b = m.falt.bitar[i], t = ((b.x - c.x) * dx + (b.z - c.z) * dz) / l2; if (m.liv[i] > 0.1 && t > 0 && t < 1 && hyp(c.x + dx * t - b.x, c.z + dz * t - b.z) < b.b * 0.4 && c.y + (y - c.y) * t < b.y + b.h / 2) return false }
+        return true
+      })
+      for (let t = 0; t < 4.6; t += STEG) { m.steg({}); kam.uppdatera(m, m.handelser(), STEG, 1) }
+      k.userData.mark = markhojd(m.spelare[0].x, m.spelare[0].z, arstid)
+      const antal = m.spelare.filter((s) => (m.vinnare === null || s.lag === m.vinnare) && fritt(s)).length, ner = Math.asin(-k.getWorldDirection(p).y)
+      n++; syns.push(antal)
+      if (!antal || ner > 0.6) daliga.push(`${arstid} ${form > 1 ? 'dator' : 'telefon'} fro ${fro}: ${antal} syns, ${r2(ner)} rad neråt`)
+    }
+    console.log(`  i snitt ${r1(syns.reduce((a, b) => a + b, 0) / n)} vinnare syns, och minst två i ${syns.filter((a) => a > 1).length} av ${n}`)
+    ok(!daliga.length, `vinnarna syns på slutbilden i ${n} matcher ${daliga.join('; ')}`)
   },
   /** Påhittade människor: ett barn ska oftast vinna på lugn, en van spelare ska ha en match på vild. */
   spelare() {
