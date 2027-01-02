@@ -9,6 +9,7 @@ import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { taLas } from './las.mjs'
 import { startaLasare } from './lasare.mjs'
+import { finns, fram, menyOppen, oppnaMeny, stangMeny, syns, valj, valjArstid } from './menyn.mjs'
 const [adress = 'http://localhost:5173/index.html', mapp = fileURLToPath(new URL('../.foto/provkor', import.meta.url)), bara] = process.argv.slice(2)
 mkdirSync(mapp, { recursive: true })
 const slapp = await taLas()
@@ -63,15 +64,8 @@ try {
   const s = await oppna({ vag: '?lage=dag&prov' })
   if (bara === 'krig') {
     await klar(s)
-    // I vanliga fall har gatans steg redan tagit fram nyår i växeln
-    if (!(await s.locator('.vaxel label', { hasText: 'Nyår' }).count())) {
-      await s.getByRole('button', { name: 'Om sidan' }).click()
-      await s.getByRole('button', { name: /^(Smygtitta på nyår|Visa nyår)$/ }).click()
-      await lugn(s)
-      await s.locator('.vaxel label', { hasText: 'Sommar' }).click(); await lugn(s)
-    }
     // Gatans steg slutar vid nr 40. Där står kameran still: i Hela gatan åker den runt av sig själv, och då går det inte att se om spelet ställde tillbaka den
-    await s.getByRole('button', { name: 'Hitta ditt hus' }).click()
+    await valj(s, 'Hitta ditt hus')
     await s.getByRole('button', { name: 'Nummer 40', exact: true }).click()
     await stilla(s)
     if (await s.locator('.karta').count()) await s.keyboard.press('Escape')
@@ -97,7 +91,7 @@ try {
   // Åkturerna rör sig av sig själva: vänta tills kameran är framme och se att den åker vidare
   const akt = async (sida, namn, fil) => {
     const a = await kamera(sida)
-    await sida.getByRole('button', { name: namn }).click()
+    await valj(sida, namn)
     await sida.waitForTimeout(6500)
     const c = await kamera(sida)
     await bild(sida, fil)
@@ -131,11 +125,11 @@ try {
     return avstand(a, b) > 0.8 ? `gick ${avstand(a, b).toFixed(1)} m` : false
   })
   await steg('tangenterna går vidare efter ett klick på Jul', async () => {
-    await s.locator('.vaxel label', { hasText: 'Jul' }).click(); await lugn(s)
+    await valjArstid(s, 'Jul'); await lugn(s)
     const a = await kamera(s)
     await s.keyboard.down('KeyS'); await s.waitForTimeout(3000); await s.keyboard.up('KeyS')
     const b = await stilla(s), jul = await s.evaluate(() => document.documentElement.dataset.lage)
-    await s.locator('.vaxel label', { hasText: 'Sommar' }).click(); await lugn(s)
+    await valjArstid(s, 'Sommar'); await lugn(s)
     if (jul !== 'jul' || avstand(a, b) < 0.5) throw new Error(`läget är ${jul}, gick ${avstand(a, b).toFixed(1)} m`)
     return `gick ${avstand(a, b).toFixed(1)} m`
   })
@@ -145,16 +139,16 @@ try {
     return (await s.locator('.vyer [aria-pressed=true]').textContent()) === 'Hela gatan'
   })
   await steg('Gå på gatan och Sluta gå', async () => {
-    await s.getByRole('button', { name: 'Gå på gatan' }).click()
+    await valj(s, 'Gå på gatan')
     await s.waitForFunction(() => window.__varld.kamera.position.y < 6)
     await stilla(s)
     await bild(s, '3-gatan')
-    await s.getByRole('button', { name: 'Sluta gå' }).click()
+    await valj(s, 'Sluta gå')
     await s.waitForFunction(() => window.__varld.kamera.position.y > 45)
-    return s.getByRole('button', { name: 'Gå på gatan' }).isVisible()
+    return finns(s, 'Gå på gatan')
   })
   await steg('kameran går aldrig under marken eller in i huset', async () => {
-    await s.getByRole('button', { name: 'Hitta ditt hus' }).click()
+    await valj(s, 'Hitta ditt hus')
     await s.locator('.karta').waitFor()
     await s.getByRole('button', { name: 'Nummer 40', exact: true }).click()
     await s.keyboard.press('Escape')
@@ -167,40 +161,42 @@ try {
     return p[1] >= 0.5 ? `höjd ${p[1].toFixed(2)} m` : false
   })
   await steg('byte till jul', async () => {
-    await s.locator('.vaxel label', { hasText: 'Jul' }).click()
+    await valjArstid(s, 'Jul')
     await lugn(s)
     await bild(s, '4-jul')
-    return (await s.evaluate(() => document.documentElement.dataset.lage)) === 'jul' && (await s.getByRole('button', { name: 'Runt granen' }).isVisible())
+    return (await s.evaluate(() => document.documentElement.dataset.lage)) === 'jul' && (await finns(s, 'Runt granen'))
   })
   await steg('åktur: Runt granen', () => akt(s, 'Runt granen', '5-granen'))
   await steg('Vinter är jul utan nissar, och granen är kvar', async () => {
-    await s.locator('.vaxel label', { hasText: 'Vinter' }).click(); await lugn(s); await bild(s, '5-vinter')
+    await valjArstid(s, 'Vinter'); await lugn(s); await bild(s, '5-vinter')
     const v = await s.evaluate(() => ({ lage: document.documentElement.dataset.lage, vinter: window.__varld.vinter, nisse: window.__varld.liv.foljbara.some((f) => (f.id === 'nisse' || f.id === 'tomte') && f.finns()) }))
-    const kvar = await s.getByRole('button', { name: 'Runt granen' }).isVisible(), adress = s.url().includes('lage=vinter')
-    await s.locator('.vaxel label', { hasText: 'Jul' }).click(); await lugn(s)
+    const kvar = await finns(s, 'Runt granen'), adress = s.url().includes('lage=vinter')
+    await valjArstid(s, 'Jul'); await lugn(s)
     if (v.lage !== 'jul' || !v.vinter || v.nisse || !kvar || !adress || (await s.evaluate(() => window.__varld.vinter))) throw new Error(JSON.stringify({ ...v, kvar, adress }))
     return 'ingen nisse att följa'
   })
   await steg('tillbaka till sommar flyttar från granen', async () => {
-    await s.locator('.vaxel input[value=jul]').focus()
+    await s.locator('.rad .vaxel input[value=jul]').focus()
     await s.keyboard.press('ArrowLeft'); await lugn(s) // Vinter ligger emellan
     await s.keyboard.press('ArrowLeft')
     await lugn(s)
+    await stangMeny(s)
     return (await s.locator('.vyer [aria-pressed=true]').textContent()) === 'Hela gatan'
   })
-  // Nyår finns i växeln under helgen, och annars sedan man smygtittat från "Om sidan"
-  await steg('Om sidan: smygtitta på nyår, och sedan finns det i växeln', async () => {
-    await s.getByRole('button', { name: 'Om sidan' }).click()
-    await s.getByRole('button', { name: /^(Smygtitta på nyår|Visa nyår)$/ }).click()
-    await s.locator('.om').waitFor({ state: 'detached' }); await s.locator('.festen').waitFor(); await lugn(s)
+  // Alla högtider finns i menyn hela året. Växeln i raden har den som visas, och julen så länge den pågår
+  await steg('Nyår väljs under Högtider i menyn, och finns sedan i växeln', async () => {
+    await oppnaMeny(s)
+    await s.locator('.meny .hogtider label', { hasText: 'Nyår' }).click()
+    await s.locator('.meny').waitFor({ state: 'hidden' })
+    await s.locator('.festen').first().waitFor({ state: 'attached' }); await lugn(s)
     await bild(s, '5-nyar')
-    const val = (await s.locator('.vaxel label').allTextContents()).join(', ')
-    if (val !== 'Sommar, Vinter, Jul, Nyår' || !(await s.evaluate(() => window.__varld.nyar && 'nyar' in document.documentElement.dataset)) || !s.url().includes('lage=nyar')) throw new Error(`${val}, ${s.url()}`)
+    const val = (await s.locator('.rad .vaxel label').allTextContents()).join(', ')
+    if (!/^Sommar, Vinter, (Jul, )?Nyår$/.test(val) || !(await s.evaluate(() => window.__varld.nyar && 'nyar' in document.documentElement.dataset)) || !s.url().includes('lage=nyar')) throw new Error(`${val}, ${s.url()}`)
     return val
   })
   await steg('ljudknappen: tyst från början, på och av', async () => {
     await s.evaluate(() => { const C = window.AudioContext; window.AudioContext = class extends C { constructor(...a) { super(...a); window.__kalla = this } } })
-    const k = s.getByRole('button', { name: 'Ljud från fyrverkerierna' }), pa = () => k.getAttribute('aria-pressed'), blir = (l) => s.waitForFunction((l) => window.__kalla?.state === l, l)
+    const k = await fram(s, s.getByRole('button', { name: 'Ljud från fyrverkerierna' })), iMenyn = await menyOppen(s), pa = () => k.getAttribute('aria-pressed'), blir = (l) => s.waitForFunction((l) => window.__kalla?.state === l, l)
     const tryck = async () => { await s.waitForTimeout(500); await k.click() } // två snabba räknas som ett dubbelklick
     if ((await pa()) !== 'false') return false
     await tryck(); await blir('running')
@@ -208,41 +204,43 @@ try {
     await tryck(); await blir('suspended')
     const slut = await pa()
     await tryck() // på under tolvslaget
+    if (iMenyn && !(await menyOppen(s))) throw new Error('ljudet stängde menyn')
+    await stangMeny(s)
     return slut === 'false'
   })
   await steg('Tolvslaget: nedräkning, gott nytt år och avbryt', async () => {
     const visar = (v) => s.waitForFunction((v) => new RegExp(v).test(document.querySelector('.himlaskrift:not([hidden])')?.dataset.visar ?? ''), v)
-    await s.getByRole('button', { name: 'Tolvslaget', exact: true }).click()
+    await valj(s, 'Tolvslaget')
     await visar('^\\d+$')
     const vy = await s.locator('.vyer [aria-pressed=true]').textContent()
     await visar('^[2-6]$'); await bild(s, '5-nedrakning')
     await visar('^Gott nytt år 20\\d\\d$'); await s.waitForTimeout(2500); await bild(s, '5-tolvslaget')
     const antal = await s.evaluate(() => window.__kalla.state)
-    await s.getByRole('button', { name: 'Avbryt tolvslaget' }).click()
-    await s.getByRole('button', { name: 'Tolvslaget', exact: true }).waitFor()
+    await valj(s, 'Avbryt tolvslaget')
     await s.locator('.himlaskrift').waitFor({ state: 'hidden' })
+    await finns(s, 'Tolvslaget')
     return /^(Livet på|Hela) gatan$/.test(vy) && antal === 'running' ? vy : false
   })
   await steg('tillbaka till dag: knapparna för nyår är borta och det är tyst', async () => {
-    await s.locator('.vaxel label', { hasText: 'Sommar' }).click(); await lugn(s)
+    await valjArstid(s, 'Sommar'); await lugn(s)
     await s.waitForFunction(() => window.__kalla.state === 'suspended')
-    await s.getByRole('button', { name: 'Hela gatan' }).click(); await s.waitForTimeout(3000)
+    await valj(s, 'Hela gatan'); await s.waitForTimeout(3000)
     return !(await s.locator('.festen').count()) && !(await s.evaluate(() => window.__varld.nyar || 'nyar' in document.documentElement.dataset))
   })
   await steg('byte av bildkvalitet', async () => {
     const nu = await s.evaluate(() => window.__varld.kvalitet), ny = nu === 'lag' ? 'mellan' : 'lag'
-    // I ett så här smalt fönster står valet i Om sidan, för att de två spelknapparna ska få plats i raden
-    const iRaden = await s.locator('.rad .kvalitet').isVisible()
-    if (!iRaden) await s.getByRole('button', { name: 'Om sidan' }).click()
-    await s.getByRole('combobox').selectOption(ny)
-    if (!iRaden) { await s.keyboard.press('Escape'); await s.getByRole('dialog').waitFor({ state: 'detached' }) }
+    // I ett så här smalt fönster står valet i menyn, och menyn är kvar efter valet
+    const k = await fram(s, s.getByRole('combobox')), iMenyn = await menyOppen(s)
+    await k.selectOption(ny)
+    if (iMenyn && !(await menyOppen(s))) throw new Error('valet av kvalitet stängde menyn')
+    await stangMeny(s)
     await lugn(s)
     await bild(s, '6-kvalitet')
     return (await s.evaluate(() => window.__varld.kvalitet)) === ny && s.url().includes(`kvalitet=${ny}`) ? `${nu} till ${ny}` : false
   })
   await steg('Hitta ditt hus: kartan flyttar kameran till nr 40', async () => {
     const a = await kamera(s)
-    await s.getByRole('button', { name: 'Hitta ditt hus' }).click()
+    await valj(s, 'Hitta ditt hus')
     await s.locator('.karta').waitFor()
     await bild(s, '6-karta')
     await s.getByRole('button', { name: 'Nummer 40', exact: true }).click()
@@ -250,11 +248,11 @@ try {
     if (await s.locator('.karta').count()) await s.keyboard.press('Escape')
     await s.locator('.karta').waitFor({ state: 'detached' })
     await bild(s, '6-hus40')
-    return s.url().includes('hus=40') && (await s.getByRole('button', { name: 'Hus nr 40' }).isVisible()) ? `flyttad ${avstand(a, b).toFixed(1)} m` : false
+    return s.url().includes('hus=40') && (await finns(s, 'Hus nr 40')) ? `flyttad ${avstand(a, b).toFixed(1)} m` : false
   })
   await steg('gokart: menyn, kör, pausa och tillbaka till gatan', async () => {
     const skede = (v) => s.locator(`.rr[data-skede=${v}]`).waitFor(), fore = await stilla(s) // när kartan stängs far kameran till mitten av den fria bilden
-    await s.getByRole('button', { name: 'Kör gokart' }).click()
+    await valj(s, 'Kör gokart')
     await skede('meny')
     await s.waitForTimeout(4000)
     await bild(s, '6-spelmeny')
@@ -277,13 +275,13 @@ try {
     return 'kameran står där den stod'
   })
   await steg('bakåtknappen stänger kartan och pausar loppet, och lämnar inte sidan', async () => {
-    const finns = (v) => s.locator(v).waitFor(), borta = (v) => s.locator(v).waitFor({ state: 'detached' })
-    await s.getByRole('button', { name: 'Hus nr 40' }).click()
-    await finns('.karta'); await s.goBack(); await borta('.karta')
-    await s.getByRole('button', { name: 'Kör gokart' }).click()
-    await finns('.rr[data-skede=meny]')
+    const finns_ = (v) => s.locator(v).waitFor(), borta = (v) => s.locator(v).waitFor({ state: 'detached' })
+    await valj(s, 'Hus nr 40')
+    await finns_('.karta'); await s.goBack(); await borta('.karta')
+    await valj(s, 'Kör gokart')
+    await finns_('.rr[data-skede=meny]')
     await s.getByRole('button', { name: 'Kör', exact: true }).click()
-    await finns('.rr[data-skede=kor]'); await s.goBack(); await finns('.rr[data-skede=paus]'); await s.goBack(); await borta('.rr')
+    await finns_('.rr[data-skede=kor]'); await s.goBack(); await finns_('.rr[data-skede=paus]'); await s.goBack(); await borta('.rr')
     return s.url().includes('prov') && !s.url().includes('spel=')
   })
   }
@@ -292,7 +290,7 @@ try {
   const krigsskede = (v) => s.locator(`.sk[data-skede=${v}]`).waitFor()
   /** Från knappen till en match, paus och fortsättning. `bild_` = namnet på bilderna. */
   async function krigaEnStund(knapp, bild_) {
-    await s.getByRole('button', { name: knapp }).click()
+    await valj(s, knapp)
     await krigsskede('meny')
     await s.waitForTimeout(4000)
     await bild(s, `${bild_}-meny`)
@@ -329,7 +327,7 @@ try {
     return 'kameran står där den stod'
   })
   await steg('snöbollskrig på nyår: festen, Sigge och hjullastaren gör plats, och kommer tillbaka', async () => {
-    await s.locator('.vaxel label', { hasText: 'Nyår' }).click(); await lugn(s); await s.waitForTimeout(1500)
+    await valjArstid(s, 'Nyår'); await lugn(s); await s.waitForTimeout(1500)
     const runt = () => s.evaluate(() => {
       const v = window.__varld, finns = (id) => !!v.liv.foljbara.find((f) => f.id === id)?.finns()
       return { fest: !!v.scen.getObjectByName('firare')?.visible, firare: finns('firare'), sigge: finns('sigge'), lastare: finns('lastare') }
@@ -340,13 +338,13 @@ try {
     await stangKriget()
     await s.waitForTimeout(2000)
     const efter = await runt()
-    await s.locator('.vaxel label', { hasText: 'Sommar' }).click(); await lugn(s)
+    await valjArstid(s, 'Sommar'); await lugn(s)
     const svar = JSON.stringify({ fore, under, efter })
     if (!fore.fest || !fore.firare || Object.values(under).some(Boolean) || !efter.fest || !efter.firare || !efter.sigge) throw new Error(svar)
     return 'festen borta och tillbaka'
   })
   await steg('bakåtknappen pausar matchen och stänger spelet', async () => {
-    await s.getByRole('button', { name: 'Vattenkrig' }).click()
+    await valj(s, 'Vattenkrig')
     await krigsskede('meny')
     await s.getByRole('button', { name: 'Starta', exact: true }).click()
     await krigsskede('kor'); await s.goBack(); await krigsskede('paus'); await s.goBack(); await s.locator('.sk').waitFor({ state: 'detached' })
@@ -355,10 +353,10 @@ try {
   await steg('det ena spelet stängs och det andra öppnas och stängs direkt: gatan får tillbaka sin kamera', async () => {
     const fore = await stilla(s), tider = [], meny = (v) => s.locator(`${v}[data-skede=meny]`).waitFor()
     for (const [a, rutaA, b, rutaB] of [['Vattenkrig', '.sk', 'Kör gokart', '.rr'], ['Kör gokart', '.rr', 'Vattenkrig', '.sk']]) {
-      await s.getByRole('button', { name: a }).click(); await meny(rutaA)
+      await valj(s, a); await meny(rutaA)
       await s.waitForTimeout(4000)
       await s.keyboard.press('Escape')
-      await s.getByRole('button', { name: b }).click(); await meny(rutaB)
+      await valj(s, b); await meny(rutaB)
       await s.waitForTimeout(150)
       await s.keyboard.press('Escape'); await s.locator(rutaB).waitFor({ state: 'detached' })
       // Det spel som just öppnats bygger färdigt det den håller på med först, och så länge står kameran kvar där det förra slutade. På en långsam dator tar det längre än ett par sekunder
@@ -372,7 +370,9 @@ try {
     return `kameran står där den stod, efter ${tider.join(' och ')} s`
   })
   await steg('Om sidan öppnas och stängs med tangentbordet', async () => {
-    await s.getByRole('button', { name: 'Om sidan' }).focus()
+    const om = s.getByRole('button', { name: 'Om sidan', exact: true }), iRaden = await syns(s, om)
+    if (!iRaden) { await s.locator('.menyknapp').focus(); await s.keyboard.press('Enter') }
+    await om.focus()
     await s.keyboard.press('Enter')
     const d = s.getByRole('dialog')
     await d.waitFor()
@@ -380,11 +380,12 @@ try {
     const text = await d.textContent()
     await s.keyboard.press('Escape')
     await d.waitFor({ state: 'detached' })
-    return ['OpenStreetMap', 'ODbL', 'Poly Haven', 'CC0', 'Three.js', 'MIT'].every((t) => text.includes(t)) && (await s.evaluate(() => document.activeElement?.textContent)) === 'Om sidan'
+    return ['OpenStreetMap', 'ODbL', 'Poly Haven', 'CC0', 'Three.js', 'MIT'].every((t) => text.includes(t)) && (await s.evaluate((iRaden) => (iRaden ? document.activeElement?.textContent === 'Om sidan' : !!document.activeElement?.matches('.menyknapp')), iRaden))
   })
   await steg('helskärm', async () => {
-    const k = s.getByRole('button', { name: 'Helskärm' })
-    if (!(await k.count())) return 'stöds inte här'
+    const k = s.getByRole('button', { name: 'Helskärm', exact: true })
+    if (!(await syns(s, k))) await oppnaMeny(s)
+    if (!(await k.count())) { await stangMeny(s); return 'stöds inte här' }
     await k.click()
     await s.waitForFunction(() => !!document.fullscreenElement)
     await s.waitForTimeout(4500)
@@ -409,11 +410,11 @@ try {
     const { a, vy, vag } = await (await h.waitForFunction(() => document.querySelector('.vantan[data-klar]') && { a: window.__varld.kamera.position.toArray(), vy: document.querySelector('.vyer [aria-pressed=true]')?.textContent, vag: location.pathname })).jsonValue()
     const fore = vy === 'Hela gatan' && vag === '/34'
     await bild(h, '9-husnummer-forst')
-    await h.getByRole('button', { name: 'Hus nr 34' }).waitFor()
+    await h.locator('.gor button', { hasText: 'Hus nr 34' }).waitFor({ state: 'attached' }) // knappen ligger i menyn
     const b = await stilla(h)
     await bild(h, '9-husnummer-sedan')
     const efter = dar() === '/34'
-    await h.getByRole('button', { name: 'Hela gatan' }).click()
+    await valj(h, 'Hela gatan')
     const sist = dar() === '/'
     await h.context().close()
     return fore && efter && sist && a[1] > 30 && b[1] < 12 ? `från ${a[1].toFixed(0)} till ${b[1].toFixed(0)} meters höjd` : `${fore} ${efter} ${sist} ${a} ${b}` && false
@@ -430,15 +431,19 @@ try {
     await bild(m, '10-mobil')
     return avstand(a, await kamera(m)) < 0.01 && (await m.locator('.vyer [aria-pressed=true]').textContent()) === 'Längs gatan'
   })
-  const ryms = () => m.evaluate(() => {
-    const ute = [...document.querySelectorAll('.rad *')].filter((e) => { if (e.closest('.vyer') && !e.matches('.vyer')) return false // går att dra i sidled
+  const finger = { finger: true }
+  const matt = () => m.evaluate(() => {
+    const syns = (e) => e.checkVisibility({ visibilityProperty: true })
+    const ute = [...document.querySelectorAll('.rad *, .meny *')].filter(syns).filter((e) => { if (e.closest('.vyer') && !e.closest('.meny') && !e.matches('.vyer')) return false // går att dra i sidled
        const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1 })
-    const laga = [...document.querySelectorAll('.rad button')].filter((e) => e.getBoundingClientRect().height < 43.5)
+    const laga = [...document.querySelectorAll('.rad button, .meny button, .meny select')].filter(syns).filter((e) => e.getBoundingClientRect().height < 43.5)
     return !ute.length && !laga.length
   })
+  // Både raden för sig och med menyn öppen
+  const ryms = async () => { const a = await matt(); await oppnaMeny(m, finger); const b = await matt(); await stangMeny(m, finger); return a && b }
   await steg('mobil: inget sticker ut i sidled och knapparna är minst 44 px höga', ryms)
   await steg('mobil: tryck på gatan går dit, och pilen går framåt', async () => {
-    await m.getByRole('button', { name: 'Hela gatan' }).tap()
+    await valj(m, 'Hela gatan', finger)
     await m.waitForFunction(() => window.__varld.kamera.position.y > 45)
     await m.waitForTimeout(1500)
     // Guiden täcker nedre delen av bilden i en telefon tills den stängs, och släpper inte igenom fingret
@@ -453,7 +458,7 @@ try {
     await bild(m, '11-mobil-gar')
     await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     const b = await stilla(m)
-    await m.getByRole('button', { name: 'Över taken' }).tap()
+    await valj(m, 'Över taken', finger)
     await stilla(m)
     return avstand(a, b) > 0.8 ? `gick ${avstand(a, b).toFixed(1)} m` : false
   })
@@ -462,15 +467,25 @@ try {
     await t('touchStart', 180); for (let x = 180; x > 90; x -= 15) await t('touchMove', x); await t('touchEnd', 90)
     return avstand(a, await stilla(m)) > 0.2
   })
+  await steg('mobil: menyn öppnas, och Över taken stänger den och flyttar kameran', async () => {
+    await valj(m, 'Längs gatan', finger)
+    const a = await stilla(m)
+    await oppnaMeny(m, finger)
+    await m.waitForTimeout(600)
+    await bild(m, '11-mobil-meny')
+    await m.getByRole('button', { name: 'Över taken', exact: true }).tap()
+    await m.locator('.meny').waitFor({ state: 'hidden' })
+    const b = await stilla(m)
+    return !(await menyOppen(m)) && avstand(a, b) > 0.5 && (await m.locator('.vyer [aria-pressed=true]').textContent()) === 'Över taken' ? `flyttad ${avstand(a, b).toFixed(1)} m` : false
+  })
   await steg('mobil: nyår får också plats, och tolvslaget syns', async () => {
-    await m.getByRole('button', { name: 'Om sidan' }).tap()
-    await m.getByRole('button', { name: /^(Smygtitta på nyår|Visa nyår)$/ }).tap()
-    await m.locator('.festen').waitFor(); await lugn(m)
+    await valjArstid(m, 'Nyår', finger)
+    await m.locator('.festen').first().waitFor({ state: 'attached' }); await lugn(m)
     if (!(await ryms())) return false
-    await m.getByRole('button', { name: 'Tolvslaget', exact: true }).tap()
+    await valj(m, 'Tolvslaget', finger)
     await m.waitForFunction(() => /^[2-8]$/.test(document.querySelector('.himlaskrift:not([hidden])')?.dataset.visar ?? ''))
     await bild(m, '12-mobil-nyar')
-    await m.locator('.vaxel label', { hasText: 'Jul' }).tap(); await lugn(m)
+    await valjArstid(m, 'Jul', finger); await lugn(m)
     return !(await m.locator('.festen, .himlaskrift').count())
   })
   await m.context().close()

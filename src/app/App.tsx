@@ -1,22 +1,18 @@
-import { useEffect, useRef, useState, type ComponentType } from 'react'
-import { adress, mitti, visningen, type SpelId, type Visning } from './adress'
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
+import { adress, ARSTIDER, HOGTIDER, iVaxeln, mitti, visningen, type Val } from './adress'
 import { useBakat } from './bakat'
 import { Foljlista } from './Foljlista'
 import { Gatukarta } from './Gatukarta'
 import { Guide } from './Guide'
 import { Kvalitet, slapp } from './Kvalitet'
 import { satt, useLager, type Fas } from './lager'
+import { Ark, Avdelning, Menyknapp, Spelen, useRaden } from './Meny'
 import { Om } from './Om'
 import { Ritning } from './Ritning'
 import { SPEL, useOppet, vanta } from './spelen'
 import { Spelram } from './Spelram'
-import { foljHash, forsokIgen, forsokNyar, forsokSpelet, gaPaGatan, hamtaSpel, oppnaSpel, starta, stoppa, tillGatan, tolvslaget, valjHus, valjLage, valjVy, vaxlaLjud } from './styr'
+import { foljHash, forsokIgen, forsokNyar, forsokSpelet, gaPaGatan, starta, stoppa, tillGatan, tolvslaget, valjHus, valjLage, valjVy, vaxlaLjud } from './styr'
 import { vyerFor } from './titta/vyer'
-
-/** Telefon, på höjden eller tvären: kartan och listorna täcker hela bilden. */
-const smal = () => matchMedia('(max-width: 720px), (max-height: 480px)').matches
-
-const NAMN: Record<Visning, string> = { dag: 'Sommar', vinter: 'Vinter', jul: 'Jul', nyar: 'Nyår' }
 
 type Nedrakning = ComponentType<{ spelar: boolean }>
 /** Nedräkningen och ljudet hämtas först när nyår visas. Går de inte att hämta klarar sig sidan utan, och försöker igen efter en stund. */
@@ -41,19 +37,21 @@ const FEL: Partial<Record<Fas, { text: string; knapp?: string }>> = {
 /** I helskärm göms raden tills användaren rör sig. */
 function useHelskarm() {
   const [pa, sattPa] = useState(false), [framme, sattFramme] = useState(true), rad = useRef<HTMLElement>(null)
-  // Raden ligger då över bilden. Guiden, pilarna och listan håller sig ovanför den, hur många rader den än har (--radhojd i stil.css)
+  const matt = () => {
+    const e = rad.current!, ram = e.parentElement!
+    // Med mycket stor text går det inte ihop: då bryts raden där det behövs, och rullar i stället för att bilden försvinner
+    ram.removeAttribute('data-trang'); ram.removeAttribute('data-hograd')
+    ram.toggleAttribute('data-trang', [e, ...e.children].some((d) => d.scrollWidth > d.clientWidth + 1))
+    ram.toggleAttribute('data-hograd', e.scrollHeight > innerHeight * 0.7)
+    // I helskärm ligger raden över bilden. Guiden, pilarna, listan och menyn håller sig ovanför den (stil.css)
+    ram.style.setProperty('--radhojd', `${e.offsetHeight}px`)
+  }
+  useLayoutEffect(matt) // raden kan ha fått andra knappar
   useEffect(() => {
-    const e = rad.current!, ram = e.parentElement!, matt = () => {
-      // Med mycket stor text går det inte ihop: då bryts allt där det behövs, och raden rullar i stället för att bilden försvinner
-      ram.removeAttribute('data-trang'); ram.removeAttribute('data-hograd')
-      ram.toggleAttribute('data-trang', [e, ...e.children].some((d) => (getComputedStyle(d).overflowX === 'visible' ? d.scrollWidth > d.clientWidth + 1 : d.clientWidth < 40 && d.matches('.vyer'))))
-      ram.toggleAttribute('data-hograd', e.scrollHeight > innerHeight * 0.7)
-      ram.style.setProperty('--radhojd', `${e.offsetHeight}px`)
-    }
-    // Växeln följer textens storlek, också när raden själv är lika stor. Och reservtypsnittet är bredare än det riktiga
+    // Namnet följer textens storlek, också när raden själv är lika stor. Och reservtypsnittet är bredare än det riktiga
     const o = new ResizeObserver(matt)
-    o.observe(e)
-    o.observe(e.querySelector('.vaxel')!)
+    o.observe(rad.current!)
+    o.observe(rad.current!.querySelector('h1')!)
     document.fonts.addEventListener('loadingdone', matt)
     return () => { o.disconnect(); document.fonts.removeEventListener('loadingdone', matt) }
   }, [])
@@ -75,14 +73,14 @@ function useHelskarm() {
   return { pa, framme, vaxla, rad }
 }
 
-/** Spelens knappar turas om att blinka till som ett par strålkastare då och då, tills man har öppnat ett spel en gång. */
+/** Knappen Spel blinkar till som ett par strålkastare då och då, tills man har öppnat ett spel en gång. */
 function useBlink(pa: boolean) {
-  const [blinkar, satt] = useState<SpelId | null>(null)
+  const [blinkar, satt] = useState(false)
   useEffect(() => {
-    if (!pa) return satt(null)
-    let nr = 0, t = window.setTimeout(function blinka() {
-      satt(document.hidden ? null : nr++ % 2 ? 'snokrig' : 'gokart')
-      t = window.setTimeout(() => { satt(null); t = window.setTimeout(blinka, 13000) }, 1600)
+    if (!pa) return satt(false)
+    let t = window.setTimeout(function blinka() {
+      satt(!document.hidden)
+      t = window.setTimeout(() => { satt(false); t = window.setTimeout(blinka, 13000) }, 1600)
     }, 5000)
     return () => clearTimeout(t)
   }, [pa])
@@ -93,11 +91,11 @@ export function App() {
   const bild = useRef<HTMLDivElement>(null)
   const { fas, andel, vad, lage, nyar, vinter, vy, hus, liv, folj, laget, byter, bygger, besked, spelfel, nyarsfel, repris, ljud } = useLager()
   const { id: spel, skede } = useOppet(), spelar = !!spel
-  const [om, sattOm] = useState(false), [karta, sattKarta] = useState(false), [lista, sattLista] = useState(false)
-  const skarm = useHelskarm(), harKort = useRef(false)
+  const [om, sattOm] = useState(false), [ruta, sattRuta] = useState<'karta' | 'lista' | 'meny' | 'spel' | null>(null) // bara en åt gången
+  const skarm = useHelskarm(), harKort = useRef(false), menyknapp = useRef<HTMLButtonElement>(null), spelknapp = useRef<HTMLButtonElement>(null), tangent = useRef(false)
   if (spelar) harKort.current = true
   const Nyar = useNedrakning(nyar && fas === 'klar' && adress.ui)
-  const blinkar = useBlink(fas === 'klar' && !harKort.current)
+  const blinkar = useBlink(fas === 'klar' && !harKort.current && !ruta)
 
   useEffect(() => {
     starta(bild.current!).catch((e) => {
@@ -114,39 +112,80 @@ export function App() {
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', nyar ? '#080d18' : lage === 'jul' ? '#101a2a' : '#d2ccc0')
   }, [lage, nyar])
 
-  useEffect(() => { if (spelar) { sattKarta(false); sattLista(false) } }, [spelar])
+  const iRaden = useRaden(nyar), telefon = !iRaden.arstiden
+  // Det som pågår går alltid att avbryta i raden, och där det är trångt står det i stället för Spel
+  const gar = laget === 'gar', iStallet = nyar && repris && !iRaden.festen ? 'tolv' : gar && !iRaden.gatan ? 'ga' : null
+  const vaxla = (r: typeof ruta) => sattRuta(ruta === r ? null : r), stangMenyn = () => sattRuta((r) => (r === 'karta' || r === 'lista' ? r : null))
+
+  useEffect(() => { if (spelar) sattRuta(null) }, [spelar])
+  useEffect(() => { if (iStallet) sattRuta((r) => (r === 'spel' ? null : r)) }, [iStallet])
   // Spelet börjar inte förrän årstiden är på plats och bilden klar: annars avbryts det när nyår är hämtat, eller står stilla medan världen byggs om
   useEffect(() => { vanta(byter || bygger) }, [spel, byter, bygger])
-  // Tillbaka från ett spel. Knappen man tryckte på där finns inte längre, så fokus går till den som öppnade spelet
-  const spelade = useRef<SpelId | null>(null)
+  // Tillbaka från ett spel. Knappen man tryckte på där finns inte längre, så fokus går till knappen Spel
   useEffect(() => {
-    const id = spelade.current
-    spelade.current = spel
-    if (spel || !id) return
+    if (spelar || !harKort.current) return
     tillGatan()
-    const knapp = document.querySelector<HTMLElement>(`.gor [data-id=${id}]`)
+    const knapp = spelknapp.current ?? menyknapp.current
     if (!knapp || document.activeElement !== document.body) return
     knapp.focus({ preventScroll: true })
     slapp(knapp)
-  }, [spel])
-  useEffect(() => { if (!liv.length) sattLista(false) }, [liv])
+  }, [spelar])
+  useEffect(() => { if (!liv.length) sattRuta((r) => (r === 'lista' ? null : r)) }, [liv])
   // I pausen räknas inget nytt steg: den kan ha börjat med bakåtknappen
-  useBakat(!spel ? +om + +(karta || lista) : skede === 'paus' ? null : skede === 'meny' ? 1 : 2, (till) => {
+  useBakat(!spel ? +om + +!!ruta : skede === 'paus' ? null : skede === 'meny' ? 1 : 2, (till) => {
     if (om) sattOm(false)
-    else if (!spel) { sattKarta(false); sattLista(false) }
+    else if (!spel) sattRuta(null)
     else if (skede === 'kor') SPEL[spel].lager.paus()
     else if (till) SPEL[spel].lager.tillMenyn()
     else SPEL[spel].lager.avsluta()
   })
-  useEffect(() => { document.querySelector('.vyer [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [vy, folj, spelar])
 
   const fel = FEL[fas]
   // Utan djur och grannar finns inget liv att visa
-  const vyer = vyerFor(lage).filter((v) => v.id !== 'livet' || liv.length), procent = Math.round(andel * 100)
+  const vyer = vyerFor(lage).filter((v) => v.id !== 'livet' || liv.length), procent = Math.round(andel * 100), redo = fas === 'klar'
+  // Knapparna finns bara på ett ställe åt gången, i raden eller i menyn
+  const visas = visningen({ lage, nyar, vinter }), vaxeln = (klass: 'vaxel' | 'hogtider', namn: string, val: readonly Val[]) => (
+    <fieldset className={klass} role="radiogroup" aria-label={namn}>
+      {val.map(({ id, namn }) => (
+        <label key={id}>
+          {/* Samma högtid kan stå både i raden och i menyn: har knapparna samma name där släcker de varandra */}
+          <input type="radio" name={klass} value={id} checked={visas === id} onChange={() => void valjLage(id)}
+            onClick={({ currentTarget: e }) => { if (!e.matches(':focus-visible')) stangMenyn(); slapp(e) }} />
+          <span>{namn}</span>
+        </label>
+      ))}
+    </fieldset>
+  )
+  const vyerna = (
+    <nav className="vyer" aria-label="Vyer">
+      {vyer.map((v) => (
+        <button key={v.id} type="button" aria-pressed={vy === v.id} disabled={!redo} onClick={() => { sattRuta(ruta === 'karta' ? ruta : null); valjVy(v.id) }}>{v.namn}</button>
+      ))}
+      {!!liv.length && <button type="button" data-pa={!!folj || undefined} aria-expanded={ruta === 'lista'} disabled={!redo} onClick={() => vaxla('lista')}>{folj && !iRaden.vyerna ? `Följer ${mitti(liv.find((f) => f.id === folj)?.namn)}` : 'Följ någon'}</button>}
+    </nav>
+  )
+  const ga = <button type="button" className="knapp" disabled={!redo} data-pa={gar || undefined} onClick={(e) => { sattRuta(null); gaPaGatan(); slapp(e.currentTarget) }}>{gar ? 'Sluta gå' : 'Gå på gatan'}</button>
+  const hitta = <button type="button" className="knapp" disabled={!redo} aria-expanded={ruta === 'karta'} onClick={() => vaxla('karta')}>{hus ? `Hus nr ${hus}` : 'Hitta ditt hus'}</button>
+  const tolv = <button type="button" className="knapp tolv" disabled={!redo || byter || bygger} data-pa={repris || undefined} aria-label={repris ? 'Avbryt tolvslaget' : 'Tolvslaget'} onClick={(e) => { sattRuta(null); void tolvslaget(); slapp(e.currentTarget) }}>{repris ? 'Avbryt' : 'Tolvslaget'}</button>
+  const ljudet = (
+    <button type="button" className="knapp ljud" disabled={!redo} data-pa={ljud || undefined} aria-pressed={ljud} aria-label="Ljud från fyrverkerierna" onClick={(e) => { vaxlaLjud(); slapp(e.currentTarget) }}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 9.500v5h3.700l5.300 4.200V5.300L7.200 9.500z" /><path d={ljud ? 'M15.700 9.200a4.300 4.300 0 0 1 0 5.600M18.300 6.600a8 8 0 0 1 0 10.800' : 'M16 9.500l5 5M21 9.500l-5 5'} /></svg>
+      <span>Ljud</span>
+    </button>
+  )
+  const mer = (
+    <div className="verktyg">
+      <Kvalitet />
+      <div>
+        {document.fullscreenEnabled && <button type="button" onClick={() => { stangMenyn(); skarm.vaxla() }}>{skarm.pa ? 'Avsluta helskärm' : 'Helskärm'}</button>}
+        <button type="button" onClick={() => { stangMenyn(); sattOm(true) }}>Om sidan</button>
+      </div>
+    </div>
+  )
   return (
-    <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || undefined} data-spel={spelar ? (skede === 'meny' ? 'meny' : 'kor') : undefined}>
+    <div className="ram" data-ui={adress.ui ? undefined : 'nej'} data-foto={adress.foto || undefined} data-helskarm={skarm.pa || undefined} data-framme={skarm.framme || ruta === 'meny' || ruta === 'spel' || undefined} data-spel={spelar ? (skede === 'meny' ? 'meny' : 'kor') : undefined}>
       <main className="bild">
-        <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spel ? SPEL[spel].duk(lage) : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${nyar ? 'på nyår' : vinter ? 'på vintern' : lage === 'jul' ? 'i juletid' : 'på sommaren'}. ${laget === 'gar' ? 'Pil upp och ner går, pil åt sidan vrider. Escape tar dig upp över gatan igen.' : 'Piltangenterna tar dig ner på gatan. Zooma med plus och minus.'}`} />
+        <div ref={bild} className="duk" role="application" tabIndex={fas === 'klar' ? 0 : -1} aria-label={spel ? SPEL[spel].duk(lage) : `${hus ? `Rallarringen ${hus}` : 'Rallarringen'} ${nyar ? 'på nyår' : vinter ? 'på vintern' : lage === 'jul' ? 'i juletid' : 'på sommaren'}. ${gar ? 'Pil upp och ner går, pil åt sidan vrider. Escape tar dig upp över gatan igen.' : 'Piltangenterna tar dig ner på gatan. Zooma med plus och minus.'}`} />
         {Nyar && <Nyar spelar={spelar} />}
         {spel && fas === 'klar' && <Spelram key={spel} id={spel} />}
         {spelfel && !spelar && fas === 'klar' && (
@@ -161,9 +200,9 @@ export function App() {
             <div><button type="button" className="knapp" onClick={forsokNyar}>Försök igen</button><button type="button" className="knapp" onClick={() => satt({ nyarsfel: false })}>Stäng</button></div>
           </div>
         )}
-        {karta && fas === 'klar' && <Gatukarta valt={hus} valj={(nr) => { valjHus(nr); if (smal()) sattKarta(false) }} stang={() => sattKarta(false)} />}
-        {!spelar && fas === 'klar' && adress.ui && <Guide gomd={karta || (lista && smal())} />}
-        {lista && !spelar && fas === 'klar' && <Foljlista stang={() => sattLista(false)} />}
+        {ruta === 'karta' && fas === 'klar' && <Gatukarta valt={hus} valj={(nr) => { valjHus(nr); if (telefon) sattRuta(null) }} stang={() => sattRuta(null)} />}
+        {!spelar && fas === 'klar' && adress.ui && <Guide gomd={ruta === 'karta' || (!!ruta && (!iRaden.gatan || gar))} />}
+        {ruta === 'lista' && !spelar && fas === 'klar' && <Foljlista stang={() => sattRuta(null)} />}
         <div className="vantan" data-klar={fas === 'klar' || undefined} aria-hidden={fas === 'klar'}>
           <div className="vantan-inne">
             <Ritning andel={fel ? 1 : 0.13 + 0.87 * andel} />
@@ -186,41 +225,28 @@ export function App() {
 
       <header ref={skarm.rad} className="rad">
         <h1>Rallarringen</h1>
-        <fieldset className="vaxel" role="radiogroup" aria-label="Årstid">
-          {(['dag', 'vinter', 'jul', ...(adress.nyarIgang || nyar ? ['nyar'] : [])] as Visning[]).map((l) => (
-            <label key={l}>
-              <input type="radio" name="lage" value={l} checked={visningen({ lage, nyar, vinter }) === l} onClick={(e) => slapp(e.currentTarget)} onChange={(e) => { void valjLage(l); slapp(e.target) }} />
-              <span>{NAMN[l]}</span>
-            </label>
-          ))}
-        </fieldset>
-        {!spelar && <nav className="vyer" aria-label="Vyer">
-          {vyer.map((v) => (
-            <button key={v.id} type="button" aria-pressed={vy === v.id} disabled={fas !== 'klar'} onClick={() => { sattLista(false); valjVy(v.id) }}>{v.namn}</button>
-          ))}
-          {!!liv.length && <button type="button" data-pa={!!folj || undefined} aria-expanded={lista} disabled={fas !== 'klar'} onClick={() => { sattKarta(false); sattLista(!lista) }}>{folj ? `Följer ${mitti(liv.find((f) => f.id === folj)?.namn)}` : 'Följ någon'}</button>}
-        </nav>}
-        {nyar && !spelar && <div className="festen">
-          <button type="button" className="knapp tolv" disabled={fas !== 'klar' || byter || bygger} data-pa={repris || undefined} aria-label={repris ? 'Avbryt tolvslaget' : 'Tolvslaget'} onClick={(e) => { sattKarta(false); sattLista(false); void tolvslaget(); slapp(e.currentTarget) }}>{repris ? 'Avbryt' : 'Tolvslaget'}</button>
-          <button type="button" className="knapp ljud" disabled={fas !== 'klar'} data-pa={ljud || undefined} aria-pressed={ljud} aria-label="Ljud från fyrverkerierna" onClick={(e) => { vaxlaLjud(); slapp(e.currentTarget) }}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 9.500v5h3.700l5.300 4.200V5.300L7.200 9.500z" /><path d={ljud ? 'M15.700 9.200a4.300 4.300 0 0 1 0 5.600M18.300 6.600a8 8 0 0 1 0 10.800' : 'M16 9.500l5 5M21 9.500l-5 5'} /></svg>
-            <span>Ljud</span>
-          </button>
-        </div>}
-        {!spelar && <div className="gor">
-          <button type="button" className="knapp" disabled={fas !== 'klar'} data-pa={laget === 'gar' || undefined} onClick={(e) => { sattKarta(false); sattLista(false); gaPaGatan(); slapp(e.currentTarget) }}>{laget === 'gar' ? 'Sluta gå' : 'Gå på gatan'}</button>
-          <button type="button" className="knapp" disabled={fas !== 'klar'} aria-expanded={karta} onClick={() => { sattLista(false); sattKarta(!karta) }}>{hus ? `Hus nr ${hus}` : 'Hitta ditt hus'}</button>
-          {(['gokart', 'snokrig'] as const).map((id) => (
-            <button key={id} type="button" className="knapp kor" data-id={id} data-blinkar={blinkar === id || undefined} disabled={fas !== 'klar'} onPointerEnter={() => hamtaSpel(id)} onFocus={() => hamtaSpel(id)} onClick={() => oppnaSpel(id)}>{SPEL[id].knapp(lage)}</button>
-          ))}
-        </div>}
-        {!spelar && <div className="verktyg">
-          <Kvalitet />
-          {document.fullscreenEnabled && <button type="button" onClick={skarm.vaxla}>{skarm.pa ? 'Avsluta helskärm' : 'Helskärm'}</button>}
-          <button type="button" onClick={() => sattOm(true)}>Om sidan</button>
-        </div>}
+        {(!telefon || spelar) && vaxeln('vaxel', 'Årstid', iVaxeln(visas))}
+        {!spelar && <>
+          {iRaden.vyerna && vyerna}
+          {nyar && (iRaden.festen || iStallet === 'tolv') && <div className="festen">{tolv}{iRaden.festen && ljudet}</div>}
+          {(iRaden.gatan || iStallet === 'ga') && <div className="gor">{ga}{iRaden.gatan && hitta}</div>}
+          {!iStallet && <button ref={spelknapp} type="button" className="knapp kor spelaknapp" data-blinkar={blinkar || undefined} disabled={!redo} aria-expanded={ruta === 'spel'} aria-controls="spelval" onClick={(e) => { tangent.current = !e.detail; vaxla('spel') }}>Spel</button>}
+          <Menyknapp oppen={ruta === 'meny'} knapp={menyknapp} vaxla={(e) => { tangent.current = !e.detail; vaxla('meny') }} />
+        </>}
       </header>
-      {om && <Om stang={() => sattOm(false)} nyar={() => void valjLage('nyar')} />}
+      {!spelar && <>
+        <Ark id="spelval" namn="Spel" oppen={ruta === 'spel'} knapp={spelknapp} tangent={tangent} stang={() => sattRuta(null)}><Spelen kort lage={lage} redo={redo} /></Ark>
+        <Ark id="meny" namn="Meny" oppen={ruta === 'meny'} knapp={menyknapp} tangent={tangent} stang={() => sattRuta(null)}>
+          <Avdelning del="spel" namn="Spel"><div className="gor"><Spelen lage={lage} redo={redo} /></div></Avdelning>
+          {telefon && <Avdelning del="arstid" namn="Årstid">{vaxeln('vaxel', 'Årstid', ARSTIDER)}</Avdelning>}
+          <Avdelning del="hogtider" namn="Högtider">{vaxeln('hogtider', 'Högtider', HOGTIDER)}</Avdelning>
+          {!iRaden.gatan && <Avdelning del="gatan" namn="På gatan"><div className="gor">{iStallet !== 'ga' && ga}{hitta}</div></Avdelning>}
+          {!iRaden.vyerna && <Avdelning del="titta" namn="Titta">{vyerna}</Avdelning>}
+          {nyar && !iRaden.festen && <Avdelning del="nyar" namn="Nyår"><div className="festen">{iStallet !== 'tolv' && tolv}{ljudet}</div></Avdelning>}
+          <Avdelning del="mer" namn="Mer">{mer}</Avdelning>
+        </Ark>
+      </>}
+      {om && <Om stang={() => sattOm(false)} iMenyn={{ vyerna: !iRaden.vyerna, tolv: !iRaden.festen }} />}
     </div>
   )
 }

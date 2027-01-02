@@ -3,20 +3,24 @@ import gatukarta from '../../data/gatukarta.json'
 import { BANID } from '../spel/gokart/banor/lista'
 import type { Kvalitet, Lage } from '../varld/typer'
 import type { Foljbar } from '../varld/liv/typer'
-import { arNyar, klocka } from '../varld/nyar/klocka'
+import { klocka } from '../varld/nyar/klocka'
 import { hittaVy, VYER, type VyId } from './titta/vyer'
 
 export type Kvalitetsval = Kvalitet | 'auto'
 export type FoljId = Foljbar['id']
-/** Sidans spel (app/spelen.ts). */
-export type SpelId = 'gokart' | 'snokrig'
-const SPELIDN: readonly SpelId[] = ['gokart', 'snokrig']
+/** Sidans spel (app/spelen.ts), i den ordning de står. */
+export const SPELIDN = ['gokart', 'snokrig'] as const
+export type SpelId = (typeof SPELIDN)[number]
 /** Det besökaren väljer mellan. Sommar heter 'dag' i koden. Nyår är julläget med djupare natt och fyrverkerier (varld/nyar), och vinter är julläget utan tomten och hans nissar. */
 export type Visning = Lage | 'nyar' | 'vinter'
 export interface Arstid { lage: Lage; nyar: boolean; vinter: boolean }
 export const visningen = (v: Arstid): Visning => (v.nyar ? 'nyar' : v.vinter ? 'vinter' : v.lage)
 export const urVisning = (v: Visning): Arstid => ({ lage: v === 'dag' ? 'dag' : 'jul', nyar: v === 'nyar', vinter: v === 'vinter' })
-const VISNINGAR: Visning[] = ['nyar', 'jul', 'vinter', 'dag']
+export interface Val { id: Visning; namn: string }
+export const ARSTIDER: readonly Val[] = [{ id: 'dag', namn: 'Sommar' }, { id: 'vinter', namn: 'Vinter' }]
+/** Högtiderna i menyn, i den ordning de står där. En ny blir en rad till här (och ett ord till i Visning). */
+export const HOGTIDER: readonly Val[] = [{ id: 'jul', namn: 'Jul' }, { id: 'nyar', namn: 'Nyår' }]
+const VISNINGAR = [...HOGTIDER, ...ARSTIDER].map((v) => v.id)
 /** Så står den i adressen. Gamla länkar med dag leder rätt ändå. */
 const iAdressen = (v: Visning) => (v === 'dag' ? 'sommar' : v)
 const hittaVisning = (o: string | null) => VISNINGAR.find((v) => o === v || o === iAdressen(v)) ?? null
@@ -56,28 +60,22 @@ const standardvy = (l: Lage): VyId => (l === 'jul' && sasong !== 'dag' ? 'livet'
 const barasidan = !['vy', 'hus', 'folj', 'spel', 'kam', 'foto'].some((n) => q.has(n)) && !hash.ord.some((o) => !hittaVisning(o))
 /** Den som vill ha det lugnt på skärmen slipper åkturen och börjar framför huset. */
 const husnr = barasidan ? husIVagen() : null, husstart = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : husnr
-/** Den som smygtittat på nyår i förväg har kvar valet resten av besöket, också om sidan laddas om. */
-const SMYG = 'rallarringen-nyar'
-const smygtittat = () => { try { return sessionStorage.getItem(SMYG) === '1' } catch { return false } }
+/** Växeln i raden: årstiderna och den högtid som visas eller pågår enligt datumet. Aldrig fler än två högtider, hur många vi än gör: resten finns i menyn. */
+export function iVaxeln(visas: Visning): Val[] {
+  const fram = [visas, sasong, sasong === 'nyar' ? 'jul' : ''].filter((id) => HOGTIDER.some((h) => h.id === id)), tva = [...new Set(fram)].slice(0, 2) // nyår ligger mitt i julen
+  return [...ARSTIDER, ...HOGTIDER.filter((h) => tva.includes(h.id))]
+}
 /** En flik kan ligga öppen i flera dagar. Har helgen bytt sedan sist ger det här det nya läget, annars null. */
 export function nySasong(): Visning | null {
   const nu = (window as unknown as { __sasong?(nu: number): Visning }).__sasong?.(klocka.nu()) ?? sasong
   if (nu === sasong) return null
   sasong = nu
-  adress.nyarIgang = nu === 'nyar' || smygtittat()
   return nu
-}
-export function visaNyarsvalet() {
-  if (adress.nyarIgang) return
-  adress.nyarIgang = true
-  try { sessionStorage.setItem(SMYG, '1') } catch { /* spärrad lagring */ }
 }
 export const adress = {
   lage,
   nyar,
   vinter,
-  /** Nyår går att välja under nyårshelgen, och för den som bett om det. */
-  nyarIgang: nyar || arNyar(klocka.nu()) || smygtittat(),
   /** Någon har bett om just den årstiden. Då står den kvar i adressen, så att en delad länk visar samma sak också när säsongen byts. */
   lageValt: q.has('lage') || !!hash.visning,
   /** Husnumret som kameran står framför. */

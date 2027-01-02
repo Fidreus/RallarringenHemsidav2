@@ -2,7 +2,7 @@
 import type { Varld } from '../varld/varld'
 import { andraVal } from '../spel/gokart/lager'
 import type { Kvalitet } from '../varld/typer'
-import { mitti, adress, lasHash, nySasong, urVisning, visaNyarsvalet, visningen, skrivAdress, type FoljId, type Kvalitetsval, type SpelId, type Visning } from './adress'
+import { mitti, adress, lasHash, nySasong, urVisning, visningen, skrivAdress, SPELIDN, type FoljId, type Kvalitetsval, type SpelId, type Visning } from './adress'
 import { gissaNiva, orkarRuntom } from './gissa'
 import { las, satt } from './lager'
 import { oppet, SPEL } from './spelen'
@@ -193,7 +193,6 @@ export function forsokIgen() {
 const NU: Record<Visning, string> = { dag: 'Nu är det sommar', vinter: 'Nu är det vinter', jul: 'Nu är det jul', nyar: 'Nu är det nyår' }
 export function valjLage(vad: Visning) {
   adress.lageValt = true
-  if (vad === 'nyar') visaNyarsvalet()
   return bytLage(vad)
 }
 let nyarsforsok = 0
@@ -297,7 +296,7 @@ export function spelFel(e: unknown) {
   spara()
   satt({ spelfel: true })
 }
-let senaste: SpelId = 'gokart', spelforsok = 0
+let senaste: SpelId = SPELIDN[0], spelforsok = 0
 /** Andra gången laddas sidan om: har den bytts ut på servern sedan den öppnades heter spelets filer något annat. */
 export function forsokSpelet() {
   oppnaSpel(senaste)

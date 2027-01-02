@@ -28,9 +28,23 @@ Världen består av delar i `src/varld/<del>/`. Varje del är ren Three.js, bygg
 
 ## Årstiderna
 
-Besökaren väljer mellan Sommar, Vinter, Jul och, under nyårshelgen, Nyår. I koden finns två lägen, `lage: 'dag' | 'jul'` (sommar utan snö, och snö i skymning), och två tillägg till det andra: `vinter` och `nyar`. De är aldrig sanna samtidigt. `src/app/adress.ts` översätter mellan valet, adressen (`?lage=sommar`, och gamla `?lage=dag`) och de tre.
+Besökaren väljer mellan årstiderna Sommar och Vinter och högtiderna Jul och Nyår. I koden finns två lägen, `lage: 'dag' | 'jul'` (sommar utan snö, och snö i skymning), och två tillägg till det andra: `vinter` och `nyar`. De är aldrig sanna samtidigt. `src/app/adress.ts` översätter mellan valet, adressen (`?lage=sommar`, och gamla `?lage=dag`) och de tre.
 
 Vinter är exakt julen utan tomtenissar: regin får inga nissar, tomten flyger inte, och de små nissarna på trappor och i trädgårdar sänks under marken av `uNissar` i `miljo.ts` (allt de består av är märkt i `jul/bygge.ts` med `nisse`). Granar, ljus och snögubbar står kvar. En del av världen som har något eget till jul men inte till vintern får veta det i `sattVinter`.
+
+## Raden och menyn
+
+Under bilden finns en enda rad, aldrig två, och resten ligger i menyn som fälls upp ur den. `src/app/App.tsx` sätter ihop dem, och rutorna finns i `src/app/Meny.tsx`.
+
+- **Raden** har namnet, knappen Spel och Meny på alla skärmar. Surfplattor och datorer har också årstidsväxeln, och sedan mer ju bredare det blir: Gå på gatan och Hitta ditt hus, nyårets knappar, och sist vyerna. Bredderna står överst i `Meny.tsx`, och `useRaden` säger vad som får plats. En knapp finns bara på ett ställe åt gången, utom spelen som ligger både bakom Spel och i menyn.
+- **Växeln i raden** har Sommar, Vinter och den högtid som visas eller pågår enligt datumet (`iVaxeln` i `adress.ts`), som mest fyra val. Alla högtider finns i menyn.
+- **På smala skärmar** står "Sluta gå" i stället för Spel medan man går, och "Avbryt" medan tolvslaget visas i repris.
+- **En ny högtid** är en rad i `HOGTIDER` och ett ord i `Visning` (`adress.ts`). **Ett nytt spel** är ett id i `SPELIDN` (`adress.ts`) och en post i `SPEL` (`spelen.ts`). Menyn, rutan och adressen följer med av sig själva.
+- **Menyn** är ett ark i full bredd på telefon, med tre spalter på tvären, och en ruta till höger på större skärmar. Ryms inte allt på telefonen tonar den bort nertill, så att man ser att det finns mer.
+- **Rutorna** (menyn och Spel) ligger alltid i sidan men är `inert` och gömda när de är stängda. Medan en är öppen når inga tangenter kameran. Kartan, listan, menyn och Spel är aldrig öppna samtidigt (`ruta` i `App.tsx`), och bakåtknappen stänger den som är öppen.
+- **Med mycket stor text** bryts raden där det behövs (`data-trang`), och menyn rullar.
+
+`node verktyg/ytprov.mjs` provar allt detta utan 3D-världen. Prov som klickar på något här går genom `verktyg/menyn.mjs`, som öppnar menyn eller Spel när knappen inte står i raden.
 
 ## Husnummer i adressen
 
@@ -43,7 +57,7 @@ Vinter är exakt julen utan tomtenissar: regin får inga nissar, tomten flyger i
 
 ## Nyår
 
-Nyår är julläget med djupare natt och fyrverkerier: `lage` är fortfarande `'jul'`, och `nyar` är sant bredvid. Sidan visar det av sig själv från 29 december till och med 1 januari, sedan är det jul igen till och med 13 januari och därefter vinter till sista februari. Resten av året går det att välja med `?lage=nyar` eller `#nyar`, eller med Smygtitta på nyår i Om sidan.
+Nyår är julläget med djupare natt och fyrverkerier: `lage` är fortfarande `'jul'`, och `nyar` är sant bredvid. Sidan visar det av sig själv från 29 december till och med 1 januari, sedan är det jul igen till och med 13 januari och därefter vinter till sista februari. Det går att välja hela året under Högtider i menyn, eller med `?lage=nyar` och `#nyar`.
 
 - **Klockan** (`varld/nyar/klocka.ts`) är besökarens egen, räknad som svensk tid. Tolvslaget kommer därför samtidigt för alla, och servern behöver inte veta något. `?klocka=2026-12-31T23:59:30` låtsas att sidan öppnades just då.
 - **Tablån** (`varld/nyar/tabla.ts`) är den enda som skjuter: `skjut`, `tarta`, `salut` och `repris`. `avboj` tystar det som någon har i kön. `Varld` stegar den en gång per bild, före alla andra. Himlen, röken, skenet över snön, ljudet, djuren och kameran läser samma lista.

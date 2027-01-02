@@ -1,4 +1,4 @@
-/** Valet av bildkvalitet. Det står i raden under bilden, och i Om sidan för den som har telefonen på tvären där raden är för smal. */
+/** Valet av bildkvalitet. Det står under Mer i menyn, och i Om sidan bredvid hur bilden flyter. */
 import type { Kvalitetsval } from './adress'
 import { useLager } from './lager'
 import { valjKvalitet } from './styr'

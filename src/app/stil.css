@@ -49,12 +49,13 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
   inset: 0;
   display: grid;
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); /* raden får aldrig göra sidan bredare än skärmen */
-  padding: max(var(--kant), env(safe-area-inset-top)) max(var(--kant), env(safe-area-inset-right)) env(safe-area-inset-bottom) max(var(--kant), env(safe-area-inset-left));
+  padding: max(var(--kant), env(safe-area-inset-top)) max(var(--kant), env(safe-area-inset-right)) 0 max(var(--kant), env(safe-area-inset-left));
   background-color: var(--panel);
   background-image: repeating-linear-gradient(90deg, var(--dager) 0 1px, transparent 1px 7px, var(--skugga) 7px 8px, transparent 8px 38px);
   transition: background-color var(--ton), color var(--ton);
 }
 .bild {
+  grid-area: 1 / 1;
   position: relative;
   overflow: hidden;
   background: var(--yta);
@@ -68,74 +69,151 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 .duk:focus-visible::after { content: ''; position: absolute; inset: 3px; border: 2px solid var(--markor); box-shadow: 0 0 0 1px var(--panel); pointer-events: none; }
 
 /* Raden under bilden ---------------------------------------------------------- */
-.rad {
-  display: grid;
-  grid-template-columns: auto auto 1fr auto auto;
-  align-items: center;
-  column-gap: 28px;
-  min-height: 66px;
-  padding: 6px 4px 2px;
-}
-h1 { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; }
-.rad button, .rad select, .vaxel span { min-height: 44px; }
-.rad button:disabled, .rad select:disabled { opacity: 0.55; cursor: default; }
+/* Alltid en enda rad. Vad som står i den och vad som ligger i menyn avgörs av useRaden i Meny.tsx */
+.rad { grid-area: 2 / 1; position: relative; z-index: 4; display: flex; align-items: center; gap: 10px; min-height: calc(66px + env(safe-area-inset-bottom)); padding: 6px 4px calc(2px + env(safe-area-inset-bottom)); }
+.rad > * { flex: none; }
+h1 { margin-right: 18px; font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; }
+.rad > .vaxel { margin-right: auto; }
+.rad > .vyer { flex: 1 1 auto; min-width: 0; margin-inline: 18px; }
+.rad button { min-height: 44px; }
+.rad .knapp { white-space: nowrap; }
+.ram :is(.rad, .meny) :is(button, select):disabled { opacity: 0.55; cursor: default; }
 
-.vaxel { display: flex; border: 0; padding: 0; min-width: 0; }
-.vaxel label { position: relative; display: flex; align-items: center; cursor: pointer; }
-/* Större att trycka på än det ser ut */
-.vaxel label::before { content: ''; position: absolute; inset: -5px 0; }
-.vaxel input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.vaxel span {
-  display: grid; place-items: center; min-width: 58px; min-height: 34px; padding: 0 14px 1px;
+/* Årstiden i ett stycke, och högtiderna som egna rutor så att de kan bli fler */
+.vaxel, .hogtider { display: flex; border: 0; padding: 0; min-width: 0; }
+:is(.vaxel, .hogtider) label { position: relative; display: flex; align-items: center; cursor: pointer; }
+:is(.vaxel, .hogtider) input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+:is(.vaxel, .hogtider) span {
+  display: grid; place-items: center; min-height: 44px; padding: 0 14px 1px;
   border: 1.5px solid var(--text); font-weight: 600; transition: background-color 0.25s, color 0.25s;
 }
 .vaxel label + label span { border-left: 0; }
-.vaxel input:checked + span { background: var(--text); color: var(--panel); }
-.vaxel input:focus-visible + span { outline: 2px solid var(--markor); outline-offset: 3px; }
+:is(.vaxel, .hogtider) input:checked + span { background: var(--text); color: var(--panel); }
+:is(.vaxel, .hogtider) input:focus-visible + span { outline: 2px solid var(--markor); outline-offset: 3px; }
+/* Större att trycka på än det ser ut */
+.rad .vaxel span { min-width: 58px; min-height: 34px; }
+.rad .vaxel label::before { content: ''; position: absolute; inset: -5px 0; }
 
-.vyer { display: flex; justify-content: center; gap: 26px; min-width: 0; }
-.vyer button { position: relative; flex: none; white-space: nowrap; font-size: 17px; }
-/* "Följer Johnny i hjullastaren" är längre än det som annars står där */
-.vyer button[data-pa] { flex: 0 1 auto; min-width: 5.5em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.vyer button::after {
+.rad .vyer { display: flex; justify-content: center; gap: 26px; }
+.rad .vyer button { position: relative; flex: none; white-space: nowrap; font-size: 17px; }
+.rad .vyer button::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: 8px; height: 2px; background: var(--markor);
   transform: scaleX(0); transform-origin: left; transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.vyer button[aria-pressed='true']::after, .vyer button[data-pa]::after { transform: none; }
+.rad .vyer :is([aria-pressed='true'], [data-pa])::after { transform: none; }
 
-.verktyg { display: flex; align-items: center; gap: 22px; font-size: 15px; color: var(--text2); }
-.kvalitet { display: flex; align-items: center; gap: 6px; }
+.kvalitet { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
 .kvalitet select { appearance: none; border: 0; border-radius: 0; background: none; padding: 0 16px 0 0; color: var(--text); cursor: pointer; field-sizing: content;
   background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 5px top 53% / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 50%) right 0 top 53% / 5px 5px no-repeat; }
 .kvalitet option { background: var(--yta); color: var(--text); }
-@media (hover: hover) {
-  .vyer button:not(:disabled):hover, .verktyg button:hover { color: var(--markor); }
-}
+@media (hover: hover) { .rad .vyer button:not(:disabled):hover, .verktyg button:hover { color: var(--markor); } }
 
-/* Det stora att göra */
-.gor { display: flex; gap: 10px; }
-.gor .knapp { white-space: nowrap; min-height: 44px; }
-/* Fyra knappar i rad, varav två spel: "Gå på gatan" är fylld medan man går */
-.gor [data-pa] { background: var(--text); color: var(--panel); }
-.gor .kor { background: var(--markor); border-color: var(--markor); color: var(--yta); }
-.gor .kor[data-blinkar]:not(:hover, :focus-visible) { animation: blinka 1.5s ease-out; }
+/* Det stora att göra. "Sluta gå" är fylld medan man går. Bara background-color här och när man pekar: på tvären ska background-clip få gälla */
+.gor, .festen { display: flex; gap: 10px; }
+.knapp:is([data-pa], [aria-expanded='true']), .knapp.kor[aria-expanded='true'] { background-color: var(--text); color: var(--panel); }
+/* Ingen egen färg på kanten: botten syns igenom den */
+.knapp.kor { background: var(--markor); border-color: transparent; color: var(--yta); }
+.kor[data-blinkar]:not(:hover, :focus-visible) { animation: blinka 1.5s ease-out; }
 @keyframes blinka {
-  0%, 30%, 100% { background: var(--markor); border-color: var(--markor); box-shadow: 0 0 0 0 color-mix(in srgb, var(--markor) 0%, transparent); }
-  10%, 42% { background: color-mix(in srgb, var(--markor) 68%, #ffe9b8); border-color: color-mix(in srgb, var(--markor) 68%, #ffe9b8); box-shadow: 0 0 0 5px color-mix(in srgb, var(--markor) 55%, transparent), 0 0 22px 8px color-mix(in srgb, var(--markor) 50%, transparent); }
+  0%, 30%, 100% { background-color: var(--markor); filter: drop-shadow(0 0 0 transparent); }
+  10%, 42% { background-color: color-mix(in srgb, var(--markor) 68%, #ffe9b8); filter: drop-shadow(0 0 4px var(--markor)) drop-shadow(0 0 14px color-mix(in srgb, var(--markor) 70%, transparent)); }
 }
-@media (hover: hover) { .gor .kor:not(:disabled):hover { background: var(--text); border-color: var(--text); color: var(--panel); } }
+@media (hover: hover) { .knapp.kor:not(:disabled):hover { background-color: var(--text); color: var(--panel); } }
 
 /* Nyår: tolvslaget när man vill, och ljudet */
-.festen { display: flex; gap: 10px; }
-.festen .knapp { white-space: nowrap; }
 /* Guldkant, så att det syns vad som är nytt utan att ta över från spelen. Bredden är densamma när det står Avbryt */
-.festen .tolv { border-color: var(--markor); color: var(--markor); }
-.festen .tolv::after { content: 'Tolvslaget'; display: block; height: 0; overflow: hidden; visibility: hidden; }
-.festen .tolv[data-pa] { background: var(--text); border-color: var(--text); color: var(--panel); }
-.festen .ljud { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px 0 12px; }
-.festen .ljud svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
-.festen .ljud[data-pa] { background: var(--text); color: var(--panel); }
-@media (hover: hover) { .festen .tolv:not(:disabled, [data-pa]):hover { background: var(--markor); border-color: var(--markor); color: var(--panel); } }
+.tolv:not([data-pa]) { border-color: var(--markor); color: var(--markor); }
+.tolv::after, .menyknapp span::after { content: 'Tolvslaget'; display: block; height: 0; overflow: hidden; visibility: hidden; }
+.knapp:is(.ljud, .menyknapp) { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px 0 12px; }
+:is(.ljud, .menyknapp) svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+@media (hover: hover) { .knapp.tolv:not(:disabled, [data-pa]):hover { background-color: var(--markor); color: var(--panel); } }
+
+/* Menyknappen: strecken blir ett kryss, och bredden är densamma när det står Stäng */
+.menyknapp span { display: grid; justify-items: center; }
+.menyknapp span::after { content: 'Stäng'; }
+.menyknapp path { transform-origin: 12px 12px; transition: transform 0.25s, opacity 0.15s; }
+.menyknapp[aria-expanded='true'] path { transform: translateY(6px) rotate(45deg); transform-origin: 12px 6px; }
+.menyknapp[aria-expanded='true'] path:nth-child(2) { opacity: 0; transform: none; }
+.menyknapp[aria-expanded='true'] path:nth-child(3) { transform: translateY(-6px) rotate(-45deg); transform-origin: 12px 18px; }
+
+/* Mellan telefon och stor skärm: lite tätare, så att knapparna ryms bredvid årstiderna */
+@media (min-width: 721px) and (max-width: 1239px) {
+  .rad .knapp:not(.ljud, .menyknapp, .kor) { padding-inline: 12px; }
+  .rad .vaxel span { min-width: 44px; padding-inline: 10px; }
+}
+/* Telefon: namnet och två knappar. I ett spels meny står årstiden där i stället, och fyra val ska rymmas också på den minsta */
+@media (max-width: 720px), (max-height: 480px) {
+  .rad { gap: 8px; min-height: calc(56px + env(safe-area-inset-bottom)); padding: 8px 3px calc(4px + env(safe-area-inset-bottom)); }
+  h1 { margin-right: auto; font-size: clamp(19px, 6.2vw, 25px); }
+  .rad > .vaxel { margin-right: 0; }
+  .rad .vaxel span { min-width: 0; padding-inline: clamp(5px, 1.9vw, 14px); font-size: clamp(14px, 4.1vw, 16px); }
+  .rad .knapp { padding-inline: clamp(9px, 2.9vw, 14px); }
+  .tolv::after { content: none; } /* här står bara Avbryt */
+  .rad .menyknapp { gap: 6px; padding-inline: 8px 10px; }
+}
+/* På tvären går höjden till bilden. Knapparna är fortfarande 44 att trycka på, men ser lägre ut */
+@media (max-height: 480px) {
+  .rad { min-height: calc(48px + env(safe-area-inset-bottom)); padding-block: 4px env(safe-area-inset-bottom); }
+  h1 { font-size: 21px; }
+  .rad .knapp { border-block: 4px solid transparent; background-clip: padding-box; }
+  .rad .knapp:not(.kor) { border-inline: 0; box-shadow: inset 0 0 0 1.5px var(--text); }
+}
+
+/* Menyn och rutan Spel: de kommer upp ur raden, innanför bildens foder ------------- */
+.bakom { grid-area: 1 / 1; z-index: 3; touch-action: none; }
+.meny, .spelval { grid-area: 1 / 1; z-index: 3; place-self: end; display: flex; flex-direction: column; width: min(24em, 100%); max-height: calc(100% - 24px); overflow: hidden; overflow: clip; }
+/* Den syns tills den har åkt ner, men när den öppnas går det att ta emot fokus direkt */
+:is(.meny, .spelval)[inert] { visibility: hidden; transition: visibility 0.25s; }
+.ark { --panel: var(--yta); min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 8px; background: var(--yta); border: solid var(--foder); border-width: 4px 0 0 4px; transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), background-color var(--ton), border-color var(--ton); }
+[inert] > .ark { transform: translateY(100%); }
+.avd { margin-bottom: 12px; break-inside: avoid; }
+.avd:last-child { margin-bottom: 0; }
+.avd h2 { padding-bottom: 4px; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--text2); }
+/* Två i bredd, hur många de än är. Den som blir ensam får hela raden, och med mycket stor text får var och en sin */
+.ark :is(.gor, .festen, .vyer, .hogtider) { display: flex; flex-wrap: wrap; gap: 8px; }
+.ark :is(.gor, .festen, .vyer, .hogtider) > * { flex: 1 1 calc(50% - 5px); min-height: 44px; }
+.ark :is(.knapp, .vyer button) { padding-inline: 8px; }
+.ark .vyer button { border: 1.5px solid color-mix(in srgb, var(--text) 32%, transparent); }
+.ark .vyer :is([aria-pressed='true'], [data-pa]) { background: var(--text); border-color: var(--text); color: var(--panel); font-weight: 600; }
+.ark .vaxel { flex-wrap: wrap; }
+.ark .vaxel label { flex: 1 1 50%; }
+.ark :is(.vaxel, .hogtider) span { flex: 1; align-self: stretch; padding-inline: 8px; }
+/* Litet och lugnt sist. Ryms det inte på en rad är det Helskärm och Om sidan som flyttar ner */
+.verktyg, .verktyg div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+.verktyg { color: var(--text2); font-size: 14px; }
+.verktyg :is(button, select) { min-height: 44px; }
+/* Spelen med en rad om vart och ett: så många i bredd som får plats */
+.spelval .inne { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15em), 1fr)); gap: 8px; padding-bottom: 6px; }
+.spelval .ark .kor { display: grid; gap: 2px; padding: 11px 16px 12px; text-align: left; line-height: 1.3; }
+.spelval b { font-size: 20px; }
+.spelval span { font-size: 15px; font-weight: 500; }
+@media (hover: hover) { .ark .vyer button:not(:disabled):hover { border-color: var(--markor); } }
+@media (max-width: 720px), (max-height: 480px) {
+  .meny, .spelval { width: 100%; max-height: min(75dvh, 100% - 24px); }
+  .ark { border-left: 0; padding-inline: 12px; }
+}
+/* På höjden: tätt, så att så mycket som möjligt syns. Ryms inte allt tonar det bort nertill, så att man ser att det finns mer. Längst ner hamnar toningen bakom det sista */
+@media (max-width: 720px) and (min-height: 481px) {
+  .ark { padding-block: 10px 4px; }
+  .avd { margin-bottom: 9px; }
+  .avd h2 { padding-bottom: 3px; }
+  .meny .inne::after { content: ''; display: block; position: sticky; bottom: -4px; height: 46px; margin: -46px -12px 0; background: linear-gradient(transparent, var(--yta) 72%); pointer-events: none; }
+  .meny .avd:last-child { position: relative; z-index: 1; }
+}
+/* På tvären: tre spalter som fördelar sig själva, så att allt syns på en gång */
+@media (max-height: 480px) and (min-width: 540px) {
+  .meny, .spelval { max-height: calc(100% - 16px); }
+  .ark { padding-block: 9px 8px; }
+  .meny .inne { columns: 3; column-gap: 14px; }
+  .meny .ark :is(.knapp, .vyer button, .vaxel span, .hogtider span) { padding-inline: 1px; font-size: clamp(13px, 2.1vw, 15px); }
+  .avd { margin-bottom: 9px; }
+  .avd h2 { line-height: 1.2; }
+}
+@media (max-height: 339px) and (min-width: 540px) {
+  .ark { padding-block: 5px; }
+  .avd { margin-bottom: 5px; }
+  .avd h2 { padding-bottom: 0; line-height: 1.14; }
+}
 
 /* Siffrorna i nedräkningen skrivs över himlen, och klockan den sista timmen hänger i hörnet av ramen. Inget av det går att ta på */
 .himlaskrift { position: absolute; left: 50%; top: 0; transform: translateX(-50%); pointer-events: none; }
@@ -208,7 +286,7 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 }
 .ram[data-ui='nej'] .hjalp { display: none; }
 /* I helskärm kommer raden upp när pekaren rör sig. Pilarna och guiden står alltid ovanför den, så att de inte flyttar sig under fingret. Höjden mäts i App.tsx: den beror på skärmen, läget och bokstävernas storlek. */
-.ram[data-helskarm] .hjalp[data-del] { bottom: calc(var(--radhojd, 120px) + 10px); }
+.ram[data-helskarm] .hjalp[data-del] { bottom: calc(var(--radhojd) + 10px); }
 
 /* Följ någon, och meningen om det som händer i "Livet på gatan" ------------------ */
 .foljlista { position: absolute; right: 16px; bottom: 16px; z-index: 2; width: min(360px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 12px 16px 10px; background: var(--yta); border: 3px solid var(--foder); box-shadow: 0 3px 5px rgb(0 0 0 / 0.2); animation: fram 0.25s both; }
@@ -223,7 +301,7 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 @media (hover: hover) { .foljlista li button:hover b { color: var(--markor); } }
 @media (max-width: 720px) { .foljlista { left: 10px; right: 10px; bottom: 10px; width: auto; max-height: calc(100% - 20px); } }
 .ram[data-ui='nej'] .foljlista { display: none; }
-.ram[data-helskarm] .foljlista { bottom: calc(var(--radhojd, 120px) + 10px); max-height: calc(100% - var(--radhojd, 120px) - 20px); }
+.ram[data-helskarm] .foljlista { bottom: calc(var(--radhojd) + 10px); max-height: calc(100% - var(--radhojd) - 20px); }
 
 /* Hitta ditt hus -------------------------------------------------------------- */
 .karta { position: absolute; inset: 0 auto 0 0; z-index: 2; display: grid; grid-template-rows: auto auto minmax(0, 1fr); width: min(430px, 100%); padding: 16px 18px 18px; background: var(--yta); border-right: 4px solid var(--foder); transition: background-color var(--ton), border-color var(--ton); }
@@ -270,7 +348,8 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 .spelfel { position: absolute; left: 50%; top: 50%; z-index: 3; width: min(420px, calc(100% - 28px)); padding: 20px 22px 22px; transform: translate(-50%, -50%); background: var(--yta); border: 4px solid var(--foder); box-shadow: 0 3px 5px rgb(0 0 0 / 0.2); }
 .spelfel div { display: flex; gap: 10px; }
 .knapp { min-height: 44px; padding: 0 20px 1px; border: 1.5px solid var(--text); font-weight: 600; }
-.knapp:hover { background: var(--text); color: var(--panel); }
+/* Bara med mus: på en telefon sitter det annars kvar efter trycket */
+@media (hover: hover) { .knapp:hover { background-color: var(--text); color: var(--panel); } }
 
 /* Tunn linje i bildens nederkant medan ett byte förbereds. Syns bara om det dröjer. */
 .byter { position: absolute; left: 0; bottom: 0; height: 3px; width: 30%; background: var(--markor); opacity: 0; pointer-events: none; }
@@ -293,263 +372,46 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 .om a { color: inherit; text-decoration-color: var(--markor); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
 .om-topp { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px; }
 .om .knapp { min-height: 44px; padding: 0 16px 1px; }
-.om .smyg { margin-top: 10px; }
 .om .kvalitet { min-height: 44px; }
 .om .kvalitet select { min-height: 44px; }
 
 /* Smalare skärmar ------------------------------------------------------------- */
-@media (max-width: 1860px) {
-  .rad { grid-template-columns: auto 1fr auto; row-gap: 0; padding-top: 12px; }
-  .vaxel { justify-self: start; }
-  .vyer { grid-row: 2; grid-column: 1 / 3; justify-content: flex-start; }
-  .verktyg { grid-row: 2; grid-column: 3; justify-content: flex-end; }
-}
-@media (max-width: 1080px) {
-  .vyer { grid-column: 1 / -1; }
-  .verktyg { grid-row: 3; grid-column: 1 / -1; justify-content: flex-start; }
-}
 @media (max-width: 720px) {
   :root { --kant: 9px; }
-  .rad { grid-template-columns: 1fr auto; padding: 12px 3px 4px; }
-  h1 { font-size: 25px; }
-  .vaxel { justify-self: end; }
-  .gor { grid-row: 2; grid-column: 1 / -1; padding-top: 12px; }
-  .gor { gap: 7px; }
-  .gor .knapp { flex: 1 1 auto; padding-inline: 6px; font-size: 15px; }
-  /* Två rader, så att ingen vy ligger utanför skärmen */
-  .vyer { grid-row: 3; flex-wrap: wrap; gap: 0 20px; padding: 4px 0 0; }
-  .vyer button { font-size: 16px; }
-  .verktyg { grid-row: 4; justify-content: space-between; gap: 14px; }
-  .verktyg button { white-space: nowrap; }
-  .kvalitet, .kvalitet select { min-width: 0; }
-  .kvalitet select { text-overflow: ellipsis; }
   .om-inne { padding: 22px 20px 24px; }
   .om dl div { grid-template-columns: 1fr; gap: 0; }
 }
-/* Telefon på tvären: låt bilden få höjden. */
-@media (max-height: 480px) and (min-width: 600px) {
-  :root { --kant: 8px; }
-  .rad { grid-template-columns: auto 1fr auto auto; column-gap: 10px; min-height: 52px; padding: 6px 2px 2px; }
-  /* En rad som går att dra i sidled. Den tonar ut där det finns mer. */
-  .vyer { grid-row: auto; grid-column: auto; flex-wrap: nowrap; gap: 14px; padding: 0 28px 0 0; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); }
-  .vaxel span { min-width: 44px; padding-inline: 9px; }
-  .gor { grid-row: auto; grid-column: auto; padding: 0; gap: 6px; }
-  .gor .knapp { font-size: 14px; padding-inline: 8px; }
-  .vyer button, .verktyg { font-size: 14px; }
-  .vyer button[data-pa] { flex: none; }
-  h1, .rad .kvalitet { display: none; }
-  .verktyg { grid-row: auto; grid-column: auto; gap: 14px; }
-}
+@media (max-height: 480px) and (min-width: 600px) { :root { --kant: 8px; } }
 
-/* På nyår finns ett läge och två knappar till. Raden delas tidigare, och blir ändå inte högre än i jul ------------ */
-[data-nyar] .rad { grid-template-columns: auto auto 1fr auto auto auto; }
-@media (max-width: 2500px) {
-  /* Två rader som delar på bredden var för sig: ::before är radbytet */
-  [data-nyar] .rad { display: flex; flex-wrap: wrap; gap: 0 28px; padding-top: 12px; }
-  [data-nyar] .rad::before { content: ''; order: 2; width: 100%; }
-  [data-nyar] .festen { order: 1; margin-left: auto; }
-  [data-nyar] .gor { order: 1; margin-left: -18px; }
-  [data-nyar] .vyer { order: 3; flex: 1 1 0; justify-content: flex-start; }
-  [data-nyar] .verktyg { order: 4; }
-}
-/* Liten dator och surfplatta på tvären: fortfarande två. Bildkvaliteten finns i Om sidan */
-@media (max-width: 1340px) {
-  [data-nyar] .rad .kvalitet { display: none; }
-}
-@media (max-width: 1340px) {
-  [data-nyar] .rad { column-gap: 18px; }
-  [data-nyar] .gor { margin-left: -8px; }
-  [data-nyar] :is(.festen, .gor) .knapp { padding-inline: 12px; }
-  [data-nyar] :is(.vyer, .verktyg) { column-gap: 18px; }
-}
-@media (max-width: 950px) {
-  [data-nyar] .gor { margin-left: auto; }
-  [data-nyar] .vyer { flex-basis: 100%; }
-  [data-nyar] .festen { order: 4; margin: 0; }
-  [data-nyar] .verktyg { margin-left: auto; }
-  [data-nyar] .rad .kvalitet { display: flex; }
-}
-/* Tre val i växeln, fyra under nyårshelgen */
-@media (max-width: 900px) {
-  .rad:has(.vaxel label:nth-of-type(3)) { column-gap: 18px; }
-  .rad:has(.vaxel label:nth-of-type(3)) .vaxel span { min-width: 44px; padding-inline: 9px; }
-  .rad:has(.vaxel label:nth-of-type(3)) .gor .knapp { padding-inline: 12px; }
-}
-@media (max-width: 720px) {
-  .rad:has(.vaxel label:nth-of-type(3)) { column-gap: 12px; }
-  .rad:has(.vaxel label:nth-of-type(3)) .gor .knapp { padding-inline: 6px; }
-  /* Nyårets knappar delar den sista raden med Om sidan, där bildkvaliteten annars står */
-  [data-nyar] .vaxel { margin-left: auto; }
-  [data-nyar] .gor { flex: 1 0 100%; margin: 0; }
-  [data-nyar] .festen { gap: 7px; }
-  [data-nyar] .festen .knapp { font-size: 15px; }
-  [data-nyar] .festen .ljud { gap: 6px; padding: 0 11px 0 8px; }
-  [data-nyar] .verktyg { column-gap: 14px; }
-  [data-nyar] .rad .kvalitet { display: none; }
-}
-/* Bredvid Helskärm räcker inte alltid platsen: högtalaren säger samma sak utan ordet */
-@media (max-width: 380px) { [data-nyar] .festen .ljud { padding: 0 9px; } [data-nyar] .festen .ljud span { display: none; } }
-@media (max-width: 720px) {
-  [data-nyar] .ram[data-helskarm] .rad { padding-inline: 10px; }
-  [data-nyar] .ram[data-helskarm] .festen .ljud { padding: 0 9px; }
-  [data-nyar] .ram[data-helskarm] .festen .ljud span { display: none; }
-  [data-nyar] .ram[data-helskarm] .verktyg { column-gap: 10px; font-size: 14px; }
-}
-/* Telefon på tvären: raden är redan full, så de två nya ligger uppe i bildens hörn. I helskärm får de en egen rad */
-@media (max-height: 480px) and (min-width: 600px) {
-  [data-nyar] .rad { display: grid; grid-template-columns: auto 1fr auto auto; padding-top: 6px; }
-  [data-nyar] .rad::before { display: none; }
-  .rad:has(.vaxel label:nth-of-type(3)) { column-gap: 10px; }
-  [data-nyar] .rad > * { order: 0; margin: 0; }
-  .rad:has(.vaxel label:nth-of-type(3)) .gor .knapp { padding-inline: 8px; }
-  [data-nyar] .rad .kvalitet { display: none; }
-  [data-nyar] .festen { padding: 0; position: absolute; left: calc(max(var(--kant), env(safe-area-inset-left)) + 10px); top: calc(max(var(--kant), env(safe-area-inset-top)) + 10px); z-index: 1; gap: 6px; }
-  [data-nyar] .festen .knapp { font-size: 14px; padding-inline: 12px; }
-  [data-nyar] .festen .knapp:not([data-pa], :hover) { background: var(--yta); }
-  [data-nyar] .ram[data-helskarm] .festen { position: static; grid-row: 2; grid-column: 1 / 3; justify-self: start; padding: 6px 0 2px; }
-  [data-nyar] .ram[data-helskarm] .verktyg { grid-row: 2; grid-column: 3 / -1; justify-self: end; }
-}
-
-/* Där listan täcker hela bilden ska knapparna inte sticka fram bakom den */
-@media (max-height: 480px) and (min-width: 600px) and (max-width: 720px) { [data-nyar] .ram:has(.foljlista) .festen { visibility: hidden; } }
-/* På en kort telefon får guiden plats i stället för klockan, tills den stängs */
-@media (max-width: 720px) and (max-height: 700px) {
-  .bild:has(.hjalp[data-del='ga'] .guide) .nyklocka { display: none; }
-  .bild:has(.nyklocka):not(:has(.bygger)) .hjalp[data-del='ga']:has(.guide) { top: 10px; }
-}
-@media (max-width: 720px) and (max-height: 600px) {
-  [data-nyar] .rad { padding-top: 8px; }
-  [data-nyar] .gor { padding-top: 6px; }
-  [data-nyar] .hjalp[data-del='ga'] { top: 6px; bottom: 6px; }
-}
-
-.ram[data-helskarm] { padding: 0; grid-template-rows: 1fr; }
+/* Helskärm: raden ligger över bilden och kommer fram när pekaren rör sig -------------- */
+/* minmax: annars gör menyn bilden högre än skärmen, också när den är stängd */
+.ram[data-helskarm] { padding: 0; grid-template-rows: minmax(0, 1fr); }
 .ram[data-helskarm] .bild { outline-width: 0; box-shadow: none; }
-/* I helskärm ligger raden över bilden och behöver egen botten. En aning genomskinlig: Chromium klipper annars duken fel under en helt tät yta. */
-.ram[data-helskarm] .rad { background: color-mix(in srgb, var(--panel) 97%, transparent); position: absolute; inset: auto 0 0; padding-inline: 20px; padding-bottom: max(6px, env(safe-area-inset-bottom)); transform: translateY(101%); transition: transform 0.35s ease; }
-/* "Avsluta helskärm" är längre, och med tre val i växeln behövs kanterna */
-@media (max-height: 480px) and (min-width: 600px) and (max-width: 720px) {
-  .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) { padding-inline: 8px; column-gap: 7px; }
-  .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) .vaxel span { min-width: 36px; padding-inline: 6px; }
-  .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) .gor { gap: 4px; }
-  .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) .gor .knapp { padding-inline: 5px; }
-  .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) .verktyg { column-gap: 9px; }
-}
-/* Fyra val och två spel på en liten telefon på tvären: allt i översta raden krymper lite */
-@media (max-height: 480px) and (min-width: 600px) and (max-width: 720px) {
-  .rad:has(.vaxel label:nth-of-type(4)) { column-gap: 7px; }
-  .rad:has(.vaxel label:nth-of-type(4)) .vaxel span { min-width: 36px; padding-inline: 6px; }
-  .rad:has(.vaxel label:nth-of-type(4)) .gor { gap: 4px; }
-  .rad:has(.vaxel label:nth-of-type(4)) .gor .knapp { padding-inline: 5px; }
-}
-/* Smal telefon: kanterna behövs, annars blir vyerna tre rader och guiden får inte plats. På de smalaste blir valet av bildkvalitet bara en pil, och det finns i Om sidan */
-@media (max-width: 380px) { .ram[data-helskarm] .rad { padding-inline: 10px; } }
-@media (max-width: 340px) { .ram[data-helskarm] .rad .kvalitet { display: none; } .ram[data-helskarm] .verktyg { justify-content: flex-end; } }
+/* En aning genomskinlig: Chromium klipper annars duken fel under en helt tät yta. */
+.ram[data-helskarm] .rad { position: absolute; inset: auto 0 0; padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); background: color-mix(in srgb, var(--panel) 97%, transparent); transform: translateY(101%); transition: transform 0.35s ease; }
 .ram[data-helskarm][data-framme] .rad, .ram[data-helskarm] .rad:hover, .ram[data-helskarm] .rad:has(:focus-visible) { transform: none; }
+.ram[data-helskarm] :is(.meny, .spelval) { margin-bottom: var(--radhojd); max-height: min(75dvh, 100% - var(--radhojd) - 24px); }
+@media (max-width: 720px) { .ram[data-helskarm] .rad { padding-inline: 12px; } }
 
-/* Surfplatta på tvären under nyårshelgen: fyra val och knapparna på samma rad */
-@media (min-width: 951px) and (max-width: 1150px) and (min-height: 481px) {
-  [data-nyar] .rad:has(.vaxel label:nth-of-type(4)) { column-gap: 12px; }
-  [data-nyar] .rad:has(.vaxel label:nth-of-type(4)) h1 { font-size: 23px; }
-  [data-nyar] .rad:has(.vaxel label:nth-of-type(4)) .gor { margin-left: -4px; }
-  [data-nyar] .rad:has(.vaxel label:nth-of-type(4)) .vaxel span { min-width: 44px; padding-inline: 8px; }
-  [data-nyar] .rad:has(.vaxel label:nth-of-type(4)) :is(.festen, .gor) .knapp { padding-inline: 8px; }
-}
-/* Smal dator och surfplatta under nyårshelgen: med två spel får tolvslaget och ljudet flytta ner till vyerna */
-@media (min-width: 951px) and (max-width: 1340px) and (min-height: 481px) {
-  [data-nyar] .rad .gor { margin-left: auto; }
-  [data-nyar] .rad .festen { order: 4; margin: 0; }
-  [data-nyar] .rad .verktyg { margin-left: auto; }
-}
-@media (min-width: 951px) and (max-width: 1100px) and (min-height: 481px) { [data-nyar] .rad .vyer { flex-basis: 100%; } }
-/* Telefon på tvären: med tre val och två spel får vyerna inte plats bredvid, så de får en egen rad */
-@media (max-height: 480px) and (min-width: 600px) and (max-width: 1000px) {
-  /* max-content: med mycket stor text ska raden märka att det inte går, i stället för att knapparna läggs på växeln */
-  .rad:has(.vaxel label:nth-of-type(3)), [data-nyar] .rad:has(.vaxel label:nth-of-type(3)) { grid-template-columns: max-content 1fr max-content; }
-  .rad:has(.vaxel label:nth-of-type(3)) .gor { grid-column: 3; }
-  .rad:has(.vaxel label:nth-of-type(3)) .vyer { grid-row: 2; grid-column: 1 / 3; }
-  .rad:has(.vaxel label:nth-of-type(3)) .verktyg { grid-row: 2; grid-column: 3; justify-self: end; }
-  [data-nyar] .ram[data-helskarm] .rad:has(.vaxel label:nth-of-type(3)) .festen { grid-row: 3; }
-}
-/* Två spel gör knapparna bredare än det lilla på raden under. Raderna delar därför på bredden var för sig, som på nyår */
-@media (min-width: 951px) and (max-width: 1890px) and (min-height: 481px) {
-  html:not([data-nyar]) .rad { display: flex; flex-wrap: wrap; gap: 0 28px; padding-top: 12px; }
-  html:not([data-nyar]) .rad::before { content: ''; order: 2; width: 100%; }
-  html:not([data-nyar]) .rad .gor { order: 1; margin-left: auto; }
-  html:not([data-nyar]) .rad .vyer { order: 3; flex: 1 1 0; justify-content: flex-start; }
-  html:not([data-nyar]) .rad .verktyg { order: 4; margin-left: auto; }
-}
-@media (min-width: 951px) and (max-width: 1080px) and (min-height: 481px) { html:not([data-nyar]) .rad .vyer { flex-basis: 100%; } }
-@media (min-width: 951px) and (max-width: 1250px) and (min-height: 481px) { html:not([data-nyar]) .ram[data-helskarm] .rad .kvalitet { display: none; } }
-@media (min-width: 951px) and (max-width: 1150px) and (min-height: 481px) {
-  .rad .gor { gap: 8px; }
-  .rad:has(.vaxel label:nth-of-type(4)) { column-gap: 12px; }
-  .rad h1 { font-size: 23px; }
-  .rad:has(.vaxel label:nth-of-type(4)) .vaxel span { min-width: 44px; padding-inline: 8px; }
-  .rad .gor .knapp { padding-inline: 8px; }
-}
-/* Surfplatta och smalt fönster: två spel får inte plats bredvid växeln. Knapparna får en egen rad, och det lilla flyttar upp */
-@media (min-width: 721px) and (max-width: 950px) and (min-height: 481px) {
-  html:not([data-nyar]) .rad .vaxel { justify-self: start; }
-  html:not([data-nyar]) .rad .gor { grid-row: 2; grid-column: 1 / -1; padding-top: 8px; }
-  html:not([data-nyar]) .rad .vyer { grid-row: 3; grid-column: 1 / -1; }
-  html:not([data-nyar]) .rad .verktyg { grid-row: 1; grid-column: 3; justify-content: flex-end; }
-}
-@media (min-width: 721px) and (max-width: 820px) and (min-height: 481px) { html:not([data-nyar]) .rad .kvalitet { display: none; } }
-/* Smal telefon: de två spelen bredvid varandra under de andra två */
-@media (max-width: 480px) { .gor { display: grid; grid-template-columns: 1fr 1fr; } }
-/* Den minsta telefonen: namnet och tre val på samma rad */
-@media (max-width: 345px) {
-  .rad:has(.vaxel label:nth-of-type(3)) h1 { font-size: 20px; }
-  .rad:has(.vaxel label:nth-of-type(3)) .vaxel span { min-width: 0; padding-inline: 7px; }
-}
-/* Vanlig stor skärm: två spel får plats på en rad om luften krymper lite */
-@media (min-width: 1861px) and (max-width: 2240px) {
-  html:not([data-nyar]) .rad { column-gap: 18px; }
-  html:not([data-nyar]) .rad :is(.vyer, .verktyg) { column-gap: 17px; }
-  html:not([data-nyar]) .rad .gor .knapp { padding-inline: 12px; }
-  html:not([data-nyar]) .rad:has(.vaxel label:nth-of-type(4)) h1 { font-size: 23px; }
-  html:not([data-nyar]) .rad:has(.vaxel label:nth-of-type(4)) .vaxel span { min-width: 44px; padding-inline: 8px; }
-}
-/* I helskärm på en vanlig skärm blir det två rader: "Avsluta helskärm" är längre */
-@media (min-width: 1861px) and (max-width: 2240px) {
-  html:not([data-nyar]) .ram[data-helskarm] .rad { grid-template-columns: auto 1fr auto; row-gap: 0; padding-top: 12px; }
-  html:not([data-nyar]) .ram[data-helskarm] .rad .vaxel { justify-self: start; }
-  html:not([data-nyar]) .ram[data-helskarm] .rad .vyer { grid-row: 2; grid-column: 1 / 3; justify-content: flex-start; }
-  html:not([data-nyar]) .ram[data-helskarm] .rad .verktyg { grid-row: 2; grid-column: 3; justify-content: flex-end; }
-}
-@media (min-width: 721px) and (max-width: 820px) {
-  .rad:has(.vaxel label:nth-of-type(4)) { column-gap: 12px; }
-  .rad:has(.vaxel label:nth-of-type(4)) h1 { font-size: 23px; }
-  .rad:has(.vaxel label:nth-of-type(4)) .vaxel span { padding-inline: 8px; }
-  .rad:has(.vaxel label:nth-of-type(4)) .gor .knapp { padding-inline: 8px; }
-}
-/* Fyra val under nyårshelgen: på en telefon får växeln hela bredden i stället för namnet */
-@media (max-width: 430px) {
-  .rad:has(.vaxel label:nth-of-type(4)) h1 { display: none; }
-  .rad:has(.vaxel label:nth-of-type(4)) .vaxel { grid-column: 1 / -1; justify-self: stretch; flex: 1 0 100%; margin: 0; }
-  .rad:has(.vaxel label:nth-of-type(4)) .vaxel label, .rad:has(.vaxel label:nth-of-type(4)) .vaxel span { flex: 1 1 auto; }
-}
-/* Mycket stor text (se useHelskarm i App.tsx): allt bryts där det behövs, och raden rullar, så att allt går att nå och bilden syns. #app för att gå före alla skärmstorlekar */
-#app [data-trang] .rad { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; }
-#app [data-trang] .rad::before { display: none; }
-#app [data-trang] .rad > * { position: static; order: 0; flex: 0 1 auto; flex-wrap: wrap; min-width: 0; max-width: 100%; margin: 0; padding: 0; overflow: visible; mask-image: none; }
-#app [data-trang] :is(.gor, .festen) .knapp { flex: none; }
-#app [data-hograd] .rad { max-height: 70dvh; overflow-y: auto; }
+/* Mycket stor text (se useHelskarm i App.tsx): raden bryts där det behövs, och rullar, så att allt går att nå och bilden syns */
+.ram[data-trang] .rad { flex-wrap: wrap; justify-content: flex-end; row-gap: 2px; }
+.ram[data-trang] .rad > * { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; margin-inline: 0; }
+.ram[data-trang] .rad > h1 { margin-right: auto; }
+.ram[data-hograd] .rad { max-height: 70dvh; overflow-y: auto; }
 
-/* Spelet: raden är kvar i menyn (dag eller jul), och borta när man kör. */
-.ram[data-spel='kor'] { padding: 0; grid-template-rows: 1fr; }
+/* Spelet: i menyn är raden kvar med namnet och årstiden, och den är borta när man kör. */
+.ram[data-spel='kor'] { padding: 0; grid-template-rows: minmax(0, 1fr); }
 .ram[data-spel='kor'] .rad { display: none; }
 .ram[data-spel='kor'] .bild { outline-width: 0; box-shadow: none; }
 
-.ram[data-ui='nej'] { padding: 0; grid-template-rows: 1fr; }
+.ram[data-ui='nej'] { padding: 0; grid-template-rows: minmax(0, 1fr); }
 .ram[data-ui='nej'] .rad { display: none; }
 .ram[data-ui='nej'] .bild { outline-width: 0; box-shadow: none; }
 .ram[data-foto] * { transition: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::after { animation-duration: 0s; }
-  .vyer button::after, .ram[data-helskarm] .rad, .ritning path { transition: none; }
+  .vyer button::after, .ram[data-helskarm] .rad, .ritning path, :is(.meny, .spelval)[inert], .ark, .menyknapp path { transition: none; }
   .byter[data-pa] { animation: none; opacity: 1; width: 100%; }
 }
 
@@ -557,5 +419,6 @@ kbd[data-bred] { height: 26px; padding: 0 9px; font-size: 14px; }
 @media (prefers-contrast: more) {
   :root, :root[data-lage='jul'], :root[data-nyar] { --text2: var(--text); --foder: var(--text); --skugga: transparent; --dager: transparent; }
   :root[data-lage='dag'] { --panel: #e6e1d6; --yta: #fff; --markor: #7a1f10; }
-  .rad button:disabled, .rad select:disabled { opacity: 0.75; }
+  .ram :is(.rad, .meny) :is(button, select):disabled { opacity: 0.75; }
+  .ark .vyer button { border-color: var(--text); }
 }
