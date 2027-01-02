@@ -330,6 +330,8 @@ async function provkor(s, larm) {
   await s.getByRole('button', { name: 'Tillbaka till gatan' }).click()
   ok(await i('!S.las().oppet && S.v.upplevelse !== S.g'), 'och tillbaka till gatan')
 
+  // Kameran ska vrida sig lika fort som siktet, annars går det inte att träffa. Därför mäts inte kamerans egen fart, som mest säger hur kvickt man vänder sig,
+  // utan farten på punkten den vrider sig kring: ryggen på den man styr. En kamera som hoppar eller skakar några centimeter ger 4 eller mer, en hel ger under 2
   console.log('\nbildtakter')
   await oppna()
   const k = []
@@ -337,14 +339,14 @@ async function provkor(s, larm) {
     k.push(await i(async (hz) => {
       const { S } = window
       await S.starta(); S.v.stopp()
-      const m = S.g.match, p = m.spelare[0], kam = S.v.kamera.position, ryck = []
+      const m = S.g.match, p = m.spelare[0], kam = S.v.kamera.position, e = S.v.kamera.matrixWorld.elements, ryck = []
       let kx = 0, kz = 0, forra = 0, ms = 0, n = 0, varst = 0
       while (m.tid < 20) {
         const t = performance.now(); S.g.uppdatera(1 / hz); const tog = performance.now() - t
         if (m.tid > 0) { ms += tog; n++; varst = Math.max(varst, tog) }
-        const c = Math.hypot(kam.x - kx, kam.z - kz) * hz
+        const l = Math.hypot(e[8], e[10]), x = kam.x - (e[8] / l) * 3 - e[0] * 0.88, z = kam.z - (e[10] / l) * 3 - e[2] * 0.88, c = Math.hypot(x - kx, z - kz) * hz
         if (m.tid > 1) ryck.push(Math.abs(c - forra))
-        forra = c; kx = kam.x; kz = kam.z
+        forra = c; kx = x; kz = z
       }
       ryck.sort((a, b) => a - b)
       const r = (x) => Math.round(x * 100) / 100
@@ -353,7 +355,7 @@ async function provkor(s, larm) {
     console.log('      ', JSON.stringify(k.at(-1)))
     await i('S.v.start(); S.spel.tillMenyn(); S.vanta(() => S.g.bakom)')
   }
-  ok(k.every((q) => q.ryck[1] < 10), `kameran går mjukt i alla tre (${k.map((q) => q.ryck[1]).join(', ')} m/s mellan två bilder i 95 % av dem)`)
+  ok(k.every((q) => q.ryck[1] < 3), `kameran går mjukt i alla tre (${k.map((q) => q.ryck[1]).join(', ')} m/s mellan två bilder i 95 % av dem, när vridningen räknats bort)`)
   ok(k.every((q) => Math.hypot(q.x - k[0].x, q.z - k[0].z) < 0.3 && q.poang === k[0].poang && Math.abs(q.kast - k[0].kast) < 2), 'samma match i 30, 60 och 144 bilder per sekund')
 
   console.log('\npaus och avbrott')
