@@ -246,18 +246,18 @@ li:nth-child(3) > .sk-plats { background: #dc9c69; color: var(--sk-tusch); text-
 }
 .sk-matare > * { position: absolute; }
 .sk-matare[data-stilla] { opacity: 0.3; }
-.sk-matare[data-stilla] :is(.sk-nedre, .sk-rop, .sk-besked, .sk-plus, .sk-slag) { visibility: hidden; }
+.sk-matare[data-stilla] :is(.sk-nedre, .sk-tips, .sk-rop, .sk-besked, .sk-plus, .sk-slag) { visibility: hidden; }
 
 .sk-frost { inset: 0; opacity: 0; transition: opacity 0.5s; background: radial-gradient(ellipse 72% 70% at 50% 50%, transparent 55%, rgb(232 241 255 / 0.5) 80%, rgb(246 250 255 / 0.9) 100%); }
 .sk[data-arstid='dag'] .sk-frost { background: radial-gradient(ellipse 72% 70% at 50% 50%, transparent 55%, rgb(80 170 230 / 0.35) 80%, rgb(70 160 225 / 0.75) 100%); }
 .sk-matare[data-ner] .sk-frost { opacity: 1; }
 
 /* Markeringen åt det håll man träffades från */
-.sk-slag { left: 50%; top: 50%; width: clamp(130px, 30cqmin, 270px); height: clamp(24px, 5cqmin, 44px); border-top: clamp(10px, 2cqmin, 18px) solid #e8333b; border-radius: 50% 50% 0 0 / 100% 100% 0 0; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 4px rgb(19 31 49 / 0.6)); opacity: 0; transition: opacity 0.35s; }
+.sk-slag { z-index: 1; left: 50%; top: 50%; width: clamp(130px, 30cqmin, 270px); height: clamp(24px, 5cqmin, 44px); border-top: clamp(10px, 2cqmin, 18px) solid #e8333b; border-radius: 50% 50% 0 0 / 100% 100% 0 0; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 4px rgb(19 31 49 / 0.6)); opacity: 0; transition: opacity 0.35s; }
 .sk-slag[data-pa] { opacity: 1; transition: none; }
 
 .sk-topprad { left: 0; right: 0; top: var(--su); display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.sk-stand { display: flex; flex: none; height: calc(var(--sf) * 2.5); border: 3px solid var(--sk-gradde); border-radius: 9px; background: var(--sk-tusch); box-shadow: 0 0 0 2px rgb(19 31 49 / 0.65); font-size: var(--sf); font-variant-numeric: tabular-nums; }
+.sk-stand { display: flex; flex: none; height: calc(var(--sf) * 2.5); margin-bottom: calc(var(--sf) * 1.3 - 6px); border: 3px solid var(--sk-gradde); border-radius: 9px; background: var(--sk-tusch); box-shadow: 0 0 0 2px rgb(19 31 49 / 0.65); font-size: var(--sf); font-variant-numeric: tabular-nums; }
 .sk-stand p { position: relative; display: flex; align-items: center; justify-content: center; line-height: 1; white-space: nowrap; }
 .sk-lag { gap: 0.4em; min-width: 5.4em; padding: 0 0.6em 0.1em; background: var(--sk-rod); border-radius: 5px 0 0 5px; }
 .sk-lag[data-lag='1'] { background: var(--sk-bla); border-radius: 0 5px 5px 0; }
@@ -273,6 +273,10 @@ li:nth-child(3) > .sk-plats { background: #dc9c69; color: var(--sk-tusch); text-
 .sk-lag[data-lag='0'] .sk-borta { left: 0.4em; }
 .sk-lag[data-lag='1'] .sk-borta { right: 0.4em; }
 @keyframes sk-vaja { to { transform: translateY(3px) scale(1.08); } }
+
+/* Ett tips i taget i början. Ställningens marginal är för de små flaggorna som hänger under den */
+.sk-tips { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; max-width: calc(100% - 2 * var(--m)); padding: 0.25em 0.8em 0.3em; border-radius: 7px; background: rgb(19 31 49 / 0.86); text-align: center; }
+.sk-tips kbd:first-of-type { margin-left: 4px; }
 
 .sk-besked { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-inline: var(--m); }
 .sk-besked p { display: none; max-width: 100%; padding: 0.25em 0.8em 0.35em; border-radius: 7px; background: rgb(19 31 49 / 0.86); font-size: 1.02em; text-align: center; text-wrap: balance; }
@@ -292,7 +296,7 @@ li:nth-child(3) > .sk-plats { background: #dc9c69; color: var(--sk-tusch); text-
 
 .sk-plus { left: 0; right: 0; top: 47cqh; font-size: clamp(34px, 8cqmin, 76px); text-align: center; -webkit-text-stroke: 0.15em var(--sk-tusch); paint-order: stroke fill; opacity: 0; }
 
-/* Mitt i nederkanten: pilen hem, värmen och knapparna i början */
+/* Mitt i nederkanten: pilen hem och värmen */
 .sk-nedre { left: 50%; bottom: calc(var(--sn) + var(--boll) + 2.6em); display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100cqw - 2 * var(--m)); transform: translateX(-50%); text-align: center; }
 .sk-hem { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .sk-hem > span { width: clamp(52px, 11cqmin, 96px); height: clamp(52px, 11cqmin, 96px); }
@@ -301,11 +305,6 @@ li:nth-child(3) > .sk-plats { background: #dc9c69; color: var(--sk-tusch); text-
 .sk-varm { display: grid; gap: 6px; min-width: 12em; padding: 8px 14px 12px; border-radius: 9px; background: rgb(19 31 49 / 0.88); }
 .sk-varm span, .sk-laga span { display: block; height: 10px; overflow: hidden; border-radius: 5px; background: rgb(248 239 220 / 0.25); }
 .sk-varm i, .sk-laga i { display: block; height: 100%; background: var(--sk-guld); transform-origin: 0 50%; transform: scaleX(0); }
-.sk-musklick { padding: 0.35em 0.9em 0.45em; border-radius: 7px; background: rgb(19 31 49 / 0.86); }
-.sk-knapphjalp { width: min(25em, 100%); padding: 2px 14px 4px; border-radius: 10px; background: rgb(19 31 49 / 0.86); text-align: left; }
-.sk-knapphjalp .sk-hjalp > div:first-child { border-top: 0; }
-.sk-knapphjalp .sk-hjalp > div { min-height: 30px; border-color: rgb(248 239 220 / 0.2); }
-.sk-knapphjalp kbd { height: 25px; }
 
 .sk-matord { font-size: clamp(15px, 3.1cqmin, 34px); line-height: 1.1; -webkit-text-stroke: 0.25em var(--sk-tusch); paint-order: stroke fill; stroke-linejoin: round; white-space: nowrap; }
 .sk-bollar { left: var(--sv); bottom: var(--sn); }
@@ -339,15 +338,20 @@ li:nth-child(3) > .sk-plats { background: #dc9c69; color: var(--sk-tusch); text-
 .sk .sk-tumhuk { right: calc(var(--sh) + var(--kasta) + 12px); bottom: var(--sn); width: var(--liten); height: var(--liten); }
 .sk .sk-tumgor { right: var(--sh); bottom: calc(var(--sn) + var(--kasta) + 12px); width: var(--liten); height: var(--liten); }
 .sk .sk-tumgor[data-av] { opacity: 0.55; }
-
+/* Bollarna är slut: det är den här man ska hålla in */
+.sk .sk-tumgor[data-nu]:not([data-nere]) { background: var(--sk-guld); box-shadow: inset 0 -6px 0 #c68d14, 0 0 0 1.5px rgb(248 239 220 / 0.8); animation: sk-lys 0.45s ease-in-out infinite alternate; }
+@keyframes sk-lys { to { background: var(--sk-papper); } }
 .sk[data-enhet='pek'] .sk-nedre { bottom: calc(var(--sn) + var(--kasta) + var(--liten) + 24px); }
-.sk[data-enhet='pek'] .sk-knapphjalp .sk-hjalp { font-size: 1em; }
 /* Nere sitter tummarna: bollarna och rutorna flyttar upp under ställningen */
 .sk[data-enhet='pek'] :is(.sk-bollar, .sk-sno) { bottom: auto; top: calc(var(--su) + var(--sf) * 2.5 + 20px); }
 .sk[data-enhet='pek'] .sk-matare { --boll: clamp(19px, 4.6cqmin, 40px); }
 .sk[data-enhet='pek'] .sk-stand { margin-bottom: calc(var(--boll) + 2.2em); }
 .sk[data-enhet='pek'] .sk-laga { bottom: auto; top: calc(100% + 8px); }
 
+/* Surfplatta på tvären: mellan spaken och knapparna, som på en liggande telefon */
+@container sk (min-width: 780px) and (min-height: 521px) and (orientation: landscape) {
+  .sk[data-enhet='pek'] .sk-nedre { bottom: var(--sn); max-width: calc(100cqw - 2 * (var(--kasta) + var(--liten) + 34px)); }
+}
 /* Smala rutor: ställningen till vänster så att pausknappen får plats bredvid */
 @container sk (max-width: 560px) {
   .sk-matare { --m: 10px; --sf: clamp(14px, 3.9cqw, 19px); }
@@ -355,19 +359,23 @@ li:nth-child(3) > .sk-plats { background: #dc9c69; color: var(--sk-tusch); text-
   .sk-besked { align-self: stretch; padding-right: var(--sh); }
   .sk-pausknapp { top: calc(var(--su) + var(--sf) * 1.25 - 20px); width: 44px; height: 44px; }
   .sk-lag { min-width: 0; padding-inline: 0.45em; }
-  .sk-rop { align-self: center; margin-top: max(0px, 24cqh - 140px); }
+  .sk-tips, .sk-rop { align-self: center; }
+  .sk-rop { margin-top: max(0px, 24cqh - 140px); }
+  .sk-tid:has(small:not(:empty)) b { font-size: 1.2em; }
   .sk-matare { --boll: clamp(19px, 6cqw, 30px); }
   .sk[data-enhet='pek'] .sk-matare { --boll: clamp(19px, 6cqw, 30px); }
+  /* Den som lagar har alla sex bollar. På telefonen får det stå på deras plats, så att det inte hamnar på beskeden */
+  .sk[data-enhet='pek'] .sk-laga { top: 0; gap: 3px; min-width: 7.5em; padding: 2px 9px 7px; }
+  .sk[data-enhet='pek'] .sk-bollar:has(.sk-laga:not([hidden])) > :not(.sk-laga) { visibility: hidden; }
 }
-/* Resultatets små knappar på en rad på en smal telefon */
+/* De små knapparna på en rad på en smal telefon */
 @container sk (max-width: 439px) {
-  .sk-resultat .sk-langt { display: none; }
-  .sk-resultat .sk-knapprad { gap: 6px; }
-  .sk-resultat .sk-knapprad .sk-lank, .sk-resultat .sk-knapprad .sk-prova { padding-inline: 8px; font-size: 0.95em; }
+  .sk-knapprad .sk-langt { display: none; }
+  .sk-resultat .sk-knapprad, .sk-meny .sk-knapprad { gap: 6px; }
+  .sk-resultat .sk-knapprad .sk-lank, .sk-resultat .sk-knapprad .sk-prova, .sk-meny .sk-knapprad .sk-lank { padding-inline: 8px; font-size: 0.95em; }
 }
 @container sk (max-width: 349px) {
   .sk-ark { --in: 10px; font-size: 14px; }
-  .sk-meny .sk-langt { display: none; }
   .sk-kopplingar { gap: 0 18px; }
   .sk-meny .sk-knapprad { padding-block: 6px 8px; gap: 5px; }
   .sk .sk-meny .sk-knapprad .sk-stor { min-height: 46px; font-size: 1.45em; }
@@ -394,7 +402,7 @@ li:nth-child(3) > .sk-plats { background: #dc9c69; color: var(--sk-tusch); text-
 @container sk (min-width: 640px) and (min-height: 521px) {
   .sk-ark { --in: 24px; }
   .sk-matare { --m: 20px; }
-  .sk-meny .sk-knapprad .sk-stor, .sk-resultat .sk-knapprad .sk-stor { flex: 1 1 9em; }
+  .sk-resultat .sk-knapprad .sk-stor { flex: 1 1 9em; }
 }
 @container sk (min-width: 900px) and (min-height: 521px) {
   .sk-ark { right: auto; width: clamp(440px, 38cqw, 600px); box-shadow: 5px 0 0 var(--sk-tusch), 9px 0 18px rgb(0 0 0 / 0.18); animation-name: sk-sida; }
@@ -426,15 +434,14 @@ li:nth-child(3) > .sk-plats { background: #dc9c69; color: var(--sk-tusch); text-
   .sk-tavla li[data-min] { background: var(--sk-rod); border-color: var(--sk-gradde); }
   .sk-tavltom, .sk-egna { margin-inline: 18px 0; padding: 10px 14px 14px; border-radius: 8px; font-weight: 500; text-wrap: balance; }
   .sk-egna { margin-inline: 0 18px; flex: none; }
-  /* Breda fönster har plats för knapparna bredvid bollarna */
+  /* Breda fönster har plats för pilen bredvid bollarna */
   .sk[data-enhet]:not([data-enhet='pek']) .sk-nedre { bottom: var(--sn); }
-  .sk[data-enhet]:not([data-enhet='pek']) .sk-knapphjalp { width: 21em; }
 }
 @container sk (min-width: 900px) and (max-width: 1150px) and (min-height: 521px) {
   .sk[data-enhet]:not([data-enhet='pek']) .sk-nedre { bottom: calc(var(--sn) + var(--boll) + 2.6em); }
 }
 
-/* Stående och smala: menyn ska rymmas utan att rulla på en vanlig telefon */
+/* Stående och smala: menyn ska rymmas utan att rulla på en vanlig telefon. När det är trångt är det knapparna som får gå (de står i Så spelar du), aldrig raden om vad spelet går ut på */
 @container sk (max-width: 639px) and (max-height: 900px) {
   .sk-meny .sk-val { gap: 8px; padding-block: 6px 8px; }
   .sk-ingress { font-size: 0.95em; }
@@ -445,16 +452,11 @@ li:nth-child(3) > .sk-plats { background: #dc9c69; color: var(--sk-tusch); text-
   .sk-val { gap: 7px; padding-block: 6px 8px; }
   .sk-scen { flex-basis: calc(76px + env(safe-area-inset-top)); }
   .sk-figurer .sk-figur { height: clamp(44px, 8.6cqh, 80px); }
-  .sk-figurer + .sk-rad, .sk-om-svar { display: none; }
+  .sk-figurer + .sk-rad, .sk-meny .sk-hjalp { display: none; }
   .sk-klossar .sk-kloss { min-height: 44px; }
-  .sk-hjalp > div { min-height: 27px; padding: 1px 0; }
-  .sk kbd { min-width: 24px; height: 23px; }
   .sk-knapprad { gap: 6px; padding-block: 8px; }
   .sk .sk-knapprad .sk-stor { min-height: 50px; }
   .sk button.sk-kloss, .sk .sk-lank { min-height: 44px; }
-}
-@container sk (max-width: 639px) and (max-height: 600px) {
-  .sk-ingress { display: none; }
 }
 /* Låga fönster på dator: allt ska få plats utan att rulla */
 @container sk (min-width: 640px) and (min-height: 521px) and (max-height: 860px) {
@@ -467,9 +469,11 @@ li:nth-child(3) > .sk-plats { background: #dc9c69; color: var(--sk-tusch); text-
   .sk kbd { height: 24px; }
   .sk .sk-knapprad .sk-stor { min-height: 52px; }
   .sk-knapprad { padding-block: 8px 12px; }
+  .sk-meny .sk-knapprad .sk-stor { flex: 1 1 6em; }
+  .sk-meny .sk-langt { display: none; }
 }
 @container sk (min-width: 640px) and (min-height: 521px) and (max-height: 700px) {
-  .sk-figurer + .sk-rad, .sk-om-svar, .sk-ingress { display: none; }
+  .sk-figurer + .sk-rad, .sk-meny .sk-hjalp { display: none; }
   .sk-titel { font-size: 34px; }
 }
 
@@ -482,11 +486,12 @@ li:nth-child(3) > .sk-plats { background: #dc9c69; color: var(--sk-tusch); text-
   .sk-scen { flex-basis: 0; }
   .sk-titel { margin-block: -0.62em 10px; font-size: min(6.2cqw, 40px); }
   .sk-val { grid-area: val; justify-content: flex-start; min-height: 0; overflow: hidden auto; gap: 8px; padding-top: 10px; }
-  .sk-meny .sk-ingress, .sk-figurer + .sk-rad, .sk-om-svar { display: none; }
+  .sk-meny .sk-hjalp, .sk-figurer + .sk-rad { display: none; }
   .sk-figurer .sk-figur { height: clamp(40px, 13cqh, 60px); }
   .sk-figurer .sk-kloss { padding-block: 3px 6px; }
   .sk-klossar .sk-kloss { min-height: 44px; }
-  .sk-knapprad { grid-area: knapp; flex-wrap: nowrap; position: static; gap: 6px; padding: 8px var(--in) max(8px, env(safe-area-inset-bottom)); }
+  .sk-knapprad:not(:has(.sk-fel)) { flex-wrap: nowrap; }
+  .sk-knapprad { grid-area: knapp; position: static; gap: 6px; padding: 8px var(--in) max(8px, env(safe-area-inset-bottom)); }
   .sk .sk-knapprad .sk-stor { flex: 1 1 auto; min-height: 48px; font-size: 1.4em; }
   .sk-knapprad .sk-lank, .sk-knapprad .sk-prova { flex: 0 1 auto; padding-inline: 10px; }
   .sk-resultat > header { justify-content: center; gap: 10px; padding: 10px 12px 10px max(12px, env(safe-area-inset-left)); }
@@ -514,25 +519,20 @@ li:nth-child(3) > .sk-plats { background: #dc9c69; color: var(--sk-tusch); text-
   .sk-listor > .sk-rad { padding-top: 0; }
 
   .sk-matare { --m: 10px; --sf: 14px; --boll: 22px; --kasta: 104px; --liten: 66px; }
-  .sk-rop { margin-top: 4px; }
+  .sk-tid:has(small:not(:empty)) b { font-size: 1.2em; }
+  .sk-rop { margin-top: 0; }
   .sk-topprad { gap: 8px; }
   .sk-rop b { font-size: clamp(27px, 9cqh, 44px); }
   .sk-rop[data-tal] b { font-size: 24cqh; }
   .sk[data-enhet]:not([data-enhet='pek']) .sk-nedre { bottom: calc(var(--sn) + var(--boll) + 2.4em); }
   .sk-hem > span { width: 44px; height: 44px; }
-  .sk-knapphjalp .sk-hjalp { font-size: 0.86em; }
-  .sk-knapphjalp .sk-hjalp > div { min-height: 26px; }
   /* Mellan spaken och knapparna */
   .sk[data-enhet='pek'] .sk-nedre { bottom: var(--sn); max-width: calc(100cqw - 2 * (var(--kasta) + var(--liten) + 34px)); }
-  .sk[data-enhet='pek'] .sk-knapphjalp .sk-hjalp > div { min-height: 24px; }
   .sk[data-enhet='pek'] :is(.sk-bollar, .sk-sno) { top: var(--su); }
   .sk[data-enhet='pek'] .sk-sno { right: calc(var(--sh) + 56px); }
   .sk[data-enhet='pek'] .sk-matord { font-size: 13px; }
   .sk[data-enhet='pek'] .sk-sno > div i { width: 30px; }
-  .sk[data-enhet='pek'] .sk-stand { margin-bottom: 0; }
-  /* Två spalter så att hela menyn syns */
-  .sk-meny .sk-hjalp { grid-template-columns: 1fr 1fr; gap: 0 14px; font-size: 0.88em; }
-  .sk-meny .sk-hjalp > div { flex-wrap: wrap; gap: 2px 6px; min-height: 26px; }
+  .sk[data-enhet='pek'] .sk-stand { margin-bottom: calc(var(--sf) * 1.3 - 6px); }
   .sk-meny .sk-val { gap: 6px; padding-block: 8px 6px; }
   .sk-meny .sk-kopplare { min-height: 40px; }
 }
@@ -541,19 +541,22 @@ li:nth-child(3) > .sk-plats { background: #dc9c69; color: var(--sk-tusch); text-
   .sk[data-enhet='pek'] :is(.sk-bollar, .sk-sno) { top: calc(var(--su) + var(--sf) * 2.5 + 14px); }
   .sk[data-enhet='pek'] .sk-sno { right: var(--sh); }
   .sk[data-enhet='pek'] .sk-stand { margin-bottom: 3.2em; }
-  .sk-meny .sk-lank { font-size: 14px; }
+  .sk-knapprad :is(.sk-lank, .sk-prova) { padding-inline: 6px; font-size: 14px; }
+  .sk-meny .sk-titel { font-size: min(31px, 4.9cqw); }
+}
+@container sk (max-height: 520px) and (min-width: 500px) and (max-width: 839px) {
+  .sk-knapprad .sk-langt { display: none; }
 }
 
 /* Den minsta telefonen på tvären */
 @container sk (max-height: 520px) and (min-width: 500px) and (max-width: 639px) {
-  .sk-resultat .sk-langt { display: none; }
+  .sk-om-svar, .sk-meny .sk-ingress { display: none; }
   .sk-resultat .sk-knapprad { gap: 5px; padding-inline: 8px; }
   .sk .sk-resultat .sk-knapprad :is(.sk-stor, .sk-lank, .sk-prova) { padding-inline: 7px; font-size: 14px; }
-  .sk .sk-meny .sk-knapprad .sk-stor { font-size: 1.2em; }
+  .sk .sk-meny .sk-knapprad .sk-stor { padding-inline: 8px; font-size: 1.2em; }
   .sk-hem > span { width: 32px; height: 32px; }
   .sk-rop[data-tal] b { font-size: 16cqh; }
   .sk[data-enhet='pek'] .sk-nedre { left: calc(var(--sv) + 126px); right: calc(var(--sh) + var(--kasta) + var(--liten) + 20px); width: auto; max-width: none; transform: none; }
-  .sk[data-enhet='pek'] .sk-knapphjalp { width: 100%; font-size: 0.8em; }
 }
 
 @media (prefers-reduced-motion: reduce) {

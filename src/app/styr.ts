@@ -304,13 +304,20 @@ export function forsokSpelet() {
   if (spelforsok++ && navigator.onLine) location.reload() // adressen säger att spelet ska öppnas
 }
 
+/** Världen där gatans kamera redan är på väg tillbaka. */
+let pavag: Varld | null = null
 function lamnaSpel(v: Varld) {
   spara()
+  if (titta || pavag === v) return
+  pavag = v
   return v.overtona(() => {
-    if (v !== varld || oppet().id) return // öppnat igen under tiden
+    pavag = null
+    if (v !== varld || titta || oppet().id) return // öppnat igen under tiden
     v.sattUpplevelse((titta = nyTitta()))
-  }, 0.6)
+  }, 0.6).finally(() => { pavag = null })
 }
+/** Inget spel är öppet längre. Det förra lämnade kanske över till ett som stängdes innan det startat eller inte gick att hämta: då är det ingen annan som ger gatan sin kamera igen. */
+export const tillGatan = () => { if (varld && !titta && !oppet().id) void lamnaSpel(varld) }
 
 export async function valjKvalitet(kvalitet: Kvalitetsval) {
   satt({ kvalitet })

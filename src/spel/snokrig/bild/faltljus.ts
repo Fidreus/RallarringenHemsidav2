@@ -3,7 +3,7 @@
  * Inga riktiga ljuskällor, de skulle kosta på varenda yta i hela världen. Skenet på snön är en hinna (jul/sken.ts), och murarna, sakerna
  * och figurerna läser samma ljus ur en liten volym (ljusvolym i jul/lampor.ts): en texturläsning hur många lampor det än är.
  */
-import { Group, Mesh, MeshStandardNodeMaterial, Vector3, type BufferGeometry, type Material } from 'three/webgpu'
+import { Group, Mesh, MeshStandardNodeMaterial, Vector2, Vector3, Vector4, type BufferGeometry, type Material } from 'three/webgpu'
 import { snolykta } from '../../../varld/gata/jul/former'
 import { Bygge, v3 } from '../../../varld/jul/bygge'
 import { lykta, marschall, type Samling } from '../../../varld/jul/figurer'
@@ -32,7 +32,8 @@ interface Platser { marschaller: P2[]; lyktor: P2[]; slinga: { a: P2; b: P2 }[];
 function platserna(f: Falt): Platser {
   const marschaller: P2[] = [], lyktor: P2[] = [], runt = kappar(f, 2.4)
   for (const lag of [0, 1] as const) {
-    for (const [fram, hoger] of [[0, 2.95], [0.1, -3], [-3.2, 2.4], [-3.2, -1.9]]) { const p = vidFortet(f, lag, fram, hoger); if (fritt(f, p[0], p[1], 0.1)) marschaller.push(p) }
+    // Den första står snett framför öppningen, där den som spelar börjar (platser i falt.ts)
+    for (const [fram, hoger] of [[0.7, 3.75], [0.1, -3], [-3.2, 2.4], [-3.2, -1.9]]) { const p = vidFortet(f, lag, fram, hoger); if (fritt(f, p[0], p[1], 0.1)) marschaller.push(p) }
     for (const [fram, hoger] of [[2.12, 1.95], [2.12, -1.95]]) { const p = vidFortet(f, lag, fram, hoger); if (fritt(f, p[0], p[1], 0.1)) lyktor.push(p) }
   }
   runt.forEach((k, i) => { if (i % 2 && marschaller.every((m) => Math.hypot(m[0] - k.x, m[1] - k.z) > 2.2)) { const l = Math.hypot(k.x - f.mitt[0], k.z - f.mitt[1]), q: P2 = [k.x + ((k.x - f.mitt[0]) / l) * 0.45, k.z + ((k.z - f.mitt[1]) / l) * 0.45]; if (fritt(f, q[0], q[1], 0.3)) marschaller.push(q) } })
@@ -70,10 +71,27 @@ export function lanaFaltsken(ctx: Sammanhang): { sken: Sken; kasta(): void } | n
   let kvar = true
   return { sken: min.sken, kasta() { if (!kvar) return; kvar = false; if (!--min.lan) { min.kasta(); if (delat === min) delat = null } } }
 }
+
+/**
+ * Hjullastarens strålkastare mot det som står i deras väg: drivan den just lagt, murarna och de som krigar. På marken lyser maskinen själv (liv/fordon/material.ts),
+ * och käglan är densamma som där. `lampa` = var de sitter: x, höjd, z och styrkan, `hall` = åt vilket håll (sin, cos). Gaster.ts flyttar dem, och styrkan är noll när han är borta.
+ */
+const lampa = T.uniform(new Vector4()), hall = T.uniform(new Vector2(0, 1))
+export function lysLastaren(x: number, y: number, z: number, rikt: number, styrka: number) { lampa.value.set(x, y, z, styrka); hall.value.set(Math.sin(rikt), Math.cos(rikt)) }
+/** Plogen tar allt som ligger närmare än så här framför lamporna (meter), och det som ligger brantare ner än så. */
+const PLOGEN = 3, BRANT = 0.36
+function lastarsken(P: Nod, N: Nod): Nod {
+  const d = P.sub(lampa.xyz), l = d.x.mul(hall.x).add(d.z.mul(hall.y)), t = d.x.mul(hall.y).sub(d.z.mul(hall.x)).abs(), f = l.sub(PLOGEN).max(0), hojd = d.y.div(l.max(0.5))
+  const kagla = T.smoothstep(0, 0.8, f).mul(f.mul(-0.11).exp()).mul(T.smoothstep(f.mul(0.34).add(1.4), f.mul(0.2).add(0.9), t)).mul(T.smoothstep(16, 9, f)).mul(T.smoothstep(-BRANT - 0.06, -BRANT + 0.06, hojd)).mul(T.smoothstep(0.12, -0.02, hojd))
+  // Ljuset stryker längs snön: med alla korn i ytan blir den prickig som sandpapper, så här räknas mest formen
+  const n = T.mix(T.normalWorldGeometry, N, 0.3).normalize()
+  return T.vec3(1, 0.79, 0.48).mul(kagla.mul(n.dot(d.normalize()).mul(-0.75).add(0.25).max(0)).mul(lampa.w))
+}
+
 /** Lägger fältets ljus på ett färdigt material. Anropas när materialets egna noder är satta. */
 export function medFaltsken<M extends MeshStandardNodeMaterial>(m: M, sken: Sken | null, styrka = 1): M {
   if (!sken) return m
-  const e = (m.colorNode as Nod ?? T.materialColor).mul(sken(T.positionWorld, T.normalWorld)).mul(styrka)
+  const e = (m.colorNode as Nod ?? T.materialColor).mul(sken(T.positionWorld, T.normalWorld).mul(styrka).add(lastarsken(T.positionWorld, T.normalWorld)))
   m.emissiveNode = m.emissiveNode ? (m.emissiveNode as Nod).add(e) : e
   return m
 }
@@ -136,6 +154,8 @@ export function skapaFaltljus(f: Falt, ctx: Sammanhang, mSak: Material): { grupp
   lagg('fältets ljussaker', new Mesh(s.saker.geometri(), mSak), n > 0)
   lagg('fältets lågor', lagor(s.lagor, r))
   lagg('fältets ljuspunkter', skapaGlod(ljus, r))
-  lagg('fältets ljus på snön', ytor.mesh())
+  const hinna = ytor.mesh()
+  ;(hinna.material as Material).transparent = false // ritas före det som står på marken, se efterMarken i spar.ts
+  lagg('fältets ljus på snön', hinna)
   return { grupp, kasta() { grupp.removeFromParent(); for (const q of stad) q.dispose() } }
 }

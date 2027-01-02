@@ -10,14 +10,17 @@
  * Bitarna och tussarna räknas ut i hörnshadern ur sin födelse, som i gokartens effekter: processorn skriver bara när något föds, i ringar som återanvänds.
  */
 import {
-  Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, GreaterDepth, Group, IcosahedronGeometry, InstancedBufferGeometry, InstancedInterleavedBuffer, InstancedMesh, InterleavedBufferAttribute,
+  Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, GreaterDepth, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InstancedMesh, InterleavedBufferAttribute,
   LatheGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Quaternion, Vector2, Vector3, type BufferGeometry, type PerspectiveCamera
 } from 'three/webgpu'
 import * as TSL from 'three/tsl'
 import { nattdamp, uMidnatt, uNatt, uVind } from '../../../varld/miljo'
+import { brus } from '../../../varld/mark/brus'
 import { slump } from '../../../varld/slump'
 import type { Kvalitet, Lage, Sammanhang } from '../../../varld/typer'
 import { MATT, STEG, type Bilddel, type Boll, type Falt, type Handelse, type Match, type Siktbana, type Spelare } from '../typer'
+import { lanaFaltsken, medFaltsken } from './faltljus'
+import { bollform, bollmaterial } from './snoyta'
 import { yta } from './yta'
 
 const T = TSL as any // eslint-disable-line -- samma som i mark/brus.ts: läsbara uttryck, kontrolleras när shadern byggs
@@ -114,9 +117,10 @@ function bitmaterial(uT: Nod, kval: Kvalitet) {
   m.positionNode = p.add(X.mul(qx).mul(C.x.max(px)).add(Y.mul(qy).mul(C.y.max(px))).mul(kvar))
   const vy = (v: Nod): Nod => T.cameraViewMatrix.mul(T.vec4(v, 0)).xyz, q = varm(T.vec2(qx, qy)), r = q.length(), rund = varm(lapp.oneMinus()), hojd = T.float(1).sub(r.mul(r)).max(0.02).sqrt()
   m.normalNode = T.normalize(varm(vy(N)).mul(T.mix(T.float(1), hojd, rund)).add(varm(vy(X)).mul(q.x).add(varm(vy(Y)).mul(q.y)).mul(rund)))
-  const v = T.atan(q.y, q.x), fro = varm(C.z.mul(50)), knolig = r.add(v.mul(4).add(fro).sin().mul(0.07)).add(v.mul(7).add(fro.mul(2)).sin().mul(0.05)).add(v.mul(2).add(fro.mul(3)).sin().mul(0.05)), vd = varm(droppe)
+  // Klumpen smular i kanten: kornen i bruset äter av den, ingen är den andra lik
+  const korn = brus(q.mul(0.085).add(varm(T.vec2(C.z.mul(7), C.z.mul(13)))), 0.62), knolig = r.add(korn.y.sub(0.5).mul(0.9)).add(korn.z.sub(0.5).mul(0.55)).add(0.06), vd = varm(droppe)
   m.opacityNode = T.mix(T.smoothstep(0.96, 0.86, knolig), T.step(q.x.abs(), T.float(1).sub(q.y.max(0)).mul(T.float(1).sub(q.y.min(0).pow(2))).max(0).sqrt()), vd)
-  const farg = varm(D.xyz)
+  const farg = varm(D.xyz).mul(T.mix(korn.z.mul(0.34).add(0.8), T.float(1), vd.max(varm(lapp)))).toVar()
   m.colorNode = farg
   m.roughnessNode = T.mix(T.float(0.8), T.float(0.1), vd)
   m.emissiveNode = farg.mul(varm(D.w)).mul(nattdamp) // himlens svaga sken, det följer natten
@@ -168,13 +172,6 @@ function siktmaterial(kval: Kvalitet, skymd: boolean) {
   return m
 }
 
-/** En kramad boll: rund men knölig, ungefär 1 i radie. */
-function snoboll(n: number) {
-  const k = new IcosahedronGeometry(1, n), P = k.getAttribute('position')
-  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), b = 1 + 0.05 * Math.sin(x * 4 + 1) * Math.cos(y * 5) + 0.035 * Math.sin(z * 9 + y * 7) + 0.02 * Math.sin(x * 17 + z * 13); P.setXYZ(i, x * b, y * b, z * b) }
-  k.computeVertexNormals()
-  return k
-}
 /** En vattenballong med knuten bakåt (-y). */
 const ballong = (n: number) => new LatheGeometry([[0, -1.36], [0.13, -1.34], [0.1, -1.24], [0.07, -1.16], [0.2, -1.06], [0.45, -0.88], [0.72, -0.62], [0.9, -0.28], [0.95, 0.08], [0.87, 0.44], [0.64, 0.76], [0.33, 0.95], [0, 1.01]].map(([x, y]) => new Vector2(x, y)), n)
 
@@ -189,7 +186,7 @@ const MEST_I_LUFTEN = 48, PRICKAR = 46, PUNKTER = 720, TAU = Math.PI * 2, MANGD:
 const SLAPPER = 0.16 // sekunder det tar för bollen att gå från handen in i sin egen bana
 
 export function skapaKast(ctx: Sammanhang, kamera: PerspectiveCamera): Kast {
-  const kval = ctx.kvalitet, arstid: Lage = ctx.lage, jul = arstid === 'jul', mangd = MANGD[kval], uT = T.uniform(0), grupp = new Group(), rnd = slump(4127), stilla = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
+  const kval = ctx.kvalitet, arstid: Lage = ctx.lage, jul = arstid === 'jul', mangd = MANGD[kval], uT = T.uniform(0), lan = lanaFaltsken(ctx), sken = lan?.sken ?? null, grupp = new Group(), rnd = slump(4127), stilla = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
   grupp.name = 'kast'
   const bitar = new Ring(Math.round(1100 * mangd), 5), tussar = new Ring(Math.round(200 * mangd), 4), svansar = new Ring(MEST_I_LUFTEN, 2, 6, true), sikten = new Ring(PRICKAR + 1, 3, 1, true)
   const meshar: Mesh[] = [], lagg = (namn: string, geo: BufferGeometry, m: MeshBasicNodeMaterial | MeshStandardNodeMaterial, ordning: number) => {
@@ -198,15 +195,14 @@ export function skapaKast(ctx: Sammanhang, kamera: PerspectiveCamera): Kast {
     meshar.push(o); grupp.add(o)
     return o
   }
-  lagg('bitar', bitar.geo, bitmaterial(uT, kval), 0).receiveShadow = true
+  lagg('bitar', bitar.geo, medFaltsken(bitmaterial(uT, kval), sken), 0).receiveShadow = true
   lagg('svansar', svansar.geo, svansmaterial(), 5)
   lagg('tussar', tussar.geo, tussmaterial(uT, kval), 5)
   lagg('sikte', sikten.geo, siktmaterial(kval, false), 50)
   lagg('sikte bakom', sikten.geo, siktmaterial(kval, true), 51)
-  const mat = jul ? new MeshStandardNodeMaterial({ color: new Color(...SNO), roughness: 0.9 }) : new MeshStandardNodeMaterial({ roughness: 0.16 })
-  if (jul) mat.emissiveNode = (T.vec3(0.1, 0.115, 0.15) as Nod).mul(nattdamp).mul(uNatt)
+  const mat = jul ? bollmaterial(sken, kval) : new MeshStandardNodeMaterial({ roughness: 0.16 })
   if (kval === 'hog') mat.mrtNode = T.mrt({ velocity: T.vec2(9, 9) })
-  const bollnat = jul ? snoboll(kval === 'lag' ? 2 : 3) : ballong(kval === 'lag' ? 12 : 20), bollar = new InstancedMesh(bollnat, mat, MEST_I_LUFTEN), radie = MATT.boll[arstid], _f = new Color()
+  const bollnat = jul ? bollform(kval) : ballong(kval === 'lag' ? 12 : 20), bollar = new InstancedMesh(bollnat, mat, MEST_I_LUFTEN), radie = MATT.boll[arstid], _f = new Color()
   bollar.name = 'bollar'; bollar.frustumCulled = false; bollar.castShadow = kval !== 'lag'; bollar.count = 0
   for (let i = 0; i < MEST_I_LUFTEN; i++) { bollar.setMatrixAt(i, new Matrix4()); if (!jul) bollar.setColorAt(i, _f.setRGB(...BALLONGFARG[0])) }
   bollar.instanceMatrix.setUsage(DynamicDrawUsage); bollar.instanceColor?.setUsage(DynamicDrawUsage)
@@ -440,6 +436,6 @@ export function skapaKast(ctx: Sammanhang, kamera: PerspectiveCamera): Kast {
       if (b) ritaSikte(m, s, b, bak, dt); else { syns = 0; sikten.visa(0) }
       bitar.skicka(tid); tussar.skicka(tid)
     },
-    kasta() { grupp.removeFromParent(); for (const o of meshar) { o.geometry.dispose(); (o.material as MeshBasicNodeMaterial).dispose() } bollnat.dispose(); mat.dispose(); bollar.dispose() }
+    kasta() { grupp.removeFromParent(); for (const o of meshar) { o.geometry.dispose(); (o.material as MeshBasicNodeMaterial).dispose() } bollnat.dispose(); mat.dispose(); bollar.dispose(); lan?.kasta() }
   }
 }

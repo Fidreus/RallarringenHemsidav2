@@ -331,6 +331,21 @@ try {
     await krigsskede('kor'); await s.goBack(); await krigsskede('paus'); await s.goBack(); await s.locator('.sk').waitFor({ state: 'detached' })
     return s.url().includes('prov') && !s.url().includes('spel=')
   })
+  await steg('det ena spelet stängs och det andra öppnas och stängs direkt: gatan får tillbaka sin kamera', async () => {
+    const fore = await stilla(s), meny = (v) => s.locator(`${v}[data-skede=meny]`).waitFor()
+    for (const [a, rutaA, b, rutaB] of [['Vattenkrig', '.sk', 'Kör gokart', '.rr'], ['Kör gokart', '.rr', 'Vattenkrig', '.sk']]) {
+      await s.getByRole('button', { name: a }).click(); await meny(rutaA)
+      await s.waitForTimeout(4000)
+      await s.keyboard.press('Escape')
+      await s.getByRole('button', { name: b }).click(); await meny(rutaB)
+      await s.waitForTimeout(150)
+      await s.keyboard.press('Escape'); await s.locator(rutaB).waitFor({ state: 'detached' })
+      await s.waitForTimeout(2500)
+      const nu = await stilla(s)
+      if (avstand(fore, nu) > 0.1) throw new Error(`${a} och sedan ${b}: kameran ${fore} blev ${nu}`)
+    }
+    return 'kameran står där den stod'
+  })
   await steg('Om sidan öppnas och stängs med tangentbordet', async () => {
     await s.getByRole('button', { name: 'Om sidan' }).focus()
     await s.keyboard.press('Enter')

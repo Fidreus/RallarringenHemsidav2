@@ -17,7 +17,8 @@ export function skapaSigge(falt: Falt, S: SiggeLage, ut: (h: Handelse) => void, 
   const sta = () => { S.vx = S.vz = S.fart = S.svang = 0 }
   function ga(spelare: readonly Spelare[]) {
     const m = vag[0], dx = m[0] - S.x, dz = m[1] - S.z, d = Math.hypot(dx, dz)
-    if (d < 0.15) { vag.shift(); return !vag.length }
+    // Står någon där han ska fram är det nära nog: annars går han runt den tills den flyttar sig
+    if (d < (vantat < 1.2 ? 0.15 : 1.3)) { vag.shift(); return !vag.length }
     const fel = vinkel(Math.atan2(dx, dz) - S.rikt), f = Math.min(GAFART * (Math.abs(fel) > 0.9 ? 0.4 : 1), S.fart + 3 * STEG)
     // Den som springer precis framför nosen får komma förbi. Blir den stående går han runt
     const bx = Math.sin(S.rikt), bz = Math.cos(S.rikt)

@@ -70,6 +70,10 @@ export class Krigare implements Tillagg {
   readonly boll = { p: new Vector3(), r: 0, kramas: false }
   /** Hopp av glädje: hela figuren lyfts, meter. */
   hopp = 0
+  /** Hur högt det ligger något att kliva på under punkten (x, z), allt i figurens mått. */
+  under: ((x: number, z: number) => number) | null = null
+  /** Så mycket underlaget lyfter var och en av fötterna och hela figuren, meter. */
+  readonly steg = [0, 0]; lyft = 0
   /** Åt vilket håll bröstet är vänt, från kroppens riktning. */
   brost = 0
   /** Höfternas riktning från siktet, radianer åt vänster. */
@@ -84,7 +88,7 @@ export class Krigare implements Tillagg {
   constructor(private nr: number, private radie: number, private mossa: number) { this.tid = nr * 3.7 }
 
   /** Nästa bild börjar om, som när en ny match ställs upp. */
-  borjaOm() { for (const k of Object.keys(this.w) as (keyof typeof this.w)[]) this.w[k] = 0; this.sist = this.traff = 9; this.hoft = 0; this.hopp = 0; this.bollr = 0; this.kliv = [new Kliv(), new Kliv()] }
+  borjaOm() { for (const k of Object.keys(this.w) as (keyof typeof this.w)[]) this.w[k] = 0; this.sist = this.traff = 9; this.hoft = 0; this.hopp = this.lyft = this.steg[0] = this.steg[1] = 0; this.bollr = 0; this.kliv = [new Kliv(), new Kliv()] }
 
   /** Läser av spelaren. `kropp` = figurens riktning i världen, `fart` och `gang` = hur fort och åt vilket håll från siktet den går. */
   las(m: Match, s: Spelare, kropp: number, fart: number, dt: number) {
@@ -158,6 +162,19 @@ export class Krigare implements Tillagg {
     if (j > 0.01) { P[1] -= 0.075 * mark * j * hoppar; P[6] += (0.1 * mark - 0.1) * j; P[7] += 0.1 * sin(t * 3.1 + this.nr) * j; for (const o of [F, F + FOT]) { P[o + 4] += 0.5 * luft * j * hoppar * stilla; P[o + 6] -= 0.3 * luft * j * hoppar * stilla } }
     if (w.hang > 0.01) { P[6] += 0.24 * w.hang; P[3] += 0.04 * w.hang; P[1] -= 0.02 * w.hang; P[I.axlar] -= 0.022 * w.hang; P[I.axlar + 1] -= 0.022 * w.hang }
     this.brost = P[4] + P[7]
+    this.klivOver(P, dt)
+  }
+
+  /** Foten lyfts över det som ligger under den eller strax framför tån, och sätts ner ovanpå. Kroppen följer efter de båda, och knäna tar resten. */
+  private klivOver(P: Pose, dt: number) {
+    const h = this.steg, hogt = this.under, F = I.fot
+    for (let i = 0; i < 2; i++) {
+      const o = F + i * FOT, s = sin(P[o + 3]), c = cos(P[o + 3]), x = P[o], z = P[o + 2], mal = hogt ? max(hogt(x - 0.04 * s, z - 0.04 * c), hogt(x + 0.16 * s, z + 0.16 * c)) : 0
+      h[i] = mot(h[i], mal, mal > h[i] ? 38 : 20, dt)
+    }
+    this.lyft = mot(this.lyft, lin(min(h[0], h[1]), max(h[0], h[1]), 0.35), 13, dt)
+    if (this.lyft + h[0] + h[1] < 1e-4) return
+    for (let i = 0; i < 2; i++) P[F + i * FOT + 1] += h[i] - this.lyft
   }
 
   /** Lägger handen mot en hållning. `ram` = vridningen den är given i, `fran` = punkten den är given från och var den är nu. */

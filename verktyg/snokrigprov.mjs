@@ -14,7 +14,7 @@ const sparfil = medVarde('--spar', null), fro0 = +medVarde('--fro', 1), fran = +
 const server = await createServer({ root: rot, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [], entries: [] }, cacheDir: resolve(rot, 'node_modules/.vite-snokrigprov') })
 const las = (f) => server.ssrLoadModule(`/src/spel/snokrig/${f}.ts`)
 const Ty = await las('typer'), { skapaFalt } = await las('falt'), { skapaMatch, REGLER } = await las('match'), Fy = await las('fysik'), { motKanten } = await server.ssrLoadModule('/src/varld/gatukant.ts'), { vaggarOchStolpar } = await server.ssrLoadModule('/src/varld/gata/vaggar.ts'), { slump } = await server.ssrLoadModule('/src/varld/slump.ts')
-const { PerspectiveCamera, Vector3 } = await import('three'), { skapaSpelkamera } = await las('bild/kamera'), { yta: markhojd } = await las('bild/yta')
+const { PerspectiveCamera, Vector3 } = await import('three'), { skapaSpelkamera } = await las('bild/kamera'), { yta: markhojd } = await las('bild/yta'), { LUT } = await las('styrning')
 const { STEG, STILLA, MATT, MATCHTID, FORLANGNING, MEST_BOLLAR, SIGGERING } = Ty, { vinkel, klamp } = Fy
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, hyp = Math.hypot
 
@@ -43,10 +43,11 @@ const motP = (a, x, z) => Math.atan2(x - a.x, z - a.z)
 
 // --- Påhittade människor ------------------------------------------------------------------------------------------------
 /**
- * Någon som spelar som id 0. `slarv` = fel i siktet i radianer, `trog` = sekunder mellan besluten. Ett barn går mest framåt, siktar på den närmaste, duckar aldrig och
- * kramar nya bollar mitt ute på fältet. En van spelare siktar där målet är på väg, tar skydd och duckar.
+ * Någon som spelar som id 0. `slarv` = fel i siktet i radianer, `trog` = sekunder mellan besluten. Ett barn går mest framåt, siktar på den närmaste, duckar aldrig,
+ * rör inte höjden i siktet och kramar nya bollar mitt ute på fältet. `hemma` = håller sig bakom den egna muren, `tatt` = springer ända fram innan kastet.
+ * En van spelare siktar där målet är på väg, tar skydd och duckar.
  */
-function manniska(m, { slarv, trog, van = false, fro = 1 }) {
+function manniska(m, { slarv, trog, van = false, hemma = false, tatt = false, fro = 1 }) {
   const rnd = slump(fro * 91 + 5), s = m.spelare[0], f = m.falt, q = { ...STILLA, rikt: s.rikt }, b = f.baser[0]
   let klocka = 0, dit = plats(f, 3.5, -1), drar = 0.5, fel = 0, mal = null, laddar = false, sida = 1
   return () => {
@@ -55,15 +56,16 @@ function manniska(m, { slarv, trog, van = false, fro = 1 }) {
     if (klocka <= 0) {
       klocka = trog * (0.6 + rnd() * 0.8); sida = rnd() < 0.5 ? -1 : 1
       mal = m.spelare.filter((e) => e.lag && !e.nersnoad).map((e) => ({ e, d: hyp(e.x - s.x, e.z - s.z) + rnd() * 3 + (van && e.huk > 0.5 ? 4 : 0) })).sort((a, c) => a.d - c.d)[0]?.e ?? null
-      dit = van ? plats(f, 4.1 + rnd() * 0.4, (rnd() < 0.5 ? -2.8 : 2.9) + (rnd() - 0.5)) : plats(f, 2.6 + rnd() * 5, -5 + rnd() * 8)
+      dit = van ? plats(f, 4.1 + rnd() * 0.4, (rnd() < 0.5 ? -2.8 : 2.9) + (rnd() - 0.5)) : plats(f, hemma ? 0.2 + rnd() : 2.6 + rnd() * 5, hemma ? rnd() * 1.6 - 0.8 : -5 + rnd() * 8)
       fel = (rnd() + rnd() - 1) * 2 * slarv
       if (mal) { const d = hyp(mal.x - s.x, mal.z - s.z); drar = klamp((d - 4 + (rnd() - 0.5) * (van ? 1.2 : 5)) / 15, 0.05, 1) }
-      laddar = s.bollar > 0 && mal !== null && mal.fredad <= 0
+      laddar = s.bollar > 0 && mal !== null && mal.fredad <= 0 && !(tatt && hyp(mal.x - s.x, mal.z - s.z) > 3)
     }
     const t = mal ? (van ? hyp(mal.x - s.x, mal.z - s.z) / 14 : 0) : 0, vill = mal ? motP(s, mal.x + mal.vx * t, mal.z + mal.vz * t) + fel : b.rikt
     q.rikt = vinkel(q.rikt + klamp(vinkel(vill - q.rikt) * 0.2, -0.08, 0.08))
+    if (tatt && mal) { const l = hyp(mal.x - s.x, mal.z - s.z) || 1; dit = [mal.x + ((s.x - mal.x) / l) * 1.8, mal.z + ((s.z - mal.z) / l) * 1.8]; if (l > 3) laddar = false }
     const d = hyp(dit[0] - s.x, dit[1] - s.z), a = vinkel(motP(s, ...dit) - q.rikt)
-    q.gaZ = d > 0.4 ? Math.cos(a) * (van ? 1 : 0.8) : 0; q.gaX = d > 0.4 ? -Math.sin(a) * (van ? 1 : 0.8) : 0; q.lut = van ? 0.05 : 0
+    q.gaZ = d > 0.4 ? Math.cos(a) * (van ? 1 : 0.8) : 0; q.gaX = d > 0.4 ? -Math.sin(a) * (van ? 1 : 0.8) : 0; q.lut = van ? 0.05 : LUT.start
     if (s.spann > 0 && s.spann >= drar) { laddar = false; if (van) klocka = Math.min(klocka, 0.9) }
     q.kasta = laddar
     q.gor = !laddar && (s.bollar === 0 || (s.gor !== null && s.bollar < (van ? 6 : 3)) || (van && s.bollar < 3 && d < 0.5))
@@ -108,7 +110,12 @@ const PROV = {
       ok(f.grans.every((p) => motKanten(...p) > 0.5), `${a}: gränsen håller sig på gräset (närmast gatan ${r1(Math.min(...f.grans.map((p) => motKanten(...p))))} m)`)
       ok(f.bitar.every((b) => (b.rad === 0) === (b.under.length === 0)), `${a}: ${f.bitar.length} bitar, alla över marken vilar på något`)
       ok(f.baser.every((b) => b.platser.every(([x, z]) => f.hinder.every((h) => hyp(h.x - x, h.z - z) > h.r + MATT.radie))), `${a}: startplatserna är fria`)
-      ok(m.spelare.every((s) => hyp(s.x - f.baser[s.lag].x, s.z - f.baser[s.lag].z) < 2.4), `${a}: alla börjar i sitt fort`)
+      ok(m.spelare.every((s) => hyp(s.x - f.baser[s.lag].x, s.z - f.baser[s.lag].z) < 3.1), `${a}: alla börjar vid sitt fort`)
+      const s = m.spelare[0], x0 = s.x, z0 = s.z; kor(m, 1.3, () => alla({ 0: st({ rikt: f.rikt, gaZ: 1 }) }))
+      ok(hyp(s.x - x0, s.z - z0) > 3.5, `${a}: den som går rakt fram från start kommer ut på fältet (${r1(hyp(s.x - x0, s.z - z0))} m på 1,3 s)`)
+      // Så stor del av varje bit som vilar på raden under, mätt längs biten
+      const vilar = f.bitar.filter((b) => b.rad).map((b) => { let n = 0; const C = Math.cos(b.rikt), S = Math.sin(b.rikt); for (let i = -10; i <= 10; i++) { const x = b.x + C * b.b * 0.05 * i, z = b.z - S * b.b * 0.05 * i; if (b.under.some((u) => { const q = f.bitar[u]; return hyp(q.x - x, q.z - z) < q.b / 2 + 0.06 })) n++ } return n / 21 })
+      ok(vilar.every((v) => v > 0.85), `${a}: ingen bit sticker ut i luften (den sämsta vilar på ${Math.round(Math.min(...vilar) * 100)} %)`)
     }
   },
   /** Samma frö och samma styrningar ger samma match, annat frö en annan. */
@@ -176,11 +183,47 @@ const PROV = {
     let drag = 0
     for (const v of [-0.3, -0.12, -0.05, 0.05, 0.12, 0.3]) { const vr = [false, true].map((siktstod) => { const m = stilla({ siktstod }), s = m.spelare[0]; undan(m, 0, 4); stall(m, 0, ...plats(m.falt, 2, -6)); stall(m, 4, ...plats(m.falt, 12, -6)); const q = st({ rikt: motP(s, m.spelare[4].x, m.spelare[4].z) + v, kasta: true }); kor(m, 0.4, () => alla({ 0: q })); const b = m.siktbana(0); return Math.atan2(b.punkter[6] - b.punkter[0], b.punkter[8] - b.punkter[2]) }); drag = Math.max(drag, Math.abs(vinkel(vr[1] - vr[0]))) }
     ok(drag > 0.02 && drag < 0.09, `siktstödet drar som mest ${r1((drag * 180) / Math.PI)} grader`)
+    // Snabba klick: det som kommer medan armen vilar väntar i stället för att försvinna
+    const klick = (hz) => { const m = stilla(); let n = 0, k = 0; const h = kor(m, 10, () => { m.spelare[0].bollar = 6; const f = n++ % Math.round(60 / hz); if (!f) k++; return alla({ 0: st({ rikt: m.falt.rikt, lut: LUT.start, kasta: f < 5 }) }) }); return [h.filter((e) => e.typ === 'kast').length, k] }
+    const [[a3, b3], [a4, b4]] = [3, 4].map(klick)
+    ok(a3 >= b3 - 1 && a4 > a3 * 0.85, `tre klick i sekunden ger ${a3} kast av ${b3}, fyra ger ${a4}`)
     // Slut på bollar, och högst sex
     const m = stilla(), h = kor(m, 12, (_, t) => alla({ 0: st({ rikt: m.falt.rikt, kasta: t % 0.7 < 0.3 }) }))
     ok(h.filter((e) => e.typ === 'kast').length === MEST_BOLLAR && h.some((e) => e.typ === 'tom'), 'sex kast, sedan är det tomt')
     const g = kor(m, 8, () => alla({ 0: st({ gor: true }) }))
     ok(m.spelare[0].bollar === MEST_BOLLAR && g.filter((e) => e.typ === 'gjord').length === MEST_BOLLAR, `sex nya på ${r1(g.filter((e) => e.typ === 'gjord').at(-1).tid - h.at(-1).tid)} s`)
+  },
+  /** Alldeles intill: siktet pekar på någon, och då ska bollen ta där och inte gå över huvudet. Också på den som hukar, men inte genom en mur. */
+  nara() {
+    const prova = (d, { lut = LUT.start, gor = false, siktstod = true, fran_ = 0 } = {}) => {
+      let t = 0, n = 0; const till = 4 - fran_
+      for (const sp of [0.03, 0.2, 0.5, 0.95]) for (const fel of [-0.05, 0, 0.05]) {
+        const m = stilla({ siktstod }), r = fran_ ? m.falt.rikt + Math.PI : m.falt.rikt; undan(m, 0, 4); stall(m, fran_, ...plats(m.falt, fran_ ? 4 + d : 4, -6)); stall(m, till, ...plats(m.falt, fran_ ? 4 : 4 + d, -6)); m.spelare[till].bollar = 0
+        const o = { [till]: st({ rikt: r + Math.PI, gor }) }, q = (kasta) => alla({ ...o, [fran_]: st({ rikt: r + fel, lut, kasta }) })
+        kor(m, 0.5, () => q(false)); const h = [...kor(m, sp * Fy.LADDTID, () => q(true)), ...kor(m, 1.5, () => q(false))]; n++; t += h.some((e) => e.typ === 'traff') ? 1 : 0
+      }
+      return t / n
+    }
+    const A = [0.8, 1.5, 2.5, 3.5], pr = (l) => l.map((v) => `${Math.round(v * 100)} %`).join(', ')
+    const star = A.map((d) => prova(d)), hukar = A.map((d) => prova(d, { gor: true })), utan = A.map((d) => prova(d, { gor: true, siktstod: false, lut: LUT.min })), fritt = prova(2.5, { siktstod: false }), hogt = prova(2.5, { lut: 0.9 })
+    ok(star.every((v) => v > 0.9), `den som står ${A.join(', ')} m bort träffas i ${pr(star)} av kasten utan att man rör höjden`)
+    ok(hukar.every((v) => v > 0.9), `den som hukar och kramar: ${pr(hukar)}`)
+    ok(utan.every((v) => v > 0.6) && fritt < 0.2, `utan siktstöd får man sikta själv, neråt går det också på den som hukar: ${pr(utan)}`)
+    ok(hogt < 0.2, 'den som siktar högt med flit kastar över')
+    // Någon på andra sidan en mur: bollen ska över, inte rakt in i den
+    const m = stilla({ siktstod: true }), q = m.falt.murar.find((w) => w.slag === 'skydd'), S = Math.sin(q.rikt), C = Math.cos(q.rikt); undan(m, 0, 4)
+    stall(m, 0, q.x - S * 1.1, q.z - C * 1.1, q.rikt); stall(m, 4, q.x + S * 0.8, q.z + C * 0.8)
+    const o = { 4: st({ huk: true }) }; kor(m, 0.4, () => alla({ ...o, 0: st({ rikt: q.rikt, lut: LUT.start }) })); const h = [...kor(m, 0.1, () => alla({ ...o, 0: st({ rikt: q.rikt, lut: LUT.start, kasta: true }) })), ...kor(m, 2, () => alla({ ...o, 0: st({ rikt: q.rikt, lut: LUT.start }) }))]
+    ok(!h.some((e) => e.typ === 'murtraff' && e.av === 0), 'står muren emellan går kastet över den som förut')
+    // Datorspelarna kan det också: en blå i sitt fort, och någon som gått in till honom
+    for (const gor of [false, true]) {
+      let t = 0
+      for (let fro = 1; fro <= 12; fro++) {
+        const m = stilla({ fro }), b = m.falt.baser[1], S = Math.sin(b.rikt), C = Math.cos(b.rikt); undan(m, 0, 4); stall(m, 4, b.x + S * 0.8, b.z + C * 0.8); stall(m, 0, b.x - S * 0.9, b.z - C * 0.9)
+        t += kor(m, 8, () => { const a = alla({ 0: st({ rikt: m.falt.rikt, gor }) }); delete a[4]; m.spelare[0].bollar = 0; return a }).some((e) => e.typ === 'traff' && e.pa === 0) ? 1 : 0
+      }
+      ok(t >= 7, `en blå träffar den som ${gor ? 'hukar' : 'står'} ett par meter bort i ${t} av 12 försök`)
+    }
   },
   /** En träff: vem som kan träffas, och vad som händer efter tre. */
   traff() {
@@ -253,6 +296,9 @@ const PROV = {
     ok(sitter.length && sitter.every((s) => s >= 14.9 && s <= 25.1), `sitter ${sitter.map((s) => Math.round(s)).join(', ')} s`)
     ok(fritt > 0.15, `går fri från allt som står i gräset (närmast ${r2(fritt)} m)`)
     ok(nara >= SIGGERING - 0.001 && miss > 5, `${miss} bollar sprack på ringen, ingen kom närmare än ${r2(nara)} m`)
+    // Någon sitter redan där han ska sitta
+    const a = ny({ fro: 40 }); let p = null; while (!p) { a.steg(alla()); if (a.handelser().some((e) => e.gor === 'satter sig')) p = [a.sigge.x, a.sigge.z, a.tid] }
+    for (const bredvid of [0, 0.4, 0.7]) { const m = ny({ fro: 40 }); while (m.tid < p[2] - 8) m.steg(alla()); m.handelser(); stall(m, 0, p[0] + bredvid, p[1]); const h = kor(m, 20), e = h.find((q) => q.gor === 'satter sig'); ok(e && e.tid - p[2] < 3, `står någon ${bredvid ? `${bredvid} m från platsen` : 'på platsen'} sätter han sig där han är${e ? ` (${r1(e.tid - p[2])} s senare)` : ''}`) }
   },
   /** Johnny: två besök, drivorna, och att maskinen får plats. */
   johnny() {
@@ -300,8 +346,8 @@ const PROV = {
       for (let i = 0; i < N; i++) {
         const var_ = Array.from({ length: 8 }, () => null), t = process.cpuUsage(), x = match({ svarighet, arstid, fro: i * 13 + 7 }, (m) => {
           if (Math.round(m.tid / STEG) % 30 || m.tid < 0) return
-          // Fast = vill gå men kommer inte en halvmeter på fyra sekunder. Den som står i skydd, kramar eller siktar gör annat
-          for (const s of m.spelare) { const p = (var_[s.id] ??= { x: s.x, z: s.z, n: 0 }); if (hyp(s.x - p.x, s.z - p.z) > 0.5 || s.huk > 0.5 || s.spann || s.varm || !(s.nersnoad || s.bar !== null)) var_[s.id] = { x: s.x, z: s.z, n: 0 }; else if (++p.n === 8) fast++ }
+          // Fast = vill gå men kommer inte en halvmeter på fyra sekunder. Den som står i skydd, kramar, siktar eller håller sig undan för Johnny gör annat
+          for (const s of m.spelare) { const p = (var_[s.id] ??= { x: s.x, z: s.z, n: 0 }); if (hyp(s.x - p.x, s.z - p.z) > 0.5 || (m.lastare.ute && hyp(m.lastare.x - s.x, m.lastare.z - s.z) < 5) || s.huk > 0.5 || s.spann || s.varm || !(s.nersnoad || s.bar !== null)) var_[s.id] = { x: s.x, z: s.z, n: 0 }; else if (++p.n === 8) fast++ }
         })
         tid += process.cpuUsage(t).user / 1000
         MATCHER.push(x); const { m } = x
@@ -362,11 +408,38 @@ const PROV = {
     console.log(`  i snitt ${r1(syns.reduce((a, b) => a + b, 0) / n)} vinnare syns, och minst två i ${syns.filter((a) => a > 1).length} av ${n}`)
     ok(!daliga.length, `vinnarna syns på slutbilden i ${n} matcher ${daliga.join('; ')}`)
   },
+  /** Kompisarna ska inte bli stående med ryggen mitt i bilden för den som siktar. */
+  skymmer() {
+    const p = new Vector3()
+    for (const [namn, fram, hoger] of [['i fortet', 1.3, 0.2], ['bakom ett skydd', 4.1, -2.8], ['ute på fältet', 5.5, 0.5]]) {
+      let n = 0, mitt = 0, langst = 0
+      for (let fro = 7; fro <= 42; fro += 7) {
+        const m = ny({ fro, siktstod: true }), k = new PerspectiveCamera(50, 16 / 9, 0.1, 600), kam = skapaSpelkamera({ kamera: k, spelare: 0 }), s = m.spelare[0], [x, z] = plats(m.falt, fram, hoger)
+        let drag = 0, nu = 0
+        while (m.tid < MATCHTID) {
+          // Står kvar på sin plats, siktar på den närmaste och kastar
+          const q = m.spelare.filter((e) => e.lag && !e.nersnoad).sort((a, b) => hyp(a.x - s.x, a.z - s.z) - hyp(b.x - s.x, b.z - s.z))[0], rikt = q ? motP(s, q.x, q.z) : m.falt.rikt, d = hyp(x - s.x, z - s.z), a = motP(s, x, z) - rikt, g = Math.min(1, d * 3)
+          drag = (drag + STEG) % 1.6; s.nersnoad = false; s.sno = 0
+          m.steg({ 0: st({ rikt, lut: LUT.start, gaZ: Math.cos(a) * g, gaX: -Math.sin(a) * g, kasta: drag < 0.7 && s.bollar > 0, gor: !s.bollar }) })
+          kam.uppdatera(m, m.handelser(), STEG, 1)
+          if (m.tid < 2) continue
+          const C = Math.cos(rikt), S = Math.sin(rikt), pa = (w, h, sida) => p.set(w.x - C * sida, markhojd(w.x, w.z, 'jul') + h, w.z + S * sida).project(k)
+          // Stor = mer än en tredjedel av bildens höjd, och ryggen når in till mitten
+          const skym = m.spelare.slice(1, 4).some((w) => { if (hyp(w.x - k.position.x, w.z - k.position.z) < 1 || (w.x - k.position.x) * S + (w.z - k.position.z) * C < 0) return false; const h = 1.75 - 0.7 * w.huk, a = pa(w, h, 0).y, b = pa(w, 0.5, 0).y; return a - b > 0.7 && pa(w, 1, -0.24).x < 0.1 && pa(w, 1, 0.24).x > -0.1 })
+          n++; if (skym) { mitt++; nu += STEG; langst = Math.max(langst, nu) } else nu = 0
+        }
+      }
+      ok(mitt / n < 0.07 && langst < 4, `${namn}: en kompis står stor mitt i bilden ${r1((mitt / n) * 100)} % av tiden, som längst ${r1(langst)} s`)
+    }
+  },
   /** Påhittade människor: ett barn ska oftast vinna på lugn, en van spelare ska ha en match på vild. */
   spelare() {
-    const prova = (namn, svarighet, jag, N) => { let v = 0, p = 0, bast = 0, l = [0, 0], ner = 0; for (let i = 0; i < N; i++) { const { m, h } = match({ svarighet, fro: i * 17 + 3, arstid: i % 2 ? 'dag' : 'jul', siktstod: true, jag }); v += m.vinnare === 0 ? 1 : 0; p += m.spelare[0].poang / N; bast = Math.max(bast, m.spelare[0].poang); l = [l[0] + m.poang[0] / N, l[1] + m.poang[1] / N]; ner += h.filter((e) => e.typ === 'varm' && e.av === 0).length / N } console.log(`  ${namn} på ${svarighet}: vinner ${v} av ${N}, ${r1(p)} egna poäng i snitt (mest ${bast}), ${r1(l[0])} mot ${r1(l[1])}, nersnöad ${r1(ner)} gånger`); return { v: v / N, p, bast } }
+    const prova = (namn, svarighet, jag, N) => { let v = 0, p = 0, bast = 0, l = [0, 0], ner = 0, aj = 0, tjuv = 0; for (let i = 0; i < N; i++) { const { m, h } = match({ svarighet, fro: i * 17 + 3, arstid: i % 2 ? 'dag' : 'jul', siktstod: true, jag }); v += m.vinnare === 0 ? 1 : 0; p += m.spelare[0].poang / N; bast = Math.max(bast, m.spelare[0].poang); l = [l[0] + m.poang[0] / N, l[1] + m.poang[1] / N]; ner += h.filter((e) => e.typ === 'varm' && e.av === 0).length / N; aj += h.filter((e) => e.typ === 'traff' && e.pa === 0).length / N; tjuv += h.some((e) => e.typ === 'flaggtagen' && e.av > 3) ? 1 / N : 0 } console.log(`  ${namn} på ${svarighet}: vinner ${v} av ${N}, ${r1(p)} egna poäng i snitt (mest ${bast}), ${r1(l[0])} mot ${r1(l[1])}, träffad ${r1(aj)} och nersnöad ${r1(ner)} gånger, de blå tar flaggan i ${Math.round(tjuv * 100)} %`); return { v: v / N, p, bast, aj, tjuv } }
     const barn = { slarv: 0.16, trog: 1.9 }, van = { slarv: 0.055, trog: 1.5, van: true }
-    ok(prova('barnet', 'lugn', barn, 14).v >= 0.64, 'ett barn vinner oftast på lugn')
+    const l = prova('barnet', 'lugn', barn, 14)
+    ok(l.v >= 0.64, 'ett barn vinner oftast på lugn'); ok(l.aj > 1 && l.aj < 6, 'och blir träffad ibland, men inte jämt')
+    const n = prova('barnet som springer ända fram', 'lugn', { ...barn, slarv: 0.1, tatt: true }, 14); ok(n.v >= 0.5 && n.p > 8, 'den som springer ända fram träffar också')
+    for (const svarighet of ['lugn', 'lagom']) ok(prova('barnet som stannar hemma', svarighet, { ...barn, hemma: true }, 8).tjuv >= 0.5, 'de blå försöker ta flaggan också när den som spelar stannar hemma')
     prova('barnet', 'lagom', barn, 6); prova('den vana', 'lugn', van, 4)
     const a = prova('den vana', 'lagom', van, 8), b = prova('den vana', 'vild', van, 10)
     ok(a.v >= 0.5, 'en van spelare vinner oftast på lagom'); ok(b.v > 0.1 && b.v < 0.9, 'och får kämpa på vild')

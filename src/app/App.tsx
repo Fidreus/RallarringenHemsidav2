@@ -10,7 +10,7 @@ import { Om } from './Om'
 import { Ritning } from './Ritning'
 import { SPEL, useOppet, vanta } from './spelen'
 import { Spelram } from './Spelram'
-import { foljHash, forsokIgen, forsokNyar, forsokSpelet, gaPaGatan, hamtaSpel, oppnaSpel, starta, stoppa, tolvslaget, valjHus, valjLage, valjVy, vaxlaLjud } from './styr'
+import { foljHash, forsokIgen, forsokNyar, forsokSpelet, gaPaGatan, hamtaSpel, oppnaSpel, starta, stoppa, tillGatan, tolvslaget, valjHus, valjLage, valjVy, vaxlaLjud } from './styr'
 import { vyerFor } from './titta/vyer'
 
 /** Telefon, på höjden eller tvären: kartan och listorna täcker hela bilden. */
@@ -115,8 +115,20 @@ export function App() {
   }, [lage, nyar])
 
   useEffect(() => { if (spelar) { sattKarta(false); sattLista(false) } }, [spelar])
-  // Loppet börjar inte förrän årstiden är på plats: annars avbryts det när nyår är hämtat
-  useEffect(() => { vanta(byter) }, [spel, byter])
+  // Spelet börjar inte förrän årstiden är på plats och bilden klar: annars avbryts det när nyår är hämtat, eller står stilla medan världen byggs om
+  useEffect(() => { vanta(byter || bygger) }, [spel, byter, bygger])
+  // Tillbaka från ett spel. Knappen man tryckte på där finns inte längre, så fokus går till den som öppnade spelet
+  const spelade = useRef<SpelId | null>(null)
+  useEffect(() => {
+    const id = spelade.current
+    spelade.current = spel
+    if (spel || !id) return
+    tillGatan()
+    const knapp = document.querySelector<HTMLElement>(`.gor [data-id=${id}]`)
+    if (!knapp || document.activeElement !== document.body) return
+    knapp.focus({ preventScroll: true })
+    slapp(knapp)
+  }, [spel])
   useEffect(() => { if (!liv.length) sattLista(false) }, [liv])
   // I pausen räknas inget nytt steg: den kan ha börjat med bakåtknappen
   useBakat(!spel ? +om + +(karta || lista) : skede === 'paus' ? null : skede === 'meny' ? 1 : 2, (till) => {
@@ -199,7 +211,7 @@ export function App() {
           <button type="button" className="knapp" disabled={fas !== 'klar'} data-pa={laget === 'gar' || undefined} onClick={(e) => { sattKarta(false); sattLista(false); gaPaGatan(); slapp(e.currentTarget) }}>{laget === 'gar' ? 'Sluta gå' : 'Gå på gatan'}</button>
           <button type="button" className="knapp" disabled={fas !== 'klar'} aria-expanded={karta} onClick={() => { sattLista(false); sattKarta(!karta) }}>{hus ? `Hus nr ${hus}` : 'Hitta ditt hus'}</button>
           {(['gokart', 'snokrig'] as const).map((id) => (
-            <button key={id} type="button" className="knapp kor" data-blinkar={blinkar === id || undefined} disabled={fas !== 'klar'} onPointerEnter={() => hamtaSpel(id)} onFocus={() => hamtaSpel(id)} onClick={() => oppnaSpel(id)}>{SPEL[id].knapp(lage)}</button>
+            <button key={id} type="button" className="knapp kor" data-id={id} data-blinkar={blinkar === id || undefined} disabled={fas !== 'klar'} onPointerEnter={() => hamtaSpel(id)} onFocus={() => hamtaSpel(id)} onClick={() => oppnaSpel(id)}>{SPEL[id].knapp(lage)}</button>
           ))}
         </div>}
         {!spelar && <div className="verktyg">

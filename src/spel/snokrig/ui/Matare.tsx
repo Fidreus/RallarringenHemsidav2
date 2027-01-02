@@ -4,15 +4,16 @@ import { kopplaMatare, krig, useKrig } from '../lager'
 import { ORD } from '../ord'
 import { MEST_BOLLAR, MEST_SNO } from '../typer'
 import { Flaggtecken, Pil } from './Bilder'
-import { Hjalp } from './Hjalp'
+import { Knappar, rader } from './Hjalp'
 import { Matverk } from './matverk'
 
 const flera = (n: number) => Array.from({ length: n }, (_, i) => <i key={i} />)
 
-/** Knapparna i början av de första matcherna. */
-function Knapphjalp() {
-  const enhet = useKrig((s) => s.enhet), arstid = useKrig((s) => s.arstid)
-  return <div className="sk-knapphjalp" data-m="hjalp" hidden><Hjalp enhet={enhet} arstid={arstid} /></div>
+/** Ett tips i taget under ställningen. matverk.ts väljer vilket som syns. */
+function Tips() {
+  const enhet = useKrig((s) => s.enhet), arstid = useKrig((s) => s.arstid), [ga, sikta, kasta] = rader(enhet, arstid)
+  const alla = { ga, sikta, kasta, mus: ['Klicka för att sikta med musen, eller ta', ['Pilarna']] } satisfies Record<string, typeof ga>
+  return Object.entries(alla).map(([id, [vad, knappar]]) => <p key={id} className="sk-tips" data-m={`tips-${id}`} hidden>{vad} <Knappar knappar={knappar} /></p>)
 }
 
 export function Matare() {
@@ -33,6 +34,7 @@ export function Matare() {
           <p className="sk-tid"><b data-m="tid">3:00</b><small data-m="tidord" /></p>
           <p className="sk-lag" data-lag="1"><b data-m="p1">0</b><i>Blå</i><span className="sk-borta" data-m="f1"><Flaggtecken /></span></p>
         </div>
+        <Tips />
         {/* Det stora beskedet först, så att raderna under aldrig hamnar ovanpå det */}
         <div className="sk-rop" data-m="rop"><b data-m="ropstort" /><span data-m="roplitet" /></div>
         <div className="sk-besked" data-m="besked"><p /><p /></div>
@@ -44,8 +46,6 @@ export function Matare() {
       <div className="sk-nedre" aria-hidden="true">
         <div className="sk-hem" data-m="hem" hidden><span data-m="pil"><Pil /></span><b data-m="hemord" /></div>
         <div className="sk-varm" data-m="varm" hidden><b>{ord.varmer}</b><span><i data-m="varmfyll" /></span></div>
-        <p className="sk-musklick" data-m="musklick" hidden>Klicka för att sikta med musen</p>
-        <Knapphjalp />
       </div>
 
       <div className="sk-bollar" data-m="bollar" aria-hidden="true">

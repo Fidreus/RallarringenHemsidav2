@@ -22,8 +22,8 @@ export interface Styrdon {
 
 /** Spaken under vänstra tummen, för den som ritar den: mitten i fönstrets bildpunkter och knoppens läge -1..1. */
 export const pekspak = { nere: false, x: 0, y: 0, dx: 0, dy: 0 }
-/** Musen: fångad, eller nekad av webbläsaren. Mätarna säger till att man ska klicka. */
-export const mus = { fast: false, nekad: false }
+/** Musen: fångad, eller nekad av webbläsaren. `rort` = bildpunkter som den rörts över bilden utan att vara fångad: då säger mätarna till att man ska klicka, och nollar. */
+export const mus = { fast: false, nekad: false, rort: 0 }
 /** Siktets vinkel uppåt. */
 export const LUT = { min: -0.25, max: 0.95, start: 0.3 }
 
@@ -57,7 +57,8 @@ export function hittaKontroll(): Gamepad | null {
 export function skapaStyrning(duk: HTMLElement): Styrdon {
   const ut: Styrning = { gaX: 0, gaZ: 0, rikt: 0, lut: LUT.start, kasta: false, huk: false, gor: false }
   const nere = {} as Record<Knapp, number>, koder = new Set<string>()
-  let kastPuls = false // en snabb tryckning mellan två steg ska också bli ett kast
+  let kastPuls = false, gorPuls = false // en snabb tryckning mellan två steg ska också räknas
+  let gorForr = false, kramar = -1, gick = false // ett kort tryck på krama räcker till en hel boll: så många hade man när det började, -1 = inte nu
   let rikt = 0, lut = LUT.start, match: Match | null = null, nytt = true, satt = false, forr = performance.now(), vridit = 0, lutat = 0
   const igang = () => lasKrig().skede === 'kor'
 
@@ -107,7 +108,8 @@ export function skapaStyrning(duk: HTMLElement): Styrdon {
     }
     inne = duk.contains(e.target as Node)
     if (!inne) return void (musX = NaN)
-    if (mus.nekad && !Number.isNaN(musX)) vrid(-(e.clientX - musX) * MUS.rikt * 1.4, -(e.clientY - musY) * MUS.lut * 1.2)
+    if (!mus.nekad) mus.rort += Math.abs(e.movementX) + Math.abs(e.movementY)
+    else if (!Number.isNaN(musX)) vrid(-(e.clientX - musX) * MUS.rikt * 1.4, -(e.clientY - musY) * MUS.lut * 1.2)
     musX = e.clientX
     musY = e.clientY
     if (mus.nekad && Math.abs(e.movementX) + Math.abs(e.movementY) > 2) anmalEnhet('tangentbord')
@@ -125,7 +127,7 @@ export function skapaStyrning(duk: HTMLElement): Styrdon {
   const markera = (vad: string, pa: boolean) => document.querySelector(`[data-pek="${vad}"]`)?.toggleAttribute('data-nere', pa)
   const slappPek = () => {
     fingrar.clear()
-    kastPuls = false // vrids skärmen mitt i ett tryck ska inget kastas efteråt
+    kastPuls = gorPuls = false // vrids skärmen mitt i ett tryck ska inget kastas efteråt
     pekspak.nere = false
     pekspak.dx = pekspak.dy = 0
     for (const el of document.querySelectorAll('[data-pek][data-nere]')) el.removeAttribute('data-nere')
@@ -146,6 +148,7 @@ export function skapaStyrning(duk: HTMLElement): Styrdon {
     } else if (knapp) {
       markera(knapp, true)
       if (knapp === 'kasta') kastPuls = true
+      if (knapp === 'gor') gorPuls = true
     }
   }
   const pekRor = (e: PointerEvent) => {
@@ -206,6 +209,8 @@ export function skapaStyrning(duk: HTMLElement): Styrdon {
       e.stopPropagation() // annars stänger pausrutan sig själv av samma tryck
       return void krig.paus()
     }
+    // Sitter bredvid Skift. Annars hamnar tangenterna utanför sidan mitt i matchen, och det blir paus
+    if (e.code === 'Tab') return e.preventDefault()
     const k = TANGENT[e.code]
     if (!k) return
     e.preventDefault() // ingen rullning, och en knapp med fokus trycks inte av mellanslag
@@ -214,6 +219,7 @@ export function skapaStyrning(duk: HTMLElement): Styrdon {
     koder.add(e.code)
     nere[k]++
     if (k === 'kasta' && !e.repeat) kastPuls = true
+    if (k === 'gor' && !e.repeat) gorPuls = true
   }
   const tangentUpp = (e: KeyboardEvent) => {
     const k = TANGENT[e.code]
@@ -264,7 +270,8 @@ export function skapaStyrning(duk: HTMLElement): Styrdon {
   const slapp = () => {
     koder.clear()
     for (const k of KNAPPAR) nere[k] = 0
-    kastPuls = false
+    kastPuls = gorPuls = gorForr = false
+    kramar = -1
     hallet.start = hallet.kasta = hallet.huk = hallet.gor = true
     vridit = lutat = 0
     slappMus()
@@ -328,7 +335,7 @@ export function skapaStyrning(duk: HTMLElement): Styrdon {
         }
         ut.kasta = nere.kasta > 0 || kastPuls || (!fangar && (knappar & 1) > 0) || harRoll('kasta')
         ut.huk = nere.huk > 0 || harRoll('huk')
-        ut.gor = nere.gor > 0 || (!fangar && (knappar & 2) > 0) || harRoll('gor')
+        ut.gor = nere.gor > 0 || gorPuls || (!fangar && (knappar & 2) > 0) || harRoll('gor')
         lasKontroll(dt)
         let x = Math.sign(nere.hoger - nere.vanster) + padX, z = Math.sign(nere.fram - nere.bak) + padZ
         if (pekspak.nere && (Math.abs(pekspak.dx) > 0.12 || Math.abs(pekspak.dy) > 0.12)) {
@@ -338,7 +345,14 @@ export function skapaStyrning(duk: HTMLElement): Styrdon {
         const l = Math.hypot(x, z)
         ut.gaX = l > 1 ? x / l : x
         ut.gaZ = l > 1 ? z / l : z
-        kastPuls = false
+        // Ett krama som släpps för tidigt ger ändå en boll, om man inte kastar eller börjar gå under tiden
+        const jag = m.spelare[0], gar = l > 0.3
+        if (ut.gor && !gorForr && m.kanGora(0) === 'boll') { kramar = jag.bollar; gick = gar }
+        gorForr = ut.gor
+        gick &&= gar
+        if (jag.bollar !== kramar || ut.kasta || (gar && !gick) || m.kanGora(0) !== 'boll') kramar = -1
+        ut.gor ||= kramar >= 0
+        kastPuls = gorPuls = false
       }
       ut.rikt = rikt
       ut.lut = lut

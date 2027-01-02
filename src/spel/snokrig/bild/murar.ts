@@ -76,7 +76,7 @@ export function skapaMurar(falt: Falt, ctx: Sammanhang, sken: ((p: Nod, n: Nod) 
   const overst = (i: number, liv: Float32Array) => { for (const k of bar.get(i) ?? []) if (liv[k] > 0) return 0; return 1 }
 
   // --- Klumpar: det som rasat ---------------------------------------------------------------------------------------------------------
-  const MEST = [50, 110, 170][n], klumpar: Klump[] = [], klumpnat = lagg('klumpar', new InstancedMesh(vinter ? klumpform(n > 1 ? 2 : 1) : halmkaka(), mRorlig, MEST), n > 0)
+  const MEST = [50, 110, 170][n], klumpar: Klump[] = [], klumpnat = lagg('klumpar', new InstancedMesh(vinter ? klumpform(n ? 3 : 2) : halmkaka(), mRorlig, MEST), n > 0)
   klumpnat.instanceMatrix.setUsage(DynamicDrawUsage); for (let k = 0; k < MEST; k++) klumpnat.setMatrixAt(k, EJ)
   let nr = 0
   const klump = (x: number, y: number, z: number, vx: number, vy: number, vz: number, s: number) => {

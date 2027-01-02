@@ -37,6 +37,12 @@ export function klumpform(detalj: number) {
   for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), b = 1 + 0.13 * Math.sin(x * 3.1 + 1) * Math.cos(y * 2.7 + 2) + 0.1 * Math.sin(z * 5.3 + y * 4.1) + 0.05 * Math.sin(x * 9 + z * 8); P.setXYZ(i, x * b, y * b * 0.86, z * b) }
   return mjukaNormaler(g)
 }
+/** En kramad snöboll, ungefär 1 i radie: rund, men knölig av vantarna. Den syns i näven tätt intill kameran, så formen är fin. */
+export function bollform(kval: Kvalitet) {
+  const g = new IcosahedronGeometry(1, { lag: 3, mellan: 7, hog: 10 }[kval]), P = g.getAttribute('position')
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), b = 0.98 + 0.05 * Math.sin(x * 3.4 + 1) * Math.cos(y * 4.1) + 0.035 * Math.sin(z * 6.3 + y * 5.2 + 2) + 0.018 * Math.sin(x * 11 + z * 9) * Math.cos(y * 10 + 1); P.setXYZ(i, x * b, y * b, z * b) }
+  return mjukaNormaler(g)
+}
 
 /** Mönstrets två mått på den sida av saken som ytan vetter åt. Dras det rakt uppifrån blir det ränder på det som lutar. */
 const pasidan = (p: Nod, n: Nod): Nod => { const a = n.abs(); return T.select(a.y.greaterThan(a.x.max(a.z)), p.xz, T.select(a.x.greaterThan(a.z), p.zy, p.xy)) }
@@ -57,10 +63,15 @@ function snokropp(m: MeshStandardNodeMaterial, p: Nod, N: Nod, mork: Nod, tunn: 
   return medFaltsken(m, sken)
 }
 
-/** Snö på nät som inte är block: drivor, klumpar och bollar. */
+/** Snö på nät som inte är block: drivor och klumpar. */
 export function snomaterial(sken: Sken, kval: Kvalitet) {
   const m = new MeshStandardNodeMaterial()
   return snokropp(m, pasidan(T.positionWorld, T.normalWorldGeometry), T.normalViewGeometry, T.float(0), T.float(0.06), sken, kval !== 'lag')
+}
+/** Snöbollen, i handen och i luften: kornen sitter fast i den när den snurrar, och undersidan ligger i skugga. */
+export function bollmaterial(sken: Sken, kval: Kvalitet) {
+  const m = new MeshStandardNodeMaterial()
+  return snokropp(m, T.varying(pasidan(T.positionGeometry, T.attribute('normal', 'vec3'))).mul(0.16), T.normalViewGeometry, T.smoothstep(0.35, -0.9, T.normalWorldGeometry.y).mul(0.6), T.float(0.05), sken, kval !== 'lag')
 }
 
 /**

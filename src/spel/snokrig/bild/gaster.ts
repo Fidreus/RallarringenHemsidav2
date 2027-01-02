@@ -10,6 +10,7 @@ import type { Korning, Rorelse } from '../../../varld/liv/typer'
 import type { Sammanhang } from '../../../varld/typer'
 import { snodjup } from '../../gokart/bild/snodjup'
 import { SIGGERING, STEG, type Bilddel, type Handelse, type Match } from '../typer'
+import { lysLastaren } from './faltljus'
 import { yta } from './yta'
 
 const T = TSL as any // eslint-disable-line -- samma som i mark/brus.ts
@@ -17,6 +18,7 @@ type Nod = any // eslint-disable-line
 
 const FLYTT = 1.5 //                 meter: längre än så går Sigge inte mellan två bilder, då har han bytt plats
 const VINGAR = { bort: [-0.61, -0.61], skopa: [0.55, 0.55] } as const // plogen i V på vägen, och som en skopa när han skjuter snön framför sig (trafik.ts)
+const LAMPA = { fram: 1.07, upp: 2.04, styrka: 0.55 } as const // var strålkastarna sitter, från midjan (lastare.ts), och hur starkt de lyser på drivan
 const utan = (vem: string) => (e: unknown) => { console.error(`${vem} gick inte att visa:`, e); return null }
 type Del = Bilddel & { grupp: Object3D }
 
@@ -84,7 +86,7 @@ async function lastare(ctx: Sammanhang, kamera: PerspectiveCamera): Promise<Del>
     grupp: g,
     uppdatera(m, _h, dt, alfa) {
       const L = m.lastare, S = Math.sin(L.rikt), C = Math.cos(L.rikt), bak = (1 - alfa) * STEG * L.fart
-      if (!L.ute) { g.visible = false; ny = true; return }
+      if (!L.ute) { if (g.visible) lysLastaren(0, 0, 0, 0, 0); g.visible = false; ny = true; return }
       const x = L.x - S * bak, z = L.z - C * bak, dx = C * h, dz = -S * h
       if (ny) { rikt = L.rikt; krok = 0; fart = L.fart }
       // Ledvinkeln räknas ur hur mycket den svänger på varje meter. Den är trög, som hydrauliken
@@ -105,6 +107,9 @@ async function lastare(ctx: Sammanhang, kamera: PerspectiveCamera): Promise<Del>
         under[0] = hojd(px, pz) + snodjup(px, pz) * 0.35 - (y - Math.sin(lut) * p)
       }
       f.uppdatera(dt, k, avstand)
+      // Strålkastarna sitter på framvagnen, som vrids i midjan
+      const a = L.rikt + krok, midja = fram - hjulbas / 2
+      lysLastaren(x + S * midja + Math.sin(a) * LAMPA.fram, y + LAMPA.upp, z + C * midja + Math.cos(a) * LAMPA.fram, a, k.ljus * LAMPA.styrka)
       for (const o of glas) o.visible = avstand < 80
       if (!johnny) return
       kor.fart = L.fart
@@ -113,7 +118,7 @@ async function lastare(ctx: Sammanhang, kamera: PerspectiveCamera): Promise<Del>
       johnny.grupp.visible = avstand < 45
       if (johnny.grupp.visible) johnny.uppdatera(dt, kor, avstand)
     },
-    kasta() { johnny?.kasta(); f.kasta() }
+    kasta() { lysLastaren(0, 0, 0, 0, 0); johnny?.kasta(); f.kasta() }
   }
 }
 

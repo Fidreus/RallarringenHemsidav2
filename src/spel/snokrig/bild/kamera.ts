@@ -10,7 +10,7 @@
  * Står något i vägen går den närmare eller lyfter över det, så att den aldrig hamnar i granen och ingen mur täcker den man styr.
  */
 import type { PerspectiveCamera } from 'three/webgpu'
-import { NEDRAKNING, STEG, type Bilddel, type Falt, type Handelse, type LagId, type Match, type Spelare } from '../typer'
+import { NEDRAKNING, STEG, type Bilddel, type Falt, type Handelse, type Hinder, type LagId, type Match, type Spelare } from '../typer'
 import { yta } from './yta'
 
 export interface SpelkameraVal {
@@ -49,7 +49,7 @@ const LUFT = 0.4 //      så nära en stam eller granens grenar får den komma
 const FLYTT = 2.5 //     längre än så går ingen mellan två bilder: då är det en ny match
 /** Turen bakom menyn: två långsamma åkningar, från husen mot gatan och från gatan mot granen. Längs fältet från mitten, åt höger om det, och höjden, från och till. */
 const TURER = [{ a: [0.2, -13.2, 4.6], b: [5.2, -12.6, 5.6] }, { a: [6.4, 10.6, 5.4], b: [-5.6, 11.2, 4.2] }] as const, TURTID = 17
-/** Närmare än så ritas inget under turen: björkarnas hängande kvistar blir svarta flikar alldeles intill kameran. */
+/** Närmare än så ritas inget under turen, och inte medan kameran kommer ner i nedräkningen: trädens grenar blir svarta balkar alldeles intill den. */
 const GLES = 2.5
 
 export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
@@ -57,7 +57,7 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
   const oron = { x: 0, y: 1.6, z: 0, hx: 1, hz: 0 }, fov0 = k.fov, near0 = k.near
   let spelare = val.spelare ?? 0, ny = true, skift = 0, skiftat = 0
   // Det som glider: platsen, markens höjd, avståndet, sidan, lyftet, hur mycket armen är dragen och hur mycket man hukar
-  let fx = 0, fz = 0, fy = 0, avst = BAK, sida = HOGER, lyft = 0, spant = 0, huk = 0, stotx = 0, stoty = 0, stotfx = 0, stotfy = 0, turtid = 0, slutid = 0, slutvinkel = 0, over = 0
+  let fx = 0, fz = 0, fy = 0, avst = BAK, sida = HOGER, lyft = 0, spant = 0, huk = 0, stotx = 0, stoty = 0, stotfx = 0, stotfy = 0, turtid = 0, slutid = 0, slutvinkel = 0, over = 0, klipp = near0
   /** Färdig ställning: läge och punkt att titta på. Två stycken, så att den ena kan tona över i den andra. */
   const jakt = { x: 0, y: 0, z: 0, mx: 0, my: 0, mz: 0, fov: 50 }, flyg = { ...jakt }, mal = { x: 0, z: 0 }, med: Spelare[] = []
 
@@ -74,6 +74,8 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
   /** 0 = liggande, 1 = stående telefon: längre bak och med större bildvinkel, så att både figuren och målet får plats på bredden. */
   const staende = () => klamp((1.15 - k.aspect) / 0.6)
 
+  /** Är det så lågt att man ser över det från höjden `h`? Aldrig ett träd: `h` i fältet är bara så långt upp som bollar stannar mot stammen, och kronan sitter ovanför. */
+  const lagt = (o: Hinder, h: number) => o.slag === 'annat' && o.h < h
   /** Hur stor del av vägen från (x, z) längs (dx, dz) som är fri från stammar, lyktor och granen. Det som är lägre än `h` tittar man över. */
   function fritt(f: Falt, x: number, z: number, dx: number, dz: number, h: number, marg = LUFT) {
     const l2 = dx * dx + dz * dz
@@ -81,7 +83,7 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
     if (l2 < 1e-6) return t
     for (let i = 0; i < f.hinder.length; i++) {
       const o = f.hinder[i]
-      if (o.h < h) continue
+      if (lagt(o, h)) continue
       // Den som redan står intill ett träd får gå längs det, men inte närmare
       const ax = x - o.x, az = z - o.z, d = Math.hypot(ax, az), R = Math.min(o.r + marg, Math.max(o.r * 0.5, d - 0.01)), b = ax * dx + az * dz, c = d * d - R * R, D = b * b - l2 * c
       if (b < 0 && D > 0) t = Math.min(t, Math.max(0, (-b - Math.sqrt(D)) / l2))
@@ -92,7 +94,7 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
   function undan(f: Falt, p: { x: number; z: number }, h: number) {
     for (let i = 0; i < f.hinder.length; i++) {
       const o = f.hinder[i], dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz) || 1, R = o.r + 0.3
-      if (o.h > h && d < R) { p.x = o.x + (dx / d) * R; p.z = o.z + (dz / d) * R }
+      if (!lagt(o, h) && d < R) { p.x = o.x + (dx / d) * R; p.z = o.z + (dz / d) * R }
     }
   }
   /** Muren mellan bröstet i (x, z) och kameran `langt` bort åt (dx, dz): `hogre` = så mycket kameran måste upp för att se över den, `bort` = avståndet till den. */
@@ -149,6 +151,7 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
     a.mx = a.x + mx + rx * stotx * ut * 0.35; a.mz = a.z + mz + rz * stotx * ut * 0.35
     a.my = a.y + Math.tan(v) * ut + stoty * ut * 0.3
     a.fov = 50 + 17 * st - (still ? 3 : 7) * spant * (1 - 0.4 * st) + 4 * in_
+    klipp = blanda(near0, Math.min(GLES, avst - 1.5), mjuk(in_ * 5))
     ny = false
   }
 
@@ -223,7 +226,7 @@ export function skapaSpelkamera(val: SpelkameraVal): Spelkamera {
       if (m.fas === 'slut') { if (ny) folj(m, s, handelser, 0, alfa); return vinnarna(m, dt) }
       slutid = 0
       folj(m, s, handelser, dt, alfa)
-      satt(jakt, null, 0)
+      satt(jakt, null, 0, 0, Math.max(near0, klipp))
     },
     svep(m, dt) {
       const { falt } = m, st = staende(), still = lugn(), S = Math.sin(falt.rikt), C = Math.cos(falt.rikt)

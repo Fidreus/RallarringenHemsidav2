@@ -11,7 +11,7 @@
  * Sätt `rorelse.skuggor = true` (varld/miljo) medan de rör sig, annars ritas deras skuggor på sommaren bara om var tredje bild.
  */
 import {
-  BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion,
+  BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion,
   SkinnedMesh, Sphere, Vector2, Vector3, type PerspectiveCamera
 } from 'three/webgpu'
 import * as TSL from 'three/tsl'
@@ -25,13 +25,14 @@ import type { Rorelse } from '../../../varld/liv/typer'
 import { uNatt } from '../../../varld/miljo'
 import { slump } from '../../../varld/slump'
 import type { Kvalitet, Sammanhang } from '../../../varld/typer'
-import { MATT, MEST_SNO, STEG, type Bilddel, type FigurId, type Handelse, type LagId, type Match, type Spelare } from '../typer'
+import { MATT, MEST_SNO, STEG, type Bilddel, type Bit, type Falt, type FigurId, type Handelse, type LagId, type Match, type Spelare } from '../typer'
 import { LAGFARG } from './bord'
 import { lanaFaltsken, medFaltsken } from './faltljus'
 import { KROPP, kladd, nyGarderob } from './folk-klader'
 import { gangart, Krigare, vinkel } from './folk-rorelse'
 import { folkmaterial, nyaFlackar, type Flackar } from './folk-yta'
 import { ballongfarg } from './kast'
+import { bollform, bollmaterial } from './snoyta'
 import { yta } from './yta'
 
 const T = TSL as any // eslint-disable-line -- som i varld/liv/manniska/yta.ts
@@ -51,6 +52,11 @@ const GLES: Record<Kvalitet, number> = { lag: 9, mellan: 20, hog: 30 }, ANDAS: R
 const NERE = { jul: 0.03, dag: 0.004 } as const
 /** Kameran närmare än så: figuren rastras bort, och till sist ritas den inte alls. */
 const TONA = [0.42, 0.95] as const
+/**
+ * Medspelarna rastras bort tidigare, annars fyller en ryggtavla bilden: intill kameran, och i linjen mellan kameran och den man spelar (meter åt sidan).
+ * En aning är kvar, så att man vet att någon står där. Motståndarna syns alltid.
+ */
+const KOMPIS = [1.2, 2.3] as const, SKYMMER = [0.3, 0.62] as const, ANING = 0.1
 const MEST = 8
 
 interface Gestalt {
@@ -84,10 +90,8 @@ export async function skapaFolk(ctx: Sammanhang, kamera: PerspectiveCamera, spel
   const plats: (Gestalt | undefined)[] = [...alla]
 
   // Bollarna i händerna, en per spelare ------------------------------------------------------------------------
-  const bollmat = jul ? new MeshStandardNodeMaterial({ color: new Color(0.93, 0.96, 1), roughness: 0.9 }) : new MeshStandardNodeMaterial({ roughness: 0.16 })
-  if (jul) bollmat.emissiveNode = T.vec3(0.1, 0.115, 0.15).mul(uNatt).mul(0.6)
-  medFaltsken(bollmat, sken)
-  const bollar = new InstancedMesh(jul ? new IcosahedronGeometry(1, kval === 'lag' ? 2 : 3) : ballong(kval === 'lag' ? 10 : 16), bollmat, MEST), noll = new Matrix4().makeScale(0, 0, 0), farg = new Color()
+  const bollmat = jul ? bollmaterial(sken, kval) : new MeshStandardNodeMaterial({ roughness: 0.16 })
+  const bollar = new InstancedMesh(jul ? bollform(kval) : ballong(kval === 'lag' ? 10 : 16), bollmat, MEST), noll = new Matrix4().makeScale(0, 0, 0), farg = new Color()
   for (let i = 0; i < MEST; i++) { bollar.setMatrixAt(i, noll); if (!jul) bollar.setColorAt(i, farg.setRGB(...ballongfarg(i, 0))) }
   bollar.name = 'bollar i handen'; bollar.frustumCulled = false; bollar.castShadow = kval !== 'lag'; bollar.receiveShadow = true; bollar.instanceMatrix.setUsage(DynamicDrawUsage)
   const bollnr = new Int32Array(MEST).fill(-1), bollplats = new Float32Array(MEST * 3), har = new Uint8Array(MEST)
@@ -118,6 +122,29 @@ export async function skapaFolk(ctx: Sammanhang, kamera: PerspectiveCamera, spel
   const v = new Vector3(), p = new Vector3(), q = new Quaternion(), e = new Vector3(), M = new Matrix4(), N = new Matrix4(), UPP = new Vector3(0, 1, 0)
   let forra: Match | null = null, tid = 0, klocka = 0
 
+  // Nedersta raden i en mur stoppar ingen när det ovanpå är borta (fysik.ts): där lyfts fötterna över ------------------
+  interface Lada { b: Bit; S: number; C: number; over: Lada[] }
+  let falt: Falt | null = null, laga: Lada[] = []
+  const lasMurar = (f: Falt) => {
+    const lada = f.bitar.map((b): Lada => ({ b, S: Math.sin(b.rikt), C: Math.cos(b.rikt), over: [] }))
+    for (const l of lada) for (const id of l.b.under) lada[id].over.push(l)
+    falt = f; laga = lada.filter((l) => l.b.rad === 0)
+  }
+  /** Meter från bitens kant, under noll inne i den. */
+  const fran = ({ b, S, C }: Lada, x: number, z: number) => { const dx = x - b.x, dz = z - b.z; return Math.max(Math.abs(dx * C - dz * S) - b.b / 2, Math.abs(dx * S + dz * C) - b.d / 2) }
+  const hogt = (liv: Float32Array, x: number, z: number) => {
+    let h = 0
+    for (let i = 0; i < laga.length; i++) {
+      const l = laga[i], b = l.b
+      if (liv[b.id] <= 0 || Math.abs(x - b.x) + Math.abs(z - b.z) > 2.2) continue
+      let k = b.slag === 'driva' ? mjuk(0.28, -0.25, fran(l, x, z)) : mjuk(0.12, 0, fran(l, x, z))
+      for (let j = 0; k > 0 && j < l.over.length; j++) if (liv[l.over[j].b.id] > 0) k *= mjuk(0.1, 0.25, fran(l.over[j], x, z)) // tätt intill en hel mur står man på marken
+      h = Math.max(h, (b.y + b.h / 2) * k)
+    }
+    return h
+  }
+  for (const g of alla) g.kr.under = (a, b) => { const S = Math.sin(g.gir) * g.skala, C = Math.cos(g.gir) * g.skala; return forra ? hogt(forra.liv, g.x + a * C + b * S, g.z + b * C - a * S) / g.skala : 0 }
+
   /** Var på kläderna bollen tog, i vilohållningen. */
   const fastna = (g: Gestalt, s: Spelare, h: Extract<Handelse, { typ: 'traff' }> | null) => {
     const f = g.flackar.traff[Math.min(g.antal, MEST_SNO - 1)], a = vinkel(s.traffVinkel + (rnd() - 0.5) * 0.9 - g.gir - g.kr.brost), y = h ? h.y / g.skala + s.huk * 0.55 : lin(1.1, 1.4, rnd())
@@ -133,6 +160,12 @@ export async function skapaFolk(ctx: Sammanhang, kamera: PerspectiveCamera, spel
     for (let i = 0; i < MEST_SNO; i++) { const t = g.flackar.traff[i], mal = i < s.sno ? (0.115 + 0.025 * ((i * 7 + s.id) % 3)) * lin(0.25, 1, kvar) : 0; t.w += (mal - t.w) * (1 - Math.exp(-dt * (mal > t.w ? 30 : 2.5))) }
     if (s.sno < g.antal && g.flackar.traff[Math.min(g.antal, MEST_SNO) - 1].w < 0.01) g.antal = s.sno
     S.x += ((s.sno / MEST_SNO) * kvar - S.x) * (1 - Math.exp(-dt * 6)); S.y += ((s.nersnoad ? kvar : 0) - S.y) * (1 - Math.exp(-dt * 4))
+  }
+
+  /** 0 = mitt i linjen mellan kameran och den man spelar, 1 = vid sidan av den. */
+  const vidSidan = (m: Match, bak: number, x: number, z: number) => {
+    const jag = m.spelare[0], kx = kamera.position.x, kz = kamera.position.z, dx = jag.x - jag.vx * bak - kx, dz = jag.z - jag.vz * bak - kz, l = Math.hypot(dx, dz) || 1, t = ((x - kx) * dx + (z - kz) * dz) / l, sida = Math.abs((x - kx) * dz - (z - kz) * dx) / l
+    return Math.max(mjuk(SKYMMER[0], SKYMMER[1], sida), mjuk(l - 0.6, l - 0.2, t), +(l > 7))
   }
 
   function figuren(m: Match, s: Spelare, g: Gestalt, hande: readonly Handelse[], dt: number, alfa: number) {
@@ -162,10 +195,10 @@ export async function skapaFolk(ctx: Sammanhang, kamera: PerspectiveCamera, spel
 
     const d = Math.hypot(kamera.position.x - x, kamera.position.y - g.y - 1, kamera.position.z - z), gles = d > GLES[kval] - (g.fjarran.visible ? 1 : 0)
     if (dt > 0 || g.ny) { g.ror.uppdatera(Math.max(dt, g.ny ? 1 / 60 : 0), g.r); g.ny = false }
-    g.grupp.position.set(x, g.y + g.kr.hopp * g.skala, z); g.grupp.rotation.y = g.gir
+    g.grupp.position.set(x, g.y + (g.kr.hopp + g.kr.lyft) * g.skala, z); g.grupp.rotation.y = g.gir
     g.grupp.updateMatrixWorld(true)
     // Kameran inne i figuren: avståndet till en linje från fötterna till hjässan
-    const hojd = lin(MATT.hojd, MATT.hukad, s.huk), ky = klamp(kamera.position.y - g.y, 0.2, hojd - 0.15), nara = Math.hypot(kamera.position.x - x, kamera.position.y - g.y - ky, kamera.position.z - z), syns = mjuk(TONA[0], TONA[1], nara)
+    const hojd = lin(MATT.hojd, MATT.hukad, s.huk), ky = klamp(kamera.position.y - g.y, 0.2, hojd - 0.15), nara = Math.hypot(kamera.position.x - x, kamera.position.y - g.y - ky, kamera.position.z - z), syns = mjuk(TONA[0], TONA[1], nara) * (s.id && s.lag === m.spelare[0].lag && m.fas !== 'slut' ? lin(ANING, 1, Math.min(mjuk(KOMPIS[0], KOMPIS[1], nara), vidSidan(m, bak, x, z))) : 1)
     g.flackar.snoad.z = syns; g.nara.visible = syns > 0.02 && !gles; g.fjarran.visible = syns > 0.02 && gles
     const u = (gles ? g.fjarran : g.nara).userData.liv; u.x = g.ror.liv[0]; u.y = g.ror.liv[1]; u.z = g.ror.liv[2]
     saker(s, g, syns > 0.3)
@@ -192,13 +225,14 @@ export async function skapaFolk(ctx: Sammanhang, kamera: PerspectiveCamera, spel
     const natt = uNatt.value as number, ljus = jul ? 1 : 0.55
     for (let f = 0; f < 2; f++) {
       const o = I.fot + f * FOT
-      v.set(P[o], 0, P[o + 2] + 0.04).applyMatrix4(W); v.y = g.y + NERE[arstid] + 0.014
+      const under = g.kr.steg[f] // det foten står på: skuggan ligger där
+      v.set(P[o], 0, P[o + 2] + 0.04).applyMatrix4(W); v.y = g.y + NERE[arstid] + 0.014 + under * g.skala
       skuggor.setMatrixAt(skugg + f, M.compose(v, q.setFromAxisAngle(UPP, g.gir + P[o + 3]), e.set(0.13, 1, 0.22)))
-      styrka.array[skugg + f] = +syns * klamp(1 - P[o + 1] * 6 - g.kr.hopp * 4) * 0.62 * ljus
+      styrka.array[skugg + f] = +syns * klamp(1 - (P[o + 1] + g.kr.lyft - under) * 6 - g.kr.hopp * 4) * 0.62 * ljus
     }
     v.set(P[0], 0, P[2] + 0.03).applyMatrix4(W); v.y = g.y + NERE[arstid] + 0.016
     const bred = lin(0.5, 0.62, klamp(-P[1] * 2)); skuggor.setMatrixAt(skugg + 2, M.compose(v, q.identity(), e.set(bred, 1, bred)))
-    styrka.array[skugg + 2] = +syns * lin(0.3, 0.42, natt) * ljus * (1 - g.kr.hopp * 2)
+    styrka.array[skugg + 2] = +syns * lin(0.3, 0.42, natt) * ljus * klamp(1 - g.kr.hopp * 2 - g.kr.lyft * 4)
   }
 
   /** Andedräkten, tätare när man sprungit, och ångan ur muggen. */
@@ -225,6 +259,7 @@ export async function skapaFolk(ctx: Sammanhang, kamera: PerspectiveCamera, spel
     uppdatera(m, handelser, dt, alfa) {
       dt = Math.min(dt, 0.25)
       if (m !== forra || m.tid < klocka - 0.5) { for (const g of alla) nollstall(g); forra = m }
+      if (m.falt !== falt) lasMurar(m.falt)
       klocka = m.tid; tid += dt; buren[0] = buren[1] = 0
       for (let i = 0; i < m.spelare.length; i++) { const g = plats[i]; if (g) figuren(m, m.spelare[i], g, handelser, dt, alfa) }
       for (let i = 0; i < 2; i++) if (!buren[i]) flaggor.setMatrixAt(i, noll)

@@ -5,7 +5,7 @@
  * Allt multiplicerar marken som redan är ritad. Den behåller då sin egen färg och sitt ljus, och spåren stämmer i skymning, djup natt och sol.
  * Det trampade är en karta som räknas en gång. Spåren är små lappar i ett ringminne: ett nytt spår skickar tolv tal till grafikkortet, inget annat.
  */
-import { BufferGeometry, CustomBlending, DataTexture, DstColorFactor, DynamicDrawUsage, Float32BufferAttribute, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicNodeMaterial, NoColorSpace, OneMinusSrcAlphaFactor, RGBAFormat, Sphere, UnsignedByteType, Vector3, type InstancedBufferAttribute } from 'three/webgpu'
+import { BufferGeometry, CustomBlending, DataTexture, DstColorFactor, DynamicDrawUsage, Float32BufferAttribute, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicNodeMaterial, NoColorSpace, OneMinusSrcAlphaFactor, RGBAFormat, Sphere, UnsignedByteType, Vector3, type InstancedBufferAttribute, type Material, type Object3D } from 'three/webgpu'
 import { instanser } from '../../../varld/jul/bygge'
 import { brus2 } from '../../../varld/liv/manniska/form'
 import { brus, T, type Nod } from '../../../varld/mark/brus'
@@ -105,7 +105,14 @@ function rita(f: Falt, R: Ram, vag: readonly P2[][], kval: Kvalitet) {
   return t
 }
 
-const gangrar = () => { const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12 }); m.blending = CustomBlending; m.blendSrc = DstColorFactor; m.blendDst = OneMinusSrcAlphaFactor; return m }
+/**
+ * Hinnorna på marken ritas strax efter den, bland det täta, och allt som står på fältet efter dem. De dras lite mot kameran för att inte flimra mot marken,
+ * och det som redan var ritat fick då också färg närmast marken: en lysande rand längs varje mur. Lyktornas pölar på gatan ritas i samma ordning (gata/prylar/material.ts).
+ */
+const TRAMPAT = 2.1, SPAR = 2.2, STAR = 2.5 // skenet från lamporna har 2 (jul/sken.ts)
+export const efterMarken = (g: Object3D) => g.traverse((o) => { const m = (o as Mesh).material as Material | undefined; if (m && !m.transparent && !o.renderOrder) o.renderOrder = STAR })
+
+const gangrar = () => { const m = new MeshBasicNodeMaterial({ depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12 }); m.blending = CustomBlending; m.blendSrc = DstColorFactor; m.blendDst = OneMinusSrcAlphaFactor; return m }
 
 export function skapaSpar(falt: Falt, ctx: Sammanhang, sken: ((p: Nod, n: Nod) => Nod) | null): Bilddel & { grupp: Group } {
   const grupp = new Group(), kval = ctx.kvalitet, vinter = falt.arstid === 'jul', R = ramen(falt), vag = stigar(falt), karta = rita(falt, R, vag, kval), lyft = LYFT[falt.arstid], pa = (x: number, z: number) => yta(x, z, falt.arstid)
@@ -134,7 +141,7 @@ export function skapaSpar(falt: Falt, ctx: Sammanhang, sken: ((p: Nod, n: Nod) =
       return T.vec4(T.mix(T.vec3(1), T.mix(T.vec3(1.22, 1.1, 0.95), T.vec3(1.5, 0.95, 0.85), slitet), lagt.mul(0.8)).mul(T.float(1).sub(t.z.mul(0.42))).sub(1).mul(vikt).add(1), 1)
     })()
   }
-  const hinna = new Mesh(gH, mH); hinna.name = 'upptrampat'; hinna.renderOrder = 3; grupp.add(hinna)
+  const hinna = new Mesh(gH, mH); hinna.name = 'upptrampat'; hinna.renderOrder = TRAMPAT; grupp.add(hinna)
 
   // --- Spåren ------------------------------------------------------------------------------------------------------------------------------
   const M = MEST[kval], lapp = new BufferGeometry()
@@ -170,7 +177,7 @@ export function skapaSpar(falt: Falt, ctx: Sammanhang, sken: ((p: Nod, n: Nod) =
       return T.vec4(T.mix(T.vec3(1), T.vec3(0.74, 0.78, 0.62), grop.mul(1.3).min(1).mul(styrka)).mul(T.mix(T.vec3(1), T.vec3(0.44, 0.5, 0.46), vat.mul(styrka))), 1)
     })()
   }
-  const spar = new Mesh(gS, mS); spar.name = 'spår'; spar.renderOrder = 4; spar.frustumCulled = false; grupp.add(spar)
+  const spar = new Mesh(gS, mS); spar.name = 'spår'; spar.renderOrder = SPAR; spar.frustumCulled = false; grupp.add(spar)
 
   // Där många gått blir varje nytt spår svagare, annars blir det till slut svart
   const C0 = 0.34, cx = Math.ceil(R.BU / C0) + 1, cz = Math.ceil(R.BV / C0) + 1, satt = new Float32Array(cx * cz), r = slump(93)

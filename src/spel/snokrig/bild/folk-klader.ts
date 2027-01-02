@@ -104,17 +104,17 @@ function tillbehor(sommar: boolean) {
     b.del('hartofs') // på sommaren är det håret som är den stora tofsen, samlat bak på huvudet
     if (sommar) { klot(b, T, [HAKA[0], HAKA[1] + 0.165, HAKA[2] - 0.168], 0.082, HAR, 0.24); if (T.smatt) b.snore((v) => [sin(v * TAU) * 0.034, HAKA[1] + 0.158 + cos(v * TAU) * 0.034, HAKA[2] - 0.108], () => 0.009, 5, 9, i(vav(g, g, g), 'tofs'), pa, { upp: [0, 0, 1], langd: 0.2 }) }
 
-    // Luvan uppe: en säck runt huvudet med öppningen framåt, lite luft bak och en ludden kant
+    // Luvan uppe: en säck runt huvudet med öppningen framåt, lite luft bak och en ludden kant. På sommaren är det tröjans: tunn, tätt runt kepsen och kinderna
     b.del('luva')
     {
-      const C: P3 = [HAKA[0], HAKA[1] + 0.11, HAKA[2] - 0.004], e0 = 0.9, hv: Vikt = (q, bi, w) => { const t = mjuk(HAKA[1] + 0.07, HAKA[1] - 0.05, q.y); bi[0] = B.huvud; w[0] = 1 - 0.85 * t; bi[1] = B.hals; w[1] = 0.45 * t; bi[2] = B.brost; w[2] = 0.4 * t; bi[3] = 0; w[3] = 0 }
+      const C: P3 = [HAKA[0], HAKA[1] + 0.11, HAKA[2] - 0.004], e0 = sommar ? 1.08 : 0.9, [B0, H0, N0, D0] = sommar ? [0.1, 0.142, 0.176, 0.138] : [0.126, 0.164, 0.17, 0.166], hv: Vikt = (q, bi, w) => { const t = mjuk(HAKA[1] + 0.07, HAKA[1] - 0.05, q.y); bi[0] = B.huvud; w[0] = 1 - 0.85 * t; bi[1] = B.hals; w[1] = 0.45 * t; bi[2] = B.brost; w[2] = 0.4 * t; bi[3] = 0; w[3] = 0 }
       const sack = (a: number, v: number, ut: Vector3, ex = 0) => {
-        const q = a * TAU, e = lin(e0, PI, v), se = sin(e), ce = cos(e), upp = cos(q), vk = fin ? 0.006 * varvbrus(q, 4, 0, v * 7, 9) * mjuk(0, 0.2, v) : 0, R = 1 + ex + vk * 8
-        // Spetsen bak hänger lite, och nertill går den ihop med kragen
-        return ut.set(C[0] + sin(q) * se * 0.126 * R, C[1] + upp * se * (upp > 0 ? 0.164 : 0.17) * R - 0.02 * mjuk(0.45, 0.9, v), C[2] + ce * (ce > 0 ? 0.125 : 0.166) * R)
+        const q = a * TAU, e = lin(e0, PI, v), se = sin(e), ce = cos(e), upp = cos(q), sid = sommar && upp < 0 ? Math.sign(sin(q)) * abs(sin(q)) ** lin(1, 0.5, -upp) : sin(q), vk = fin ? 0.006 * varvbrus(q, 4, 0, v * 7, 9) * mjuk(0, 0.2, v) : 0, R = 1 + ex + vk * 8
+        // Spetsen bak hänger lite, och nertill går den ihop med kragen: tröjans är bred där och vilar mot den
+        return ut.set(C[0] + sid * se * B0 * R, C[1] + upp * se * (upp > 0 ? H0 : N0) * R - 0.02 * mjuk(0.45, 0.9, v), C[2] + ce * (ce > 0 ? 0.125 : D0) * R)
       }
       b.rut({ yta: (a, v, ut) => { sack(a, v, ut) }, a: T.runt + 2, v: fin ? 12 : T.smatt ? 7 : 4, stil: G.jacka, vikt: hv, matt: [0.8, 0.36] })
-      if (T.smatt) b.rut({ yta: (a, v, ut) => { sack(a, v * 0.4, ut, -0.05) }, a: T.runt, v: 3, stil: { ...G.jacka, farg: MORK, fack: 0 }, vikt: hv, matt: [0.8, 0.2], vand: true, ao: 0.5 })
+      if (T.smatt) b.rut({ yta: (a, v, ut) => { sack(a, v * (sommar ? 0.8 : 0.4), ut, -0.05) }, a: T.runt, v: sommar ? 5 : 3, stil: sommar ? mal(G.jacka, 0.7) : { ...G.jacka, farg: MORK, fack: 0 }, vikt: hv, matt: [0.8, 0.2], vand: true, ao: sommar ? 0.8 : 0.5 })
       if (fin) b.snore((v) => { sack(0, lin(0.02, 0.97, v), p, 0.006); return [p.x, p.y, p.z] }, () => 0.0035, 4, 14, mal(G.jacka, 0.6), hv, { langd: 0.3, upp: [1, 0, 0] }) // sömmen över hjässan
       const kant = sommar ? i(vav(g, g, g, 0.2), 'jacka') : LUDD
       b.snore((v) => { sack(v, 0, p); return [p.x, p.y, p.z] }, (v) => (sommar ? 0.008 : 0.0175 * (1 + (fin ? 0.16 * varvbrus(v * TAU, 13, 0, 0, 4) : 0))), T.liten + 2, fin ? 34 : T.smatt ? 18 : 10, kant, hv, { upp: [0, 0, 1], langd: 0.7 })

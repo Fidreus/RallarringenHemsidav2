@@ -131,6 +131,7 @@ export class Varld {
   #ko: Promise<void> = Promise.resolve()
   #storlek = new ResizeObserver(() => this.#anpassa())
   #miljo: { t: number; fran: [number, number, number]; till: [number, number, number] } | null = null
+  #byten = 0 // kvalitetsbyten som pågår eller står på tur
   #redo = false // renderaren är igång
   #gar = false
   #borta = false
@@ -682,10 +683,16 @@ export class Varld {
     this.#val.uteblev?.(this.lage, false)
   }
 
+  /** Världen ska byggas om, eller håller på. Det som läser av marken eller snön får vänta: under tiden finns de inte. Vänta aldrig på det här inne i `overtona`, då står bytet bakom i kön. */
+  get byterNiva() { return this.#byten > 0 }
+
+  /** Som #iTur, för det som kan byta kvalitet. */
+  #iTurByte(gor: () => Promise<void>) { this.#byten++; return this.#iTur(gor).finally(() => { this.#byten-- }) }
+
   /** Bygger om alla delar på en annan nivå. */
   sattKvalitet(k: Kvalitet, automatik = false) {
     this.#val.automatik = automatik
-    return this.#iTur(async () => {
+    return this.#iTurByte(async () => {
       if (this.kvalitet !== k && !(await this.#bytKvalitet(k))) return
       this.#andel = 1
       this.#forsta = this.#prov = null
@@ -848,7 +855,8 @@ export class Varld {
       if (this.lasNiva || (this.nyar && tabla.raknar)) { this.#skjuten = true; return }
       this.#matning = null
       const k: Kvalitet = this.kvalitet === 'hog' && mitt < VALDIGT_SEG ? 'mellan' : 'lag'
-      void this.#iTur(async () => {
+      void this.#iTurByte(async () => {
+        if (this.lasNiva) { this.#skjuten = true; return } // någon hann börja medan bytet stod på tur
         if (!this.#val.automatik || !(await this.#bytKvalitet(k))) return
         this.#forsta = this.#prov = null
         this.#skjuten = false

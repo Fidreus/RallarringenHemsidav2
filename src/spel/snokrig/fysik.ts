@@ -17,11 +17,16 @@ export const LADDTID = 0.9 //             sekunder till fullt kast
 export const KORTAST = 5, LANGST = 20 //  meter till nedslaget på slät mark
 /** Bollen går så här mycket högre än dit man tittar: den som siktar rakt fram ska nå fram. */
 export const KASTLUT = 0.2
-const TOPP = 19.5, LUTGRANS = [-0.5, 1.15] as const
+const TOPP = 19.5, LUTGRANS = [-0.95, 1.15] as const
 /** Farten som krävs för att passera höjden y på avståndet d, när bollen lämnar handen uppåt i vinkeln p. NaN = det går inte. */
 export const fartTill = (d: number, y: number, p: number) => { const e = d * (1 + (MOTSTAND * d) / 2), h = MATT.hand.upp + e * Math.tan(p) - y; return h > 0.02 ? (e / Math.cos(p)) * Math.sqrt(TYNGD / (2 * h)) : NaN }
 /** Vinkeln bollen får av siktets lutning. */
 export const kastvinkel = (lut: number) => klamp(lut + KASTLUT, LUTGRANS[0], LUTGRANS[1])
+/** Närmare än så går det kortaste kastet över huvudet på den som står framför. Där kastar man rakt på i stället, med lutningen som pekar på höjden y på avståndet d från handen. */
+export const NARA = 5.5
+export const lutMot = (d: number, y: number) => Math.atan((y - MATT.hand.upp) / Math.max(0.2, d)) - KASTLUT
+/** Höjden man siktar på: bröstet, lägre på den som hukar. */
+export const brost = (huk: number) => lerp(1.1, 0.6, huk)
 /**
  * Farten ur laddningen. Laddningen bestämmer hur långt det går och lutningen hur hög bågen blir: då är det lätt att lära sig,
  * och ett högt kast över muren kräver inte en ny känsla för avståndet. Den som siktar neråt kastar hårt och rakt.

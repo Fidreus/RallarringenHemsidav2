@@ -29,10 +29,11 @@ export function folkmaterial(k: Kvalitet, arstid: Lage) {
   }
   const upp = T.normalWorldGeometry.y
   if (vatt) {
-    // Genomblöt: allt tyg är mörkt och blankt, med torra öar kvar tills man är riktigt full
+    // Genomblöt: allt tyg är mörkt, med torra öar kvar tills man är riktigt full. Blött bomullstyg är matt, bara rännilarna på det blänker
     const blot = flack.max(T.smoothstep(0.5, 0.15, n.mul(0.5).add(0.62).sub(S.y.mul(0.95)).sub(S.x.mul(0.12))).mul(T.smoothstep(0.02, 0.4, S.y))).clamp(0, 1).toVar()
     m.colorNode = T.mix(m.colorNode as Nod, (m.colorNode as Nod).mul(T.mix(T.vec3(0.42, 0.43, 0.47), T.vec3(0.88), hud)), blot)
-    m.roughnessNode = T.mix(m.roughnessNode as Nod, T.float(0.3).add(n2.mul(0.1)), blot.mul(T.mix(T.float(0.85), T.float(0.5), hud)))
+    const rannil: Nod = fint ? T.smoothstep(0.34, 0.5, T.mx_noise_float(p.mul(T.vec3(44, 9, 44)).add(S.w))) : T.float(0)
+    m.roughnessNode = T.mix(m.roughnessNode as Nod, T.mix(T.mix(T.float(0.58), T.float(0.34), hud), T.float(0.16), rannil), blot)
   } else {
     // Stänk runt träffarna, och på den som är nersnöad ligger det på allt som pekar uppåt och i alla veck
     const stank = T.smoothstep(0.78, 0.86, n.mul(0.45).add(n2.mul(0.3)).add(0.5).add(S.x.mul(0.16))), stor: Nod = T.mx_noise_float(p.mul(6.5).add(S.w)).toVar(), frost = T.smoothstep(0.42, 0.56, upp.mul(0.34).add(stor.mul(0.42)).add(n.mul(0.24)).add(n2.mul(0.16)).add(T.smoothstep(0.75, 1.45, p.y).mul(0.24)).add(0.16)).mul(S.y)

@@ -1,5 +1,5 @@
 // Provar gränssnittet i elva skärmstorlekar med en enfärgad bild i stället för 3D-världen. Klart på några minuter.
-// node verktyg/ytprov.mjs [mapp för bilder] [rutor|nyar|tolv|datum|stort|start|hus|blink]     Standard: .foto/yta och allt. Flera delar skrivs med komma emellan. Delarna kan köras samtidigt i var sin mapp.
+// node verktyg/ytprov.mjs [mapp för bilder] [rutor|krig|nyar|tolv|datum|stort|start|hus|blink]     Standard: .foto/yta och allt. Flera delar skrivs med komma emellan. Delarna kan köras samtidigt i var sin mapp.
 // Letar efter rutor som krockar, text som kapas, saker utanför skärmen och knappar som är för små för ett finger,
 // och kontrollerar att tangentbord, pilar och skärmläsartext gör det de säger.
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -20,7 +20,8 @@ window.__tabla = tabla
 export const harWebGL2 = () => true
 export class Varld {
   scen = new Scene(); kamera = new PerspectiveCamera(45, 1, 0.1, 600); duk = document.createElement('canvas'); takt = 60; fel = []; u = null
-  liv = { tomte: null, foljbara: [['sigge', 'Sigge', 'Sigge har satt sig mitt på vägen'], ['vegas', 'Vegas', 'Vegas kollar läget på 64:an'], ['katt12', 'Katten på 12', 'Sitter i fönstret'], ['skottare', 'Skottaren på 7', 'Skottar taket'], ['lastare', 'Johnny i hjullastaren', 'Johnny tar kaffepaus på 64'], ['nisse', 'En nisse', 'Kikar in genom ett fönster'], ['v70', 'V70:n på 62', 'På väg hem'], ['ladcykel', 'Lådcykeln', 'Rullar hem'], ['hare', 'En hare', 'Haren tvättar öronen'], ['radjur', 'Ett rådjur', 'Rådjuret tittar upp och lyssnar'], ['firare', 'Grannarna på gräset', 'Skålar'], ['himlen', 'Fyrverkerierna', 'Lyser upp himlen']].map(([id, namn, gor], i) => ({ id, namn, plats: { x: -43 - i * 0.6, y: 0.2, z: i * 10 - 30, yaw: 0 }, hojd: 0.6, finns: () => true, gor: () => gor, intresse: () => 0.5 })) }
+  info = { trianglar: 0, anrop: 0, texturer: 0, program: 0, fel: [] }
+  liv = { tomte: null, lopp() {}, foljbara: [['sigge', 'Sigge', 'Sigge har satt sig mitt på vägen'], ['vegas', 'Vegas', 'Vegas kollar läget på 64:an'], ['katt12', 'Katten på 12', 'Sitter i fönstret'], ['skottare', 'Skottaren på 7', 'Skottar taket'], ['lastare', 'Johnny i hjullastaren', 'Johnny tar kaffepaus på 64'], ['nisse', 'En nisse', 'Kikar in genom ett fönster'], ['v70', 'V70:n på 62', 'På väg hem'], ['ladcykel', 'Lådcykeln', 'Rullar hem'], ['hare', 'En hare', 'Haren tvättar öronen'], ['radjur', 'Ett rådjur', 'Rådjuret tittar upp och lyssnar'], ['firare', 'Grannarna på gräset', 'Skålar'], ['himlen', 'Fyrverkerierna', 'Lyser upp himlen']].map(([id, namn, gor], i) => ({ id, namn, plats: { x: -43 - i * 0.6, y: 0.2, z: i * 10 - 30, yaw: 0 }, hojd: 0.6, finns: () => true, gor: () => gor, intresse: () => 0.5 })) }
   static async skapa(val) {
     const v = new Varld(); v.lage = val.lage; v.nyar = !!val.nyar; v.vinter = !!val.vinter; v.kvalitet = val.kvalitet; window.__varld = v
     v.duk.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;background:' + (val.lage === 'jul' ? '#1c2a40' : '#7f8f6c')
@@ -29,7 +30,8 @@ export class Varld {
   }
   sattUpplevelse(u) { this.u?.stoppa(); this.u = u; this.form(); u.starta(this) }
   form() { this.kamera.aspect = this.duk.clientWidth / this.duk.clientHeight; this.kamera.updateProjectionMatrix() }
-  start() { let f = performance.now(); const g = (t) => { const dt = Math.max(0, Math.min(0.1, (t - f) / 1000)); f = t; this.form(); if (this.nyar && !window.__vila) tabla.stega(dt); this.u?.uppdatera(dt, t / 1000); this.kamera.updateMatrixWorld(); requestAnimationFrame(g) }; requestAnimationFrame(g) }
+  start() { this.gar = true; if (this.slinga) return; this.slinga = true; let f = performance.now(); const g = (t) => { const dt = Math.max(0, Math.min(0.1, (t - f) / 1000)); f = t; requestAnimationFrame(g); if (!this.gar) return; this.form(); if (this.nyar && !window.__vila) tabla.stega(dt); this.u?.uppdatera(dt, t / 1000); this.kamera.updateMatrixWorld() }; requestAnimationFrame(g) }
+  stopp() { this.gar = false }
   async sattLage(l, nyar, vinter) { this.lage = l; this.nyar = !!nyar; this.vinter = !!vinter }
   async sattKvalitet(k) { this.kvalitet = k }
   async overtona(gor) { gor() }
@@ -164,6 +166,69 @@ if (gor('rutor')) {
   await s.touchscreen.tap(k.x + 30, k.y + 30); await s.waitForTimeout(1200)
   const b = await laget(s), l = Math.hypot(a.x - b.x, a.z - b.z)
   ok(l > 0.5 && l < 1.5, `ett kort tryck på pilen går ${l.toFixed(2)} m`)
+  await s.context().close()
+}
+// Snöbollskrigets rutor: menyn, Så spelar du, mätarna när allt händer på en gång, pausen och resultatet. Matchen står stilla och får sina händelser härifrån
+const KRIGSLAGEN = {
+  start: () => { m.fas = 'nedrakning'; m.tid = -2; h = [{ typ: 'nedrakning', kvar: 3 }] },
+  slut: () => { Object.assign(m, { fas: 'match', tid: 30, kvar: 150 }); jag.bollar = 0; h = [{ typ: 'tom', av: 0 }, { typ: 'sigge', gor: 'satter sig' }] },
+  ner: () => { Object.assign(m, { tid: 171, kvar: 9 }); m.poang[0] = 138; m.poang[1] = 141; jag.nersnoad = true; jag.sno = 3; jag.x += 8; m.flaggor[0].hemma = m.flaggor[1].hemma = false; h = [{ typ: 'traff', pa: 0, nersnoad: true }, { typ: 'flaggtappad', lag: 0 }, { typ: 'lastare', gor: 'lagger' }] },
+  flagga: () => { m.fas = 'forlangning'; jag.nersnoad = false; jag.sno = 2; jag.bollar = 6; jag.bar = 1; jag.gor = 'mur'; jag.gorAndel = 0.5; h = [{ typ: 'flaggtagen', av: 5, lag: 0 }, { typ: 'sigge', gor: 'satter sig' }] },
+  ater: () => { jag.x -= 8; jag.sno = 0; jag.bar = jag.gor = null; m.flaggor[0].hemma = m.flaggor[1].hemma = true }
+}
+const MATARE = '.sk-stand, .sk-borta[data-pa], .sk-tips, .sk-rop[data-pa] b, .sk-rop[data-pa] span, .sk-besked p[data-pa], .sk-pausknapp, .sk-hem, .sk-varm, .sk-bollar > p, .sk-bollar > div, .sk-sno > p, .sk-sno > div, .sk-laga, .sk-spak, .sk-tumkasta, .sk-tumhuk, .sk-tumgor'
+/** Det som krockar, hamnar utanför, kapas eller är för lågt för ett finger. `rullar` = rutan får vara högre än skärmen. */
+const krigsfel = (s, val, rullar) => s.evaluate(([val, rullar]) => {
+  const ut = [], namn = (e) => `${e.className || e.parentElement.className} ${e.textContent.trim().slice(0, 20)}`
+  const e = [...document.querySelectorAll(val)].filter((x) => x.checkVisibility({ visibilityProperty: true }) && !x.closest('.sk-dold') && x.getBoundingClientRect().width > 1).map((x) => {
+    const g = document.createRange() // ordet ovanför bollarna är bredare än sin text
+    g.selectNodeContents(x)
+    return [x, (x.matches('.sk-matord') ? g : x).getBoundingClientRect()]
+  })
+  e.forEach(([x, a], i) => {
+    if (a.left < -1 || a.right > innerWidth + 1 || (!rullar && (a.top < -1 || a.bottom > innerHeight + 1))) ut.push(`utanför: ${namn(x)}`)
+    if (x.scrollWidth > x.clientWidth + 2 && x.clientWidth && !x.querySelector('svg')) ut.push(`kapad: ${namn(x)}`)
+    if (x.matches('button') && a.height < 39.5) ut.push(`för låg: ${namn(x)}`)
+    for (const [y, b] of e.slice(i + 1)) if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3 && !x.contains(y) && !y.contains(x) && !(rullar && (x.closest('.sk-knapprad') || y.closest('.sk-knapprad')))) ut.push(`krock: ${namn(x)} / ${namn(y)}`)
+  })
+  for (const x of document.querySelectorAll('.sk-ark, .sk-val')) if (!rullar && x.scrollHeight > x.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(x).overflowY)) ut.push(`rullar: ${x.className} ${x.scrollHeight} i ${x.clientHeight}`)
+  return [...new Set(ut)]
+}, [val, rullar])
+if (gor('krig')) for (const [lage, spelet] of [['jul', 'Snöbollskrig'], ['dag', 'Vattenkrig']]) for (const finger of [false, true]) {
+  const s = await oppna({ vag: `?lage=${lage}`, viewport: { width: 1280, height: 720 }, hasTouch: finger, isMobile: finger }), tryck = (namn) => s.getByRole('button', { name: namn, exact: true })[finger ? 'tap' : 'click']()
+  const storlekar = finger ? [[1180, 820], [932, 430], ...SKARMAR.filter((m) => m[2]), [390, 664], [568, 320]] : [[1920, 945], [1536, 730], [1366, 657], ...SKARMAR.filter((m) => !m[2]), [800, 600]]
+  const runt = async (vad, val, rullar, lagen = { '': null }) => {
+    for (const [w, h] of storlekar) {
+      await s.setViewportSize({ width: w, height: h }); await s.waitForTimeout(150)
+      for (const [namn, f] of Object.entries(lagen)) {
+        if (f) await s.evaluate((f) => new Function('p', `let { m, jag, h } = p; (${f})(); p.h = h`)(window.__prov), String(f))
+        await s.waitForTimeout(f ? 450 : 50)
+        const n = `${w}x${h} ${spelet} ${vad}${namn && ` ${namn}`}`, l = namn === 'ater' ? [] : await krigsfel(s, val, rullar)
+        ok(!l.length, `${n}: ${l.join(', ')}`)
+        if (namn !== 'ater') await s.screenshot({ path: `${mapp}/${n.replaceAll(' ', '-')}.png` })
+      }
+    }
+    await s.setViewportSize({ width: 1280, height: 720 })
+  }
+  s.on('console', (m) => { if (/Spelet stannade/.test(m.text())) ok(false, `${spelet}: ${m.text().slice(0, 300)}`) })
+  const knapp = '.sk-ark :is(button, label, p, h1, h2, li)', skede = (v) => s.waitForSelector(`.sk[data-skede=${v}]`)
+  await tryck(spelet); await skede('meny')
+  ok(await s.locator('.sk-ingress').isVisible(), `${spelet}: menyn säger inte vad spelet går ut på`)
+  await runt('menyn', knapp)
+  await tryck('Så spelar du'); await runt('så spelar du', knapp, true); await tryck('Jag är med')
+  ok((await fokus(s)) === 'Så spelar du', `${spelet}: fokus försvinner när Så spelar du stängs`)
+  await tryck('Starta'); await skede('kor')
+  await s.evaluate(() => {
+    const m = window.__varld.u.match, p = (window.__prov = { m, jag: m.spelare[0], h: [] })
+    m.steg = () => {}
+    m.handelser = () => { const h = p.h.map((q) => ({ x: p.jag.x, y: 1, z: p.jag.z, vx: 1, vy: 0, vz: 1, av: 5, pa: 3, mot: 'mark', kraft: 0.5, antal: 1, bit: 0, lag: 0, rasade: [], ...q })); p.h = []; return h }
+  })
+  await runt('mätarna', MATARE, false, KRIGSLAGEN)
+  await s.locator('.sk-pausknapp')[finger ? 'tap' : 'click'](); await skede('paus'); await s.waitForTimeout(600)
+  await runt('pausen', knapp, true); await tryck('Fortsätt'); await skede('kor')
+  await s.evaluate(() => { Object.assign(window.__prov.m, { fas: 'slut', vinnare: 0 }) }); await skede('resultat'); await s.waitForTimeout(700)
+  await runt('resultatet', knapp, true); await s.getByRole('button', { name: 'Tillbaka till gatan' }).press('Enter'); await s.waitForTimeout(700)
+  ok((await fokus(s)) === spelet, `${spelet}: fokus kommer inte tillbaka till spelets knapp`)
   await s.context().close()
 }
 // Under nyårshelgen har växeln fyra val också på sommaren, på vintern och i jul. Raden ska räcka till det

@@ -1,12 +1,12 @@
 // Kör snöbollskriget i den riktiga sidan utan bild, i fasta steg, och tar bilder i valda ögonblick. Datorn spelar åt spelaren, så samma frö ger samma bilder.
 // node verktyg/snokrigfoto.mjs <mapp> "kvalitet=mellan&lage=vinter" 1280x720 [val] <ögonblick>[:<bilder>] ...
 //   val: fro=5 figur=tofsen|luvan|flatan|rutan svar=lugn|lagom|vild max=240 (sekunder) kol=3 (karta.png) rutor=0 (utan mätare) pek=1 (som en telefon, med pekskärm) jmf=1 (mäter samma vy utan spelet: trianglar/ritanrop + skuggkartor)
-//   ögonblick: se V nedan, eller t45 (sekunder in i matchen). De tas i den ordning de händer. meny, paus och resultat visar rutorna.
+//   ögonblick: se V nedan, eller t45 (sekunder in i matchen, t-2.9 är i nedräkningen). De tas i den ordning de händer. meny, paus och resultat visar rutorna.
 //              De som heter något i STALL ställs upp: spelaren flyttas till rätt plats, så att motivet säkert syns.
 //   bilder = hur många som ritas innan fotot tas: 2 räcker på lag och mellan, hög behöver ungefär 8 för sin utjämning
 // Alla bilder läggs också ihop på en karta, <mapp>/karta.png.
 // node verktyg/snokrigfoto.mjs --prov ["kvalitet=lag&lage=jul"] går igenom spelet som en spelare: startar, går, siktar, träffar, tar flaggan, blir nersnöad, pausar, slutar. Och provar
-//   bildtakter, läckor, byte av årstid, att livet på gatan får besked och att gatan är som förut efteråt. SPEL_NIVA=lag byter också kvalitet mitt i.
+//   bildtakter, läckor, byte av årstid, att livet på gatan får besked och att gatan är som förut efteråt. SPEL_NIVA=mellan byter också kvalitet, precis när matchen startas och mitt i den.
 // Delar lås med de andra verktygen. FOTO_ADRESS väljer server, FOTO_TID längsta väntan i sekunder.
 import { riktigaGranser } from './riktig.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -119,7 +119,7 @@ try {
         const vanlig = m.handelser
         m.handelser = () => (h = [...vanlig.call(m)])
         try { S.tick() } finally { m.handelser = vanlig }
-        for (const n of namn) if (/^t[\d.]+$/.test(n) ? m.tid >= Number(n.slice(1)) : W[n]?.(m, p, h)) return n
+        for (const n of namn) if (/^t-?[\d.]+$/.test(n) ? m.tid >= Number(n.slice(1)) : W[n]?.(m, p, h)) return n
       }
       return null
     }, { namn, V, max })
@@ -395,11 +395,26 @@ async function provkor(s, larm) {
   if (/lage=dag/.test(grund)) { await byt('jul', false, true); await byt('jul', true); await byt('dag', false) } else { await byt('dag', false); await byt('jul', true); await byt('jul', false) }
 
   if (process.env.SPEL_NIVA) {
+    console.log('\nstarta medan bilden anpassas')
+    const forut = await i('S.v.kvalitet')
+    await stang(); await oppna('{}')
+    await i((k) => { const { S } = window; S.byte = S.v.sattKvalitet(k); S.start = S.starta() }, process.env.SPEL_NIVA) // den som trycker på Starta direkt
+    await i('S.start')
+    ok((await skede()) === 'kor' && (await i('S.v.kvalitet')) === process.env.SPEL_NIVA && await i('!!S.g.match'), 'matchen väntar in den nya bilden och börjar')
+    ok(await i('S.v.lasNiva'), 'och bilden byts inte igen av sig själv under matchen')
+    if (!/lage=dag/.test(grund)) {
+      const d = await i(async () => {
+        const { S } = window, till = (f) => import(/* @vite-ignore */ f), { yta } = await till('/src/spel/snokrig/bild/yta.ts'), { hojd } = await till('/src/varld/gata/hojd.ts'), A = S.v.scen.getObjectByName('snömurar').geometry.getAttribute('iA'), b = S.g.match.falt.bitar.filter((q) => q.slag !== 'driva')
+        return { sno: Math.min(...S.g.match.falt.baser.map((q) => yta(q.x, q.z, 'jul') - hojd(q.x, q.z))), fel: Math.max(...b.map((q, k) => Math.abs(A.getY(k) - q.y - yta(q.x, q.z, 'jul')))) }
+      })
+      ok(d.sno > 0.03 && d.fel < 0.1, `forten står på snön och har inte sjunkit ner i den (snön ${d.sno.toFixed(2)} m, som mest ${d.fel.toFixed(2)} m fel)`)
+    }
+    await i('S.byte')
+
     console.log('\nbyta kvalitet mitt i')
-    await stang(); await oppna('{}'); await i('S.starta()')
     await i('S.vanta(() => S.g.match.fas === "match", 120)')
     const t = await i('S.g.match.tid')
-    await i((k) => window.S.v.sattKvalitet(k), process.env.SPEL_NIVA)
+    await i((k) => window.S.v.sattKvalitet(k), forut)
     await i('S.vanta(() => S.g.match && /klar/.test(S.las().pausorsak ?? ""))')
     ok((await skede()) === 'paus' && (await i('S.g.match.tid')) >= t, 'matchen väntar i paus och säger när bilden är klar')
     await i('S.spel.fortsatt()'); await i('S.vanta(() => S.las().skede === "kor")'); await vantaTid(0.5)

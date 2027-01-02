@@ -7,6 +7,7 @@ import { Figur, Scen } from './Bilder'
 import { Klossar, Ljudknapp, Omkopplare, SVAR, Titel } from './Delar'
 import { useMenystyrning } from './fokus'
 import { Hjalp } from './Hjalp'
+import { Saspelar } from './Saspelar'
 import { Tavla, Topplista, useHamtning } from './Topplista'
 
 const SVARVAL = SVARIGHETER.map((s) => [s, SVAR[s]] as const)
@@ -14,18 +15,21 @@ const OM_SVAR = { lugn: 'De andra tar det lugnt och missar ofta.', lagom: 'Jämn
 
 export function Meny() {
   const { val, arstid, nyar, fel, enhet, vantar } = useKrig()
-  const [lista, sattLista] = useState(false), fran = useRef(false)
+  const [sida, sattSida] = useState<Sida | null>(null), fran = useRef<Sida | null>(null), stang = () => { fran.current = sida; sattSida(null) }
   useHamtning(arstid)
-  if (lista) return <Topplista arstid={arstid} svarighet={val.svarighet} stang={() => { fran.current = true; sattLista(false) }} />
-  return <Valark {...{ val, arstid, nyar, fel, enhet, vantar, fran }} visa={() => sattLista(true)} />
+  if (sida === 'topp') return <Topplista arstid={arstid} svarighet={val.svarighet} stang={stang} />
+  if (sida === 'hjalp') return <Saspelar stang={stang} />
+  return <Valark {...{ val, arstid, nyar, fel, enhet, vantar, fran }} visa={sattSida} />
 }
 
-type Props = Pick<ReturnType<typeof useKrig.getState>, 'val' | 'arstid' | 'nyar' | 'fel' | 'enhet' | 'vantar'> & { fran: { current: boolean }; visa(): void }
+/** Det som öppnas ovanpå menyn. */
+type Sida = 'topp' | 'hjalp'
+type Props = Pick<ReturnType<typeof useKrig.getState>, 'val' | 'arstid' | 'nyar' | 'fel' | 'enhet' | 'vantar'> & { fran: { current: Sida | null }; visa(sida: Sida): void }
 
 function Valark({ val, arstid, nyar, fel, enhet, vantar, fran, visa }: Props) {
   const ref = useMenystyrning<HTMLFormElement>(krig.avsluta), ord = ORD[arstid], f = FIGURER[val.figur], pek = enhet === 'pek'
-  // Den som stänger topplistan är kvar på knappen som öppnade den
-  useEffect(() => { if (fran.current) ref.current?.querySelector<HTMLElement>('[data-topp]')?.focus({ preventScroll: true }); fran.current = false }, [fran, ref])
+  // Den som stänger topplistan eller Så spelar du är kvar på knappen som öppnade den
+  useEffect(() => { if (fran.current) ref.current?.querySelector<HTMLElement>(`[data-oppnar=${fran.current}]`)?.focus({ preventScroll: true }); fran.current = null }, [fran, ref])
   return <>
     <form ref={ref} className="sk-ark sk-meny" aria-label={ord.spel} onSubmit={(e) => { e.preventDefault(); krig.starta() }}>
       <div className="sk-topp">
@@ -60,8 +64,9 @@ function Valark({ val, arstid, nyar, fel, enhet, vantar, fran, visa }: Props) {
       <div className="sk-knapprad">
         {fel && <p className="sk-fel" role="alert">{fel}</p>}
         <button type="submit" className="sk-stor" data-forst aria-disabled={vantar || undefined}>{vantar ? 'Strax klart' : 'Starta'}</button>
-        <button type="button" className="sk-lank sk-listknapp" data-topp onClick={visa}>Topplista</button>
-        <button type="button" className="sk-lank" onClick={krig.avsluta}>Tillbaka till gatan</button>
+        <button type="button" className="sk-lank" data-oppnar="hjalp" onClick={() => visa('hjalp')}>Så spelar du</button>
+        <button type="button" className="sk-lank sk-listknapp" data-oppnar="topp" onClick={() => visa('topp')}>Topplista</button>
+        <button type="button" className="sk-lank" aria-label="Tillbaka till gatan" onClick={krig.avsluta}>Tillbaka<span className="sk-langt"> till gatan</span></button>
       </div>
     </form>
     <Tavla arstid={arstid} svarighet={val.svarighet} />

@@ -55,18 +55,18 @@ export function skapaFalt(arstid: Lage, nyar = false): Falt {
   const rikt = Math.atan2(D.x, D.z), fort = (lag: LagId): Bas => {
     const [x, z] = lag ? BLA : ROD, mot = lag ? rikt + Math.PI : rikt, nr = mur({ slag: 'fort', lag, x, z, rikt: mot, besok: null })
     const plats = (fram: number, hoger: number): P2 => [x + Math.sin(mot) * fram - Math.cos(mot) * hoger, z + Math.cos(mot) * fram + Math.sin(mot) * hoger]
-    // Muren: en båge mot motståndarna, med krenelering överst och ett torn i varje ände
+    // Muren: en båge mot motståndarna, med krenelering överst och ett torn i varje ände. Varannan rad slutar med en halv bit, så att inget hänger ut över raden under
     for (let rad = 0; rad < M.rader; rad++) {
       const n = M.n + (rad % 2)
       for (let i = 0; i < n; i++) {
-        if (rad === M.rader - 1 && (i + 1) % 3 === 0) continue
-        if (rad === 2 && (i === 0 || i >= n - 1)) continue
-        if (rad === 3 && (i < 2 || i >= n - 1)) continue
-        const a = mot + ((i - (n - 1) / 2) / M.n) * 2.75
-        lagg(nr, M.slag, rad, x + Math.sin(a) * RADIE, z + Math.cos(a) * RADIE, a, M.b, M.h, M.d - rad * 0.02)
+        if (rad === 2 && (i === 0 || i === n - 1 || (M.rader === 3 && i % 3 === 2))) continue
+        if (rad === 3 && (i < 2 || i > n - 3 || i % 3 === 1)) continue
+        const halv = rad === 1 && (i === 0 || i === n - 1), fran = i - (n - 1) / 2, a = mot + ((halv ? fran - Math.sign(fran) / 4 : fran) / M.n) * 2.75
+        lagg(nr, M.slag, rad, x + Math.sin(a) * RADIE, z + Math.cos(a) * RADIE, a, halv ? M.b / 2 : M.b, M.h, M.d - rad * 0.02)
       }
     }
-    return { lag, x, z, rikt: mot, flagga: plats(-0.3, -2.3), varm: plats(-1.5, 1.2), varmradie: 1.5, platser: [plats(0.9, 0.3), plats(0.9, -1), plats(0.1, 1.3), plats(-0.5, -0.5)] }
+    // Den första platsen är spelarens: i öppningen bredvid muren, så att den som går rakt fram kommer ut på fältet
+    return { lag, x, z, rikt: mot, flagga: plats(-0.3, -2.3), varm: plats(-1.5, 1.2), varmradie: 1.5, platser: [plats(0, 2.95), plats(0.9, -1), plats(0.1, 1.3), plats(-0.5, -0.5)] }
   }
   const baser = [fort(0), fort(1)] as const
   // Skydden mitt på fältet, lika för båda lagen: samma plats sett från var sitt fort

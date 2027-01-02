@@ -8,7 +8,7 @@
  * Ordningen i ett steg: styrningen, spelarna, bollarna, flaggorna och värmen, gästerna, klockan. Samma frö och samma styrningar ger samma match.
  */
 import { skapaDator } from './dator'
-import { LADDTID, flyg, kastfart, kastvinkel, klamp, lerp, skapaFysik, traffbar, vinkel, type Punkt } from './fysik'
+import { LADDTID, NARA, brost, flyg, kastfart, kastvinkel, klamp, lerp, lutMot, skapaFysik, traffbar, vinkel, type Punkt } from './fysik'
 import { nyLastare, skapaLastare } from './lastare'
 import { nySigge, skapaSigge } from './sigge'
 import { FIGURER, FLAGGPOANG, FORLANGNING, LAGSTORLEK, MATCHTID, MATT, MEST_BOLLAR, MEST_SNO, NEDRAKNING, STEG, STILLA, TRAFFPOANG, type Boll, type Falt, type FigurId, type Flagga, type Handelse, type LagId, type Match, type Matchval, type Siktbana, type Spelare, type Styrning } from './typer'
@@ -29,8 +29,8 @@ export const REGLER = {
 
 /** Det reglerna minns om en spelare utöver det som syns. */
 interface Minne {
-  /** Håller i ett kast. `vill` = knappen är nere, `slapp` = den släpptes innan armen hann bak. */
-  haller: boolean; slapp: boolean; nere: boolean
+  /** Håller i ett kast. `slapp` = knappen släpptes innan armen hann bak, `vant` = den trycktes strax efter förra kastet: då går nästa så fort det kan. */
+  haller: boolean; slapp: boolean; nere: boolean; vant: boolean
   skonad: number; gortid: number; bit: number
 }
 
@@ -51,7 +51,7 @@ export function skapaMatch(val: Matchval, falt: Falt, o: { dator?: boolean } = {
       fredad: REGLER.fredadStart, kastade: -99, traffades: -99, traffVinkel: 0, kast: 0, traffar: 0, flaggor: 0, lagat: 0, poang: 0
     }
   })
-  const minnen: Minne[] = spelare.map(() => ({ haller: false, slapp: false, nere: false, skonad: 0, gortid: 0, bit: -1 }))
+  const minnen: Minne[] = spelare.map(() => ({ haller: false, slapp: false, nere: false, vant: false, skonad: 0, gortid: 0, bit: -1 }))
   const flaggor = falt.baser.map((b): Flagga => ({ lag: b.lag, x: b.flagga[0], z: b.flagga[1], hemma: true, bars: null, ligger: 0 })) as [Flagga, Flagga]
   const bollar: Boll[] = []
   let nu = -Math.round(NEDRAKNING / STEG), bollnr = 0, slutvid = Math.round(MATCHTID / STEG)
@@ -81,21 +81,37 @@ export function skapaMatch(val: Matchval, falt: Falt, o: { dator?: boolean } = {
   /** Siktstödet: vrider lite mot den motståndare som är närmast siktlinjen. */
   function stod(s: Spelare) {
     if (!s.manniska || !val.siktstod) return 0
-    let fel: number = REGLER.stodsikt, d = 0
+    let bast = 0, d = 0
     for (const q of spelare) {
       if (q.lag === s.lag || !traffbar(q)) continue
       const dx = q.x - s.x, dz = q.z - s.z, e = Math.hypot(dx, dz)
-      if (e > 21 || e < 1) continue
-      // Handen sitter en bit ut åt höger, så bollen måste gå lite åt vänster för att träffa mitt på
-      const v = vinkel(Math.atan2(dx, dz) + Math.asin(MATT.hand.hoger / e) - s.rikt)
-      if (Math.abs(v) < fel) { fel = Math.abs(v); d = v }
+      if (e > 21 || e < 0.5) continue
+      // Handen sitter en bit ut åt höger, så bollen måste gå lite åt vänster för att träffa mitt på. Nära är det mycket, och då får stödet dra så långt
+      const hand = Math.asin(MATT.hand.hoger / e), mest = Math.max(REGLER.stoddrag, hand), sikt = Math.max(REGLER.stodsikt, hand + 0.1), v = vinkel(Math.atan2(dx, dz) + hand - s.rikt), k = klamp((sikt - Math.abs(v)) / 0.05)
+      if (k * (1 - Math.abs(v) / sikt) > bast) { bast = k * (1 - Math.abs(v) / sikt); d = klamp(v, -mest, mest) * k }
     }
-    return klamp(d, -REGLER.stoddrag, REGLER.stoddrag) * klamp((REGLER.stodsikt - fel) / 0.05)
+    return d
+  }
+  /**
+   * Siktstödet i höjdled: står någon alldeles framför sänks kastet mot bröstet, annars går det över huvudet. Inte när en mur är emellan, och inte för den som
+   * siktar högt med flit. Utan siktstöd hjälper det bara den som redan siktar neråt: annars går det inte alls att träffa någon som hukar tätt intill.
+   */
+  function sankt(s: Spelare, x: number, z: number, S: number, C: number) {
+    const hjalp = !s.manniska ? 0 : val.siktstod ? klamp((0.75 - s.lut) / 0.2) : klamp(-s.lut / 0.2)
+    let lut = s.lut, narmast: number = NARA
+    if (hjalp > 0) for (const q of spelare) {
+      if (q.lag === s.lag || !traffbar(q)) continue
+      const dx = q.x - x, dz = q.z - z, d = dx * S + dz * C, sida = Math.abs(dx * C - dz * S), y = brost(q.huk)
+      if (d <= 0 || d >= narmast || sida > 0.5 || fysik.svep(x, MATT.hand.upp, z, dx, y - MATT.hand.upp, dz)) continue
+      narmast = d; lut = Math.min(s.lut, lerp(s.lut, lutMot(d, y), hjalp * klamp((NARA - d) / 1.2) * klamp((0.5 - sida) / 0.12)))
+    }
+    return lut
   }
   /** Bollen som den ser ut när den lämnar handen. */
   function iHanden(s: Spelare, spann: number, p: Punkt) {
-    const r = s.rikt + stod(s), S = Math.sin(r), C = Math.cos(r), v = kastfart(spann, s.lut), a = kastvinkel(s.lut), h = MATT.hand
+    const r = s.rikt + stod(s), S = Math.sin(r), C = Math.cos(r), h = MATT.hand
     p.x = s.x + S * h.fram - C * h.hoger; p.z = s.z + C * h.fram + S * h.hoger; p.y = h.upp
+    const lut = sankt(s, p.x, p.z, S, C), v = kastfart(spann, lut), a = kastvinkel(lut)
     p.vx = S * Math.cos(a) * v; p.vz = C * Math.cos(a) * v; p.vy = Math.sin(a) * v
   }
   function slang(s: Spelare) {
@@ -246,10 +262,11 @@ export function skapaMatch(val: Matchval, falt: Falt, o: { dator?: boolean } = {
     // Kastet: trycka drar armen bakåt, släppa skickar iväg bollen. Den som hukar reser sig först
     const kan = igang && !s.nersnoad, tryck = q.kasta && !m.nere
     m.nere = q.kasta
-    if (!kan) { m.haller = false; m.slapp = false; s.spann = 0 }
+    if (!kan) { m.haller = false; m.slapp = false; m.vant = false; s.spann = 0 }
     else if (tryck && !m.haller && s.bollar <= 0) hand({ typ: 'tom', av: s.id })
-    else if (q.kasta && !m.haller && s.bollar > 0 && M.tid - s.kastade > R.vila) { m.haller = true; m.slapp = false; s.spann = 0 }
+    else if ((q.kasta || m.vant) && !m.haller && s.bollar > 0 && M.tid - s.kastade > R.vila) { m.haller = true; m.slapp = !q.kasta; m.vant = false; s.spann = 0 }
     else if (tryck && m.slapp) m.slapp = false
+    else if (tryck && !m.haller) m.vant = true
     if (m.haller) {
       if (!q.kasta) m.slapp = true
       if (s.huk < 0.3) {

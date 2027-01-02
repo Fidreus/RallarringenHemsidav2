@@ -52,5 +52,5 @@ const oppetAv = (g: Skede | null, k: Skede | null): Oppet => ({ id: g ? 'gokart'
 const skedet = (s: { oppet: boolean; skede: Skede }) => (s.oppet ? s.skede : null)
 export const oppet = () => oppetAv(skedet(useSpel.getState()), skedet(useKrig.getState()))
 export const useOppet = () => oppetAv(useSpel(skedet), useKrig(skedet))
-/** Sidan byter mellan dag, jul och nyår: det öppna spelet får vänta. */
-export const vanta = (byter: boolean) => { const { id } = oppet(); for (const [namn, s] of Object.entries(SPEL)) s.lager.vanta(byter && namn === id) }
+/** Sidan byter årstid eller bygger om världen i en annan kvalitet: det öppna spelet får vänta. */
+export const vanta = (pagar: boolean) => { const { id } = oppet(); for (const [namn, s] of Object.entries(SPEL)) s.lager.vanta(pagar && namn === id) }

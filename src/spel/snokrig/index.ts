@@ -19,7 +19,9 @@ import { skapaFolk, type Folk } from './bild/folk'
 import { skapaGaster } from './bild/gaster'
 import { skapaSpelkamera, type Spelkamera } from './bild/kamera'
 import { skapaKast, type Kast } from './bild/kast'
+import { skapaSkylt } from './bild/skylt'
 import { skapaSlagfalt } from './bild/slagfalt'
+import { efterMarken } from './bild/spar'
 import { skapaFalt } from './falt'
 import { vinkel } from './fysik'
 import { kopplaMotor, krig, lasKrig, matchval, sattArstid, visaMatare, visaResultat, type Forlopp } from './lager'
@@ -38,7 +40,7 @@ export interface SnokrigVal {
 
 type Del = Bilddel & { grupp: Group }
 /** Det som finns i scenen. Gäller för en årstid och en nivå, och räcker till hur många matcher som helst. */
-interface Scen { lage: Lage; nyar: boolean; kvalitet: Kvalitet; falt: Falt; slag: Del | null; folk: Folk | null; kast: Kast | null; gaster: Del | null }
+interface Scen { lage: Lage; nyar: boolean; kvalitet: Kvalitet; falt: Falt; slag: Del | null; folk: Folk | null; kast: Kast | null; skylt: ReturnType<typeof skapaSkylt> | null; gaster: Del | null }
 
 const MEST = 0.25 //      sekunder per bild som mest. Går bilden trögare än så saktar spelet in i stället för att hoppa
 /** Kommer ingen ny bild på så många sekunder tystnar matchen, och sedan blir det paus. Gäller mot datorns egen takt, så att en långsam dator ändå får spela. */
@@ -207,8 +209,18 @@ export class Snokrig implements Upplevelse {
     return p
   }
 
+  /** Byggs världen om i en annan kvalitet finns ingen snö att mäta: det som ställs upp då sjunker ner i den när den kommer. */
+  async #varldenKlar(galler: () => boolean) { while (this.#v.byterNiva && galler()) await bildruta() }
+
   async #bygg(val: Matchval, dator: boolean, forlopp: Forlopp, bakom: boolean, galler: () => boolean) {
-    const v = this.#v, ctx: Sammanhang = { lage: v.lage, nyar: v.nyar, kvalitet: v.kvalitet }, ord = STEGEN[ctx.lage]
+    const v = this.#v
+    this.#lasNiva(!bakom)
+    if (!bakom && v.byterNiva) { // bakom menyn ställs allt upp inne i `overtona`, och då pågår inget byte
+      forlopp(0.02, 'Anpassar bilden')
+      await this.#varldenKlar(galler)
+      if (!galler()) return
+    }
+    const ctx: Sammanhang = { lage: v.lage, nyar: v.nyar, kvalitet: v.kvalitet }, ord = STEGEN[ctx.lage]
     forlopp(0.04, ord[0])
     await bildruta()
     if (!galler()) return
@@ -222,14 +234,14 @@ export class Snokrig implements Upplevelse {
     this.#kam.kapa()
     this.#rita(s, match, INGA, 0, 1)
     // Även sådant som ett avbrutet försök hann bygga
-    await this.#varm([s.slag!, s.folk!, s.kast!, s.gaster].flatMap((d) => (d && !d.grupp.parent ? [d.grupp] : [])), galler, (a) => forlopp(0.6 + 0.4 * a, ord[a < 0.5 ? 3 : 4]))
+    await this.#varm([s.slag!, s.folk!, s.kast!, s.skylt, s.gaster].flatMap((d) => (d && !d.grupp.parent ? [d.grupp] : [])), galler, (a) => forlopp(0.6 + 0.4 * a, ord[a < 0.5 ? 3 : 4]))
     if (!galler()) return
     if (!bakom) {
       this.#ljud.meny(false)
       this.#ljud.paus(false)
     }
     this.#ljud.arstid = ctx.lage
-    s.kast!.sikte = !bakom
+    s.kast!.sikte = s.skylt!.pa = !bakom
     this.#styrdon.nollstall()
     match.handelser()
     this.#rest = this.#jubel = 0
@@ -237,7 +249,6 @@ export class Snokrig implements Upplevelse {
     this.#bakom = bakom
     this.#match = match
     this.#kam.kapa()
-    this.#lasNiva(!bakom)
     this.#senast = performance.now()
     this.uppdatera(0)
   }
@@ -245,7 +256,7 @@ export class Snokrig implements Upplevelse {
   #nyScen(ctx: Sammanhang): Scen {
     // Snöns djup läses innan något av vårt står i världen
     lasSnodjup(ctx.lage === 'jul' ? this.#v.scen : null)
-    return (this.#scen = { lage: ctx.lage, nyar: !!ctx.nyar, kvalitet: ctx.kvalitet, falt: skapaFalt(ctx.lage, !!ctx.nyar), slag: null, folk: null, kast: null, gaster: null })
+    return (this.#scen = { lage: ctx.lage, nyar: !!ctx.nyar, kvalitet: ctx.kvalitet, falt: skapaFalt(ctx.lage, !!ctx.nyar), slag: null, folk: null, kast: null, skylt: null, gaster: null })
   }
 
   /** Slagfältet, de åtta, kasten och gästerna: det som inte redan finns. false = någon annan har tagit över under tiden. */
@@ -267,6 +278,7 @@ export class Snokrig implements Upplevelse {
     }
     if (!s.kast) s.kast = skapaKast(ctx, kamera)
     s.kast.hand = s.folk.handen
+    s.skylt ??= skapaSkylt(ctx, kamera)
 
     forlopp(0.5, ord[3])
     await bildruta()
@@ -287,7 +299,7 @@ export class Snokrig implements Upplevelse {
     const v = this.#v, alla: Object3D[] = [], nat: Mesh[] = []
     for (const g of nya) g.traverse((o) => { alla.push(o); if ((o as Mesh).material) nat.push(o as Mesh) })
     if (!nat.length) return forlopp(1)
-    nya.forEach((g) => { g.visible = false })
+    nya.forEach((g) => { g.visible = false; efterMarken(g) })
     v.scen.add(...nya)
     await v.varm(nya).catch((e) => console.error(e))
     const syntes = alla.map((o) => o.visible), spar = nat.map((o) => [o.layers.mask, o.frustumCulled] as const), material = [...new Set(nat.map((o) => o.material))], taget = 8
@@ -316,7 +328,7 @@ export class Snokrig implements Upplevelse {
   #riv() {
     const s = this.#scen
     this.#scen = null
-    for (const d of [s?.slag, s?.folk, s?.kast, s?.gaster]) {
+    for (const d of [s?.slag, s?.folk, s?.kast, s?.skylt, s?.gaster]) {
       d?.grupp.removeFromParent()
       d?.kasta()
     }
@@ -444,6 +456,7 @@ export class Snokrig implements Upplevelse {
       s.slag!.uppdatera(m, h, dt, alfa)
       s.folk!.uppdatera(m, h, dt, alfa)
       s.kast!.uppdatera(m, h, dt, alfa)
+      s.skylt!.uppdatera(m, h, dt, alfa)
       s.gaster!.uppdatera(m, h, dt, alfa)
     } finally { jag.rikt = rikt; jag.lut = lut }
   }
@@ -481,6 +494,7 @@ export class Snokrig implements Upplevelse {
     if (bakom) return this.#visaMeny()
     if (!this.val.dator) krig.paus(ANPASSAR)
     this.#ko = this.#ko.then(async () => {
+      await this.#varldenKlar(galler)
       if (!galler()) return
       const v = this.#v, ctx: Sammanhang = { lage: v.lage, nyar: v.nyar, kvalitet: v.kvalitet }
       this.#riv()
@@ -489,7 +503,7 @@ export class Snokrig implements Upplevelse {
       if (!(await this.#byggScen(s, ctx, m, () => {}, galler))) return
       this.#kam.kapa()
       this.#rita(s, m, INGA, 0, 1)
-      await this.#varm([s.slag!.grupp, s.folk!.grupp, s.kast!.grupp, s.gaster!.grupp], galler, () => {})
+      await this.#varm([s.slag!.grupp, s.folk!.grupp, s.kast!.grupp, s.skylt!.grupp, s.gaster!.grupp], galler, () => {})
       if (!galler()) return
       this.#match = m
       this.#senast = performance.now()

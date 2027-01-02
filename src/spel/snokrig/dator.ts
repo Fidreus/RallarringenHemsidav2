@@ -5,7 +5,7 @@
  * gömma sig, titta upp, ladda, krama bollar, laga. Kroppen (`kropp`, varje steg) går dit och vänder sig, och lämnar samma slags styrning som en människa ger.
  * De fuskar inte: de laddar lika länge, siktar med samma båge och ser bara det som inte är gömt. Hur duktiga de är är ett enda tal, 0 till 1.
  */
-import { LADDTID, fartTill, flyg, kastfart, kastvinkel, klamp, laddningFor, lerp, traffbar, vinkel, type Fysik, type Punkt } from './fysik'
+import { LADDTID, NARA, brost, fartTill, flyg, kastfart, kastvinkel, klamp, laddningFor, lerp, lutMot, traffbar, vinkel, type Fysik, type Punkt } from './fysik'
 import { franRod } from './falt'
 import { skapaSokvag } from './sokvag'
 import { LAGSTORLEK, MATT, MEST_BOLLAR, STEG, type LagId, type Match, type P2, type Spelare, type Styrning, type Svarighet } from './typer'
@@ -15,9 +15,9 @@ import { slump } from '../../varld/slump'
  * Hur duktiga kompisarna och motståndarna är. En människa som siktar hyfsat är bättre än en datorspelare, så motståndarna får ta igen det:
  * på lugn räcker kompisarna nästan till själva, på vild måste man bära en stor del. Spelar datorn alla är lagen lika på lagom.
  */
-const DUKTIG: Record<Svarighet, readonly [egna: number, andra: number]> = { lugn: [0.36, 0.22], lagom: [0.45, 0.62], vild: [0.45, 1] }, LIKA = 0.5
+const DUKTIG: Record<Svarighet, readonly [egna: number, andra: number]> = { lugn: [0.36, 0.22], lagom: [0.45, 0.57], vild: [0.45, 1] }, LIKA = 0.5
 /** Så gärna väljer motståndarna någon annan än den som spelar. */
-const SKONA: Record<Svarighet, number> = { lugn: 2.2, lagom: 0.6, vild: -1.2 }
+const SKONA: Record<Svarighet, number> = { lugn: 1.2, lagom: 0.6, vild: -1.2 }
 const TANKTID = 0.1, LEDTID = 0.5
 
 type Roll = 'vakt' | 'fram' | 'flagga' | 'jaga'
@@ -36,6 +36,8 @@ interface Hjarna {
   ducka: number; undan: number; ux: number; uz: number
   fx: number; fz: number; fasttid: number; fast: number; vrid: number
   mod: number; till: number
+  /** Så länge har hen stått mitt i bilden för den som spelar. */
+  skym: number
 }
 
 export function skapaDator(m: Match, o: { fysik: Fysik; johnny: { readonly inne: boolean }; alla: boolean }) {
@@ -46,7 +48,7 @@ export function skapaDator(m: Match, o: { fysik: Fysik; johnny: { readonly inne:
   const duktig = spelare.map((s) => klamp((o.alla && m.val.svarighet === 'lagom' ? LIKA : DUKTIG[m.val.svarighet][s.lag]) + (rnd() - 0.5) * 0.12, 0.05, 1))
   const H: Hjarna[] = spelare.map((s) => ({
     roll: 'fram', rolltid: 0, plats: null, kvar: 2, lage: 'gom', klocka: 0.3 + rnd() * 0.8, mal: -1, forra: -1, felV: 0, felD: 0, rikt: s.rikt, lut: 0, spann: 0.5,
-    dit: null, vag: null, vagtid: 0, vagmal: [0, 0], ducka: 0, undan: 0, ux: 0, uz: 0, fx: s.x, fz: s.z, fasttid: 0.5, fast: 0, vrid: 0, mod: 0.25 + rnd() * 0.7, till: 0
+    dit: null, vag: null, vagtid: 0, vagmal: [0, 0], ducka: 0, undan: 0, ux: 0, uz: 0, fx: s.x, fz: s.z, fasttid: 0.5, fast: 0, vrid: 0, mod: 0.25 + rnd() * 0.7, till: 0, skym: 0
   }))
   const bedomda = new Set<number>()
   /** Lagets egen klocka för nästa försök på flaggan. */
@@ -68,6 +70,13 @@ export function skapaDator(m: Match, o: { fysik: Fysik; johnny: { readonly inne:
     })
     return ut
   })
+  /** Står hen där mitt framför den i laget som spelar, så att ryggen täcker det som siktas på? Bilden ses snett över högra axeln, därför mer åt det hållet. */
+  const jag = spelare.find((s) => s.manniska)
+  const skymmer = (s: Spelare, x: number, z: number) => {
+    if (!jag || s === jag || s.lag !== jag.lag || jag.nersnoad) return false
+    const dx = x - jag.x, dz = z - jag.z, S = Math.sin(jag.rikt), C = Math.cos(jag.rikt), fram = dx * S + dz * C, hoger = dz * S - dx * C
+    return fram > -2 && fram < 4.5 && Math.abs(hoger - 0.72 + fram * 0.055) < 0.65
+  }
   const uppe = (p: Plats) => p.mur < 0 || falt.murar[p.mur].besok === null || p.skydd.some((i) => liv[i] > 0)
   function valjPlats(s: Spelare, h: Hjarna) {
     const p = platser[s.lag], vakt = h.roll === 'vakt', vill = lerp(0.18, 0.62, h.mod) * L
@@ -77,6 +86,7 @@ export function skapaDator(m: Match, o: { fysik: Fysik; johnny: { readonly inne:
       let v = extra + skyddad(q) * (vakt ? 2 : 3) - Math.hypot(q.x - s.x, q.z - s.z) * 0.16 + rnd() * 1.6
       if (!vakt) v -= Math.abs(q.fram - vill) * 0.45
       if (q === h.plats) v -= 1.2
+      if (skymmer(s, q.x, q.z)) v -= 5
       for (const k of spelare) {
         if (k === s || k.nersnoad) continue
         // Inte där en kompis redan står eller är på väg, och inte på andra sidan samma mur som en motståndare
@@ -110,7 +120,7 @@ export function skapaDator(m: Match, o: { fysik: Fysik; johnny: { readonly inne:
     if (springer && (springer.nersnoad || deras.bars !== null || H[springer.id].rolltid > 16)) roll(H[springer.id], 'fram')
     else if (!springer && flaggvila[lag] <= 0 && deras.bars === null) {
       const vakna = spelare.filter((s) => s.lag !== lag && !s.nersnoad && Math.hypot(s.x - deras.x, s.z - deras.z) < 5).length, kan = nara(pigga.filter((s) => s.sno < 2 && !jagar.includes(s)), deras.x, deras.z)
-      if (kan.length && pigga.length > 1 && vakna < 1 + Math.floor(rnd() * 2)) { roll(H[kan[0].id], 'flagga'); flaggvila[lag] = 62 + rnd() * 40 }
+      if (kan.length && pigga.length > 1 && vakna < 1 + Math.floor(rnd() * 3)) { roll(H[kan[0].id], 'flagga'); flaggvila[lag] = 62 + rnd() * 40 }
       else flaggvila[lag] = 1.5 + rnd() * 2
     }
     // Någon håller fortet. Står den som spelar där räcker det med en till ibland
@@ -124,15 +134,16 @@ export function skapaDator(m: Match, o: { fysik: Fysik; johnny: { readonly inne:
   const LUTAR = [-0.1, 0.02, 0.15, 0.32, 0.55, 0.8]
   /** Räknar ut riktning, lutning och laddning mot målet. Svarar om bollen kommer fram utan att ta i något. `igen` = följ bara med målet, samma lutning som förut. */
   function sikta(s: Spelare, h: Hjarna, mal: Spelare, hogst = LUTAR.length, igen = false) {
-    const sk = duktig[s.id], y = mal.huk > 0.5 ? 0.6 : 1.1
+    const sk = duktig[s.id], y = brost(mal.huk > 0.5 ? 1 : 0)
     let d = Math.hypot(mal.x - s.x, mal.z - s.z)
     // Var är målet när bollen är framme? De minst duktiga siktar mest där det är nu
     const t = (d / 13 + Math.max(0, klamp((d - 4) / 14) * LADDTID - s.spann * LADDTID)) * lerp(0.35, 0.95, sk), x = mal.x + mal.vx * t, z = mal.z + mal.vz * t
     d = Math.hypot(x - s.x, z - s.z)
     const r0 = Math.atan2(x - s.x, z - s.z) + Math.asin(klamp(MATT.hand.hoger / Math.max(0.6, d), 0, 0.5)), e = Math.max(0.5, d - MATT.hand.fram)
     let fri = false
-    for (let i = 0; i < hogst; i++) {
-      const lut = igen ? h.lut : LUTAR[i], v = fartTill(e, y, kastvinkel(lut)), sp = v > 0 ? laddningFor(v, lut) : 2
+    // Alldeles intill: rakt på, annars går det över huvudet
+    for (let i = !igen && e < NARA - 1 ? -1 : 0; i < hogst; i++) {
+      const rak = i < 0, lut = igen ? h.lut : rak ? lutMot(e, y) : LUTAR[i], v = rak ? 0 : fartTill(e, y, kastvinkel(lut)), sp = rak ? 0 : v > 0 ? laddningFor(v, lut) : 2
       if (igen) { if (sp <= 1) h.spann = Math.max(0, sp); h.rikt = r0; return true }
       if (sp > 1) continue
       h.lut = lut; h.spann = Math.max(0, sp); h.rikt = r0
@@ -206,6 +217,8 @@ export function skapaDator(m: Match, o: { fysik: Fysik; johnny: { readonly inne:
       return gaDit(s, h)
     }
     // Vakt eller på väg fram: från skydd till skydd
+    h.skym = skymmer(s, s.x, s.z) && h.lage !== 'ga' ? h.skym + TANKTID : 0
+    if (h.skym > 0.8) { h.skym = 0; valjPlats(s, h) }
     if (!h.plats || (h.lage !== 'ga' && h.lage !== 'fyll' && (h.kvar <= 0 || h.till <= 0))) { valjPlats(s, h); if (!h.plats) { h.lage = 'gom'; return } }
     if (h.roll === 'fram' && h.till > 0.6 && h.lage === 'gom' && spelare.some((q) => q.lag !== s.lag && !q.nersnoad && Math.hypot(q.x - s.x, q.z - s.z) < 3.2)) h.till = 0.6 // för nära: kasta en gång till och flytta på sig
     const p = h.plats!, framme = Math.hypot(s.x - p.x, s.z - p.z) < 0.32, bra = skyddad(p)

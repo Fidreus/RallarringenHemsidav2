@@ -6,9 +6,14 @@ import { ORD, type Ord } from '../ord'
 import { mus, pekspak } from '../styrning'
 import { MATCHTID, MEST_BOLLAR, type Handelse, type LagId, type Match, type Spelare } from '../typer'
 import { LAGNAMN, stort } from './Delar'
+import { gorknapp } from './Hjalp'
 
-/** Så många matcher visas knapparna i början av, och så länge (sekunder in i matchen). */
-const HJALPGANGER = 3, HJALPTID = 10
+/** Så många matcher börjar med tipsen om knapparna, och så länge står ett tips kvar för den som inte provar det, sekunder. */
+const TIPSGANGER = 3, TIPSTID = 8
+/** Tipsen i den ordning de går att prova: siktet rör sig redan medan det räknas ner. */
+const TIPS = ['sikta', 'ga', 'kasta'] as const
+/** Så länge står det att man ska klicka för musen i de andra matcherna, och när musen rörs utan att vara fångad. */
+const MUSTID = 10, MUSIGEN = 3
 const GRADER = 180 / Math.PI
 
 const IN: Keyframe[] = [{ transform: 'scale(1.6)', opacity: 0 }, { transform: 'scale(0.95)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }]
@@ -37,8 +42,15 @@ export class Matverk {
   #b = 0
   #h = 0
   // Det som visas nu
-  #v = { p0: -1, p1: -1, tid: -1, tidord: '', f0: false, f1: false, bollar: -1, andel: -1, gor: '', laga: -1, sno: -1, ner: false, hem: '', hemv: 999, varm: -1, mus: false, hjalp: false, spann: -1, kan: '', slagv: 999, spakx: 0, spaky: 0, sx: 0, sy: 0, spak: false }
-  #hjalpVisad = false
+  #v = { p0: -1, p1: -1, tid: -1, tidord: '', f0: false, f1: false, bollar: -1, andel: -1, gor: '', bollord: '', sno: -1, ner: false, hem: '', hemv: 999, varm: -1, tips: '', spann: -1, kan: '', slagv: 999, spakx: 0, spaky: 0, sx: 0, sy: 0, spak: false }
+  /** Sekunder kvar för varje tips, och vad spelaren hunnit prova: hur mycket siktet vridits (radianer) och sekunder till fots. */
+  #tipsKvar = { sikta: 0, ga: 0, kasta: 0, mus: 0 }
+  #vridit = 0
+  #gatt = 0
+  #rikt = 0
+  #lut = 0
+  /** Har siktat eller kastat utan musen. */
+  #utanMus = false
 
   constructor(private rot: HTMLElement) {
     for (const el of rot.querySelectorAll<HTMLElement>('[data-m]')) this.#d[el.dataset.m!] = el
@@ -59,7 +71,8 @@ export class Matverk {
     this.#mig(m, jag)
     this.#hem(m, jag)
     this.#slag(jag)
-    this.#stunder(m, dt)
+    this.#stunder(dt)
+    this.#tips(m, jag, dt)
     this.#pek(m, jag)
   }
 
@@ -67,12 +80,19 @@ export class Matverk {
     this.#m = m
     this.#ord = ORD[m.val.arstid]
     const v = this.#v
-    v.p0 = v.p1 = v.tid = v.bollar = v.andel = v.sno = v.varm = v.spann = v.laga = -1
+    v.p0 = v.p1 = v.tid = v.bollar = v.andel = v.sno = v.varm = v.spann = -1
     v.hemv = v.slagv = 999
-    v.tidord = v.gor = v.hem = v.kan = '?'
+    v.tidord = v.gor = v.bollord = v.hem = v.kan = '?'
     this.#ropKvar = this.#slagKvar = 0
     this.#poangTid = -9
-    this.#hjalpVisad = false
+    const nya = lasKrig().sett < TIPSGANGER, k = this.#tipsKvar
+    if (nya) krig.sett()
+    k.sikta = k.ga = k.kasta = nya ? TIPSTID : 0
+    k.mus = nya ? 0 : MUSTID // de nya får det som första tips
+    this.#vridit = this.#gatt = mus.rort = 0
+    this.#rikt = m.spelare[0].rikt
+    this.#lut = m.spelare[0].lut
+    this.#utanMus = false
     this.#d.rop.removeAttribute('data-pa')
     this.#d.slag.removeAttribute('data-pa')
     this.#d.hor.textContent = ''
@@ -145,8 +165,9 @@ export class Matverk {
       case 'tom':
         if (min) {
           this.#ror(this.#d.bollar, SKAK, 340)
-          this.#besked(`Slut på ${o.bollar}`)
-          this.#sag(`Slut på ${o.bollar}. ${o.gorBoll}.`)
+          const t = `Slut på ${o.bollar}. Håll in ${gorknapp(lasKrig().enhet, m.val.arstid)}`
+          this.#besked(t)
+          this.#sag(t)
         }
         break
       case 'gjord': if (min) this.#ror(this.#bollar[Math.max(0, Math.min(MEST_BOLLAR, h.antal) - 1)], HOPP, 220); break
@@ -214,14 +235,18 @@ export class Matverk {
         el.toggleAttribute('data-kramas', kramas)
         if (kramas) el.style.setProperty('--andel', `${(andel / 24) * 100}%`)
       }
-      if (jag.bollar === 0 && v.bollar !== 0) d.bollord.textContent = `Slut, ${o.gorBoll.split(' ')[0].toLowerCase()} nya`
-      else if (jag.bollar > 0 && v.bollar <= 0) d.bollord.textContent = o.Bollar
-      d.bollar.toggleAttribute('data-slut', jag.bollar === 0)
       d.laga.hidden = gor !== 'mur'
       if (gor === 'mur') d.lagafyll.style.transform = `scaleX(${andel / 24})`
       v.bollar = jag.bollar
       v.gor = gor
       v.andel = andel
+    }
+    // Den som är nersnöad kan inte göra nya förrän hemma
+    const slut = jag.bollar === 0 && !jag.nersnoad, bollord = slut ? `Slut, håll in ${gorknapp(lasKrig().enhet, m.val.arstid)}` : o.Bollar
+    if (bollord !== v.bollord) {
+      d.bollord.textContent = v.bollord = bollord
+      d.bollar.toggleAttribute('data-slut', slut)
+      d.gor.toggleAttribute('data-nu', slut)
     }
     const sno = jag.nersnoad ? 3 : jag.sno
     if (sno !== v.sno) {
@@ -235,8 +260,6 @@ export class Matverk {
       d.varmfyll.style.transform = `scaleX(${varm / 40})`
       v.varm = varm
     }
-    const visaMus = lasKrig().enhet === 'tangentbord' && lasKrig().skede === 'kor' && !mus.fast && !mus.nekad && m.fas !== 'slut'
-    if (visaMus !== v.mus) d.musklick.hidden = !(v.mus = visaMus)
   }
 
   /** Pilen hem när man är nersnöad eller bär flaggan. */
@@ -270,17 +293,33 @@ export class Matverk {
     this.#d.slag.style.transform = `translate(-50%, -50%) translate(${Math.round(Math.sin(r) * this.#b * 0.4)}px, ${Math.round(-Math.cos(r) * this.#h * 0.38)}px) rotate(${grader}deg)`
   }
 
-  #stunder(m: Match, dt: number) {
+  #stunder(dt: number) {
     if (this.#ropKvar > 0 && (this.#ropKvar -= dt) <= 0) this.#d.rop.removeAttribute('data-pa')
     if (this.#slagKvar > 0 && (this.#slagKvar -= dt) <= 0) this.#d.slag.removeAttribute('data-pa')
     for (const r of this.#rader) if (r.kvar > 0 && (r.kvar -= dt) <= 0) r.el.removeAttribute('data-pa')
-    // Knapparna under nedräkningen och en stund in i de första matcherna
-    const hjalp = (this.#hjalpVisad || lasKrig().sett < HJALPGANGER) && (m.fas === 'nedrakning' || (m.fas === 'match' && m.tid < HJALPTID))
-    if (hjalp !== this.#v.hjalp) {
-      this.#d.hjalp.hidden = !hjalp
-      this.#v.hjalp = hjalp
-      if (hjalp && !this.#hjalpVisad) { this.#hjalpVisad = true; krig.sett() }
-    }
+  }
+
+  /** Ett tips i taget: det första spelaren inte provat än. Sedan bara att man ska klicka, för den som vill sikta med musen. */
+  #tips(m: Match, jag: Spelare, dt: number) {
+    const k = this.#tipsKvar, v = this.#v
+    this.#vridit += Math.abs(Math.sin(jag.rikt - this.#rikt)) + Math.abs(jag.lut - this.#lut)
+    this.#rikt = jag.rikt
+    this.#lut = jag.lut
+    if (Math.hypot(jag.vx, jag.vz) > 0.8) this.#gatt += dt
+    if (this.#vridit > 0.35) k.sikta = 0
+    if (this.#gatt > 0.6) k.ga = 0
+    if (jag.kast > 0) k.kasta = 0
+    const fri = lasKrig().enhet === 'tangentbord' && !mus.fast && !mus.nekad
+    if (fri && !this.#utanMus && (this.#vridit > 0.35 || jag.kast > 0)) { this.#utanMus = true; k.mus = 0 }
+    if (mus.rort > 90) { mus.rort = 0; k.mus = Math.max(k.mus, MUSIGEN) }
+    const prova = TIPS.find((t) => k[t] > 0)
+    if (prova) k[prova] -= dt
+    const nu = m.fas === 'slut' ? '' : prova === 'sikta' && fri ? 'mus' : prova ?? (fri && k.mus > 0 ? 'mus' : '')
+    k.mus -= dt
+    if (nu === v.tips) return
+    if (v.tips) this.#d[`tips-${v.tips}`].hidden = true
+    if (nu) this.#d[`tips-${nu}`].hidden = false
+    v.tips = nu
   }
 
   /** Spaken under vänster tumme, laddningen i Kasta och vad krama-knappen gör. */

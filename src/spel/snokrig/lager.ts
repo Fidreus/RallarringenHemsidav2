@@ -79,7 +79,7 @@ export interface Krigslager {
   sett: number
   /** Varför det blev paus, om det inte var spelaren som tryckte. */
   pausorsak: string | null
-  /** Sidan håller på att byta mellan dag, jul och nyår: matchen får vänta tills det är klart. */
+  /** Sidan byter årstid eller bygger om världen i en annan kvalitet: matchen får vänta tills det är klart. */
   vantar: boolean
   /** Bilden är borta (datorns grafik startade om): rutorna göms så att sidans eget besked syns. */
   borta: boolean

@@ -4,7 +4,7 @@ En körbok för den som ska få upp sidan och hålla den igång. Den är skriven
 
 ## Målet
 
-https://rallarringen.se visar gatan i 3D, och topplistan i gokartspelet är gemensam för alla som kör.
+https://rallarringen.se visar gatan i 3D, och topplistorna i gokartspelet och snöbollskriget är gemensamma för alla som spelar.
 
 ```
 besökare
@@ -387,7 +387,7 @@ docker compose exec -T sida node server/koll.mjs http://127.0.0.1:8080 </dev/nul
 
 Varje rad ska börja med OK eller INFO, och sist ska det stå `Allt är OK.` En rad med FEL säger själv vad som är fel.
 
-Öppna `http://172.17.5.41:8080` i en webbläsare hemma, eller `http://172.17.1.5:8088` om den startades med den tillfälliga porten. Be gärna ägaren köra ett varv i gokartspelet. Tiden ska stå under rubriken för hela gatan i Topplista, och här:
+Öppna `http://172.17.5.41:8080` i en webbläsare hemma, eller `http://172.17.1.5:8088` om den startades med den tillfälliga porten. Be gärna ägaren köra ett varv i gokartspelet. Tiden ska stå under rubriken för hela gatan i Topplista. En match i Snöbollskrig, som heter Vattenkrig på sommaren, ska på samma sätt ge poäng i det spelets topplista. Båda syns också här:
 
 ```
 docker compose exec -T sida node server/topp.mjs </dev/null
@@ -678,7 +678,9 @@ Vänta in det kommandot. Utan `--wait` hinner provet före Traefik och svarar FE
 docker run --rm --network host rallarringen:senaste node server/koll.mjs https://rallarringen.se
 ```
 
-9. Den som hade sidan öppen har kvar den gamla versionen tills den laddas om, och det mesta fungerar ändå. Det som hämtas först när någon väljer det, nyår och gokartspelet, har bytt namn på servern. Sidan står då kvar som den var, och det räcker att ladda om den. Uppdatera därför inte på nyårsafton mellan klockan 23 och 1.
+9. Den som hade sidan öppen har kvar den gamla versionen tills den laddas om, och det mesta fungerar ändå. Det som hämtas först när någon väljer det, nyår, gokartspelet och snöbollskriget, har bytt namn på servern. Sidan står då kvar som den var, och det räcker att ladda om den. Uppdatera därför inte på nyårsafton mellan klockan 23 och 1.
+
+Nya listor behöver inte ställas in. Snöbollskriget har sex egna, en per årstid och svårighet (`jul-snokrig-lugn` och så vidare). De skapas av sig själva i samma mapp när någon spelat, och gokartens rörs inte.
 
 **Årstiderna** sköter sidan själv, efter besökarens klocka: jul från första advent till och med 13 januari, och nyår från 29 december till och med 1 januari. Från 14 januari till sista februari är det vinter, och resten av året sommar. Inget behöver ställas in eller startas om på servern. Så här ser ägaren nyår i förväg: `https://rallarringen.se/#nyar`, och nedräkningen med `https://rallarringen.se/?lage=nyar&klocka=2026-12-31T23:59:30`.
 
