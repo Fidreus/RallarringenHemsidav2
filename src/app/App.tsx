@@ -6,7 +6,7 @@ import { Gatukarta } from './Gatukarta'
 import { Guide } from './Guide'
 import { Kvalitet, slapp } from './Kvalitet'
 import { satt, useLager, type Fas } from './lager'
-import { Ark, Avdelning, Menyknapp, Spelen, useRaden } from './Meny'
+import { Ark, Avdelning, flyttaFokus, Menyknapp, Spelen, useRaden } from './Meny'
 import { Om } from './Om'
 import { Ritning } from './Ritning'
 import { SPEL, useOppet, vanta } from './spelen'
@@ -128,7 +128,7 @@ export function App() {
   // Esc ur helskärm når aldrig fram som tangent, men den som trycker på Esc vill ha menyn stängd
   useEffect(stangMenyn, [skarm.hel])
   // Den som stod på en knapp i raden när den göms hamnar på knappen som är kvar
-  useLayoutEffect(() => { if (gomd === 'stangd' && rad.current!.contains(document.activeElement)) menyknapp.current?.focus() }, [gomd])
+  useLayoutEffect(() => { if (gomd === 'stangd') flyttaFokus(rad.current!, menyknapp.current, tangent.current) }, [gomd])
   useEffect(() => { if (iStallet) sattRuta((r) => (r === 'spel' ? null : r)) }, [iStallet])
   // Spelet börjar inte förrän årstiden är på plats och bilden klar: annars avbryts det när nyår är hämtat, eller står stilla medan världen byggs om
   useEffect(() => { vanta(byter || bygger) }, [spel, byter, bygger])

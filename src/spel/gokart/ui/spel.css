@@ -437,7 +437,7 @@
 /* Telefon på tvären: affischen till vänster, valen till höger. */
 @container rr (max-height: 520px) and (min-width: 560px) {
   .rr-ark { font-size: 15.5px; }
-  .rr-meny, .rr-resultat { display: grid; grid-template: 'topp val' 1fr 'topp knapp' auto / minmax(220px, 35cqw) minmax(0, 1fr); padding-left: env(safe-area-inset-left); }
+  .rr-meny, .rr-resultat { display: grid; grid-template: 'topp val' 1fr 'topp knapp' auto / minmax(220px, 35cqw) minmax(0, 1fr); padding: 0 0 0 env(safe-area-inset-left); }
   .rr-resultat { grid-template-columns: minmax(165px, 26cqw) minmax(0, 1fr); }
   .rr-stor { white-space: nowrap; }
   .rr-topp, .rr-pallfalt { grid-area: topp; position: sticky; top: 0; height: 100cqh; display: flex; flex-direction: column; }
@@ -730,9 +730,9 @@
 }
 /* Telefon på tvären: banvalet ligger under ordmärket i affischens spalt, i höjd med Kör. */
 @container rr (max-height: 520px) and (min-width: 560px) {
-  .rr-meny { --ban: 64px; grid-template: 'topp val' 1fr 'ban knapp' auto / minmax(220px, 35cqw) minmax(0, 1fr); }
+  .rr-meny { --ner: max(10px, env(safe-area-inset-bottom)); --ban: calc(54px + var(--ner)); grid-template: 'topp val' 1fr 'ban knapp' auto / minmax(220px, 35cqw) minmax(0, 1fr); }
   .rr-meny .rr-topp { height: calc(100cqh - var(--ban)); }
-  .rr-banblock { grid-area: ban; align-self: end; position: sticky; bottom: 0; z-index: 2; height: var(--ban); padding: 6px 8px 10px max(var(--in), env(safe-area-inset-left)); background: var(--rr-papper); }
+  .rr-banblock { grid-area: ban; align-self: end; position: sticky; bottom: 0; z-index: 2; height: var(--ban); padding: 6px 8px var(--ner) max(var(--in), env(safe-area-inset-left)); background: var(--rr-papper); }
   .rr-banrad { height: 48px; }
   .rr-banrad label { flex-basis: 6.6em; }
   .rr-banrad label > span { min-height: 45px; padding: 2px 0.5em; gap: 0.4em; }

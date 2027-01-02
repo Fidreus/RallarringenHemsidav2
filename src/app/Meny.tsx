@@ -15,15 +15,23 @@ export function useRaden(nyar: boolean) {
   return { arstiden: p > 0, gatan: p > 1, festen: p > 2, vyerna: p > (nyar ? 4 : 3) }
 }
 
+/** Det som har fokus i `ur` göms. Den som använder tangentbordet hamnar på knappen. Med mus eller finger släpps fokus, annars lyser knappen när man sedan går med W, och mellanslag öppnar menyn. */
+export function flyttaFokus(ur: HTMLElement, knapp: HTMLElement | null, tangent: boolean) {
+  const e = document.activeElement as HTMLElement | null
+  if (!e || !ur.contains(e)) return
+  if (tangent || e.matches(':focus-visible')) knapp?.focus()
+  else e.blur()
+}
+
 interface Ruta { oppen: boolean; knapp: RefObject<HTMLButtonElement | null> }
 
 /** Rutan som kommer upp ur raden. Den är alltid i sidan, men går inte att se eller nå när den är stängd. Ett tryck på bilden bakom stänger den, utan att kameran flyttar sig. */
 export function Ark({ id, namn, oppen, knapp, tangent, stang, children }: Ruta & { id: string; namn: string; /** Öppnades den med tangentbordet? */ tangent: RefObject<boolean>; stang(): void; children: ReactNode }) {
   const ruta = useRef<HTMLDivElement>(null)
-  // Den som öppnar med tangentbordet hamnar på det valda eller det första, och på knappen igen när rutan stängs. Före kartan och Om sidan, som minns var fokus var
+  // Den som öppnar med tangentbordet hamnar på det valda eller det första, och på knappen igen när rutan stängs (flyttaFokus). Före kartan och Om sidan, som minns var fokus var
   useLayoutEffect(() => {
     const e = ruta.current!
-    if (!oppen) { if (e.contains(document.activeElement)) knapp.current?.focus(); return }
+    if (!oppen) return flyttaFokus(e, knapp.current, tangent.current)
     e.firstElementChild!.scrollTop = 0
     if (tangent.current) ['.vyer [aria-pressed=true]', 'input:checked', ':enabled'].map((q) => e.querySelector<HTMLElement>(q)).find(Boolean)?.focus()
     // Pilarna och bokstäverna styr annars kameran, också när fokus är kvar på menyknappen efter ett klick. Och den som går på gatan går kvar efter Esc

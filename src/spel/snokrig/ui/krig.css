@@ -484,7 +484,8 @@ li:nth-child(3) > .sk-plats { background: #dc9c69; color: var(--sk-tusch); text-
   .sk-topp, .sk-resultat > header { grid-area: topp; min-height: 0; }
   .sk-topp { max-height: none; }
   .sk-scen { flex-basis: 0; }
-  .sk-titel { margin-block: -0.62em 10px; font-size: min(6.2cqw, 40px); }
+  /* Bilden går ut under kamerahålet, men titeln håller sig bredvid och blir så mycket mindre */
+  .sk-titel { margin-block: -0.62em max(10px, env(safe-area-inset-bottom)); padding-left: env(safe-area-inset-left); font-size: calc(min(6.2cqw, 40px) - env(safe-area-inset-left) * 0.13); }
   .sk-val { grid-area: val; justify-content: flex-start; min-height: 0; overflow: hidden auto; gap: 8px; padding-top: 10px; }
   .sk-meny .sk-hjalp, .sk-figurer + .sk-rad { display: none; }
   .sk-figurer .sk-figur { height: clamp(40px, 13cqh, 60px); }
